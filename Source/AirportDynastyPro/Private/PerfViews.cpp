@@ -55,6 +55,17 @@
 //   coachwait <seconds> unload           waits until the first test-filled coach to park has its first passenger off
 //   coachdoor                            the camera beside that coach's front door, 2.5 m up, looking at the door
 //   quit
+// (2026-11-29, the voice test, Tools/views/voice-test.txt, bash Tools/voice_test.sh video|watch:)
+//   pa boarding|final|gate|delay|bag|security [gate] [words]   one call now, worded from a real departure on the boards
+//                                         (AADPHUD::TestCall; bag: words = where); pa late <gate>: the page by name for the
+//                                         test's late ones there, who hear it and go (PaxFlow::TestPage)
+//   late <gate> near|far                  a real waiting passenger of that gate's flight walks off to the nearest / farthest
+//                                         shop, bar or food court, the PaxLate way, and waits there for the page
+//   missed <gate> [understanding|self|furious]   the same, but the gate is closed when they come: the agent says so and they
+//                                         answer that way (without a word: the three in turn)
+//   say <calm|frustrated|angry|furious>[:n] <words>   the nearest (n-th nearest) shown person says it in that mood
+//   chase <metres> <height> <name>        the camera behind them along their way (name late: the test's late passenger)
+//   agents <n>                            n gate agents of yours on duty here now, hired if fewer (PaxGate sends them to the desks)
 // (2026-11-28, the airplane test, Tools/views/airplane-test.txt, bash Tools/airplane_test.sh video|photos:)
 //   orbit <metres> <from> <to> <height> <seconds> <name>   the camera on a circle round it in its own heading frame (degrees
 //                                         from its nose, + its right), swept from..to in that time and held there, following it
@@ -104,6 +115,8 @@
 #include "Hangar.h"
 #include "Coaches.h"
 #include "TownHub.h"
+#include "CrewVoice.h"
+#include "Sim/ADPStaff.h"
 #include "GraphicsMemory.h"
 #include "Sim/ADPSim.h"
 #include "Kismet/GameplayStatics.h"
@@ -479,7 +492,9 @@ namespace ADPPerfViewsInternal
 	// orbit (the airplane test, 11-28): the camera on a circle round the subject in its own heading frame, swept from one side
 	//  angle to another (degrees from its nose, + to its right) while it follows it - turns, climbs and the 10,000 ft jump too
 	bool bOrbit = false, bOrbitGround = false; double OrbitDist = 0.0, OrbitFrom = 0.0, OrbitTo = 0.0, OrbitHigh = 0.0, OrbitSec = 0.0, OrbitT0 = 0.0;
-	FVector OrbitLocal = FVector::ZeroVector; double OrbitFoot = 0.0;   // (its box's centre in its own frame; the foot below that centre)
+	FVector OrbitLocal = FVector::ZeroVector; double OrbitFoot = 0.0;
+	// chase (the voice test, 11-29): the camera behind a walking or running person, along their own way (KeepSub)
+	bool bChase = false; double ChaseDist = 0.0, ChaseHigh = 0.0; FVector ChaseDir = FVector::ForwardVector;   // (its box's centre in its own frame; the foot below that centre)
 	FString FlightRunway; double FlightRunwayEnd = 0.0;   // (flight takeoff|land: waits up to 120 s for the runway to be free - 11-28: HB-TOFF was refused
 	                                                      //  because HB-TAXI was still below 100 ft, and every later step lost its subject)
 
@@ -508,6 +523,13 @@ namespace ADPPerfViewsInternal
 	}
 	bool FindSub(UWorld* W, const FString& N, const FVector& Close, FSub& Out)
 	{
+		if (N == TEXT("late"))   // (the voice test's late passenger - PaxFlow::TestLate)
+		{
+			APaxFlow* Pf = APaxFlow::Get(W); FString Nm; AActor* Pa = Pf ? Pf->TestLateActor(Nm) : nullptr;
+			if (!Pa || Pa->IsHidden()) return false;
+			Out = FSub(); Out.Who = Pa; Out.Nm = Nm; Out.Box = PersonBox(Pa); Out.Fw = Pa->GetActorRightVector().GetSafeNormal2D(); Out.Stays = Pa->GetActorLocation();
+			return true;
+		}
 		double Best = 1e18; bool bFound = false;
 		const auto Offer = [&](AActor* Who, const FString& Nm, const FBox& Box, const FVector& Fw)
 		{
@@ -671,10 +693,32 @@ namespace ADPPerfViewsInternal
 		Sub.Stays = Own->GetActorLocation();
 		Rot = (Mid - Want).Rotation();
 	}
+	/** Behind them along the way they move (the direction smoothed), at the distance or nearer (1, 0.7, 0.45 of it) where
+	 *  the line from their head is free; never moved through anything - a wall between the old and the new spot is a cut. */
+	void ChaseCam(UWorld* W, const AActor* Me, const AActor* Own, bool bFirst)
+	{
+		const FVector Foot = Own->GetActorLocation();
+		const FVector Mv = Foot - Sub.Stays; Sub.Stays = Foot; Sub.Box = PersonBox(Own);
+		if (bFirst) ChaseDir = Own->GetActorRightVector().GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+		else if (Mv.SizeSquared2D() > 4.0) ChaseDir = FMath::Lerp(ChaseDir, Mv.GetSafeNormal2D(), 0.06).GetSafeNormal2D(UE_SMALL_NUMBER, ChaseDir);
+		const FVector Head = Foot + FVector(0, 0, 150);
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(ViewsCam), false, Me); Q.AddIgnoredActor(Own); FHitResult H;
+		for (const double Fa : { 1.0, 0.7, 0.45 })
+		{
+			const FVector C = Foot - ChaseDir * ChaseDist * Fa + FVector(0, 0, ChaseHigh);
+			if (W->SweepSingleByChannel(H, Head, C, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(20.f), Q) || Solid(W, C, Me)) continue;
+			const FVector Nw = bFirst ? C : FMath::Lerp(Want, C, 0.15);
+			if (bFirst || W->SweepSingleByChannel(H, Want, Nw, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(20.f), Q) || Solid(W, Nw, Me)) Want = C;
+			else Want = Nw;
+			break;
+		}
+		Rot = (Sub.Box.GetCenter() - Want).Rotation();
+	}
 	void KeepSub(UWorld* W, const AActor* Me)
 	{
 		const AActor* Own = Sub.Who.Get(); if (!Own) return;
 		if (bOrbit) { OrbitCam(W, Me, Own); return; }
+		if (bChase) { ChaseCam(W, Me, Own, false); return; }
 		if (bRel)
 		{
 			const FTransform X(Own->GetActorRotation(), Own->GetActorLocation());
@@ -1105,7 +1149,7 @@ namespace ADPPerfViewsInternal
 		TArray<FString> V; A.ParseIntoArrayWS(V);
 		if (Cast<AFireTruck>(PC->GetPawn()) && (K == TEXT("view") || K == TEXT("fly") || K == TEXT("look") || K == TEXT("rel") || K == TEXT("shotcam") || (K == TEXT("jetway") && A.Contains(TEXT(" cam")))))
 		{ ADP_WARN(TEXT("Views: %s left out - the camera is in the fire truck (fire park first)"), *L); return true; }
-		if (K == TEXT("view") || K == TEXT("fly") || K == TEXT("look") || K == TEXT("rel") || K == TEXT("follow") || K == TEXT("talk") || K == TEXT("coachdoor") || (K == TEXT("jetway") && A.Contains(TEXT(" cam")))) bOrbit = false;
+		if (K == TEXT("view") || K == TEXT("fly") || K == TEXT("look") || K == TEXT("rel") || K == TEXT("follow") || K == TEXT("talk") || K == TEXT("coachdoor") || K == TEXT("chase") || (K == TEXT("jetway") && A.Contains(TEXT(" cam")))) { bOrbit = false; bChase = false; }
 		if ((K == TEXT("view") && V.Num() >= 5) || (K == TEXT("fly") && V.Num() >= 6))
 		{
 			FVector To(FCString::Atof(*V[0]) * 100.f, -FCString::Atof(*V[2]) * 100.f, FCString::Atof(*V[1]) * 100.f);
@@ -1395,6 +1439,89 @@ namespace ADPPerfViewsInternal
 				else ADP_WARN(TEXT("Views: jetway camera %s not known"), *V[2]);
 			}
 			JetLog(J, Ji);
+		}
+		else if (K == TEXT("chase") && V.Num() > 2)   // chase <metres> <height m over the foot> <name>
+		{
+			const FString Nm = FString::JoinBy(TArrayView<FString>(V).RightChop(2), TEXT(" "), [](const FString& Word) { return Word; });
+			bSub = bRel = false; bMissing = true; FreeFov(PC); FSub S;
+			if (!bHeld) Want = PC->PlayerCameraManager->GetCameraLocation();
+			if (!FindSub(W, Nm, Want, S) || !S.Who.IsValid()) ADP_WARN(TEXT("Views: subject missing: %s is not there"), *Nm);
+			else
+			{
+				SubLog(S); Sub = S; ChaseDist = FCString::Atof(*V[0]) * 100.0; ChaseHigh = FCString::Atof(*V[1]) * 100.0;
+				const FVector Before = Want; ChaseCam(W, PC->GetPawn(), S.Who.Get(), true);
+				if (Want.Equals(Before, 1.0)) ADP_WARN(TEXT("Views: chase - no free place behind %s yet; the camera waits where it is"), *S.Nm);
+				bSub = bHeld = bChase = true; bMissing = bFollow = false; FlyLen = 0.0; LockFov(PC, 60.f);
+				ADP_LOG(TEXT("Views: chasing %s, %.1f m behind, %.1f m up"), *S.Nm, ChaseDist / 100.0, ChaseHigh / 100.0);
+			}
+		}
+		else if (K == TEXT("pa") && V.Num())   // pa boarding|final|gate|delay|bag|security|late [gate] [words]
+		{
+			const int32 G = V.Num() > 1 ? FCString::Atoi(*V[1]) : 0;
+			const FString Extra = V.Num() > 2 ? FString::JoinBy(TArrayView<FString>(V).RightChop(2), TEXT(" "), [](const FString& Word) { return Word; }) : FString();
+			FString Said; bool bOk = false;
+			if (V[0] == TEXT("late")) { APaxFlow* Pf = APaxFlow::Get(W); bOk = Pf && Pf->TestPage(G, Said); if (!bOk) Said = TEXT("no test late passenger waiting at that gate (late <gate> near|far first)"); }
+			else if (AADPHUD* Hd = Cast<AADPHUD>(PC->GetHUD())) bOk = Hd->TestCall(V[0], G, Extra, Said);
+			else Said = TEXT("no HUD");
+			if (bOk) ADP_LOG(TEXT("Views: pa %s - %s"), *V[0], *Said); else ADP_WARN(TEXT("Views: pa %s left out - %s"), *V[0], *Said);
+		}
+		else if ((K == TEXT("late") || K == TEXT("missed")) && V.Num())   // late <gate> near|far / missed <gate> [understanding|self|furious]
+		{
+			static int32 MissedN = 0;
+			int32 Missed = -1;
+			if (K == TEXT("missed"))
+			{
+				const FString How = V.Num() > 1 ? V[1] : FString();
+				Missed = How == TEXT("understanding") ? 0 : How == TEXT("self") ? 1 : How == TEXT("furious") ? 2 : (MissedN++ % 3);
+			}
+			const bool bFar = K == TEXT("late") && V.Num() > 1 && V[1] == TEXT("far");
+			APaxFlow* Pf = APaxFlow::Get(W); FString Who, Why;
+			if (!Pf) ADP_WARN(TEXT("Views: %s: no passenger flow here"), *K);
+			else if (!Pf->TestLate(FCString::Atoi(*V[0]), bFar, Missed, Who, Why)) ADP_WARN(TEXT("Views: %s left out - %s"), *K, *Why);
+			else ADP_LOG(TEXT("Views: %s - %s of gate %s"), *K, *Who, *V[0]);
+		}
+		else if (K == TEXT("say") && V.Num() > 1)   // say <calm|frustrated|angry|furious>[:n] <words>: the n-th nearest shown person says it
+		{
+			FString MoodW = V[0], Nth; int32 Nn = 0;
+			if (V[0].Split(TEXT(":"), &MoodW, &Nth)) Nn = FMath::Max(0, FCString::Atoi(*Nth));
+			const ADPCrewVoice::EMood Mood = MoodW == TEXT("furious") ? ADPCrewVoice::EMood::Furious : MoodW == TEXT("angry") ? ADPCrewVoice::EMood::Angry : MoodW == TEXT("frustrated") ? ADPCrewVoice::EMood::Frustrated : ADPCrewVoice::EMood::Calm;
+			const FString Words = FString::JoinBy(TArrayView<FString>(V).RightChop(1), TEXT(" "), [](const FString& Word) { return Word; });
+			const FVector Cam = PC->PlayerCameraManager->GetCameraLocation();
+			AADPPeople* Pp = AADPPeople::Get(W);
+			TArray<TPair<double, int32>> Near;
+			if (Pp) for (int32 k = 0; k < Pp->Everyone().Num(); ++k)
+			{
+				const AADPPeople::FWho& Q = Pp->Everyone()[k]; AActor* Pa = Q.A.Get();
+				if (!Pa || Pa->IsHidden() || Pp->IsHeld(Pa)) continue;
+				Near.Add(TPair<double, int32>(FVector::DistSquared(Pa->GetActorLocation(), Cam), k));
+			}
+			Near.Sort([](const TPair<double, int32>& X, const TPair<double, int32>& Y) { return X.Key < Y.Key; });
+			if (!Near.IsValidIndex(Nn)) ADP_WARN(TEXT("Views: say left out - only %d people about"), Near.Num());
+			else
+			{
+				const AADPPeople::FWho& Q = Pp->Everyone()[Near[Nn].Value];
+				ADPCrewVoice::Say(Q.A.Get(), Words, ADPCrewVoice::VoiceFor(Q.Name, Q.bFemale, Q.Age), Mood);
+				ADP_LOG(TEXT("Views: say (%s) - %s, %.0f m away"), *MoodW, *Q.Name, FMath::Sqrt(Near[Nn].Key) / 100.0);
+			}
+		}
+		else if (K == TEXT("agents") && V.Num())   // agents <n>: n gate agents of yours here, on duty now (hired if fewer) - PaxGate sends them to the boarding desks
+		{
+			UADPSim* Sim = UADPSim::Get(W);
+			if (!Sim || !Sim->IsRunning()) ADP_WARN(TEXT("Views: agents left out - the simulation is not running"));
+			else
+			{
+				const FString AtIcao = ADPBoards::HereIcao(); const int32 WantN = FCString::Atoi(*V[0]); int32 Have = 0, Hired = 0;
+				for (const FADPPerson& Pq : Sim->World.People) if (Pq.AirlineId == UADPSim::Me() && Pq.Role == TEXT("gate") && Pq.Base == AtIcao && Pq.Status == TEXT("on")) ++Have;
+				FRandomStream Rs(1129); const FString Country = ADPStaff::CountryOf(Sim->World, UADPSim::Me());
+				for (int32 k = Have; k < WantN; ++k)
+				{
+					const FADPPerson Fp = ADPStaff::MakePerson(TEXT("gate"), Country, Rs); Sim->World.People.Add(Fp);
+					if (ADPStaff::Hire(Sim->World, Fp.Id, UADPSim::Me(), AtIcao, Sim->Now())) ++Hired;
+				}
+				int32 On = 0;
+				for (FADPPerson& Pq : Sim->World.People) if (Pq.AirlineId == UADPSim::Me() && Pq.Role == TEXT("gate") && Pq.Base == AtIcao && Pq.Status == TEXT("on")) { Pq.Shift.Empty(); Pq.OffUntil = FDateTime(); ++On; }   // (on duty all day for the test)
+				ADP_LOG(TEXT("Views: agents - %d gate agents on duty at %s (%d hired for the test)"), On, *AtIcao, Hired);
+			}
 		}
 		else if (K == TEXT("board") && V.Num() > 1)
 		{

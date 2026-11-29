@@ -99,6 +99,18 @@ public:
 	/** The gates are known (read from the terminal plan a moment after the flow is made): GateJetway / GateDoor work. */
 	bool GatesReady() const { return Gates.Num() > 0; }
 	bool GateDoor(int32 Gate, FVector& Door) const;
+	/** The voice test (PerfViews "late" / "missed", Tools/views/voice-test.txt): one passenger of the departure walking for
+	 *  that gate (a real flight first, else the views run's own from "board"), standing there, made one of its late ones -
+	 *  sent to a real place airside near the gate (bFar false: the nearest of the tax-free shop, the bar, the food court,
+	 *  under 70 m, so they hurry) or far from it (bFar: the farthest, so they run), the PaxLate way. Missed 0..2: they come
+	 *  back at once and find the gate closed, and answer the agent understanding / angry at themselves / furious; -1: a
+	 *  late one paged by TestPage. Who: their name as called. False and Why when nobody can be. */
+	bool TestLate(int32 Gate, bool bFar, int32 Missed, FString& Who, FString& Why);
+	/** The voice test (PerfViews "pa late"): the gate's late ones not yet paged, paged by name now, as LatePage does;
+	 *  they react within a few seconds. False: none at that gate. */
+	bool TestPage(int32 Gate, FString& Who);
+	/** The voice test: the late one made last by TestLate while still on their way (null once at the gate or gone). */
+	AActor* TestLateActor(FString& Who) const;
 	/** How many are walking now, and how many have gone aboard / out so far. */
 	int32 Walking() const;
 	/** One flight's passengers in numbers (the functional test, the tracking map): its label; false when nobody walks for it. */
@@ -145,6 +157,7 @@ private:
 		//  4 too late - told at the gate, 5 at the airline desk downstairs. LateSpot: ELateSpot. Build: 0 slim .. 4 obese, roster)
 		uint8 Late = 0, LateSpot = 0, Build = 1, LateStep = 0; bool bFemale = false, bLateRan = false, bLateBreathed = false; int32 Age = 40;
 		float LateSpeed = 0.f, LateT = 0.f, LateReact = -1.f; FString Who;
+		int8 LateForce = -1; bool bLateMissed = false;   // (the voice test, TestLate: the answer at the closed gate given; the gate closed for them)
 		bool bAgent = false;          // (a hired gate agent of yours (PaxGate.cpp): walked by StepAgent, no run (Run -1))
 		bool bHubBag = false;        // (came by the town coach with a suitcase: it becomes their check-in bag at FromCoach)
 		bool bHubWalk = false, bHubAt = false, bHubOut = false;   // (walking for the town hub / standing at its point / arrived, walking out of view)
@@ -306,6 +319,9 @@ private:
 	TArray<FLateSaid> LateSaid;    // (the lines said lately, and where: nobody near repeats one)
 	bool bLateLoaded = false;
 	bool LateChoose(int32 i);
+	void LateWho(FPx& P);                          // (their sex, age, build and name as called, from the roster)
+	bool LateGoTo(int32 i, uint8 Spot);            // (to a free point in that place airside, a whole way there; Late 1)
+	int32 LateTestI = INDEX_NONE;                  // (the voice test's newest late one)
 	bool StepLate(int32 i, float Dt);
 	void LatePage(int32 Ri);
 	void LateReact(int32 i);

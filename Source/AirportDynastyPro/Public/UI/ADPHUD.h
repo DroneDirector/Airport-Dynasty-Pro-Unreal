@@ -109,6 +109,8 @@ public:
 	void TickShotsHalls(float Dt, const float Before, float& ShotClock);
 	/** Tests: the interface away (as H). */
 	void TestHide() { if (!bHidden) HideUI(); }
+	/** The voice test (PerfViews "pa"): one call now from a departure on the boards - boarding, final, gate, delay, bag, security. */
+	bool TestCall(const FString& Event, int32 Gate, const FString& Extra, FString& Said);
 	TSharedPtr<SWidget> LoadingBox;
 	/** Your phone and the computers in the rooms (Devices.cpp, owner 2026-11-11): the game's own phone (its apps) and
 	 *  desktop (the taskbar, the operations screens as apps) over the 3D room. Opened from the room (E, the controller's

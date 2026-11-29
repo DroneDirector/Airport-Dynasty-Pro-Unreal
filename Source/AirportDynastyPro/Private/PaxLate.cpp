@@ -57,6 +57,11 @@ namespace PaxLateT
 		static const TCHAR* Last[] = {TEXT("Favre"), TEXT("Rochat"), TEXT("Keller"), TEXT("Meier"), TEXT("Smith"), TEXT("Johnson"), TEXT("Mueller"), TEXT("Dubois"), TEXT("Bernasconi"), TEXT("Brown"), TEXT("Rossi"), TEXT("Schmid"), TEXT("Davies"), TEXT("Girard"), TEXT("Weber"), TEXT("Moreau")};
 		return FString::Printf(TEXT("%s %s %s"), bWoman ? TEXT("Ms") : TEXT("Mr"), bWoman ? Women[(Seed >> 3) % 16] : Men[(Seed >> 3) % 16], Last[(Seed >> 9) % 16]);
 	}
+	/** The page for late ones by name (one or several, already joined). */
+	FString PageWords(const FString& Called, const FString& Flight, int32 Gate)
+	{
+		return FString::Printf(TEXT("This is a passenger call for %s, travelling on flight %s. Please proceed immediately to gate %d, where your flight is ready to depart."), *Called, *Flight, Gate);
+	}
 	USoundAttenuation* Near()
 	{
 		static USoundAttenuation* At = nullptr;
@@ -137,13 +142,9 @@ bool APaxFlow::LateChoose(int32 i)
 	if (Clock(R) > R.DepT - 25.0 * 60.0) return false;   // (only those with time to spare wander off)
 	if (R.LateWant < 0) { const uint32 H = GetTypeHash(R.Key) % 100u; R.LateWant = H < 45u ? 1 : H < 60u ? 2 : 0; }
 	if (R.LateN >= R.LateWant || Rng.FRand() > 0.35f) return false;
-	// who they are (the roster: as Tools/make_metahumans.py made the body)
-	if (const uint32* Lk = Looks.Find(P.Name)) { P.bFemale = (*Lk & 1u) != 0; P.Age = int32((*Lk >> 1) & 127u); P.Build = uint8((*Lk >> 8) & 7u); }
-	P.Who = PaxLateT::DisplayName(GetTypeHash(P.Id) ^ 0x2545F491u, P.bFemale);
-	const FVector Here = PlanOf(A->GetActorLocation());
-	const FVector HerePlan(Here.X, F2Y, Here.Z);
+	LateWho(P);
 	const float Roll = Rng.FRand();
-	uint8 Spot = Roll < 0.25f ? PaxLateT::SpTaxFree : Roll < 0.45f ? PaxLateT::SpBar : Roll < 0.65f ? PaxLateT::SpFood : Roll < 0.8f ? PaxLateT::SpToilet : PaxLateT::SpAsleep;
+	const uint8 Spot = Roll < 0.25f ? PaxLateT::SpTaxFree : Roll < 0.45f ? PaxLateT::SpBar : Roll < 0.65f ? PaxLateT::SpFood : Roll < 0.8f ? PaxLateT::SpToilet : PaxLateT::SpAsleep;
 	if (Spot == PaxLateT::SpAsleep)
 	{
 		// (a chair at their gate, as every waiting passenger chooses; no chair free: standing or leaning there, not listening)
@@ -153,6 +154,23 @@ bool APaxFlow::LateChoose(int32 i)
 		ADP_LOG(TEXT("PaxLate: %s (%s, %s) of %s will be late - %s"), *P.Who, *P.Id, *P.Name, *R.Label, PaxLateT::SpotName(P.LateSpot));
 		return true;
 	}
+	return LateGoTo(i, Spot);
+}
+
+void APaxFlow::LateWho(FPx& P)
+{
+	// who they are (the roster: as Tools/make_metahumans.py made the body)
+	if (const uint32* Lk = Looks.Find(P.Name)) { P.bFemale = (*Lk & 1u) != 0; P.Age = int32((*Lk >> 1) & 127u); P.Build = uint8((*Lk >> 8) & 7u); }
+	P.Who = PaxLateT::DisplayName(GetTypeHash(P.Id) ^ 0x2545F491u, P.bFemale);
+}
+
+bool APaxFlow::LateGoTo(int32 i, uint8 Spot)
+{
+	FPx& P = Pax[i];
+	FRun& R = Runs[P.Run];
+	AActor* A = P.A.Get(); if (!A) return false;
+	const FVector Here = PlanOf(A->GetActorLocation());
+	const FVector HerePlan(Here.X, F2Y, Here.Z);
 	const TCHAR* Room = Spot == PaxLateT::SpTaxFree ? TEXT("F2-TAXFREE") : Spot == PaxLateT::SpBar ? TEXT("F2-BAR") : Spot == PaxLateT::SpFood ? TEXT("F2-FOOD") : P.bFemale ? TEXT("F2-WC-F") : TEXT("F2-WC-M");
 	const int32 Ri = Map.Find(Room);
 	const int32 From = PaxLateT::PlaceAt(Map, HerePlan);
@@ -204,7 +222,7 @@ void APaxFlow::LatePage(int32 Ri)
 	if (!Who.Num()) return;
 	FString Called = Who[0];
 	for (int32 k = 1; k < Who.Num(); ++k) Called += (k == Who.Num() - 1 ? TEXT(" and ") : TEXT(", ")) + Who[k];
-	AADPHUD::Announce(FString::Printf(TEXT("This is a passenger call for %s, travelling on flight %s. Please proceed immediately to gate %d, where your flight is ready to depart."), *Called, *R.Label, R.Gate), 2);
+	AADPHUD::Announce(PaxLateT::PageWords(Called, R.Label, R.Gate), 2);
 	ADP_LOG(TEXT("PaxLate: %s paged for %s at gate %d"), *Called, *R.Label, R.Gate);
 }
 
@@ -334,7 +352,9 @@ bool APaxFlow::StepLate(int32 i, float Dt)
 		}
 		if (P.LateT < 3.5f) return true;
 		int32 Why = 0;
-		if (LateClosed(R, Why))
+		bool bShut = P.bLateMissed;   // (the voice test: the gate closed for them)
+		if (bShut) Why = 3; else bShut = LateClosed(R, Why);
+		if (bShut)
 		{
 			P.Late = 4; P.LateStep = 0; P.LateT = 0.f; P.LateSpeed = float(Why);
 			ADP_LOG(TEXT("PaxLate: %s at gate %d too late for %s - %s"), *P.Who, R.Gate, *R.Label, Why == 1 ? TEXT("it has pushed back") : Why == 2 ? TEXT("its doors are closed") : TEXT("boarding is closed"));
@@ -375,7 +395,7 @@ bool APaxFlow::StepLate(int32 i, float Dt)
 		else if (P.LateStep == 1 && P.LateT > 7.f)
 		{
 			P.LateStep = 2;
-			const float Q = Rng.FRand();
+			const float Q = P.LateForce == 0 ? 0.1f : P.LateForce == 1 ? 0.6f : P.LateForce == 2 ? 0.9f : Rng.FRand();   // (the voice test gives the answer)
 			const FString Kind = Q < 0.55f ? TEXT("react_understanding") : Q < 0.8f ? TEXT("react_self_angry") : TEXT("react_agent_angry");
 			// (understanding: calm and low; angry at themselves: angry; shouting at the agent: furious - CrewVoice.h EMood)
 			const FString Vo = ADPCrewVoice::VoiceFor(P.Id, P.bFemale, P.Age, P.Name), Said = LateLine(Kind, A->GetActorLocation(), R);
@@ -424,4 +444,85 @@ void APaxFlow::LateAfter(int32 i, float Dt)
 		Rot.Roll = (P.Build >= 4 ? 5.f : 3.5f) * FMath::Sin(P.T * 2.f * PI * 1.5f);   // (each stride to one side)
 		A->SetActorRotation(Rot);
 	}
+}
+
+// ---- the voice test (Tools/views/voice-test.txt, PerfViews "late", "missed", "pa late") ----
+
+bool APaxFlow::TestLate(int32 Gate, bool bFar, int32 Missed, FString& Who, FString& Why)
+{
+	// one real waiting passenger of that gate's flight goes off to a shop, near or far from the gate, the ordinary late way
+	// (they walk there along the walking map; nobody is moved): a real flight first, a test one if there is no other
+	int32 Best = INDEX_NONE; double BestAt = -1e18; bool bBestReal = false;
+	for (int32 i = 0; i < Pax.Num(); ++i)
+	{
+		const FPx& P = Pax[i];
+		if (P.St != EPx::Wait || P.Late || P.bAgent || P.bArr || P.Do == EDo::Aboard || !P.A.IsValid() || !Runs.IsValidIndex(P.Run)) continue;
+		const FRun& R = Runs[P.Run];
+		if (R.bArr || R.Gate != Gate || R.bGone || R.bOff || R.bNoShowGo) continue;
+		if (PlanOf(P.A->GetActorLocation()).Y < F2Y * 0.5f) continue;   // (up on Floor 2, by the gates)
+		const bool bReal = !R.bTest;
+		if (bBestReal && !bReal) continue;
+		const double At = P.BoardAt < 0.0 ? 1e9 : P.BoardAt;   // (the last to board: the one least missed)
+		if ((bReal && !bBestReal) || At > BestAt) { Best = i; BestAt = At; bBestReal = bReal; }
+	}
+	if (Best == INDEX_NONE) { Why = FString::Printf(TEXT("nobody waiting on Floor 2 for a flight at gate %d"), Gate); return false; }
+	const int32 Gi = WaitRoom(Gate);
+	if (!Gates.IsValidIndex(Gi)) { Why = TEXT("no waiting room for that gate"); return false; }
+	const FVector2D GateAt(Gates[Gi].Jw.X, Gates[Gi].Jw.Y);
+	const uint8 Spots[3] = { PaxLateT::SpTaxFree, PaxLateT::SpBar, PaxLateT::SpFood };
+	const TCHAR* Rooms[3] = { TEXT("F2-TAXFREE"), TEXT("F2-BAR"), TEXT("F2-FOOD") };
+	TArray<TPair<float, uint8>> Cand;
+	for (int32 k = 0; k < 3; ++k)
+	{
+		const int32 Ri = Map.Find(Rooms[k]); if (Ri == INDEX_NONE) continue;
+		const FWalkMap::FPlace& Pl = Map.Places[Ri];
+		const float D = FVector2D::Distance(FVector2D((Pl.X0 + Pl.X1) * 0.5f, (Pl.Z0 + Pl.Z1) * 0.5f), GateAt);
+		Cand.Add(TPair<float, uint8>(D, Spots[k]));
+	}
+	if (!Cand.Num()) { Why = TEXT("no shop, bar or food court on the walking map"); return false; }
+	// near: the nearest place under 70 m (the walk); far: the farthest (the run)
+	Cand.Sort([bFar](const TPair<float, uint8>& X, const TPair<float, uint8>& Y) { return bFar ? X.Key > Y.Key : X.Key < Y.Key; });
+	FPx& P = Pax[Best];
+	FRun& R = Runs[P.Run];
+	LateWho(P);
+	bool bGone = false;
+	for (const TPair<float, uint8>& C : Cand) if (LateGoTo(Best, C.Value)) { bGone = true; break; }
+	if (!bGone) { Why = TEXT("no free way to a shop, bar or food court"); return false; }
+	if (P.Seat != INDEX_NONE) { ASeats::Release(P.A.Get()); P.Seat = INDEX_NONE; }
+	R.bLatePaged = true;   // (paged by the test, not by the flight's own call)
+	LateTestI = Best;
+	if (Missed >= 0) { P.bLateMissed = true; P.LateForce = int8(Missed); P.LateReact = P.T + 2.f; }
+	Who = P.Who;
+	ADP_LOG(TEXT("PaxLate: test - %s (%s) of %s at gate %d goes %s (%s)%s"), *P.Who, *P.Id, *R.Label, Gate, PaxLateT::SpotName(P.LateSpot), bFar ? TEXT("far") : TEXT("near"),
+		Missed < 0 ? TEXT("") : Missed == 0 ? TEXT(", will miss it and take it calmly") : Missed == 1 ? TEXT(", will miss it and be angry at themselves") : TEXT(", will miss it and shout"));
+	return true;
+}
+
+bool APaxFlow::TestPage(int32 Gate, FString& Who)
+{
+	// the page now for the test's late ones of that gate (each hears it a few seconds later and goes)
+	TArray<FString> Paged; FString Flight;
+	for (FPx& P : Pax)
+	{
+		if (P.Late != 1 || P.St == EPx::Gone || !P.A.IsValid() || P.LateReact >= 0.f || P.bLateMissed || !Runs.IsValidIndex(P.Run)) continue;
+		const FRun& R = Runs[P.Run];
+		if (R.Gate != Gate || R.bArr) continue;
+		Paged.Add(P.Who); Flight = R.Label;
+		P.LateReact = P.T + Rng.FRandRange(3.f, 6.f);
+	}
+	if (!Paged.Num()) return false;
+	Who = Paged[0];
+	for (int32 k = 1; k < Paged.Num(); ++k) Who += (k == Paged.Num() - 1 ? TEXT(" and ") : TEXT(", ")) + Paged[k];
+	AADPHUD::Announce(PaxLateT::PageWords(Who, Flight, Gate), 2);
+	ADP_LOG(TEXT("PaxLate: test - %s paged for %s at gate %d"), *Who, *Flight, Gate);
+	return true;
+}
+
+AActor* APaxFlow::TestLateActor(FString& Who) const
+{
+	if (!Pax.IsValidIndex(LateTestI)) return nullptr;
+	const FPx& P = Pax[LateTestI];
+	if ((P.Late != 1 && P.Late != 2) || !P.A.IsValid()) return nullptr;
+	Who = P.Who;
+	return P.A.Get();
 }

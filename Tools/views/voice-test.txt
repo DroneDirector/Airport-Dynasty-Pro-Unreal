@@ -1,0 +1,88 @@
+# THE VOICE TEST (owner 2026-11-29): a recording with the game's own sound to listen to afterwards - the announcer in the
+# hall, the same call from upstairs, a gate boarding with its agent, a late passenger near and a far runner, three missed
+# flights (calm, angry at themselves, shouting), four people calm to furious. bash Tools/voice_test.sh video|watch
+# Started from the career save point two hours before its flight (Saved/NewGameTest/chain/chaintest-3.json, -UIContinueGame),
+# so the terminal is busy with real passengers; gate agents of yours put on duty (agents), the boarding run's passengers at
+# gate 4 (board). The interface is hidden (hideui hides the captions too).
+cmd r.VSync 0
+framegen on
+day 172
+hour 13
+weather 1
+speed 1 1
+wait 15
+agents 4
+hideui
+# (the crowd comes in: ten times as fast a while, then as played)
+speed 10 1
+people 40 150
+speed 1 1
+wait 5
+sound record voice-test
+
+# ===== a main hall: three calls, the camera still
+view 79 1.6 2.9 -90 0
+people 20 60
+wait 4
+pa boarding 4
+wait 26
+pa gate 4
+wait 24
+pa delay 4
+wait 24
+
+# ===== b the same call heard upstairs, on the other floor
+look 8 30 1.7 person:upstairs
+wait 3
+pa boarding 4
+wait 28
+
+# ===== c gate 4: boarding, the agent at the desk, a late passenger near who walks in and says sorry
+board 4 14 30
+jetway 4 cam gate
+people 10 60
+wait 10
+late 4 near
+wait 15
+pa late 4
+wait 2
+look 5 160 1.7 late
+wait 30
+jetway 4 cam gate
+wait 10
+
+# ===== d a far runner, frantic and out of breath, the camera behind them
+late 4 far
+wait 4
+chase 5 2 late
+wait 40
+pa late 4
+wait 60
+jetway 4 cam gate
+wait 10
+
+# ===== e three missed flights at gate 4: understanding, angry at themselves, shouting at the agent
+missed 4 understanding
+wait 20
+missed 4 self
+wait 20
+missed 4 furious
+jetway 4 cam gate
+wait 110
+
+# ===== f four people, calm to furious
+look 3 20 1.6 person:hall
+wait 3
+say calm:0 Excuse me, could you tell me where the toilets are? Thank you so much.
+wait 7
+say frustrated:1 We have been standing here for twenty minutes and nobody tells us anything.
+wait 7
+say angry:2 This is the third time this month. I want to speak to someone in charge, right now.
+wait 7
+say furious:3 Unbelievable! You sold me a ticket for a flight that does not exist! Get me a manager!
+wait 9
+
+# ===== end
+sound stop
+wait 3
+quit

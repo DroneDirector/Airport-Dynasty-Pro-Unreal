@@ -763,6 +763,21 @@ void AADPHUD::SimToPhone()
 	if (!List.IsEmpty()) Browser->ExecuteJavascript(FString::Printf(TEXT("window.__ueSimMsgs && window.__ueSimMsgs([%s])"), *List));
 }
 
+namespace ADPCallText
+{
+	/** The boarding call (Bus: the apron bus words or empty). */
+	FString Boarding(const FString& Who, const FString& F, const FString& Place, int32 Gate, const FString& Bus)
+	{
+		return FString::Printf(TEXT("Ladies and gentlemen, %s flight %s to %s is now boarding at gate %d.%s Please have your boarding pass and passport ready. Flight %s to %s, now boarding at gate %d."), *Who, *F, *Place, Gate, *Bus, *F, *Place, Gate);
+	}
+	/** The final call (Names: the late ones not yet there, or empty). */
+	FString Final(const FString& Who, const FString& F, const FString& Place, int32 Gate, const FString& Names)
+	{
+		return FString::Printf(TEXT("This is the final call for %s flight %s to %s. %sWould all remaining passengers please proceed immediately to gate %d. This gate will close in five minutes. I repeat, final call for flight %s to %s, gate %d."),
+			*Who, *F, *Place, Names.IsEmpty() ? TEXT("") : *FString::Printf(TEXT("Would passenger %s please make your way to gate %d now. I repeat, passenger %s, to gate %d. "), *Names, Gate, *Names, Gate), Gate, *F, *Place, Gate);
+	}
+}
+
 void AADPHUD::RunCalls()
 {
 	SimCalls();
@@ -803,7 +818,7 @@ void AADPHUD::RunCalls()
 		if (!D.bBoarding && bBoards)
 		{
 			D.bBoarding = true;
-			Announce(FString::Printf(TEXT("Ladies and gentlemen, %s flight %s to %s is now boarding at gate %d.%s Please have your boarding pass and passport ready. Flight %s to %s, now boarding at gate %d."), *Who, *F, *D.Place, D.Gate, *ADPCalls::Bus(this, D.PlanId), *F, *D.Place, D.Gate));
+			Announce(ADPCallText::Boarding(Who, F, D.Place, D.Gate, ADPCalls::Bus(this, D.PlanId)));
 		}
 		if (!D.bPaged && bBoards && bLive && APaxFlow::CallsState(GetWorld(), D.PlanId) >= 0) D.bPaged = true;   // (its passengers walk: the real late ones are paged by name from PaxLate.cpp)
 		if (!D.bPaged && bBoards && Left <= 25.f)
@@ -832,8 +847,7 @@ void AADPHUD::RunCalls()
 			D.bFinal = true;
 			FString Names;
 			for (const FLatePassenger& P : D.Late) if (!P.bBoarded) Names += (Names.IsEmpty() ? TEXT("") : TEXT(" and ")) + P.Name;
-			Announce(FString::Printf(TEXT("This is the final call for %s flight %s to %s. %sWould all remaining passengers please proceed immediately to gate %d. This gate will close in five minutes. I repeat, final call for flight %s to %s, gate %d."),
-				*Who, *F, *D.Place, Names.IsEmpty() ? TEXT("") : *FString::Printf(TEXT("Would passenger %s please make your way to gate %d now. I repeat, passenger %s, to gate %d. "), *Names, D.Gate, *Names, D.Gate), D.Gate, *F, *D.Place, D.Gate));
+			Announce(ADPCallText::Final(Who, F, D.Place, D.Gate, Names));
 		}
 		if (!D.bClosed && bShut)
 		{
@@ -843,6 +857,49 @@ void AADPHUD::RunCalls()
 				ADP_LOG(TEXT("Flight %s: %s %s"), *F, *P.Name, P.bBoarded ? (P.bRun ? TEXT("ran to the gate and boarded") : TEXT("walked to the gate and boarded")) : TEXT("did not reach the gate in time"));
 		}
 	}
+}
+
+bool AADPHUD::TestCall(const FString& Event, int32 Gate, const FString& Extra, FString& Said)
+{
+	// one call now, worded from a real departure on the boards (that gate's first, else the next one with a gate) - the voice test
+	const FDeparture* D = nullptr;
+	for (const TPair<FString, FDeparture>& It : Departures)
+	{
+		const FDeparture& X = It.Value;
+		if (X.Status == TEXT("Departed") || X.Status == TEXT("Cancelled") || X.Gate <= 0) continue;
+		if (X.Gate == Gate) { D = &X; break; }
+		if (!D) D = &X;
+	}
+	static int32 TestN = 0;
+	const FString Key = FString::Printf(TEXT("test%d"), ++TestN);   // (each test call heard, never held back as a repeat)
+	if (Event == TEXT("security")) { ADPCalls::Security(this); Said = TEXT("the recorded security message"); return true; }
+	if (Event == TEXT("bag"))
+	{
+		const FString Where = Extra.IsEmpty() ? FString(TEXT("the main hall")) : Extra;
+		Said = FString::Printf(TEXT("unattended-bag in %s"), *Where);
+		return ADPCalls::Say(this, TEXT("unattended-bag"), {{TEXT("where"), Where}}, Key);
+	}
+	if (!D) { Said = TEXT("no departure with a gate on the boards"); return false; }
+	const FString Who = D->Who.IsEmpty() ? AirlineName() : D->Who;
+	const int32 G = Gate > 0 ? Gate : D->Gate;
+	if (Event == TEXT("boarding")) { Said = ADPCallText::Boarding(Who, D->Flight, D->Place, G, ADPCalls::Bus(this, D->PlanId)); Announce(Said, 1, true); return true; }
+	if (Event == TEXT("final")) { Said = ADPCallText::Final(Who, D->Flight, D->Place, G, Extra); Announce(Said, 1, true); return true; }
+	if (Event == TEXT("gate"))
+	{
+		const int32 Old = D->Gate, New = G != Old ? G : Old + 1;
+		Said = FString::Printf(TEXT("gate-change %s from %d to %d"), *D->Flight, Old, New);
+		return ADPCalls::Say(this, TEXT("gate-change"), {{TEXT("who"), Who}, {TEXT("flight"), D->Flight}, {TEXT("place"), D->Place}, {TEXT("gate"), FString::FromInt(New)}, {TEXT("old"), FString::FromInt(Old)}}, Key);
+	}
+	if (Event == TEXT("delay"))
+	{
+		const int32 Min = (D->Exp >= 0 ? D->Exp : D->Sched) + 40;
+		const FString Time = FString::Printf(TEXT("%02d:%02d"), (Min / 60) % 24, Min % 60);
+		FString Why = ADPCalls::Reason(this, D->PlanId);
+		Said = FString::Printf(TEXT("delay %s to %s (%s)"), *D->Flight, *Time, *Why);
+		return ADPCalls::Say(this, TEXT("delay"), {{TEXT("who"), Who}, {TEXT("flight"), D->Flight}, {TEXT("place"), D->Place}, {TEXT("time"), Time}, {TEXT("why"), Why}}, Key);
+	}
+	Said = FString::Printf(TEXT("no such call: %s"), *Event);
+	return false;
 }
 #pragma endregion
 
