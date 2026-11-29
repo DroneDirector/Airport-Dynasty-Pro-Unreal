@@ -1199,3 +1199,14 @@ Not built yet: reversing into the bays, the crew getting out again, hired fire p
   Tools/make_aircraft_workpoints.py (cargo door work points from the frames).
 - Left: nobody puts a hand on an aircraft door handle yet - A320Parts opens the doors from the turnaround tasks; a crew
   hand-IK step at HandleOut/HandleIn is the next step. ADPGround's ground-gate guess still uses its own L1 estimate.
+
+## Lip sync for everyone who speaks (owner STANDING 2026-11-29)
+- Source/.../LipSync.h/.cpp, started only from CrewVoice.cpp Play (Chatterbox pieces and Kokoro): every speaker with a
+  face gets it, future NPCs too. Words -> misaki phonemes (ADPG2P::Phonemize) or spelling rules -> 16 visemes, spread over
+  the speech of the PCM (10 ms loudness; silences >= 150 ms split phrases matched to punctuation), jaw by loudness and mood
+  gain, ~70 ms blend window, closed at rest, eased shut 0.12 s after the sound stops; removed when the speaker goes.
+- Drives the MetaHuman face's CTRL_expressions_* (jawOpen, mouthLipsTogether/Purse/Funnel/Press, mouthCornerPull/Narrow,
+  mouthStretch, mouthLowerLipBite/Depress/RollIn, mouthUpperLipRaise, tongueOut, tongueTipUp) through UTalkFaceAnim, now
+  shared with TalkLook's eyes (Users bits 1 eyes, 2 mouth; given back when neither). No rig logic: jaw bone fallback; no
+  face: ADP_WARN once per mesh. Only speakers tick (FTSTicker, gone when nobody speaks).
+- Needs a run: the shapes' strengths (LipSync.cpp LsShape table) and the jaw bone sign are unmeasured.

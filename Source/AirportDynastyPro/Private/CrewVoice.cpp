@@ -3,6 +3,7 @@
 #include "UI/ADPHUD.h"
 #include "G2P.h"
 #include "Chatterbox.h"
+#include "LipSync.h"
 #include "TimerManager.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
@@ -24,7 +25,7 @@ bool ADPKokoroSay(const TArray<TArray<int64>>& Sentences, const FString& VoiceNa
 
 namespace ADPCrewVoice
 {
-	struct FAsk { TWeakObjectPtr<AActor> Who; FString Voice, Person; EMood Mood = EMood::Calm; };
+	struct FAsk { TWeakObjectPtr<AActor> Who; FString Voice, Person; EMood Mood = EMood::Calm; FString Words; };
 #pragma region What is being said
 	struct FSpeechPend { TWeakObjectPtr<const AActor> Who; bool bPa = false; double T = 0.0; };
 	struct FSpeechAsk { TWeakObjectPtr<AActor> Who; bool bPa = false; int32 N = 0; };
@@ -339,14 +340,15 @@ namespace ADPCrewVoice
 #pragma endregion
 
 	/** A finished (shaped) piece of voice, played from the speaker's head: as loud and as far as the mood. */
-	static void Play(AActor* Who, const TArray<int16>& Pcm, const FString& Voice, const TCHAR* Engine, EMood M)
+	static void Play(AActor* Who, const TArray<int16>& Pcm, const FString& Voice, const TCHAR* Engine, EMood M, const FString& Words)
 	{
 		if (!Who || !Pcm.Num()) return;
 		USoundWaveProcedural* W = NewObject<USoundWaveProcedural>(Who);
 		W->SetSampleRate(24000); W->NumChannels = 1; W->Duration = Pcm.Num() / 24000.f; W->SoundGroup = SOUNDGROUP_Voice; W->bLooping = false;
 		W->QueueAudio(reinterpret_cast<const uint8*>(Pcm.GetData()), Pcm.Num() * sizeof(int16));
 		const float Gain = FMath::Pow(10.f, MoodFx[uint8(M) & 3].Db / 20.f);
-		UGameplayStatics::SpawnSoundAttached(W, Who->GetRootComponent(), NAME_None, FVector(0, 0, 165.f), EAttachLocation::KeepRelativeOffset, false, Gain, 1.f, 0.f, Att(M), nullptr, true);
+		UAudioComponent* Ac = UGameplayStatics::SpawnSoundAttached(W, Who->GetRootComponent(), NAME_None, FVector(0, 0, 165.f), EAttachLocation::KeepRelativeOffset, false, Gain, 1.f, 0.f, Att(M), nullptr, true);
+		ADPLipSync::Start(Who, Pcm, 24000, Words, Gain, Ac);   // (every speaker's mouth with its words - LipSync.h; the one place every voice plays)
 		SpeechPlays(Pcm.Num() / 24000.f, Who);
 		ADP_LOG(TEXT("Voice: %s says %.1f s (%s, %s, %s)"), *Who->GetName(), Pcm.Num() / 24000.f, *Voice, Engine, MoodName(M));
 	}
@@ -417,19 +419,20 @@ namespace ADPCrewVoice
 	 *  the order they came, each after the one before has ended (0.18 s apart). Game thread only, but Got. */
 	struct FLine { double FreeAt = 0.0; int32 Got = 0, Next = 0; TMap<int32, TArray<int16>> Done; };
 
-	static void PlayInTurn(const TWeakObjectPtr<AActor>& Who, const TSharedRef<FLine>& L, const FString& Voice, EMood Mood)
+	static void PlayInTurn(const TWeakObjectPtr<AActor>& Who, const TSharedRef<FLine>& L, const FString& Voice, EMood Mood, const FString& Words)
 	{
 		AActor* A = Who.Get(); if (!A || !A->GetWorld()) { L->Done.Reset(); return; }
 		UWorld* W = A->GetWorld();
 		while (TArray<int16>* P = L->Done.Find(L->Next))
 		{
 			TArray<int16> Pcm = MoveTemp(*P);
+			const FString Piece = ADPLipSync::PieceWords(Words, L->Next);   // (this sentence's words)
 			L->Done.Remove(L->Next); ++L->Next;
 			const double Now = W->GetTimeSeconds(), At = FMath::Max(Now, L->FreeAt);
 			L->FreeAt = At + Pcm.Num() / 24000.0 + 0.18;
-			if (At - Now < 0.02) { Play(A, Pcm, Voice, TEXT("Chatterbox"), Mood); continue; }
+			if (At - Now < 0.02) { Play(A, Pcm, Voice, TEXT("Chatterbox"), Mood, Piece); continue; }
 			FTimerHandle Th;
-			W->GetTimerManager().SetTimer(Th, FTimerDelegate::CreateLambda([Who, Pcm = MoveTemp(Pcm), Voice, Mood]() { Play(Who.Get(), Pcm, Voice, TEXT("Chatterbox"), Mood); }), float(At - Now), false);
+			W->GetTimerManager().SetTimer(Th, FTimerDelegate::CreateLambda([Who, Pcm = MoveTemp(Pcm), Voice, Mood, Piece]() { Play(Who.Get(), Pcm, Voice, TEXT("Chatterbox"), Mood, Piece); }), float(At - Now), false);
 		}
 	}
 
@@ -451,17 +454,17 @@ namespace ADPCrewVoice
 		TWeakObjectPtr<AActor> Who(Speaker);
 		TSharedRef<FLine> L = MakeShared<FLine>();
 		const FString Cb = ADPChatterbox::Resolve(Voice);
-		auto OnPiece = [Who, L, Voice, Mood](TArray<int16>&& Pcm0)
+		auto OnPiece = [Who, L, Voice, Mood, Words](TArray<int16>&& Pcm0)
 		{
 			if (!Who.IsValid()) return;
 			const int32 Idx = L->Got++;
-			Async(EAsyncExecution::ThreadPool, [Who, L, Voice, Mood, Idx, Pcm = MoveTemp(Pcm0)]() mutable
+			Async(EAsyncExecution::ThreadPool, [Who, L, Voice, Mood, Words, Idx, Pcm = MoveTemp(Pcm0)]() mutable
 			{
 				Shape(Pcm, Voice, Mood, true);
-				AsyncTask(ENamedThreads::GameThread, [Who, L, Voice, Mood, Idx, Pcm = MoveTemp(Pcm)]() mutable
+				AsyncTask(ENamedThreads::GameThread, [Who, L, Voice, Mood, Words, Idx, Pcm = MoveTemp(Pcm)]() mutable
 				{
 					L->Done.Add(Idx, MoveTemp(Pcm));
-					PlayInTurn(Who, L, Voice, Mood);
+					PlayInTurn(Who, L, Voice, Mood, Words);
 				});
 			});
 		};
@@ -480,7 +483,7 @@ namespace ADPCrewVoice
 		AADPHUD* H = PC ? Cast<AADPHUD>(PC->GetHUD()) : nullptr;
 		if (!H) return;
 		// (the words to sound numbers in Unreal itself - G2P.cpp; the menus' pronunciation only if ours can't)
-		const FAsk Ask{Speaker, Voice, Person, Mood};
+		const FAsk Ask{Speaker, Voice, Person, Mood, Words};
 		TWeakObjectPtr<AADPHUD> Hw(H);
 		Async(EAsyncExecution::Thread, [Ask, Words, Hw]()
 		{
@@ -514,7 +517,7 @@ namespace ADPCrewVoice
 			{
 				AActor* Who = Ask.Who.Get(); if (Who) SpeechMade(Who);
 				if (!bOk || !Who || !Pcm.Num()) return;
-				Play(Who, Pcm, Ask.Person, TEXT("Kokoro"), Ask.Mood);
+				Play(Who, Pcm, Ask.Person, TEXT("Kokoro"), Ask.Mood, Ask.Words);
 			});
 		}
 	}

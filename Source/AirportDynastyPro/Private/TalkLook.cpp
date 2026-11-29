@@ -13,6 +13,7 @@
 #include "PerfLog.h"
 #include "ReferenceSkeleton.h"
 #include "TalkCamera.h"
+#include "LipSync.h"
 
 namespace
 {
@@ -80,12 +81,15 @@ namespace
 		{
 			if (S == Body || !S->GetName().StartsWith(TEXT("Face")) || !S->IsRegistered() || !S->GetSkeletalMeshAsset()) continue;
 			if (S->GetBoneIndex(TEXT("FACIAL_L_Eye")) == INDEX_NONE || S->GetBoneIndex(TEXT("FACIAL_R_Eye")) == INDEX_NONE || S->LeaderPoseComponent.IsValid()) return;
-			if (S->GetAnimInstance() || S->IsRunningParallelEvaluation() || S->IsPostEvaluatingAnimation()) return;   // (one of its own; or the next frame)
+			// (one of its own - but the lip sync's is shared; or the next frame)
+			UTalkFaceAnim* Had = Cast<UTalkFaceAnim>(S->GetAnimInstance());
+			if ((S->GetAnimInstance() && !Had) || S->IsRunningParallelEvaluation() || S->IsPostEvaluatingAnimation()) return;
 			const int32 Hd = Body->GetBoneIndex(TEXT("head"));
 			if (Hd == INDEX_NONE || !Body->GetSkeletalMeshAsset()) return;
-			S->SetAnimInstanceClass(UTalkFaceAnim::StaticClass());
+			if (!Had) S->SetAnimInstanceClass(UTalkFaceAnim::StaticClass());
 			UTalkFaceAnim* A = Cast<UTalkFaceAnim>(S->GetAnimInstance());
 			if (!A) return;
+			A->Users |= 1;
 			FEyes E; E.Face = S; E.Body = Body; E.Anim = A;
 			E.HeadRef = LookRefOf(Body->GetSkeletalMeshAsset()->GetRefSkeleton(), Hd).GetRotation();
 			E.BlinkIn = FMath::FRandRange(0.15f, 1.2f);
@@ -99,7 +103,9 @@ namespace
 	{
 		USkeletalMeshComponent* S = E.Face.Get();
 		if (!S || !E.Anim.IsValid() || S->GetAnimInstance() != E.Anim.Get()) return true;
+		if (E.Anim->Users & 2) { E.Anim->Users &= ~uint8(1); return true; }   // (still speaking: the lip sync gives it back)
 		if (S->IsRunningParallelEvaluation() || S->IsPostEvaluatingAnimation()) return false;
+		E.Anim->Users = 0;
 		S->SetAnimInstanceClass(nullptr);
 		return true;
 	}
@@ -236,7 +242,8 @@ void FTalkLookLayer::Turn(FCompactPose& Pose)
 void FTalkFaceProxy::PreUpdate(UAnimInstance* In, float Dt)
 {
 	FAnimInstanceProxy::PreUpdate(In, Dt);
-	if (const UTalkFaceAnim* A = Cast<UTalkFaceAnim>(In)) { Eye[0] = A->Eye[0]; Eye[1] = A->Eye[1]; Blink = A->Blink; }
+	if (const UTalkFaceAnim* A = Cast<UTalkFaceAnim>(In)) { Eye[0] = A->Eye[0]; Eye[1] = A->Eye[1]; Blink = A->Blink;
+		FMemory::Memcpy(Mouth, A->Mouth, sizeof(Mouth)); JawDeg = A->JawDeg; JawBone = A->JawBone; }
 }
 
 bool FTalkFaceProxy::Evaluate(FPoseContext& Output)
@@ -249,6 +256,18 @@ bool FTalkFaceProxy::Evaluate(FPoseContext& Output)
 	{
 		const float V[5] = {Eye[I].X / (I == 0 ? FullOut : FullIn), -Eye[I].X / (I == 0 ? FullIn : FullOut), Eye[I].Y / FullUp, -Eye[I].Y / FullDown, Blink};
 		for (int32 K = 0; K < 5; ++K) Output.Curve.Set(Nm[I][K], FMath::Clamp(V[K], 0.f, 1.f));   // (always all ten)
+	}
+	ADPLipSync::SetCurves(Output.Curve, Mouth);   // (the mouth: all its controls, 0 when silent)
+	if (!JawBone.IsNone() && JawDeg > 0.01f)
+	{
+		// a face without the mouth controls: its jaw bone turned down about the face's side (+X), from its pose as made
+		const FBoneContainer& BC = Output.Pose.GetBoneContainer();
+		const int32 Mi = BC.GetPoseBoneIndexForBoneName(JawBone);
+		if (Mi != INDEX_NONE)
+		{
+			const FCompactPoseBoneIndex Ci = BC.MakeCompactPoseIndex(FMeshPoseBoneIndex(Mi));
+			if (Ci != INDEX_NONE) LookTurnBone(Output.Pose, Ci, FQuat(FVector(1, 0, 0), -FMath::DegreesToRadians(JawDeg)));
+		}
 	}
 	return true;
 }

@@ -43,6 +43,7 @@ struct FTalkFaceProxy : public FAnimInstanceProxy
 	virtual void PreUpdate(UAnimInstance* In, float Dt) override;
 	virtual bool Evaluate(FPoseContext& Output) override;
 	FVector2f Eye[2] = {FVector2f::ZeroVector, FVector2f::ZeroVector}; float Blink = 0.f;
+	float Mouth[14] = {}; float JawDeg = 0.f; FName JawBone;   // (the lip sync's, LipSync.h)
 };
 
 /** The face's animation while its owner looks at you: no movement but the eyes' controls (the face's own post process does the rest). */
@@ -55,6 +56,10 @@ public:
 	FVector2f Eye[2] = {FVector2f::ZeroVector, FVector2f::ZeroVector};
 	/** The lids, 0 as they are .. 1 shut. */
 	float Blink = 0.f;
+	/** The mouth while speaking (LipSync.h): its channels 0..1; or, on a face without the controls, the jaw bone's turn. */
+	float Mouth[14] = {}; float JawDeg = 0.f; FName JawBone;
+	/** Who uses this face animation: 1 the eyes (TalkLook), 2 the lip sync. Given back only when nobody does. */
+	uint8 Users = 0;
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FTalkFaceProxy(this); }
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* P) override { delete P; }
