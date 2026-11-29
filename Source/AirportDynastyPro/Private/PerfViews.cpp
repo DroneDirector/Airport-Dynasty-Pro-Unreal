@@ -474,8 +474,20 @@ namespace ADPPerfViewsInternal
 			if ((Mv / Dt0 > 600.0 || Turn / Dt0 > 90.0) && Nw - JerkLogT > 0.25)
 			{
 				JerkLogT = Nw;
-				ADP_WARN(TEXT("Views: camera jerk %.0f cm and %.1f degrees in %.0f ms (aim moved %.0f cm, arm %.0f cm, side %.0f, blocked %.2f s)"), Mv, Turn, Dt0 * 1000.0,
-					Arm.bLive ? FVector::Dist(Ref, CutLastRef) : -1.0, Arm.Len, Arm.Alt, Arm.Blocked);
+				ADP_WARN(TEXT("Views: camera jerk %.0f cm and %.1f degrees in %.0f ms (aim moved %.0f cm, arm %.0f cm, side %.0f, blocked %.2f s, %s)"), Mv, Turn, Dt0 * 1000.0,
+					Arm.bLive ? FVector::Dist(Ref, CutLastRef) : -1.0, Arm.Len, Arm.Alt, Arm.Blocked, bFaceCam ? TEXT("face") : bDriftCam ? TEXT("drift") : TEXT("follow, look, chase or orbit"));
+			}
+		}
+		{
+			static FVector LastStep = FVector::ZeroVector; static double ShakeSum = 0.0, FrSum = 0.0; static int32 ShakeN = 0; static double ShakeT = 0.0;
+			const FVector Step = W - CutLastAt;
+			if (bCutPlaced && !bCutNow && !bJump) { ShakeSum += (Step - LastStep).Size(); FrSum += FApp::GetDeltaTime(); ++ShakeN; }
+			LastStep = (bCutNow || bJump) ? FVector::ZeroVector : Step;
+			const double Nw = FPlatformTime::Seconds();
+			if (Nw - ShakeT > 5.0 && ShakeN > 10)
+			{
+				ADP_LOG(TEXT("Views: camera steadiness: %.1f cm of back-and-forth a frame, %.0f fps (%s)"), ShakeSum / ShakeN, ShakeN / FMath::Max(FrSum, 1e-3), bFaceCam ? TEXT("face") : bDriftCam ? TEXT("drift") : TEXT("follow, look, chase or orbit"));
+				ShakeT = Nw; ShakeSum = FrSum = 0.0; ShakeN = 0;
 			}
 		}
 		if (bCutNow || bJump)
@@ -784,7 +796,9 @@ namespace ADPPerfViewsInternal
 		else
 		{
 			FaceCamShot.Eye = FMath::VInterpTo(FaceCamShot.Eye, F.Eye, float(Dt), 8.f);
-			FaceCamShot.Yaw += FRotator::NormalizeAxis(F.Yaw - FaceCamShot.Yaw) * FMath::Min(1.0, Dt * 1.5);
+			// (11-29 log: 5-7 degrees a frame on a walking face - the head's yaw swings with each step and the camera orbited with
+			//  it; now the side follows the face slowly, at most 20 degrees a second, and the camera pans instead)
+			FaceCamShot.Yaw += FMath::Clamp(FRotator::NormalizeAxis(F.Yaw - FaceCamShot.Yaw) * FMath::Min(1.0, Dt * 0.4), -20.0 * Dt, 20.0 * Dt);
 			FaceCamShot.Top += (F.Top - FaceCamShot.Top) * FMath::Min(1.0, Dt * 4.0); FaceCamShot.Low += (F.Low - FaceCamShot.Low) * FMath::Min(1.0, Dt * 4.0);
 		}
 		const FFaceShot& S = FaceCamShot;
