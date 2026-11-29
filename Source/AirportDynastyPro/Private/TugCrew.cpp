@@ -59,6 +59,8 @@
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "RoadNetwork.h"
+#include "MetaRoadActor.h"
 
 namespace
 {
@@ -224,7 +226,20 @@ void ATugs::ApplyPose(FCrew& C, const FPoseFn& Fn, float K)
 
 float ATugs::CrewZ(const FCrew& C, const FVector& P) const
 {
-	if (!C.bUp) return Plan(P.X / 100.f, -P.Y / 100.f).Z;
+	if (!C.bUp)
+	{
+		// (11-29 watch run: crew walked 22 cm under the apron roads - the airfield's ground is under the road's own surface; a
+		//  road, pavement or crossing under the feet is the ground)
+		const float Gz = Plan(P.X / 100.f, -P.Y / 100.f).Z;
+		FHitResult H; FCollisionQueryParams Q(SCENE_QUERY_STAT(AdpCrewRoad), false, C.A.Get());
+		const FVector Fp(P.X, P.Y, Gz);
+		for (int32 k = 0; k < 3 && GetWorld()->LineTraceSingleByChannel(H, Fp + FVector(0, 0, 60.f), Fp - FVector(0, 0, 10.f), ECC_Visibility, Q); ++k)
+		{
+			if (H.GetActor() && (H.GetActor()->IsA<AMetaRoad>() || H.GetActor()->IsA<ARoadNetwork>())) return float(H.ImpactPoint.Z);
+			if (H.GetActor()) Q.AddIgnoredActor(H.GetActor()); else break;
+		}
+		return Gz;
+	}
 	FHitResult H; FCollisionQueryParams Q(SCENE_QUERY_STAT(AdpCrewZ), false, C.A.Get());
 	return GetWorld()->LineTraceSingleByChannel(H, P + FVector(0, 0, 55.f), P - FVector(0, 0, 70.f), ECC_Visibility, Q) && H.Normal.Z > 0.6f ? float(H.ImpactPoint.Z) : float(P.Z);
 }

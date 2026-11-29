@@ -1429,10 +1429,44 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 		if (AActor* Dr = DoorsActor.Get()) Qw.AddIgnoredActor(Dr);
 		if (AActor* St = SeatsActor.Get()) Qw.AddIgnoredActor(St);
 		const FCollisionObjectQueryParams Ob(ECC_WorldStatic);
-		const FVector Knee = Loc + FVector(0, 0, 45.f);
+		const FVector Knee = Loc + FVector(0, 0, 45.f), Chest = Loc + FVector(0, 0, 120.f);
+		// (owner 11-29: "there's a chair in front of me - I can't walk through it or on it, I walk round it". A chair's seat is
+		//  about 45 cm up - level with the knee look, which went just over it and the floor look then looked through it. A shin
+		//  look 25 cm up sees the seat's front, its frame and legs; with it the chair is a wall like any other: round it)
+		const FVector Shin = Loc + FVector(0, 0, 25.f);
+		// (a stair: the shin meets the next step's riser too - a hit counts only when what it hit is higher than 40 cm on top:
+		//  a seat, not two steps up)
+		auto ShinHit = [&](FHitResult& Hs, const FVector& Dir, float Len) -> bool
+		{
+			if (!GetWorld()->LineTraceSingleByObjectType(Hs, Shin, Shin + Dir * Len, Ob, Qw) || FMath::Abs(Hs.ImpactNormal.Z) >= 0.5f) return false;
+			const FVector In = Hs.ImpactPoint - FVector(Hs.ImpactNormal.X, Hs.ImpactNormal.Y, 0.f).GetSafeNormal() * 6.f;
+			FHitResult Ht; return !GetWorld()->LineTraceSingleByObjectType(Ht, FVector(In.X, In.Y, Loc.Z + 100.f), FVector(In.X, In.Y, Loc.Z), Ob, Qw) || Ht.ImpactPoint.Z > Loc.Z + 40.f;
+		};
+		// (owner 11-29: "NPCs keep on walking into walls" - aware of what is round them while walking: knee and chest height, to
+		//  the front sides and the sides; a wall nearer than 40 cm steers them off it. Not on the last 80 cm to where they are
+		//  going - a spot by a wall, a counter, a bin is still walked up to)
+		const bool bLastBit = !P.Way.IsValidIndex(P.Wi + 1) && Dist < 80.f;
+		if (!bLastBit)
+		{
+			FVector Push = FVector::ZeroVector; FHitResult Hk;
+			for (const float Ang : { 45.f, -45.f, 90.f, -90.f })
+			{
+				const FVector Rd = FRotator(0.f, Ang, 0.f).RotateVector(Dn);
+				for (const FVector& Hh : { Knee, Chest, Shin })
+					if (Hh == Shin ? ShinHit(Hk, Rd, 40.f) : (GetWorld()->LineTraceSingleByObjectType(Hk, Hh, Hh + Rd * 40.f, Ob, Qw) && FMath::Abs(Hk.ImpactNormal.Z) < 0.5f))
+					{ Push += FVector(Hk.ImpactNormal.X, Hk.ImpactNormal.Y, 0.f).GetSafeNormal() * (40.f - Hk.Distance) / 40.f; break; }
+			}
+			if (!Push.IsNearlyZero())
+			{
+				// (off the wall, never back the way they came: the push only turns them, at most about 35 degrees)
+				FVector Nd = (Dn + Push.GetClampedToMaxSize(1.f) * 0.7f).GetSafeNormal2D();
+				if (FVector::DotProduct(Nd, Dn) < 0.82f) Nd = (Dn * 0.82f + (Nd - Dn * FVector::DotProduct(Nd, Dn)).GetSafeNormal2D() * 0.57f).GetSafeNormal2D();
+				if (!Nd.IsNearlyZero()) Dn = Nd;
+			}
+		}
 		const float Look = FMath::Min(Dist, Mv + 30.f);
 		FHitResult Wh; P.ReplanT -= Dt;
-		if (GetWorld()->LineTraceSingleByObjectType(Wh, Knee, Knee + Dn * Look, Ob, Qw) && FMath::Abs(Wh.ImpactNormal.Z) < 0.5f)
+		if ((GetWorld()->LineTraceSingleByObjectType(Wh, Knee, Knee + Dn * Look, Ob, Qw) || ShinHit(Wh, Dn, Look) || GetWorld()->LineTraceSingleByObjectType(Wh, Chest, Chest + Dn * Look, Ob, Qw)) && FMath::Abs(Wh.ImpactNormal.Z) < 0.5f)
 		{
 			const FVector Wn = FVector(Wh.ImpactNormal.X, Wh.ImpactNormal.Y, 0.f).GetSafeNormal();
 			// (something in the way that wasn't on their line - stepped aside for someone: the way to the next point looked up again from
@@ -1442,9 +1476,9 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 			FVector Sl = Dn - Wn * FVector::DotProduct(Dn, Wn); Sl.Z = 0.f;
 			if (Sl.Size() < 0.2f) { const FVector Al(-Wn.Y, Wn.X, 0.f); Sl = Al * (FVector::DotProduct(Al, D) >= 0.f ? 1.f : -1.f); }   // (head on: along the wall, the waypoint's side)
 			Sl = Sl.GetSafeNormal2D();
-			FVector On; const bool bOnMap = PaxNav::Along(GetWorld(), Loc, Loc + D.GetClampedToMaxSize(Mv + 60.f), On) && FVector::Dist2D(On, Loc) > 4.f;   // (they know the room: along the map's edge, round the corner)
+			FHitResult Hs0; FVector On; const bool bOnMap = PaxNav::Along(GetWorld(), Loc, Loc + D.GetClampedToMaxSize(Mv + 60.f), On) && FVector::Dist2D(On, Loc) > 4.f;   // (they know the room: along the map's edge, round the corner)
 			if (bOnMap) { Dn = (On - Loc).GetSafeNormal2D(); Mv = FMath::Min(Mv, FVector::Dist2D(On, Loc)); }
-			else if (!Sl.IsNearlyZero() && !GetWorld()->LineTraceTestByObjectType(Knee, Knee + Sl * (Mv + 30.f), Ob, Qw)) Dn = Sl;
+			else if (!Sl.IsNearlyZero() && !GetWorld()->LineTraceTestByObjectType(Knee, Knee + Sl * (Mv + 30.f), Ob, Qw) && !ShinHit(Hs0, Sl, Mv + 30.f)) Dn = Sl;
 			else { Mv = 0.f; P.HeldBy = (Wh.GetActor() ? Wh.GetActor()->GetName() : FString()) + TEXT("/") + (Wh.GetComponent() ? Wh.GetComponent()->GetName() : FString()); }
 		}
 	}
@@ -2088,7 +2122,7 @@ void APaxFlow::Held(int32 i, float Dt)
 		// (held again about here: the way they came by is no way. A point of the walking map a little further that nothing stands
 		//  before, the way looked up anew from there; on the way to a chair, another chair; none reached: they stand and wait)
 		P.HeldN = FVector::Dist2D(P.HeldAt, L) < 200.f ? P.HeldN + 1 : 1; P.HeldAt = L;
-		if (!bOk || (P.HeldN >= 2 && FVector::Dist2D(Free, L) < 15.f))
+		if (!bOk || P.HeldN >= 2)   // (11-29: G4-14 eased back 30 cm and in again eight times at the bar's corner - held twice here is always a new way round)
 		{
 			const FVector Kn(0, 0, 45.f); FCollisionQueryParams Qh(SCENE_QUERY_STAT(PaxHeld), false, A);
 			FVector B; bool bFar = false;
@@ -2108,8 +2142,8 @@ void APaxFlow::Held(int32 i, float Dt)
 		}
 		// (11-29 watch run: held at the bar's counter 30 cm short of a wander spot, eased back and in again four times - a spot
 		//  that close is reached: they stop where they are, by the counter, instead of pressing into it)
-		if (P.HeldN >= 2 && P.St == EPx::Walk && P.Do == EDo::LateSpot && P.Wi == P.Way.Num() - 1 && FVector::Dist2D(P.Way[P.Wi].P, L) < 90.f)
-		{ ADP_LOG(TEXT("PaxFlow: %s is held %.0f cm short of the spot - close enough, stops there"), *P.Id, FVector::Dist2D(P.Way[P.Wi].P, L)); P.Wi = P.Way.Num(); bOk = false; Aside = FVector::ZeroVector; }
+		if (P.HeldN >= 2 && P.St == EPx::Walk && P.Do == EDo::LateSpot && P.Way.Num() && FVector::Dist2D(P.Way.Last().P, L) < 150.f)
+		{ ADP_LOG(TEXT("PaxFlow: %s is held %.0f cm short of the spot - close enough, stops there"), *P.Id, FVector::Dist2D(P.Way.Last().P, L)); P.Wi = P.Way.Num(); bOk = false; Aside = FVector::ZeroVector; }
 		if (P.St != EPx::Walk) bOk = false;
 		else if (!Aside.IsZero()) { FWp Q; Q.P = Aside; if (P.Way.IsValidIndex(P.Wi)) { Q.Mode = P.Way[P.Wi].Mode; Q.bGround = P.Way[P.Wi].bGround; } Q.bNav = true; P.Way.Insert(Q, FMath::Min(P.Wi, P.Way.Num())); if (P.TunB > P.TunA && P.Wi <= P.TunA) { ++P.TunA; ++P.TunB; if (P.FadeFrom != INDEX_NONE) ++P.FadeFrom; } P.StuckAt = L; }   // (walked there)
 	}
