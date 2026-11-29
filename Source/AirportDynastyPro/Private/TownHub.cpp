@@ -19,6 +19,8 @@
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "RoadNetwork.h"
+#include "MetaRoadActor.h"
 
 static TAutoConsoleVariable<int32> CVarTownHub(TEXT("adp.TownHub"), 1, TEXT("Departing passengers come from the town hub by coach (1), or appear at the airport as before (0)."));
 static TAutoConsoleVariable<float> CVarTownHubBuffer(TEXT("adp.TownHubBufferMin"), 120.f, TEXT("Town coaches reach the terminal this many minutes before their flight (about 2 h for short-haul)."));
@@ -120,6 +122,7 @@ float ATownHub::GroundAt(const FVector& Xy) const
 	for (int32 k = 0; k < 6 && GetWorld()->LineTraceSingleByChannel(Hit, From, To, ECC_Visibility, Q); ++k)
 	{
 		Z = float(Hit.ImpactPoint.Z); From.Z = Hit.ImpactPoint.Z - 5.0;
+		if (Hit.GetActor() && (Hit.GetActor()->IsA<AMetaRoad>() || Hit.GetActor()->IsA<ARoadNetwork>())) break;   // (11-29: a road or pavement is the ground - going on found the terrain 26 cm under it, people stood in the road)
 		if (Hit.GetActor()) Q.AddIgnoredActor(Hit.GetActor());
 	}
 	return Z;

@@ -2106,6 +2106,10 @@ void APaxFlow::Held(int32 i, float Dt)
 			ADP_WARN(TEXT("PaxFlow: %s can't get to seat %d (held %d times here) - %s"), *P.Id, P.Seat, P.HeldN, P.HeldN < 5 ? TEXT("another place") : TEXT("stays standing"));
 			if (P.HeldN >= 5 || !ReSeat(P)) { ASeats::Release(A); P.Seat = INDEX_NONE; P.Way.Reset(); P.Wi = 0; P.St = EPx::Wait; P.Stage = TEXT("standing, waiting for the boarding call"); }
 		}
+		// (11-29 watch run: held at the bar's counter 30 cm short of a wander spot, eased back and in again four times - a spot
+		//  that close is reached: they stop where they are, by the counter, instead of pressing into it)
+		if (P.HeldN >= 2 && P.St == EPx::Walk && P.Do == EDo::LateSpot && P.Wi == P.Way.Num() - 1 && FVector::Dist2D(P.Way[P.Wi].P, L) < 90.f)
+		{ ADP_LOG(TEXT("PaxFlow: %s is held %.0f cm short of the spot - close enough, stops there"), *P.Id, FVector::Dist2D(P.Way[P.Wi].P, L)); P.Wi = P.Way.Num(); bOk = false; Aside = FVector::ZeroVector; }
 		if (P.St != EPx::Walk) bOk = false;
 		else if (!Aside.IsZero()) { FWp Q; Q.P = Aside; if (P.Way.IsValidIndex(P.Wi)) { Q.Mode = P.Way[P.Wi].Mode; Q.bGround = P.Way[P.Wi].bGround; } Q.bNav = true; P.Way.Insert(Q, FMath::Min(P.Wi, P.Way.Num())); if (P.TunB > P.TunA && P.Wi <= P.TunA) { ++P.TunA; ++P.TunB; if (P.FadeFrom != INDEX_NONE) ++P.FadeFrom; } P.StuckAt = L; }   // (walked there)
 	}

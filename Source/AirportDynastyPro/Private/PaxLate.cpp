@@ -8,6 +8,7 @@
 
 #include "PaxFlow.h"
 #include "ADPLog.h"
+#include "Engine/World.h"
 #include "People.h"
 #include "Seats.h"
 #include "PaxNav.h"
@@ -186,6 +187,10 @@ bool APaxFlow::LateGoTo(int32 i, uint8 Spot)
 		if (!PaxNav::Nearest(GetWorld(), Want, 120.f, On)) continue;
 		const FVector OnPlan(PlanOf(On).X, F2Y, PlanOf(On).Z);
 		if (PaxLateT::PlaceAt(Map, OnPlan) != Ri) continue;
+		{   // (11-29: the walking map passes under a counter's overhang - the spot needs a person's room at body height, 40 cm round)
+			FCollisionQueryParams Qc(SCENE_QUERY_STAT(PaxLateSpot), false, A);
+			if (GetWorld()->OverlapAnyTestByObjectType(On + FVector(0, 0, 100.f), FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeCapsule(40.f, 55.f), Qc)) continue;
+		}
 		if (PaxNav::Path(GetWorld(), A->GetActorLocation(), On, Pts) != PaxNav::Full) continue;
 		TArray<FVector> MapPts;
 		if (!Map.Way(From, HerePlan, Ri, OnPlan, MapPts)) continue;

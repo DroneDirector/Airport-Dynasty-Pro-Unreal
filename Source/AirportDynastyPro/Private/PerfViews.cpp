@@ -826,6 +826,22 @@ namespace ADPPerfViewsInternal
 		if (bFirst) Arm.Reset();
 		if (ADPSpringCam::Step(Arm, W, Pa, Me, Sh, float(Dt), Want, Rot)) bCutNow = true;
 		const bool bOk = Arm.Len >= Sh.Offset.Size() * 0.6;
+		// (owner 11-29: walking close to a wall, the close-up goes to the other side of the face - the same angle, mirrored, away
+		//  from the wall; a clean cut, never a swing across the face. Squeezed = the arm held under 80 % of its length for 0.3 s)
+		static double FaceSqueezed = 0.0;
+		if (bFirst || Arm.Len >= Sh.Offset.Size() * 0.8) FaceSqueezed = 0.0;
+		else if ((FaceSqueezed += Dt) > 0.3 && FMath::Abs(FaceCamSide) > 1.0)
+		{
+			FaceSqueezed = 0.0;
+			if (Clear(Spot(-FaceCamSide, FaceCamDist)))
+			{
+				ADP_LOG(TEXT("Views: a wall beside the close-up - cut to the face's other side (%.0f to %.0f degrees)"), FaceCamSide, -FaceCamSide);
+				FaceCamSide = -FaceCamSide; FaceCamFrom = 0.0; Arm.Reset();
+				Sh.Offset = Spot(FaceCamSide, FaceCamDist) - S.Eye;
+				if (ADPSpringCam::Step(Arm, W, Pa, Me, Sh, float(Dt), Want, Rot)) bCutNow = true;
+				bCutNow = true;
+			}
+		}
 		const double Ds = FMath::Max(FVector::Dist(Want, Mid), 20.0), Hh = FMath::Max((S.Top - S.Low) / 0.68, 34.0);
 		Vdeg = float(FMath::Clamp(FMath::RadiansToDegrees(2.0 * FMath::Atan(Hh * 0.5 / Ds)), 22.0, 50.0));
 		Rot.Pitch -= FMath::RadiansToDegrees(FMath::Atan(0.17 * FMath::Tan(FMath::DegreesToRadians(Vdeg * 0.5)))); Rot.Roll = 0.0;
@@ -861,7 +877,7 @@ namespace ADPPerfViewsInternal
 			// (the arm squeezed under 60 % of its length for a quarter second: a clean cut to a freer side, never a slide into the face)
 			static double FaceBad = 0.0; float Vd = 0.f;
 			if (FaceCam(W, Me, Own, false, Vd)) FaceBad = 0.0;
-			else if ((FaceBad += FApp::GetDeltaTime()) > 0.25) { FaceBad = 0.0; ADP_LOG(TEXT("Views: the face close-up was squeezed - cut to a freer side")); FaceCam(W, Me, Own, true, Vd); bCutNow = true; }
+			else if ((FaceBad += FApp::GetDeltaTime()) > 1.0) { FaceBad = 0.0; ADP_LOG(TEXT("Views: the face close-up was squeezed - cut to a freer side")); FaceCam(W, Me, Own, true, Vd); bCutNow = true; }
 			return;
 		}
 		if (bRel)

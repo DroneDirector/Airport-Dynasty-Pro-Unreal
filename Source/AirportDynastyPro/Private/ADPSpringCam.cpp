@@ -136,7 +136,7 @@ namespace ADPSpringCam
 			if (S.Blocked > 0.6 && Alts.Num() > 1 && S.SinceSwap > 2.5)
 			{
 				TArray<double, TInlineAllocator<8>> Order(Alts.GetData(), Alts.Num());
-				const double Cur = S.Alt; Order.Sort([Cur](double A, double B) { return FMath::Abs(A - Cur) < FMath::Abs(B - Cur); });
+				const double Cur = S.Alt; Order.Sort([Cur](double A, double B) { const bool Ma = FMath::Abs(A + Cur) < 0.5 && Cur != 0.0, Mb = FMath::Abs(B + Cur) < 0.5 && Cur != 0.0; if (Ma != Mb) return Ma; return FMath::Abs(A - Cur) < FMath::Abs(B - Cur); });   // (owner 11-29: the mirrored side first - away from the wall at the same angle)
 				double Best = F, BestAlt = S.Alt;
 				for (const double A : Order)
 				{
@@ -168,7 +168,14 @@ namespace ADPSpringCam
 		if (!bCut)
 		{
 			const double Fr = Shot.bSweep ? Free(W, Base, D, L, Shot.Radius, Q) : L;
-			S.Len = Damp(S.Len, Fr, S.LenV, Fr < S.Len ? Shot.InSec : Shot.OutSec, Dt);
+			{   // (11-29 owner: "is there really any solution?" - the jerks of 24-36 cm came from the arm shrinking 482 -> 259 cm in a
+				//  quarter second while the person moved 5 cm. The arm now changes length at most 1.2 m a second in, 0.8 m out, whatever
+				//  the frame rate; only the hard probe below may pull in faster, when the camera itself would be inside something)
+				const double L0 = S.Len, L1 = Damp(S.Len, Fr, S.LenV, Fr < S.Len ? Shot.InSec : Shot.OutSec, Dt);
+				const double Cap = (L1 < L0 ? 120.0 : 80.0) * Dt;
+				S.Len = L0 + FMath::Clamp(L1 - L0, -Cap, Cap);
+				if (FMath::Abs(L1 - L0) > Cap) S.LenV = FMath::Clamp(S.LenV, -120.0, 80.0);
+			}
 			// (11-29 log: "jerk 128 cm in 65 ms, aim moved 9 cm" - the old hard probe snapped the arm short the moment a pillar or
 			//  a seat crossed the line; now the arm only eases in, and is set hard only when the camera itself would be inside something)
 			if (Shot.bSweep)
