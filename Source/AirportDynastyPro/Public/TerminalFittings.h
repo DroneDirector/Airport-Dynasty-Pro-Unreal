@@ -36,6 +36,9 @@ private:
 	/** Words on a sign, facing the object's forward (+1) or back (-1). */
 	void Text(const FAt& O, const FString& Words, float X, float Y, float Z, float Facing, float Size, FColor Colour);
 	UInstancedStaticMeshComponent* Kit(EShape Shape, const FName Mat);
+	/** One instance of an imported model's mesh (to-do 389/391: the owner's Meshy chair and trash can), its front (Blender +y)
+	 *  to the object's forward; false when the model isn't imported (the drawn one is used then). */
+	bool Model(const FAt& O, const TCHAR* Name);
 	#pragma endregion
 
 	#pragma region Objects

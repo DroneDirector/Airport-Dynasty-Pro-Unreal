@@ -84,6 +84,20 @@ namespace ADPOffices
 			if (M && M->Place(Model))
 			{
 				M->AddLights(Model); ++Placed;
+				// the owner's Meshy office chair where the drawn one stood (to-do 389): its seat's middle, turned away from its back
+				// (the drawn chair's seat chair~b-73 and back chair~b-74; the chair model's face looks along the actor's right)
+				FTransform Seat, Back;
+				if (M->NodeBase(TEXT("chair~b-73"), Seat) && M->NodeBase(TEXT("chair~b-74"), Back))
+				{
+					const FTransform RW = M->GetModelRoot()->GetComponentTransform();
+					const FVector SeatW = RW.TransformPosition(Seat.GetLocation()), BackW = RW.TransformPosition(Back.GetLocation());
+					const FVector Face = (SeatW - BackW).GetSafeNormal2D();
+					const FVector Foot(SeatW.X, SeatW.Y, FTerminalPlan::ToWorld(A.X, FloorY + 0.02f, A.Z).Z);
+					ABabylonModel* Ch = Face.IsNearlyZero() ? nullptr : W->SpawnActor<ABabylonModel>(Foot, FRotator(0, Face.Rotation().Yaw - 90.0, 0), S);
+					if (Ch && Ch->Place(TEXT("OfficeChair"))) Ch->Tags.Add(TEXT("OfficeChair"));
+					else { if (Ch) Ch->Destroy(); ADP_WARN(TEXT("Offices: the office chair at %.1f did not load"), A.X); }
+				}
+				else ADP_WARN(TEXT("Offices: the office at %.1f has no drawn chair to take the place of"), A.X);
 				// your phone on your desk, right of the laptop (the leather top 0.79 m up; the cameras stand 3 mm proud)
 				if (A.bMine) PhoneOn(W, M, A.Yaw, 0.42f, 0.7935f, 1.45f + 0.12f, 17.f);
 			}

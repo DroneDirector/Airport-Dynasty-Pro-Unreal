@@ -273,6 +273,8 @@ private:
 	void WayFromHall(FPx& P, const FVector& From);
 	bool OutToTaxi(FPx& P);   // (to-do 239b piece 4: instead of WayFromHall, now and then - the taxi bus at the kerb)
 	void WayToDesk(FPx& P, int32 Spot);
+	void KioskStop(FPx& P);   // (to-do 392: a self check-in kiosk on the way to the desk)
+	TArray<double> KioskUntil;   // (each kiosk: busy until then, world seconds)
 	void WayToSecurity(FPx& P);
 	void WayScreening(FPx& P);
 	void WayUpstairs(FPx& P);

@@ -4,9 +4,15 @@
 #include "Site.h"
 #include "ADPLog.h"
 #include "TerminalBuilder.h"
+#include "TerminalCrowd.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 
 #pragma region Setup
 
@@ -33,6 +39,37 @@ UInstancedStaticMeshComponent* ATerminalFittings::Kit(EShape Shape, const FName 
 	AddInstanceComponent(K);
 	Kits.Add(Key, K);
 	return K;
+}
+
+bool ATerminalFittings::Model(const FAt& O, const TCHAR* Name)
+{
+	// the model's one mesh as Tools/import_model.py brought it in (/Game/Babylon/<Name>/<name>/StaticMeshes/<its asset>), named
+	// in its Data/babylon-<name>.json; a Blender model's front (+y) is the mesh's -Y, which the object's yaw turns to its forward
+	const FName Key(*FString::Printf(TEXT("model_%s"), Name));
+	UInstancedStaticMeshComponent* K = nullptr;
+	if (TObjectPtr<UInstancedStaticMeshComponent>* F = Kits.Find(Key)) K = F->Get();
+	else
+	{
+		const FString Low = FString(Name).ToLower();
+		FString Js, Asset;
+		for (const FString& Dir : {FPaths::ProjectContentDir() / TEXT("Data"), FPaths::ProjectDir() / TEXT("Data")})
+			if (FFileHelper::LoadFileToString(Js, *(Dir / FString::Printf(TEXT("babylon-%s.json"), *Low)))) break;
+		TSharedPtr<FJsonObject> J; const TArray<TSharedPtr<FJsonValue>>* Nodes = nullptr;
+		if (FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Js), J) && J.IsValid() && J->TryGetArrayField(TEXT("nodes"), Nodes))
+			for (const TSharedPtr<FJsonValue>& N : *Nodes) if (N->AsObject()->TryGetStringField(TEXT("asset"), Asset)) break;
+		UStaticMesh* M = Asset.IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Babylon/%s/%s/StaticMeshes/%s.%s"), Name, *Low, *Asset, *Asset));
+		if (M)
+		{
+			K = NewObject<UInstancedStaticMeshComponent>(this, Key);
+			K->SetupAttachment(Root); K->SetStaticMesh(M); K->SetCollisionProfileName(TEXT("BlockAll"));
+			K->RegisterComponent(); AddInstanceComponent(K);
+		}
+		else ADP_WARN(TEXT("Fittings: the %s model isn't imported (%s) - the drawn one stands in"), Name, Asset.IsEmpty() ? TEXT("no Data json") : *Asset);
+		Kits.Add(Key, K);
+	}
+	if (!K) return false;
+	K->AddInstance(FTransform(FRotator(0, FMath::RadiansToDegrees(O.Yaw), 0), FTerminalPlan::ToWorld(O.X, O.Y, O.Z)), true);
+	return true;
 }
 
 void ATerminalFittings::Part(const FAt& O, EShape Shape, const FName Mat, float W, float H, float D, float X, float Y, float Z)
@@ -70,6 +107,7 @@ void ATerminalFittings::Text(const FAt& O, const FString& Words, float X, float 
 
 void ATerminalFittings::OfficeChair(const FAt& O)
 {
+	if (Model(O, TEXT("OfficeChair"))) return;   // (to-do 389: the owner's Meshy office chair, Art/OfficeChair)
 	Box(O, "fabricGrey", 0.5f, 0.09f, 0.48f, 0, 0.48f, 0);
 	Box(O, "fabricGrey", 0.48f, 0.62f, 0.07f, 0, 0.85f, -0.22f);
 	Cyl(O, "chrome", 0.03f, 0.4f, 0, 0.25f, 0);
@@ -117,6 +155,9 @@ void ATerminalFittings::TreePlanter(const FAt& O)
 
 void ATerminalFittings::Bin(const FAt& O)
 {
+	// (the crowd walks round it: its 0.58 m body and a hand's room)
+	ATerminalCrowd::Obstacles.Add(FVector4(O.X, O.Y, O.Z, 0.5));
+	if (Model(O, TEXT("TrashCan"))) return;   // (to-do 391: the owner's Meshy trash can, Art/TrashCan)
 	Cyl(O, "steel", 0.2f, 0.8f, 0, 0.4f, 0);
 	Cyl(O, "black", 0.21f, 0.04f, 0, 0.8f, 0);
 }
@@ -294,6 +335,11 @@ void ATerminalFittings::Hall(const FPlanRoom& R)
 	Seats({86, 0, 0.5f, 0}, 5);
 	Seats({36.5f, 0, 9, HALF_PI}, 5);
 	for (const FVector2f& B : {FVector2f(66, 0.45f), FVector2f(89, 0.45f), FVector2f(36.45f, 5.5f), FVector2f(97, 29.6f)}) Bin({B.X, 0, B.Y, 0});
+	// more of the owner's trash cans the way real halls have them (to-do 391): at the side of each check-in island - its
+	// two outer ends, beside the first and last desk, never in front of a desk, its queue or a walk-through - and by the
+	// pillars (on the side away from the entrance flow, 0.9 m from the pillar's middle)
+	for (const FVector2f& B : {FVector2f(46.95f, 15.9f), FVector2f(73.0f, 15.2f), FVector2f(99.7f, 15.2f)}) Bin({B.X, 0, B.Y, 0});
+	for (const FVector2f& B : {FVector2f(46.9f, 22.6f), FVector2f(75, 6.9f), FVector2f(75, 22.9f), FVector2f(104, 6.9f), FVector2f(104, 22.9f)}) Bin({B.X, 0, B.Y, 0});
 	Sign({70, 3.4f, 29.75f, PI}, TEXT("SECURITY · ALL GATES"), 6.4f, 0.7f, "navy", White);
 	// DEPARTURES over the main entrance, outside
 	Sign({75, 7.6f, -0.4f, PI}, TEXT("DEPARTURES"), 12, 1.6f, "white", Navy);

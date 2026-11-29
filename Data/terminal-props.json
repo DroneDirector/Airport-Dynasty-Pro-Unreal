@@ -3,25 +3,25 @@
  "props": [
   {
    "id": "KIOSK-1",
-   "what": "self check-in kiosk (Art/Kiosk, Tools/set_kiosk.py), Grand Hall row 1 of 6 (sheet 2b; West Wing part 3), facing the check-in islands",
-   "mesh": "/Game/Terminal/Props/Kiosk/SM_CheckinKiosk/StaticMeshes/SM_CheckinKiosk.SM_CheckinKiosk",
-   "x": 58.075,
+   "what": "self check-in kiosk (owner's Meshy model, Art/SelfCheckin, to-do 392), Grand Hall row 1 of 2, 7 side by side 1 m apart (0.6 m wide, 1.6 m centres), all facing the check-in islands; passengers use them (PaxFlow::KioskStop)",
+   "mesh": "/Game/Babylon/SelfCheckin/selfcheckin/StaticMeshes/Meshy_AI_Airport_self_checkin_20261128_texture_002.Meshy_AI_Airport_self_checkin_20261128_texture_002",
+   "x": 56.4,
    "z": 5.6,
    "floor": 1,
    "heading": 180,
-   "modelFrontYaw": 90,
+   "modelFrontYaw": -90,
    "clear": {
     "front": 1.5,
-    "sides": 0.6,
+    "sides": 0.4,
     "back": 0.6
    },
    "lights": [
     {
-     "what": "the green status lamp on top of the handle (owner: a faint glow, the floor only faintly lit)",
+     "what": "the green status glow at the top (owner: a faint glow, the floor only faintly lit)",
      "at": [
       0,
       0,
-      169
+      166
      ],
      "color": [
       0.15,
@@ -35,25 +35,25 @@
   },
   {
    "id": "KIOSK-2",
-   "what": "self check-in kiosk (Art/Kiosk, Tools/set_kiosk.py), Grand Hall row 1 of 6 (sheet 2b; West Wing part 3), facing the check-in islands",
-   "mesh": "/Game/Terminal/Props/Kiosk/SM_CheckinKiosk/StaticMeshes/SM_CheckinKiosk.SM_CheckinKiosk",
-   "x": 59.325,
+   "what": "self check-in kiosk (owner's Meshy model, Art/SelfCheckin, to-do 392), Grand Hall row 1 of 2, 7 side by side 1 m apart (0.6 m wide, 1.6 m centres), all facing the check-in islands; passengers use them (PaxFlow::KioskStop)",
+   "mesh": "/Game/Babylon/SelfCheckin/selfcheckin/StaticMeshes/Meshy_AI_Airport_self_checkin_20261128_texture_002.Meshy_AI_Airport_self_checkin_20261128_texture_002",
+   "x": 58.0,
    "z": 5.6,
    "floor": 1,
    "heading": 180,
-   "modelFrontYaw": 90,
+   "modelFrontYaw": -90,
    "clear": {
     "front": 1.5,
-    "sides": 0.6,
+    "sides": 0.4,
     "back": 0.6
    },
    "lights": [
     {
-     "what": "the green status lamp on top of the handle (owner: a faint glow, the floor only faintly lit)",
+     "what": "the green status glow at the top (owner: a faint glow, the floor only faintly lit)",
      "at": [
       0,
       0,
-      169
+      166
      ],
      "color": [
       0.15,
@@ -67,25 +67,25 @@
   },
   {
    "id": "KIOSK-3",
-   "what": "self check-in kiosk (Art/Kiosk, Tools/set_kiosk.py), Grand Hall row 1 of 6 (sheet 2b; West Wing part 3), facing the check-in islands",
-   "mesh": "/Game/Terminal/Props/Kiosk/SM_CheckinKiosk/StaticMeshes/SM_CheckinKiosk.SM_CheckinKiosk",
-   "x": 60.575,
+   "what": "self check-in kiosk (owner's Meshy model, Art/SelfCheckin, to-do 392), Grand Hall row 1 of 2, 7 side by side 1 m apart (0.6 m wide, 1.6 m centres), all facing the check-in islands; passengers use them (PaxFlow::KioskStop)",
+   "mesh": "/Game/Babylon/SelfCheckin/selfcheckin/StaticMeshes/Meshy_AI_Airport_self_checkin_20261128_texture_002.Meshy_AI_Airport_self_checkin_20261128_texture_002",
+   "x": 59.6,
    "z": 5.6,
    "floor": 1,
    "heading": 180,
-   "modelFrontYaw": 90,
+   "modelFrontYaw": -90,
    "clear": {
     "front": 1.5,
-    "sides": 0.6,
+    "sides": 0.4,
     "back": 0.6
    },
    "lights": [
     {
-     "what": "the green status lamp on top of the handle (owner: a faint glow, the floor only faintly lit)",
+     "what": "the green status glow at the top (owner: a faint glow, the floor only faintly lit)",
      "at": [
       0,
       0,
-      169
+      166
      ],
      "color": [
       0.15,
@@ -99,25 +99,25 @@
   },
   {
    "id": "KIOSK-4",
-   "what": "self check-in kiosk (Art/Kiosk, Tools/set_kiosk.py), Grand Hall row 1 of 6 (sheet 2b; West Wing part 3), facing the check-in islands",
-   "mesh": "/Game/Terminal/Props/Kiosk/SM_CheckinKiosk/StaticMeshes/SM_CheckinKiosk.SM_CheckinKiosk",
-   "x": 61.825,
+   "what": "self check-in kiosk (owner's Meshy model, Art/SelfCheckin, to-do 392), Grand Hall row 1 of 2, 7 side by side 1 m apart (0.6 m wide, 1.6 m centres), all facing the check-in islands; passengers use them (PaxFlow::KioskStop)",
+   "mesh": "/Game/Babylon/SelfCheckin/selfcheckin/StaticMeshes/Meshy_AI_Airport_self_checkin_20261128_texture_002.Meshy_AI_Airport_self_checkin_20261128_texture_002",
+   "x": 61.2,
    "z": 5.6,
    "floor": 1,
    "heading": 180,
-   "modelFrontYaw": 90,
+   "modelFrontYaw": -90,
    "clear": {
     "front": 1.5,
-    "sides": 0.6,
+    "sides": 0.4,
     "back": 0.6
    },
    "lights": [
     {
-     "what": "the green status lamp on top of the handle (owner: a faint glow, the floor only faintly lit)",
+     "what": "the green status glow at the top (owner: a faint glow, the floor only faintly lit)",
      "at": [
       0,
       0,
-      169
+      166
      ],
      "color": [
       0.15,
@@ -131,25 +131,25 @@
   },
   {
    "id": "KIOSK-5",
-   "what": "self check-in kiosk (Art/Kiosk, Tools/set_kiosk.py), Grand Hall row 1 of 6 (sheet 2b; West Wing part 3), facing the check-in islands",
-   "mesh": "/Game/Terminal/Props/Kiosk/SM_CheckinKiosk/StaticMeshes/SM_CheckinKiosk.SM_CheckinKiosk",
-   "x": 63.075,
+   "what": "self check-in kiosk (owner's Meshy model, Art/SelfCheckin, to-do 392), Grand Hall row 1 of 2, 7 side by side 1 m apart (0.6 m wide, 1.6 m centres), all facing the check-in islands; passengers use them (PaxFlow::KioskStop)",
+   "mesh": "/Game/Babylon/SelfCheckin/selfcheckin/StaticMeshes/Meshy_AI_Airport_self_checkin_20261128_texture_002.Meshy_AI_Airport_self_checkin_20261128_texture_002",
+   "x": 62.8,
    "z": 5.6,
    "floor": 1,
    "heading": 180,
-   "modelFrontYaw": 90,
+   "modelFrontYaw": -90,
    "clear": {
     "front": 1.5,
-    "sides": 0.6,
+    "sides": 0.4,
     "back": 0.6
    },
    "lights": [
     {
-     "what": "the green status lamp on top of the handle (owner: a faint glow, the floor only faintly lit)",
+     "what": "the green status glow at the top (owner: a faint glow, the floor only faintly lit)",
      "at": [
       0,
       0,
-      169
+      166
      ],
      "color": [
       0.15,
@@ -163,25 +163,25 @@
   },
   {
    "id": "KIOSK-6",
-   "what": "self check-in kiosk (Art/Kiosk, Tools/set_kiosk.py), Grand Hall row 1 of 6 (sheet 2b; West Wing part 3), facing the check-in islands",
-   "mesh": "/Game/Terminal/Props/Kiosk/SM_CheckinKiosk/StaticMeshes/SM_CheckinKiosk.SM_CheckinKiosk",
-   "x": 64.325,
+   "what": "self check-in kiosk (owner's Meshy model, Art/SelfCheckin, to-do 392), Grand Hall row 1 of 2, 7 side by side 1 m apart (0.6 m wide, 1.6 m centres), all facing the check-in islands; passengers use them (PaxFlow::KioskStop)",
+   "mesh": "/Game/Babylon/SelfCheckin/selfcheckin/StaticMeshes/Meshy_AI_Airport_self_checkin_20261128_texture_002.Meshy_AI_Airport_self_checkin_20261128_texture_002",
+   "x": 64.4,
    "z": 5.6,
    "floor": 1,
    "heading": 180,
-   "modelFrontYaw": 90,
+   "modelFrontYaw": -90,
    "clear": {
     "front": 1.5,
-    "sides": 0.6,
+    "sides": 0.4,
     "back": 0.6
    },
    "lights": [
     {
-     "what": "the green status lamp on top of the handle (owner: a faint glow, the floor only faintly lit)",
+     "what": "the green status glow at the top (owner: a faint glow, the floor only faintly lit)",
      "at": [
       0,
       0,
-      169
+      166
      ],
      "color": [
       0.15,
@@ -195,25 +195,25 @@
   },
   {
    "id": "KIOSK-7",
-   "what": "self check-in kiosk (Art/Kiosk, Tools/set_kiosk.py), Grand Hall row 2 of 6 (sheet 2b; West Wing part 3), facing the check-in islands",
-   "mesh": "/Game/Terminal/Props/Kiosk/SM_CheckinKiosk/StaticMeshes/SM_CheckinKiosk.SM_CheckinKiosk",
-   "x": 85.075,
+   "what": "self check-in kiosk (owner's Meshy model, Art/SelfCheckin, to-do 392), Grand Hall row 1 of 2, 7 side by side 1 m apart (0.6 m wide, 1.6 m centres), all facing the check-in islands; passengers use them (PaxFlow::KioskStop)",
+   "mesh": "/Game/Babylon/SelfCheckin/selfcheckin/StaticMeshes/Meshy_AI_Airport_self_checkin_20261128_texture_002.Meshy_AI_Airport_self_checkin_20261128_texture_002",
+   "x": 66.0,
    "z": 5.6,
    "floor": 1,
    "heading": 180,
-   "modelFrontYaw": 90,
+   "modelFrontYaw": -90,
    "clear": {
     "front": 1.5,
-    "sides": 0.6,
+    "sides": 0.4,
     "back": 0.6
    },
    "lights": [
     {
-     "what": "the green status lamp on top of the handle (owner: a faint glow, the floor only faintly lit)",
+     "what": "the green status glow at the top (owner: a faint glow, the floor only faintly lit)",
      "at": [
       0,
       0,
-      169
+      166
      ],
      "color": [
       0.15,
@@ -227,25 +227,25 @@
   },
   {
    "id": "KIOSK-8",
-   "what": "self check-in kiosk (Art/Kiosk, Tools/set_kiosk.py), Grand Hall row 2 of 6 (sheet 2b; West Wing part 3), facing the check-in islands",
-   "mesh": "/Game/Terminal/Props/Kiosk/SM_CheckinKiosk/StaticMeshes/SM_CheckinKiosk.SM_CheckinKiosk",
-   "x": 86.325,
+   "what": "self check-in kiosk (owner's Meshy model, Art/SelfCheckin, to-do 392), Grand Hall row 2 of 2, 7 side by side 1 m apart (0.6 m wide, 1.6 m centres), all facing the check-in islands; passengers use them (PaxFlow::KioskStop)",
+   "mesh": "/Game/Babylon/SelfCheckin/selfcheckin/StaticMeshes/Meshy_AI_Airport_self_checkin_20261128_texture_002.Meshy_AI_Airport_self_checkin_20261128_texture_002",
+   "x": 83.4,
    "z": 5.6,
    "floor": 1,
    "heading": 180,
-   "modelFrontYaw": 90,
+   "modelFrontYaw": -90,
    "clear": {
     "front": 1.5,
-    "sides": 0.6,
+    "sides": 0.4,
     "back": 0.6
    },
    "lights": [
     {
-     "what": "the green status lamp on top of the handle (owner: a faint glow, the floor only faintly lit)",
+     "what": "the green status glow at the top (owner: a faint glow, the floor only faintly lit)",
      "at": [
       0,
       0,
-      169
+      166
      ],
      "color": [
       0.15,
@@ -259,25 +259,25 @@
   },
   {
    "id": "KIOSK-9",
-   "what": "self check-in kiosk (Art/Kiosk, Tools/set_kiosk.py), Grand Hall row 2 of 6 (sheet 2b; West Wing part 3), facing the check-in islands",
-   "mesh": "/Game/Terminal/Props/Kiosk/SM_CheckinKiosk/StaticMeshes/SM_CheckinKiosk.SM_CheckinKiosk",
-   "x": 87.575,
+   "what": "self check-in kiosk (owner's Meshy model, Art/SelfCheckin, to-do 392), Grand Hall row 2 of 2, 7 side by side 1 m apart (0.6 m wide, 1.6 m centres), all facing the check-in islands; passengers use them (PaxFlow::KioskStop)",
+   "mesh": "/Game/Babylon/SelfCheckin/selfcheckin/StaticMeshes/Meshy_AI_Airport_self_checkin_20261128_texture_002.Meshy_AI_Airport_self_checkin_20261128_texture_002",
+   "x": 85.0,
    "z": 5.6,
    "floor": 1,
    "heading": 180,
-   "modelFrontYaw": 90,
+   "modelFrontYaw": -90,
    "clear": {
     "front": 1.5,
-    "sides": 0.6,
+    "sides": 0.4,
     "back": 0.6
    },
    "lights": [
     {
-     "what": "the green status lamp on top of the handle (owner: a faint glow, the floor only faintly lit)",
+     "what": "the green status glow at the top (owner: a faint glow, the floor only faintly lit)",
      "at": [
       0,
       0,
-      169
+      166
      ],
      "color": [
       0.15,
@@ -291,25 +291,25 @@
   },
   {
    "id": "KIOSK-10",
-   "what": "self check-in kiosk (Art/Kiosk, Tools/set_kiosk.py), Grand Hall row 2 of 6 (sheet 2b; West Wing part 3), facing the check-in islands",
-   "mesh": "/Game/Terminal/Props/Kiosk/SM_CheckinKiosk/StaticMeshes/SM_CheckinKiosk.SM_CheckinKiosk",
-   "x": 88.825,
+   "what": "self check-in kiosk (owner's Meshy model, Art/SelfCheckin, to-do 392), Grand Hall row 2 of 2, 7 side by side 1 m apart (0.6 m wide, 1.6 m centres), all facing the check-in islands; passengers use them (PaxFlow::KioskStop)",
+   "mesh": "/Game/Babylon/SelfCheckin/selfcheckin/StaticMeshes/Meshy_AI_Airport_self_checkin_20261128_texture_002.Meshy_AI_Airport_self_checkin_20261128_texture_002",
+   "x": 86.6,
    "z": 5.6,
    "floor": 1,
    "heading": 180,
-   "modelFrontYaw": 90,
+   "modelFrontYaw": -90,
    "clear": {
     "front": 1.5,
-    "sides": 0.6,
+    "sides": 0.4,
     "back": 0.6
    },
    "lights": [
     {
-     "what": "the green status lamp on top of the handle (owner: a faint glow, the floor only faintly lit)",
+     "what": "the green status glow at the top (owner: a faint glow, the floor only faintly lit)",
      "at": [
       0,
       0,
-      169
+      166
      ],
      "color": [
       0.15,
@@ -323,25 +323,25 @@
   },
   {
    "id": "KIOSK-11",
-   "what": "self check-in kiosk (Art/Kiosk, Tools/set_kiosk.py), Grand Hall row 2 of 6 (sheet 2b; West Wing part 3), facing the check-in islands",
-   "mesh": "/Game/Terminal/Props/Kiosk/SM_CheckinKiosk/StaticMeshes/SM_CheckinKiosk.SM_CheckinKiosk",
-   "x": 90.075,
+   "what": "self check-in kiosk (owner's Meshy model, Art/SelfCheckin, to-do 392), Grand Hall row 2 of 2, 7 side by side 1 m apart (0.6 m wide, 1.6 m centres), all facing the check-in islands; passengers use them (PaxFlow::KioskStop)",
+   "mesh": "/Game/Babylon/SelfCheckin/selfcheckin/StaticMeshes/Meshy_AI_Airport_self_checkin_20261128_texture_002.Meshy_AI_Airport_self_checkin_20261128_texture_002",
+   "x": 88.2,
    "z": 5.6,
    "floor": 1,
    "heading": 180,
-   "modelFrontYaw": 90,
+   "modelFrontYaw": -90,
    "clear": {
     "front": 1.5,
-    "sides": 0.6,
+    "sides": 0.4,
     "back": 0.6
    },
    "lights": [
     {
-     "what": "the green status lamp on top of the handle (owner: a faint glow, the floor only faintly lit)",
+     "what": "the green status glow at the top (owner: a faint glow, the floor only faintly lit)",
      "at": [
       0,
       0,
-      169
+      166
      ],
      "color": [
       0.15,
@@ -355,25 +355,89 @@
   },
   {
    "id": "KIOSK-12",
-   "what": "self check-in kiosk (Art/Kiosk, Tools/set_kiosk.py), Grand Hall row 2 of 6 (sheet 2b; West Wing part 3), facing the check-in islands",
-   "mesh": "/Game/Terminal/Props/Kiosk/SM_CheckinKiosk/StaticMeshes/SM_CheckinKiosk.SM_CheckinKiosk",
-   "x": 91.325,
+   "what": "self check-in kiosk (owner's Meshy model, Art/SelfCheckin, to-do 392), Grand Hall row 2 of 2, 7 side by side 1 m apart (0.6 m wide, 1.6 m centres), all facing the check-in islands; passengers use them (PaxFlow::KioskStop)",
+   "mesh": "/Game/Babylon/SelfCheckin/selfcheckin/StaticMeshes/Meshy_AI_Airport_self_checkin_20261128_texture_002.Meshy_AI_Airport_self_checkin_20261128_texture_002",
+   "x": 89.8,
    "z": 5.6,
    "floor": 1,
    "heading": 180,
-   "modelFrontYaw": 90,
+   "modelFrontYaw": -90,
    "clear": {
     "front": 1.5,
-    "sides": 0.6,
+    "sides": 0.4,
     "back": 0.6
    },
    "lights": [
     {
-     "what": "the green status lamp on top of the handle (owner: a faint glow, the floor only faintly lit)",
+     "what": "the green status glow at the top (owner: a faint glow, the floor only faintly lit)",
      "at": [
       0,
       0,
-      169
+      166
+     ],
+     "color": [
+      0.15,
+      1.0,
+      0.45
+     ],
+     "lumens": 3,
+     "radius": 90
+    }
+   ]
+  },
+  {
+   "id": "KIOSK-13",
+   "what": "self check-in kiosk (owner's Meshy model, Art/SelfCheckin, to-do 392), Grand Hall row 2 of 2, 7 side by side 1 m apart (0.6 m wide, 1.6 m centres), all facing the check-in islands; passengers use them (PaxFlow::KioskStop)",
+   "mesh": "/Game/Babylon/SelfCheckin/selfcheckin/StaticMeshes/Meshy_AI_Airport_self_checkin_20261128_texture_002.Meshy_AI_Airport_self_checkin_20261128_texture_002",
+   "x": 91.4,
+   "z": 5.6,
+   "floor": 1,
+   "heading": 180,
+   "modelFrontYaw": -90,
+   "clear": {
+    "front": 1.5,
+    "sides": 0.4,
+    "back": 0.6
+   },
+   "lights": [
+    {
+     "what": "the green status glow at the top (owner: a faint glow, the floor only faintly lit)",
+     "at": [
+      0,
+      0,
+      166
+     ],
+     "color": [
+      0.15,
+      1.0,
+      0.45
+     ],
+     "lumens": 3,
+     "radius": 90
+    }
+   ]
+  },
+  {
+   "id": "KIOSK-14",
+   "what": "self check-in kiosk (owner's Meshy model, Art/SelfCheckin, to-do 392), Grand Hall row 2 of 2, 7 side by side 1 m apart (0.6 m wide, 1.6 m centres), all facing the check-in islands; passengers use them (PaxFlow::KioskStop)",
+   "mesh": "/Game/Babylon/SelfCheckin/selfcheckin/StaticMeshes/Meshy_AI_Airport_self_checkin_20261128_texture_002.Meshy_AI_Airport_self_checkin_20261128_texture_002",
+   "x": 93.0,
+   "z": 5.6,
+   "floor": 1,
+   "heading": 180,
+   "modelFrontYaw": -90,
+   "clear": {
+    "front": 1.5,
+    "sides": 0.4,
+    "back": 0.6
+   },
+   "lights": [
+    {
+     "what": "the green status glow at the top (owner: a faint glow, the floor only faintly lit)",
+     "at": [
+      0,
+      0,
+      166
      ],
      "color": [
       0.15,

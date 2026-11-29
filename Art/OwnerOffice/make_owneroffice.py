@@ -259,20 +259,54 @@ def visitor_chair(p):                                  # an upholstered shell on
     P.append(bk)
     for s in (-1, 1): P.append(box(p + f'BackPost{s}', (0.2, s * 0.2, 0.51), (0.03, 0.03, 0.14), OAKLEG, bevel=0.005))
     return P
-cb, cs = exec_chair('OC_')
+# (to-do 389 / 390, owner 2026-11-29: his own Meshy chairs in place of the drawn ones - Art/OfficeChair/source; loaded at
+#  real size and reduced only where nobody notices, Art/MeshyProps/meshy_prop.py. The drawn ones stay for the meeting table)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'MeshyProps'))
+import meshy_prop as MP
+from mathutils.bvhtree import BVHTree
+from mathutils import Vector
+import bmesh
+import numpy as np
+def meshy_chair(src, height, prefix, matname, swivel_at=None):
+    o = MP.load(src, height, front='-x', centre_from_below=0.12); MP.reduce(o); MP.finish(o, rough=0.55)
+    for m in o.data.materials: m.name = matname
+    o['keep_uv'] = True
+    bm_ = bmesh.new(); bm_.from_mesh(o.data); t = BVHTree.FromBMesh(bm_); bm_.free()
+    def down(x, y, z0=1.0, lo=0.3):                       # the first surface under (x, y) between z0 and lo
+        h = t.ray_cast(Vector((x, y, z0)), Vector((0, 0, -1)), z0 - lo); return h[0]
+    seat_z = max(h.z for h in (down(x, 0, 0.75) for x in (-0.12, -0.06, 0.0)) if h is not None)
+    back = t.ray_cast(Vector((-0.1, 0, seat_z + 0.25)), Vector((1, 0, 0)), 1.0)[0]
+    v = MP.V(o); arm = v[(np.abs(v[:, 1]) > 0.17) & (v[:, 2] > seat_z + 0.08) & (v[:, 2] < seat_z + 0.4) & (np.abs(v[:, 0]) < 0.25)]
+    arm_z = float(arm[:, 2].max()) if len(arm) else seat_z + 0.22
+    arm_y = float(np.abs(arm[:, 1]).mean()) if len(arm) else 0.26
+    arm_x = float(arm[arm[:, 2] > arm_z - 0.02][:, 0].mean()) if len(arm) else 0.0
+    print('CHAIR', prefix, 'seat top %.3f, back face x %.3f, arm pads z %.3f y %.3f x %.3f' % (seat_z, back.x if back else -1, arm_z, arm_y, arm_x), 'faces', len(o.data.polygons))
+    parts = [o]
+    if swivel_at is not None:                              # base (5-star, castors, gas cover) and the turning top
+        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='DESELECT'); bpy.ops.object.mode_set(mode='OBJECT')
+        for f in o.data.polygons: f.select = f.center.z >= swivel_at
+        bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.separate(type='SELECTED'); bpy.ops.object.mode_set(mode='OBJECT')
+        top_o = [x for x in bpy.context.selected_objects if x is not o][0]
+        o.name = prefix + 'MeshyBase'; top_o.name = prefix + 'MeshyTop'; top_o['keep_uv'] = True
+        parts = [o, top_o]
+    else: o.name = prefix + 'Meshy'
+    return parts, seat_z, (back.x if back else 0.24), arm_z, arm_y, arm_x
+OCP, oc_seat, oc_back, oc_arm, oc_army, oc_armx = meshy_chair('F:/ADP-Meshy/OfficeChair_Meshy_2026-11-28/*/*.obj', 1.15, 'OC_', 'OO_MeshyOfficeChair', swivel_at=0.3)
+cb, cs = [OCP[0]], [OCP[1]]
 oc = group('OfficeChair', [], (DCX + 0.95, DCY - 0.1, 0), math.radians(8))          # faces -x: the desk and the hall
 base = group('OC_Base', cb); base.parent = oc
 swiv = group('OC_Swivel', [], (0, 0, 0.3)); swiv.parent = oc
 for o in cs: o.parent = swiv; o.location.z -= 0.3                                   # (the swivel's pivot: the gas column's axis)
-empty('OC_SitPoint', (-0.01, 0, 0.5575 - 0.3), swiv)                                # the seat's top, middle
-empty('OC_BackIK', (0.24, 0, 0.82 - 0.3), swiv)                                     # the back's face at the lumbar
-for s, side in ((-1, 'L'), (1, 'R')): empty(f'OC_ArmIK_{side}', (0.03, s * 0.27, 0.715 - 0.3), swiv)   # the arm pads' tops
-VC = visitor_chair('VC_')
-vc = group('VisitorChair', VC, (DCX - 0.95, DCY, 0), math.pi)                     # faces +x: you
-empty('VC_SitPoint', (0, 0, 0.51), vc)
-empty('VC_BackIK', (0.245, 0, 0.7), vc)                                             # the shell's inside, the small of the back
-a52 = math.radians(52)
-for s, side in ((-1, 'L'), (1, 'R')): empty(f'VC_ArmIK_{side}', (-0.02 + 0.3125 * math.cos(a52), s * 0.3125 * math.sin(a52), 0.86), vc)   # the shell's ends, on top
+empty('OC_SitPoint', (-0.04, 0, oc_seat - 0.3), swiv)                              # the seat's top, middle (measured on the model)
+empty('OC_BackIK', (oc_back, 0, oc_seat + 0.25 - 0.3), swiv)                         # the back's face at the lumbar
+for s, side in ((-1, 'L'), (1, 'R')): empty(f'OC_ArmIK_{side}', (oc_armx, s * oc_army, oc_arm - 0.3), swiv)   # the arm pads' tops
+VC_DRAWN = visitor_chair('MV_')                                                     # (the meeting table's chairs, below)
+VCP, vc_seat, vc_back, vc_arm, vc_army, vc_armx = meshy_chair('F:/ADP-Meshy/VisitorChair_Meshy_2026-11-28/*/*.obj', 1.0, 'VC_', 'OO_MeshyVisitorChair')
+vc = group('VisitorChair', VCP, (DCX - 0.95, DCY, 0), math.pi)                    # faces +x: you
+empty('VC_SitPoint', (-0.04, 0, vc_seat), vc)
+empty('VC_BackIK', (vc_back, 0, vc_seat + 0.2), vc)                                 # the back's face, the small of the back
+for s, side in ((-1, 'L'), (1, 'R')): empty(f'VC_ArmIK_{side}', (vc_armx, s * vc_army, vc_arm), vc)   # the arm pads' tops
 # #endregion
 
 # #region ── On the desk: the laptop (no brand), lamp, phone, radio, notebook, mug, a small plant ──
@@ -390,7 +424,7 @@ group('MeetTable', [cyl('MT_Top', (MX, MY, 0.735), 0.7, 0.035, WALNUT, verts=64,
                     box('MT_Pad', (MX + 0.2, MY - 0.1, 0.757), (0.3, 0.21, 0.006), PAPER, rot=(0, 0, 0.4)), box('MT_Pad2', (MX - 0.25, MY + 0.2, 0.757), (0.3, 0.21, 0.006), PAPER, rot=(0, 0, -0.3))])
 for k in range(4):
     a_ = k * math.pi / 2 + math.pi / 4
-    group(f'MeetChair{k}', clone(VC, 'VC_', f'M{k}_'), (MX + 1.0 * math.cos(a_), MY + 1.0 * math.sin(a_), 0), a_)
+    group(f'MeetChair{k}', clone(VC_DRAWN, 'MV_', f'M{k}_'), (MX + 1.0 * math.cos(a_), MY + 1.0 * math.sin(a_), 0), a_)
 SBY = 0.6                                               # the low sideboard under the forecourt windows (back 0.38 clear)
 sb = [box('SB_Body', (3.2, SBY, 0.29), (3.6, 0.45, 0.5), WALNUT, bevel=0.006)]
 for k in range(3): sb.append(box(f'SB_Line{k}', (1.4 + 0.9 * (k + 1), SBY + 0.225, 0.29), (0.004, 0.004, 0.46), BLACKSTEEL))
@@ -420,6 +454,7 @@ group('Pendants', pd)
 
 # #region ── Finish: modifiers applied, box-projected UVs in real metres, export, points, a footprint check ──
 bpy.context.view_layer.update()
+for o in VC_DRAWN: bpy.data.objects.remove(o, do_unlink=True)   # (only its copies stand, at the meeting table)
 meshes = [o for o in sc.objects if o.type == 'MESH']
 done = set()
 for o in meshes:

@@ -1,6 +1,7 @@
 // The passengers' trips through the airport, both ways (PaxFlow.h). Plan metres: x east, z north (airside), height up -
 // FTerminalPlan::ToWorld(x, height, z); the roads' plan (x, y) is the same frame (y = plan z).
 #include "PaxFlow.h"
+#include "TerminalProps.h"
 #include "TownHub.h"
 #include "PeopleLayers.h"
 #include "UI/AirportCalls.h"
@@ -858,7 +859,7 @@ bool APaxFlow::FromCoach(AActor* A)
 	P.St = EPx::Walk; P.Stage = TEXT("off the town coach to the entrance");
 	WayToHall(P, PlanOf(A->GetActorLocation()).Z > -21.f);
 	P.Do = P.bHasBag ? EDo::JoinDesk : EDo::JoinLane;
-	if (!P.bHasBag) WayToSecurity(P);
+	if (!P.bHasBag) WayToSecurity(P); else KioskStop(P);
 	if (R.Spawned <= 3) ADP_LOG(TEXT("PaxFlow: %s off the town coach for %s%s"), *P.Id, *R.Label, P.bHasBag ? *FString::Printf(TEXT(", bag #%d for desk %d"), P.Bag, P.Desk) : TEXT(", no bag"));
 	return true;
 }
@@ -1027,7 +1028,7 @@ int32 APaxFlow::SpawnDep(int32 Ri, const FVector& At, bool bTerminalSide)
 	}
 	WayToHall(P, bTerminalSide, Rev);
 	P.Do = P.bHasBag ? EDo::JoinDesk : EDo::JoinLane;
-	if (!P.bHasBag) WayToSecurity(P);   // (no bag to check in: checked in on the phone, straight to security)
+	if (!P.bHasBag) WayToSecurity(P); else KioskStop(P);   // (no bag to check in: checked in on the phone, straight to security; a bag: perhaps a self check-in first)
 	if (R.Spawned <= 3 || R.bTest) ADP_LOG(TEXT("PaxFlow: %s (%s) arrives landside for %s%s"), *P.Id, *P.Name, *R.Label, P.bHasBag ? *FString::Printf(TEXT(", bag #%d for desk %d"), P.Bag, P.Desk) : TEXT(", no bag"));
 	return i;
 }
@@ -1633,6 +1634,53 @@ void APaxFlow::WayToDesk(FPx& P, int32 Spot)
 {
 	P.Way.Reset(); P.Wi = 0;
 	FWp W; W.P = DeskSpot(P.Desk, Spot); P.Way.Add(W);
+}
+
+void APaxFlow::KioskStop(FPx& P)
+{
+	// to-do 392 (owner 2026-11-29: passengers really use the self check-ins): about two in three with a bag to drop print
+	// their boarding pass and bag tag at a kiosk on the way in, then go on to the desk's bag drop. One at a kiosk at a time
+	// (only a kiosk free when they get there), round the end of its row to its front, facing the screen, 25-50 s
+	if (!P.bHasBag || P.Way.Num() == 0 || Rng.FRand() > 0.65f) return;
+	TArray<FString> Ids; for (const auto& E : ATerminalProps::Placed) if (E.Key.StartsWith(TEXT("KIOSK-"))) Ids.Add(E.Key);
+	if (!Ids.Num()) return;
+	Ids.Sort();
+	if (KioskUntil.Num() != Ids.Num()) KioskUntil.Init(0.0, Ids.Num());
+	const double Now = GetWorld()->GetTimeSeconds();
+	const float Pace = FMath::Max(P.Pace, 80.f);
+	float Len = 0.f; FVector Last = P.A.IsValid() ? P.A->GetActorLocation() : P.Way[0].P;
+	for (const FWp& W : P.Way) { Len += FVector::Dist2D(Last, W.P); Last = W.P; }
+	const FVector Lp = PlanOf(Last);
+	int32 Best = INDEX_NONE; float Bd = MAX_flt; double BArr = 0.0;
+	for (int32 k = 0; k < Ids.Num(); ++k)
+	{
+		const TPair<FVector, FVector>& K = ATerminalProps::Placed[Ids[k]];
+		const float D = FVector::Dist2D(Last, K.Key) + 250.f;   // (and round the row's end)
+		const double Arr = Now + (Len + D) / Pace;
+		if (KioskUntil[k] > Arr || D > 3000.f) continue;
+		if (D < Bd) { Bd = D; Best = k; BArr = Arr; }
+	}
+	if (Best == INDEX_NONE) return;   // (all busy: straight to the desk)
+	const TPair<FVector, FVector>& K = ATerminalProps::Placed[Ids[Best]];
+	const FVector Kp = PlanOf(K.Key), Fp = PlanOf(K.Key + K.Value * 100.f) - Kp;   // (its front, plan metres)
+	float Lo = Kp.X, Hi = Kp.X;   // (its row: the kiosks in line with it)
+	for (const FString& Id : Ids) { const FVector Q = PlanOf(ATerminalProps::Placed[Id].Key); if (FMath::Abs(Q.Z - Kp.Z) < 0.3f && FMath::Abs(Q.X - Kp.X) < 14.f) { Lo = FMath::Min(Lo, Q.X); Hi = FMath::Max(Hi, Q.X); } }
+	const float Use = Rng.FRandRange(25.f, 50.f);
+	KioskUntil[Best] = BArr + Use + 4.0;
+	const float J = float(P.Jit.X) / 100.f;
+	auto Add = [&](float X, float Z, float Pause, const FVector& Face) { FWp W; W.P = PW(X, 0, Z); W.Pause = Pause; W.Face = Face; P.Way.Add(W); };
+	const bool bBehind = (Lp.Z - Kp.Z) * Fp.Z <= 0.3f;   // (coming from its back: round the nearer end of the row)
+	const float FrontZ = Kp.Z + Fp.Z * 1.6f;
+	if (bBehind)
+	{
+		const float EndX = FMath::Abs(Lp.X - (Lo - 1.2f)) < FMath::Abs(Lp.X - (Hi + 1.2f)) ? Lo - 1.2f : Hi + 1.2f;
+		Add(EndX + J * 0.3f, Kp.Z, 0.f, FVector::ZeroVector); Add(EndX + J * 0.3f, FrontZ, 0.f, FVector::ZeroVector);
+	}
+	Add(Kp.X, FrontZ, 0.f, FVector::ZeroVector);
+	Add(Kp.X + Fp.X * 0.55f, Kp.Z + Fp.Z * 0.55f, Use, -K.Value.GetSafeNormal2D());   // (at its screen)
+	Add(Kp.X, FrontZ + Fp.Z * 0.3f, 0.f, FVector::ZeroVector);   // (a step back from it)
+	P.Stage = FString::Printf(TEXT("to self check-in %s for the boarding pass and bag tag"), *Ids[Best]);
+	ADP_LOG(TEXT("PaxFlow: %s uses self check-in %s (%.0f s), then the bag drop at desk %d"), *P.Id, *Ids[Best], Use, P.Desk);
 }
 
 void APaxFlow::WayToSecurity(FPx& P)

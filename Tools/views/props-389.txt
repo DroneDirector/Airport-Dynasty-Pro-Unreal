@@ -1,0 +1,35 @@
+# to-do 389-392 in the running game (owner 2026-11-29): the new self check-ins in use, the office chairs, the trash cans; 4K pictures, then it closes
+#   bash Tools/perf_views.sh Tools/views/props-389.txt
+cmd r.VSync 0
+speed 1 1
+wait 5
+hideui
+speed 5 1
+people 8 150
+wait 40
+speed 1 1
+# --- the self check-ins: row 1 and row 2 from the check-in side (passengers at their screens), and both rows from the entrance
+view 61.2 1.9 10.8 90 -10
+wait 4
+shot4k 392-kiosks-row1
+view 88.2 1.9 10.8 90 -10
+wait 4
+shot4k 392-kiosks-row2
+view 75 2.6 0.8 -150 -12
+wait 4
+shot4k 392-kiosks-from-entrance
+# --- the trash cans: the island ends and the pillars
+view 73.6 1.8 9.5 -95 -12
+wait 4
+shot4k 391-bins-island-ends
+# --- the offices (Floor 2): yours (your chair at the desk, the visitor's facing it) and the next one's Meshy chair
+view 123.6 7.7 8.1 140 -18
+wait 4
+shot4k 389-390-your-office
+view 116.2 7.7 8.2 50 -18
+wait 4
+shot4k 389-390-your-office-2
+view 135.8 7.7 8.2 120 -20
+wait 4
+shot4k 389-office-2-chair
+quit

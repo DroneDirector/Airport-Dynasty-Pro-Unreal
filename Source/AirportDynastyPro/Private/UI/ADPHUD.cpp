@@ -2250,7 +2250,7 @@ void AADPHUD::GoClaim() { GoTo(FVector(-40.f, 0.f, 20.f), FVector(-40.f, 1.6f, 4
 void AADPHUD::GoYourOffice()
 {
 	GoTo(FVector(121.05f, Plan.F2Y, 4.2f), FVector(118.f, Plan.F2Y + 1.6f, 4.2f));
-	if (!ASeats::SitYours(GetOwningPawn(), FTerminalPlan::ToWorld(120.1401f, 6.5675f, 4.1986f))) ADP_WARN(TEXT("HUD: your office - couldn't sit you in your chair, standing behind it"));
+	if (!ASeats::SitYours(GetOwningPawn(), FTerminalPlan::ToWorld(120.1104f, 6.57f, 4.1944f))) ADP_WARN(TEXT("HUD: your office - couldn't sit you in your chair, standing behind it"));
 }
 void AADPHUD::GoGate4() { GoTo(FVector(186.f, Plan.F2Y, 69.6f), FVector(186.f, Plan.F2Y + 1.6f, 90.f)); }
 // out on the apron, looking at the terminal: gate 4, its jetway and a good part of the building in one view
