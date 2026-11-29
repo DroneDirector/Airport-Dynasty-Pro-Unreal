@@ -30,6 +30,7 @@ class UWorld; namespace ADPBilingual { void Apply(UWorld* W); }
 #include "TerminalJetways.h"
 #include "TerminalScreens.h"
 #include "TerminalCrowd.h"
+#include "TerminalCctv.h"
 #include "Airfield.h"
 #include "GrassField.h"
 #include "AirTraffic.h"
@@ -134,6 +135,8 @@ void AADPGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 		if (ATerminalProps* Props = W->SpawnActor<ATerminalProps>(FVector::ZeroVector, FRotator::ZeroRotator, P)) Props->Build();
 		// the LED advert screens on the terminal's walls (Adverts.h)
 		if (AAdverts* Ads = W->SpawnActor<AAdverts>(FVector::ZeroVector, FRotator::ZeroRotator, P)) Ads->Build(Plan);
+		// the terminal's 96 CCTV cameras on their walls, and the one feed the CCTV app watches (TerminalCctv.h)
+		if (ATerminalCctv* Cctv = W->SpawnActor<ATerminalCctv>(FVector::ZeroVector, FRotator::ZeroRotator, P)) Cctv->Build(Plan);
 		// the control tower (ADC) at site A, west of the pier: walked into, its lift, doors and desk flap moving
 		if (!FParse::Param(FCommandLine::Get(), TEXT("NoTower")))   // (-NoTower: test)
 		if (ATowerADC* Tower = W->SpawnActor<ATowerADC>(FVector::ZeroVector, FRotator::ZeroRotator, P)) Tower->Build();

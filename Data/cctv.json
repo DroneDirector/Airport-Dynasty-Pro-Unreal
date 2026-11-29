@@ -1,0 +1,869 @@
+{
+ "note": "CCTV cameras (Tools/make_cctv_blueprint.py): plan metres (Data/terminal-plan.json); yaw in degrees, 0 east, 90 north/airside, -90 the kerb",
+ "cameras": [
+  {
+   "id": 1,
+   "floor": 1,
+   "x": 50,
+   "z": 1.0,
+   "yaw": 90,
+   "name": "Entrance West - people coming in",
+   "category": "Entrances"
+  },
+  {
+   "id": 2,
+   "floor": 1,
+   "x": 75,
+   "z": 1.0,
+   "yaw": 90,
+   "name": "Entrance Main - people coming in",
+   "category": "Entrances"
+  },
+  {
+   "id": 3,
+   "floor": 1,
+   "x": 101,
+   "z": 1.0,
+   "yaw": 90,
+   "name": "Entrance East - people coming in",
+   "category": "Entrances"
+  },
+  {
+   "id": 4,
+   "floor": 1,
+   "x": 40,
+   "z": 28,
+   "yaw": -30,
+   "name": "Grand Hall west: check-in desks",
+   "category": "Grand Hall"
+  },
+  {
+   "id": 5,
+   "floor": 1,
+   "x": 110,
+   "z": 28,
+   "yaw": -150,
+   "name": "Grand Hall east: bag drop and kiosks",
+   "category": "Grand Hall"
+  },
+  {
+   "id": 6,
+   "floor": 1,
+   "x": 75,
+   "z": 29,
+   "yaw": -90,
+   "name": "Grand Hall middle: the whole hall",
+   "category": "Grand Hall"
+  },
+  {
+   "id": 7,
+   "floor": 1,
+   "x": 52,
+   "z": 31,
+   "yaw": 0,
+   "name": "Security: the queue into the lanes",
+   "category": "Security"
+  },
+  {
+   "id": 8,
+   "floor": 1,
+   "x": 88,
+   "z": 41,
+   "yaw": 180,
+   "name": "Security: the lanes and trays",
+   "category": "Security"
+  },
+  {
+   "id": 9,
+   "floor": 1,
+   "x": 70,
+   "z": 51,
+   "yaw": -90,
+   "name": "Airside lobby: past security (no way back)",
+   "category": "Airside lobby"
+  },
+  {
+   "id": 10,
+   "floor": 1,
+   "x": 60,
+   "z": 43,
+   "yaw": 45,
+   "name": "Airside stairs and escalator to Floor 2",
+   "category": "Stairs & escalators"
+  },
+  {
+   "id": 11,
+   "floor": 1,
+   "x": 18,
+   "z": 2,
+   "yaw": 90,
+   "name": "Escalator room (from the arrivals side)",
+   "category": "Stairs & escalators"
+  },
+  {
+   "id": 12,
+   "floor": 1,
+   "x": 112,
+   "z": 50,
+   "yaw": -135,
+   "name": "Lounge entrance",
+   "category": "Lounge & staff"
+  },
+  {
+   "id": 13,
+   "floor": 1,
+   "x": 154,
+   "z": 50,
+   "yaw": -135,
+   "name": "Staff entrance (badge door)",
+   "category": "Lounge & staff"
+  },
+  {
+   "id": 14,
+   "floor": 1,
+   "x": 134,
+   "z": 2,
+   "yaw": 90,
+   "name": "Staff corridor",
+   "category": "Lounge & staff"
+  },
+  {
+   "id": 15,
+   "floor": 1,
+   "x": -78,
+   "z": 50,
+   "yaw": -45,
+   "name": "Baggage claim: escalators down from Floor 2",
+   "category": "Baggage claim & customs"
+  },
+  {
+   "id": 16,
+   "floor": 1,
+   "x": -78,
+   "z": 18,
+   "yaw": 30,
+   "name": "Baggage claim: belts 1-2",
+   "category": "Baggage claim & customs"
+  },
+  {
+   "id": 17,
+   "floor": 1,
+   "x": -2,
+   "z": 18,
+   "yaw": 150,
+   "name": "Baggage claim: belts 4-5",
+   "category": "Baggage claim & customs"
+  },
+  {
+   "id": 18,
+   "floor": 1,
+   "x": -40,
+   "z": 50,
+   "yaw": -90,
+   "name": "Baggage claim: belt 3 and the whole hall",
+   "category": "Baggage claim & customs"
+  },
+  {
+   "id": 19,
+   "floor": 1,
+   "x": -40,
+   "z": 15,
+   "yaw": -90,
+   "name": "Customs: green and red channels",
+   "category": "Baggage claim & customs"
+  },
+  {
+   "id": 20,
+   "floor": 1,
+   "x": -2,
+   "z": -2,
+   "yaw": 150,
+   "name": "Arrivals hall: meeting rail and exit doors",
+   "category": "Arrivals"
+  },
+  {
+   "id": 21,
+   "floor": 1,
+   "x": -78,
+   "z": -2,
+   "yaw": 30,
+   "name": "Arrivals hall west",
+   "category": "Arrivals"
+  },
+  {
+   "id": 22,
+   "floor": 1,
+   "x": -230,
+   "z": 53,
+   "yaw": 0,
+   "name": "Baggage hall (sorting belts) at x -230",
+   "category": "Baggage hall"
+  },
+  {
+   "id": 23,
+   "floor": 1,
+   "x": -170,
+   "z": 53,
+   "yaw": 0,
+   "name": "Baggage hall (sorting belts) at x -170",
+   "category": "Baggage hall"
+  },
+  {
+   "id": 24,
+   "floor": 1,
+   "x": -110,
+   "z": 53,
+   "yaw": 0,
+   "name": "Baggage hall (sorting belts) at x -110",
+   "category": "Baggage hall"
+  },
+  {
+   "id": 25,
+   "floor": 1,
+   "x": -50,
+   "z": 53,
+   "yaw": 0,
+   "name": "Baggage hall (sorting belts) at x -50",
+   "category": "Baggage hall"
+  },
+  {
+   "id": 26,
+   "floor": 1,
+   "x": 10,
+   "z": 53,
+   "yaw": 0,
+   "name": "Baggage hall (sorting belts) at x 10",
+   "category": "Baggage hall"
+  },
+  {
+   "id": 27,
+   "floor": 1,
+   "x": 70,
+   "z": 53,
+   "yaw": 0,
+   "name": "Baggage hall (sorting belts) at x 70",
+   "category": "Baggage hall"
+  },
+  {
+   "id": 28,
+   "floor": 1,
+   "x": 130,
+   "z": 53,
+   "yaw": 0,
+   "name": "Baggage hall (sorting belts) at x 130",
+   "category": "Baggage hall"
+  },
+  {
+   "id": 29,
+   "floor": 1,
+   "x": 190,
+   "z": 53,
+   "yaw": 0,
+   "name": "Baggage hall (sorting belts) at x 190",
+   "category": "Baggage hall"
+  },
+  {
+   "id": 30,
+   "floor": 1,
+   "x": 250,
+   "z": 53,
+   "yaw": 0,
+   "name": "Baggage hall (sorting belts) at x 250",
+   "category": "Baggage hall"
+  },
+  {
+   "id": 31,
+   "floor": 1,
+   "x": 310,
+   "z": 53,
+   "yaw": 0,
+   "name": "Baggage hall (sorting belts) at x 310",
+   "category": "Baggage hall"
+  },
+  {
+   "id": 32,
+   "floor": 1,
+   "x": 370,
+   "z": 53,
+   "yaw": 0,
+   "name": "Baggage hall (sorting belts) at x 370",
+   "category": "Baggage hall"
+  },
+  {
+   "id": 33,
+   "floor": 1,
+   "x": 430,
+   "z": 53,
+   "yaw": 0,
+   "name": "Baggage hall (sorting belts) at x 430",
+   "category": "Baggage hall"
+  },
+  {
+   "id": 34,
+   "floor": 1,
+   "x": 490,
+   "z": 53,
+   "yaw": 0,
+   "name": "Baggage hall (sorting belts) at x 490",
+   "category": "Baggage hall"
+  },
+  {
+   "id": 35,
+   "floor": 1,
+   "x": 550,
+   "z": 53,
+   "yaw": 0,
+   "name": "Baggage hall (sorting belts) at x 550",
+   "category": "Baggage hall"
+  },
+  {
+   "id": 36,
+   "floor": 1,
+   "x": -71.6,
+   "z": 81,
+   "yaw": -45,
+   "name": "Ramp services 1: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 37,
+   "floor": 1,
+   "x": -43.599999999999994,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 5: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 38,
+   "floor": 1,
+   "x": 8.950000000000003,
+   "z": 81,
+   "yaw": -45,
+   "name": "Ramp services 2: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 39,
+   "floor": 1,
+   "x": 36.95,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 6: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 40,
+   "floor": 1,
+   "x": 89.5,
+   "z": 81,
+   "yaw": -45,
+   "name": "Ramp services 3: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 41,
+   "floor": 1,
+   "x": 117.5,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 7: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 42,
+   "floor": 1,
+   "x": 170.04999999999998,
+   "z": 81,
+   "yaw": -45,
+   "name": "Ramp services 4: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 43,
+   "floor": 1,
+   "x": 198.04999999999998,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 8: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 44,
+   "floor": 1,
+   "x": -232.7,
+   "z": 81,
+   "yaw": -45,
+   "name": "Ramp services 9: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 45,
+   "floor": 1,
+   "x": -204.7,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 10: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 46,
+   "floor": 1,
+   "x": -152.15,
+   "z": 81,
+   "yaw": -45,
+   "name": "Ramp services 11: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 47,
+   "floor": 1,
+   "x": -124.15,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 12: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 48,
+   "floor": 1,
+   "x": 256.4,
+   "z": 81,
+   "yaw": -45,
+   "name": "Ramp services 13: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 49,
+   "floor": 1,
+   "x": 336.2,
+   "z": 81,
+   "yaw": -45,
+   "name": "Ramp services 14: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 50,
+   "floor": 1,
+   "x": 408.5,
+   "z": 81,
+   "yaw": -45,
+   "name": "Ramp services 15: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 51,
+   "floor": 1,
+   "x": 480.8,
+   "z": 81,
+   "yaw": -45,
+   "name": "Ramp services 16: door to the apron",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 52,
+   "floor": 1,
+   "x": -239,
+   "z": 10,
+   "yaw": 45,
+   "name": "Under the tax free (empty for now): its door",
+   "category": "Ramp & gate doors"
+  },
+  {
+   "id": 53,
+   "floor": 1,
+   "x": 158,
+   "z": 2,
+   "yaw": 45,
+   "name": "East wing (empty for now)",
+   "category": "Lounge & staff"
+  },
+  {
+   "id": 54,
+   "floor": 2,
+   "x": 58,
+   "z": 51,
+   "yaw": 0,
+   "name": "Floor 2 landing: top of the stairs and escalator",
+   "category": "Floor 2 landing & food"
+  },
+  {
+   "id": 55,
+   "floor": 2,
+   "x": 15,
+   "z": 31,
+   "yaw": 45,
+   "name": "Food walk",
+   "category": "Floor 2 landing & food"
+  },
+  {
+   "id": 56,
+   "floor": 2,
+   "x": 145,
+   "z": 31,
+   "yaw": 135,
+   "name": "The bar",
+   "category": "Floor 2 landing & food"
+  },
+  {
+   "id": 57,
+   "floor": 2,
+   "x": 6.5,
+   "z": 50,
+   "yaw": 90,
+   "name": "Link to the gate walkway",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 58,
+   "floor": 2,
+   "x": -235,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x -235 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 59,
+   "floor": 2,
+   "x": -185,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x -185 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 60,
+   "floor": 2,
+   "x": -135,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x -135 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 61,
+   "floor": 2,
+   "x": -85,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x -85 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 62,
+   "floor": 2,
+   "x": -35,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x -35 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 63,
+   "floor": 2,
+   "x": 15,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x 15 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 64,
+   "floor": 2,
+   "x": 65,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x 65 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 65,
+   "floor": 2,
+   "x": 115,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x 115 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 66,
+   "floor": 2,
+   "x": 165,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x 165 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 67,
+   "floor": 2,
+   "x": 215,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x 215 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 68,
+   "floor": 2,
+   "x": 265,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x 265 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 69,
+   "floor": 2,
+   "x": 315,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x 315 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 70,
+   "floor": 2,
+   "x": 365,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x 365 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 71,
+   "floor": 2,
+   "x": 415,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x 415 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 72,
+   "floor": 2,
+   "x": 465,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x 465 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 73,
+   "floor": 2,
+   "x": 515,
+   "z": 53,
+   "yaw": 0,
+   "name": "Gate walkway at x 515 (moving walkways)",
+   "category": "Gate walkway"
+  },
+  {
+   "id": 74,
+   "floor": 2,
+   "x": -71.6,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 1: the gate desk and the door to the jetway",
+   "category": "Gates"
+  },
+  {
+   "id": 75,
+   "floor": 2,
+   "x": 8.950000000000003,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 2: the gate desk and the door to the jetway",
+   "category": "Gates"
+  },
+  {
+   "id": 76,
+   "floor": 2,
+   "x": 89.5,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 3: the gate desk and the door to the jetway",
+   "category": "Gates"
+  },
+  {
+   "id": 77,
+   "floor": 2,
+   "x": 170.04999999999998,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 4: the gate desk and the door to the jetway",
+   "category": "Gates"
+  },
+  {
+   "id": 78,
+   "floor": 2,
+   "x": -232.7,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 9: the gate desk and the door to the jetway",
+   "category": "Gates"
+  },
+  {
+   "id": 79,
+   "floor": 2,
+   "x": -152.15,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 11: the gate desk and the door to the jetway",
+   "category": "Gates"
+  },
+  {
+   "id": 80,
+   "floor": 2,
+   "x": 256.4,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 13: the gate desk and the door to the jetway",
+   "category": "Gates"
+  },
+  {
+   "id": 81,
+   "floor": 2,
+   "x": 336.2,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 14: the gate desk and the door to the jetway",
+   "category": "Gates"
+  },
+  {
+   "id": 82,
+   "floor": 2,
+   "x": 408.5,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 15: the gate desk and the door to the jetway",
+   "category": "Gates"
+  },
+  {
+   "id": 83,
+   "floor": 2,
+   "x": 480.8,
+   "z": 81,
+   "yaw": -45,
+   "name": "Gate 16: the gate desk and the door to the jetway",
+   "category": "Gates"
+  },
+  {
+   "id": 84,
+   "floor": 2,
+   "x": -78,
+   "z": 50,
+   "yaw": -90,
+   "name": "Arrivals corridor: way down to baggage claim",
+   "category": "Arrivals corridor"
+  },
+  {
+   "id": 85,
+   "floor": 2,
+   "x": -93,
+   "z": 50,
+   "yaw": -135,
+   "name": "Tax free: way IN",
+   "category": "Tax free"
+  },
+  {
+   "id": 86,
+   "floor": 2,
+   "x": -226,
+   "z": 50,
+   "yaw": -45,
+   "name": "Tax free: way OUT to gates 9-12",
+   "category": "Tax free"
+  },
+  {
+   "id": 87,
+   "floor": 2,
+   "x": -235,
+   "z": 13,
+   "yaw": 45,
+   "name": "Tax free: pay lounge (12 tills)",
+   "category": "Tax free"
+  },
+  {
+   "id": 88,
+   "floor": 2,
+   "x": -210,
+   "z": 13,
+   "yaw": 120,
+   "name": "Tax free: self-checkout kiosks",
+   "category": "Tax free"
+  },
+  {
+   "id": 89,
+   "floor": 2,
+   "x": -140,
+   "z": 50,
+   "yaw": -90,
+   "name": "Tax free: liquor and the wine cellar",
+   "category": "Tax free"
+  },
+  {
+   "id": 90,
+   "floor": 2,
+   "x": -186,
+   "z": 13,
+   "yaw": 135,
+   "name": "Tax free: tobacco room",
+   "category": "Tax free"
+  },
+  {
+   "id": 91,
+   "floor": 2,
+   "x": -168,
+   "z": 20,
+   "yaw": 90,
+   "name": "Tax free: aurora plaza bar",
+   "category": "Tax free"
+  },
+  {
+   "id": 92,
+   "floor": 2,
+   "x": -82,
+   "z": 13,
+   "yaw": 135,
+   "name": "Tax free: beauty",
+   "category": "Tax free"
+  },
+  {
+   "id": 93,
+   "floor": 2,
+   "x": -225.7,
+   "z": 21,
+   "yaw": -90,
+   "name": "Tax free: boutique 1 (watches, jewellery)",
+   "category": "Tax free"
+  },
+  {
+   "id": 94,
+   "floor": 2,
+   "x": -217.2,
+   "z": 21,
+   "yaw": -90,
+   "name": "Tax free: boutique 2 (watches, jewellery)",
+   "category": "Tax free"
+  },
+  {
+   "id": 95,
+   "floor": 2,
+   "x": -208.6,
+   "z": 21,
+   "yaw": -90,
+   "name": "Tax free: boutique 3 (watches, jewellery)",
+   "category": "Tax free"
+  },
+  {
+   "id": 96,
+   "floor": 2,
+   "x": -199.9,
+   "z": 21,
+   "yaw": -90,
+   "name": "Tax free: boutique 4 (watches, jewellery)",
+   "category": "Tax free"
+  }
+ ]
+}

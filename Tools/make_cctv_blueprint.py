@@ -59,6 +59,23 @@ cam(2, -140, 50, -90, 'Tax free: liquor and the wine cellar'); cam(2, -186, 13, 
 cam(2, -168, 20, 90, 'Tax free: aurora plaza bar'); cam(2, -82, 13, 135, 'Tax free: beauty')
 for k, x in enumerate((-225.7, -217.2, -208.6, -199.9)): cam(2, x, 21, -90, 'Tax free: boutique %d (watches, jewellery)' % (k + 1))
 
+# ---- the game's list (Data/cctv.json, read by TerminalCctv.cpp): number, floor, plan spot, look, name, the room's group
+def category(f, w):
+    for key, cat in (('Entrance ', 'Entrances'), ('Grand Hall', 'Grand Hall'), ('Security', 'Security'),
+                     ('Airside lobby', 'Airside lobby'), ('Airside stairs', 'Stairs & escalators'), ('Escalator room', 'Stairs & escalators'),
+                     ('Lounge', 'Lounge & staff'), ('Staff', 'Lounge & staff'), ('East wing', 'Lounge & staff'),
+                     ('Baggage claim', 'Baggage claim & customs'), ('Customs', 'Baggage claim & customs'),
+                     ('Arrivals hall', 'Arrivals'), ('Arrivals corridor', 'Arrivals corridor'), ('Baggage hall', 'Baggage hall'),
+                     ('door to the apron', 'Ramp & gate doors'), ('Under the tax free', 'Ramp & gate doors'),
+                     ('Floor 2 landing', 'Floor 2 landing & food'), ('Food walk', 'Floor 2 landing & food'), ('The bar', 'Floor 2 landing & food'),
+                     ('gate walkway', 'Gate walkway'), ('Gate walkway', 'Gate walkway'), ('Gate ', 'Gates'), ('Tax free', 'Tax free')):
+        if key in w: return cat
+    raise SystemExit('no group for camera: ' + w)
+json.dump({'note': 'CCTV cameras (Tools/make_cctv_blueprint.py): plan metres (Data/terminal-plan.json); yaw in degrees, 0 east, 90 north/airside, -90 the kerb',
+           'cameras': [{'id': i + 1, 'floor': f, 'x': x, 'z': z, 'yaw': a, 'name': w, 'category': category(f, w)} for i, (f, x, z, a, w) in enumerate(C)]},
+          open(os.path.join(ROOT, 'Data', 'cctv.json'), 'w', encoding='utf-8'), indent=1)
+if '--json' in __import__('sys').argv: raise SystemExit('Data/cctv.json: %d cameras' % len(C))
+
 def floor_sheet(f, half, xl):
     fig = plt.figure(figsize=(24, 9.2), facecolor=BG); ax = fig.add_axes([0.035, 0.07, 0.94, 0.83])
     ax.set_facecolor(BG); ax.set_aspect('equal'); ax.set_xlim(*xl); ax.set_ylim(-12, 90)
