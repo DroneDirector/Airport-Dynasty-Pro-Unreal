@@ -29,6 +29,7 @@ static FString GRoadsProbe;   // (the road network's data is there: the model's 
 #include "Components/RectLightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/Texture2D.h"
 #include "Misc/FileHelper.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
@@ -362,6 +363,7 @@ bool ABabylonModel::Place(const FString& Name)
 		ADP_LOG(TEXT("Babylon model %s: %d gate screens"), *Name, GateScreens.Num());
 		LightFittings(Nodes, NodeWorld, NodeInst);
 		ReplaceSeats(Nodes, NodeWorld, NodeInst);
+		FinishWalkways(Nodes, NodeWorld, NodeInst);
 	}
 	ApplyLivery(Name);   // (before ToneDown: the livery's paint is toned as the white was)
 	ToneDown();
@@ -674,6 +676,270 @@ void ABabylonModel::ReplaceSeats(const TArray<TSharedPtr<FJsonValue>>& Nodes, co
 	}
 	for (UInstancedStaticMeshComponent* K : {Seats, Legs, Arms}) K->MarkRenderStateDirty();
 	if (Rows) ADP_LOG(TEXT("Seats: %d rows, %d places in the new seating"), Rows, Places);
+}
+
+void ABabylonModel::FinishWalkways(const TArray<TSharedPtr<FJsonValue>>& Nodes, const TArray<FTransform>& NodeWorld, const TArray<TPair<UInstancedStaticMeshComponent*, int32>>& NodeInst)
+{
+	// (owner, 2026-11-29) the Floor 2 moving walkways: the tread in the owner's ribbed aluminium, running at walking-belt
+	// pace (0.65 m/s) the way its arrows point and sliding in under the comb plate at the far end, up again at the start;
+	// the handrails in the owner's black rubber, a soft satin (Tools/set_walkway_finish.py). The glass keeps its own.
+	// Their boxes share lists with the rest of the terminal: copied into lists of their own, the old ones shrunk away.
+	UMaterialInterface* Tread = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/MovingWalkway/M_WalkTread.M_WalkTread"));
+	UMaterialInterface* Rail = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/MovingWalkway/M_Handrail.M_Handrail"));
+	if (!Tread || !Rail) { ADP_WARN(TEXT("Walkways: M_WalkTread or M_Handrail isn't made (Tools/set_walkway_finish.py)")); return; }
+	TMap<FString, UInstancedStaticMeshComponent*> Lists;   // (one list per mesh and finish)
+	auto ListFor = [&](UInstancedStaticMeshComponent* From, UMaterialInterface* M, const FString& Key)
+	{
+		if (UInstancedStaticMeshComponent** F = Lists.Find(Key)) return *F;
+		UInstancedStaticMeshComponent* K = NewObject<UInstancedStaticMeshComponent>(this);
+		K->SetupAttachment(Root);
+		K->SetStaticMesh(From->GetStaticMesh());
+		K->SetCollisionProfileName(From->GetCollisionProfileName());
+		for (int32 S = 0; S < K->GetNumMaterials(); ++S) K->SetMaterial(S, M);
+		K->RegisterComponent();
+		AddInstanceComponent(K);
+		return Lists.Add(Key, K);
+	};
+	UMaterialInstanceDynamic* Run[4] = {nullptr, nullptr, nullptr, nullptr};
+	auto NameOf = [&](int32 I) { FString S; Nodes[I]->AsObject()->TryGetStringField(TEXT("name"), S); return S; };
+	auto ScaleY = [&](int32 I) { const TArray<TSharedPtr<FJsonValue>>* A = nullptr; return Nodes[I]->AsObject()->TryGetArrayField(TEXT("scale"), A) && A->Num() == 3 ? (*A)[1]->AsNumber() : 1.0; };
+	int32 Treads = 0, Rails = 0, Named = 0, Kept = 0, Slots = 0;
+	float LastDrop = 0.f;
+	const float DrumR = 8.f, SlotLen = 18.f, PitDepth = 30.f;   // (cm: the drum, the open slot beyond it, the pit's depth)
+	TArray<FVector4f> Cuts;
+	// (owner, 2026-11-29) the balustrades as the stair escalators': glass in a stainless clamp, a round black handrail
+	// over it, round a newel at each end and down into its inlet by the floor (Art/MovingWalkway/make_walkway_rail.py)
+	UStaticMesh* RailRun = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/MovingWalkway/SM_WalkRailRun.SM_WalkRailRun"));
+	UStaticMesh* RailEnd = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/MovingWalkway/SM_WalkRailEnd.SM_WalkRailEnd"));
+	if (!RailRun || !RailEnd) ADP_WARN(TEXT("Walkways: SM_WalkRailRun/End aren't imported (Tools/import_walkway_rail.py) - the old box rails stay"));
+	int32 Balustrades = 0;
+	UStaticMesh* Drum = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	UStaticMesh* PitMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	auto Shape = [&](UStaticMesh* Mesh, UMaterialInterface* M, const FString& Key, bool bSolid = false)
+	{
+		if (UInstancedStaticMeshComponent** F = Lists.Find(Key)) return *F;
+		UInstancedStaticMeshComponent* K = NewObject<UInstancedStaticMeshComponent>(this);
+		K->SetupAttachment(Root);
+		K->SetStaticMesh(Mesh);
+		if (bSolid) K->SetCollisionProfileName(TEXT("BlockAll")); else K->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		if (M) for (int32 S = 0; S < K->GetNumMaterials(); ++S) K->SetMaterial(S, M);
+		K->RegisterComponent();
+		AddInstanceComponent(K);
+		return Lists.Add(Key, K);
+	};
+	struct FFloorBox { FVector2D Min, Max; float Top; };
+	TArray<FFloorBox> FloorBoxes;
+	{
+		TSet<const UInstancedStaticMeshComponent*> Own;
+		for (const auto& P : NodeInst) if (P.Key) Own.Add(P.Key);
+		for (const UInstancedStaticMeshComponent* K : Own)
+		{
+			if (!K->GetStaticMesh()) continue;
+			const FBox L = K->GetStaticMesh()->GetBoundingBox();
+			for (int32 I = 0; I < K->GetInstanceCount(); ++I)
+			{
+				FTransform W; K->GetInstanceTransform(I, W, true);
+				const FBox B = L.TransformBy(W);
+				const FVector S = B.GetSize();
+				if (S.Z < 60.f && S.X > 200.f && S.Y > 200.f)
+					FloorBoxes.Add({FVector2D(B.Min.X, B.Min.Y), FVector2D(B.Max.X, B.Max.Y), float(B.Max.Z)});
+			}
+		}
+	}
+	for (int32 R = 0; R < Nodes.Num(); ++R)
+	{
+		const FString N = NameOf(R);
+		const bool bWalk = N.Contains(TEXT("/MOVING-WALKWAY-")), bRails = N.Contains(TEXT("/WALKWAY-RAILS-"));
+		if (bWalk || bRails) ++Named;
+		if ((!bWalk && !bRails) || !NodeInTree.IsValidIndex(R) || !NodeInTree[R]) continue;
+		const TArray<TSharedPtr<FJsonValue>>* Kids = nullptr;
+		if (!Nodes[R]->AsObject()->TryGetArrayField(TEXT("children"), Kids)) continue;
+		// (furnish.ts: the walkway on the -0.85 side runs toward +x, the +0.85 one back; plan x is world X)
+		const TArray<TSharedPtr<FJsonValue>>* T = nullptr;
+		const bool bPlus = Nodes[R]->AsObject()->TryGetArrayField(TEXT("translation"), T) && T->Num() == 3 && FMath::Frac((*T)[2]->AsNumber()) < 0.5;
+		// (owner, 2026-11-29) flush with the floor: the floor beside the belt found by a trace each side (the belt's
+		// own 1.5 m width plus 25 cm out), and the belt, its comb plates and arrows dropped so its face is 3 mm over it - the
+		// rest of the belt sits down in the floor, short of the ceiling below
+		float Drop = 0.f;
+		FBox Belt(ForceInit); bool bBelt = false; int32 BeltWhich = 0;
+		if (bWalk)
+			for (const TSharedPtr<FJsonValue>& V : *Kids)
+			{
+				const int32 C = int32(V->AsNumber());
+				UInstancedStaticMeshComponent* K = NodeInst.IsValidIndex(C) ? NodeInst[C].Key : nullptr;
+				if (!K || !FMath::IsNearlyEqual(ScaleY(C), 0.12, 0.005)) continue;
+				FTransform W; K->GetInstanceTransform(NodeInst[C].Value, W, true);
+				const FBox B = K->GetStaticMesh()->GetBoundingBox().TransformBy(W);
+				const FVector Mid = B.GetCenter(), Size = B.GetSize();
+				const FVector Across = Size.Y > Size.X ? FVector(1, 0, 0) : FVector(0, 1, 0);
+				const float Half = FMath::Min(Size.X, Size.Y) * 0.5f + 25.f;
+				// the floor's top: the highest floor piece under the two points beside the belt, read from the pieces' own
+				// boxes (no collision is made yet while the terminal is put together - traces found nothing, 2026-11-29)
+				float Floor = -1e9f;
+				const FVector P0 = Mid - Across * Half, P1 = Mid + Across * Half;
+				for (const FFloorBox& F : FloorBoxes)
+					if (F.Top > B.Max.Z - 60.f && F.Top < B.Max.Z + 30.f)
+						for (const FVector& P : {P0, P1})
+							if (P.X > F.Min.X && P.X < F.Max.X && P.Y > F.Min.Y && P.Y < F.Max.Y) Floor = FMath::Max(Floor, F.Top);
+				Belt = B; bBelt = true;
+				if (Floor > -1e8f) { Drop = Floor + 0.3f - B.Max.Z; LastDrop = Drop; }
+				else ADP_WARN(TEXT("Walkways: no floor found beside %s"), *N);
+				break;
+			}
+		for (const TSharedPtr<FJsonValue>& V : *Kids)
+		{
+			const int32 C = int32(V->AsNumber());
+			UInstancedStaticMeshComponent* K = NodeInst.IsValidIndex(C) ? NodeInst[C].Key : nullptr;
+			if (!K) continue;
+			++Kept;
+			const double Sy = ScaleY(C);
+			UMaterialInterface* M = nullptr; FString Key;
+			FTransform X; K->GetInstanceTransform(NodeInst[C].Value, X);
+			if (bWalk && FMath::IsNearlyEqual(Sy, 0.12, 0.005))
+			{
+				// which way this belt lies in the world (its 70 m is its own x): the ribs and the motion along it, toward its arrows
+				FTransform W; K->GetInstanceTransform(NodeInst[C].Value, W, true);
+				// (by its drawn size, not its own x: the imported pieces' axes are turned - the ribs lay across, 2026-11-29)
+				const FVector Size = K->GetStaticMesh()->GetBoundingBox().TransformBy(W).GetSize();
+				const bool bY = Size.Y > Size.X;
+				// toward its arrows: the node's own +x in the world, which ever way that falls
+				const FVector Ax = NodeWorld[R].TransformVectorNoScale(FVector::XAxisVector) * (bPlus ? 1.f : -1.f);
+				const float Sign = FMath::Sign(bY ? Ax.Y : Ax.X);
+				const int32 Which = (bY ? 2 : 0) + (Sign > 0 ? 0 : 1);
+				UMaterialInstanceDynamic*& D = Run[Which];
+				// (AlongY turned: with 0 on a belt along X the ribs lay across, seen in the game 2026-11-29)
+				if (!D) { D = UMaterialInstanceDynamic::Create(Tread, this); D->SetScalarParameterValue(TEXT("AlongY"), bY ? 0.f : 1.f); D->SetScalarParameterValue(TEXT("Speed"), 65.f * Sign); }
+				M = D; Key = FString::Printf(TEXT("tread%d"), Which); ++Treads; BeltWhich = Which;
+			}
+			else if (bRails && RailRun && RailEnd && (FMath::IsNearlyEqual(Sy, 0.07, 0.005) || FMath::IsNearlyEqual(Sy, 0.9, 0.01)))
+			{
+				if (Sy > 0.5)
+				{
+					// the glass box gives the line: its length, where it stands; the floor under it from the floor pieces
+					FTransform Wg; K->GetInstanceTransform(NodeInst[C].Value, Wg, true);
+					const FBox G = K->GetStaticMesh()->GetBoundingBox().TransformBy(Wg);
+					const int32 A = G.GetSize().Y > G.GetSize().X ? 1 : 0, B2 = 1 - A;
+					const FVector Mid = G.GetCenter();
+					float Floor = G.Min.Z - 10.f;
+					for (const FFloorBox& F : FloorBoxes)
+						if (F.Top > G.Min.Z - 40.f && F.Top < G.Min.Z + 5.f && Mid.X > F.Min.X && Mid.X < F.Max.X && Mid.Y > F.Min.Y && Mid.Y < F.Max.Y) Floor = F.Top;
+					// the middle one stands between both belts: two balustrades back to back there
+					const TArray<TSharedPtr<FJsonValue>>* Tc = nullptr;
+					const bool bMiddle = Nodes[C]->AsObject()->TryGetArrayField(TEXT("translation"), Tc) && Tc->Num() == 3 && FMath::Abs((*Tc)[2]->AsNumber()) < 0.01;
+					const float Yaw = A == 0 ? 0.f : 90.f, Len = G.GetSize()[A];
+					UInstancedStaticMeshComponent* LR = Shape(RailRun, nullptr, TEXT("railrun"), true);
+					UInstancedStaticMeshComponent* LE = Shape(RailEnd, nullptr, TEXT("railend"), true);
+					for (const float Off : bMiddle ? TArray<float>{-6.f, 6.f} : TArray<float>{0.f})
+					{
+						FVector P0(0, 0, Floor), P1(0, 0, Floor);
+						P0[A] = G.Min[A]; P1[A] = G.Max[A];
+						P0[B2] = P1[B2] = Mid[B2] + Off;
+						LR->AddInstance(FTransform(FRotator(0, Yaw, 0), P0, FVector(Len / 100.f, 1, 1)), true);
+						LE->AddInstance(FTransform(FRotator(0, Yaw, 0), P1, FVector(1)), true);
+						LE->AddInstance(FTransform(FRotator(0, Yaw + 180.f, 0), P0, FVector(1)), true);
+						++Balustrades;
+					}
+				}
+				++Rails;
+				X.SetScale3D(FVector(0.0001f));
+				K->UpdateInstanceTransform(NodeInst[C].Value, X, false, false, true);
+				continue;
+			}
+			else if (bRails && FMath::IsNearlyEqual(Sy, 0.07, 0.005)) { M = Rail; Key = TEXT("rail"); ++Rails; }
+			if (bWalk) X.AddToTranslation(FVector(0, 0, Drop));
+			if (bWalk && bBelt)
+			{
+				const int32 A = Belt.GetSize().Y > Belt.GetSize().X ? 1 : 0;
+				if (M)
+				{
+					// the belt ends a drum's radius short each end: there it rolls over the drum down into the floor
+					const FVector Sc = X.GetScale3D(), L = K->GetStaticMesh()->GetBoundingBox().GetSize() * Sc.GetAbs();
+					const int32 La = L.X >= L.Y && L.X >= L.Z ? 0 : (L.Y >= L.Z ? 1 : 2);
+					const float Len = Belt.GetSize()[A];
+					FVector NewSc = Sc; NewSc[La] *= FMath::Max(0.1f, (Len - 2.f * DrumR) / Len);
+					X.SetScale3D(NewSc);
+				}
+				else if (FMath::IsNearlyEqual(Sy, 0.02, 0.004))
+				{
+					// the comb plate: beyond the open slot, its teeth edge at the slot's far side
+					FTransform Wc; K->GetInstanceTransform(NodeInst[C].Value, Wc, true);
+					const FBox Cb = K->GetStaticMesh()->GetBoundingBox().TransformBy(Wc);
+					const float Sd = Cb.GetCenter()[A] > Belt.GetCenter()[A] ? 1.f : -1.f;
+					const float Edge = (Sd > 0 ? Belt.Max[A] : Belt.Min[A]) + Sd * SlotLen;
+					FVector Shift(0); Shift[A] = Edge - (Sd > 0 ? Cb.Min[A] : Cb.Max[A]);
+					X.AddToTranslation(K->GetComponentTransform().InverseTransformVectorNoScale(Shift));
+				}
+			}
+			if (!M)
+			{
+				if (bWalk) K->UpdateInstanceTransform(NodeInst[C].Value, X, false, false, true);
+				continue;
+			}
+			ListFor(K, M, Key + K->GetStaticMesh()->GetName())->AddInstance(X, false);
+			X.SetScale3D(FVector(0.0001f));
+			K->UpdateInstanceTransform(NodeInst[C].Value, X, false, false, true);
+		}
+		if (bWalk && bBelt && Run[BeltWhich])
+		{
+			// (owner, 2026-11-29) each end: the floor cut open (a slot through the wood, the pit only 30 cm deep - well short
+			// of the ceiling below), the band rolling over its drum down into it, dark walls, the comb plate beyond
+			const int32 A = Belt.GetSize().Y > Belt.GetSize().X ? 1 : 0, B2 = 1 - A;
+			const float Face = Belt.Max.Z + Drop, W0 = Belt.Min[B2], W1 = Belt.Max[B2], Wd = W1 - W0;
+			auto At = [&](float Al, float Ac, float Z) { FVector P(0, 0, Z); P[A] = Al; P[B2] = Ac; return P; };
+			auto Size = [&](float Al, float Ac, float Z) { FVector P(0, 0, Z); P[A] = Al; P[B2] = Ac; return P / 100.f; };
+			for (const float Sd : {-1.f, 1.f})
+			{
+				const float End = Sd > 0 ? Belt.Max[A] : Belt.Min[A];
+				const float A0 = FMath::Min(End - Sd * DrumR, End + Sd * SlotLen), A1 = FMath::Max(End - Sd * DrumR, End + Sd * SlotLen);
+				Cuts.Add(A == 0 ? FVector4f(A0, W0, A1, W1) : FVector4f(W0, A0, W1, A1));
+				if (Drum && PitMesh)
+				{
+					// the drum: across the belt, its top the belt's face, at the belt's new end
+					const FRotator Rot = A == 0 ? FRotator(0, 0, 90) : FRotator(90, 0, 0);
+					Shape(Drum, Run[BeltWhich], FString::Printf(TEXT("drum%d"), BeltWhich))->AddInstance(
+						FTransform(Rot, At(End - Sd * DrumR, (W0 + W1) * 0.5f, Face - DrumR), FVector(2.f * DrumR / 100.f, 2.f * DrumR / 100.f, (Wd - 2.f) / 100.f)), true);
+					UInstancedStaticMeshComponent* P = Shape(PitMesh, Rail, TEXT("pit"));
+					const float Mid = (A0 + A1) * 0.5f, Ln = A1 - A0, Zb = Face - PitDepth, Zt = Face - 0.5f;
+					P->AddInstance(FTransform(FRotator::ZeroRotator, At(Mid, (W0 + W1) * 0.5f, Zb - 1.f), Size(Ln + 2.f, Wd + 2.f, 2.f)), true);
+					for (const float E : {A0, A1})
+						P->AddInstance(FTransform(FRotator::ZeroRotator, At(E, (W0 + W1) * 0.5f, (Zb + Zt) * 0.5f), Size(1.f, Wd + 2.f, Zt - Zb)), true);
+					for (const float E : {W0, W1})
+						P->AddInstance(FTransform(FRotator::ZeroRotator, At(Mid, E, (Zb + Zt) * 0.5f), Size(Ln + 2.f, 1.f, Zt - Zb)), true);
+				}
+				++Slots;
+			}
+		}
+	}
+	// the slots cut in the wood floor: M_WoodFloor's own cut list (a little texture of rectangles, Tools/set_wood_floor.py)
+	if (Cuts.Num())
+	{
+		UMaterialInterface* Wood = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/WoodFloor/M_WoodFloor.M_WoodFloor"));
+		UTexture2D* Tex = UTexture2D::CreateTransient(Cuts.Num(), 1, PF_A32B32G32R32F);
+		if (Wood && Tex)
+		{
+			Tex->Filter = TF_Nearest; Tex->SRGB = false;
+			FTexture2DMipMap& Mip = Tex->GetPlatformData()->Mips[0];
+			FMemory::Memcpy(Mip.BulkData.Lock(LOCK_READ_WRITE), Cuts.GetData(), Cuts.Num() * sizeof(FVector4f));
+			Mip.BulkData.Unlock();
+			Tex->UpdateResource();
+			UMaterialInstanceDynamic* Cut = UMaterialInstanceDynamic::Create(Wood, this);
+			Cut->SetTextureParameterValue(TEXT("Cuts"), Tex);
+			Cut->SetScalarParameterValue(TEXT("CutCount"), float(Cuts.Num()));
+			int32 Floors = 0;
+			TSet<UInstancedStaticMeshComponent*> Seen;
+			for (const auto& P : NodeInst)
+				if (P.Key && !Seen.Contains(P.Key))
+				{
+					Seen.Add(P.Key);
+					for (int32 S = 0; S < P.Key->GetNumMaterials(); ++S)
+						if (UMaterialInterface* Mi = P.Key->GetMaterial(S); Mi && Mi->GetBaseMaterial() == Wood->GetBaseMaterial()) { P.Key->SetMaterial(S, Cut); ++Floors; }
+				}
+			ADP_LOG(TEXT("Walkways: %d slots cut in the wood floor (%d floor slots given the cut list)"), Cuts.Num(), Floors);
+		}
+		else ADP_WARN(TEXT("Walkways: no M_WoodFloor or no cut texture - the slots aren't cut"));
+	}
+	for (auto& It : Lists) It.Value->MarkRenderStateDirty();
+	ADP_LOG(TEXT("Walkways (flush, last drop %.1f cm, %d ends open, %d round balustrades): %d treads running (%s%s%s%s), %d handrails in rubber (%d walkway nodes, %d parts)"), LastDrop, Slots, Balustrades, Treads, Run[0] ? TEXT("+X ") : TEXT(""), Run[1] ? TEXT("-X ") : TEXT(""), Run[2] ? TEXT("+Y ") : TEXT(""), Run[3] ? TEXT("-Y") : TEXT(""), Rails, Named, Kept);
 }
 
 void ABabylonModel::AddFire(const FVector& LightAt)

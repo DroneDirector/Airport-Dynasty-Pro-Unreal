@@ -106,6 +106,22 @@ mel.connect_material_expressions(rside, '', rup, 'A'); mel.connect_material_expr
 mel.connect_material_property(rup, '', unreal.MaterialProperty.MP_ROUGHNESS)
 spec = E(unreal.MaterialExpressionConstant, -120, 380); spec.set_editor_property('r', 0.5)
 mel.connect_material_property(spec, '', unreal.MaterialProperty.MP_SPECULAR)
+# (owner, 2026-11-29) the slots cut where the moving walkways' bands roll down into the floor: a list of rectangles
+# (world x0, y0, x1, y1, a texel each, made by the game in BabylonModel.cpp FinishWalkways); no list = no cut
+m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED)
+cuts = E(unreal.MaterialExpressionTextureObjectParameter, -600, 600); cuts.set_editor_property('parameter_name', 'Cuts'); cuts.set_editor_property('texture', R)
+cnt = E(unreal.MaterialExpressionScalarParameter, -600, 700); cnt.set_editor_property('parameter_name', 'CutCount'); cnt.set_editor_property('default_value', 0.0)
+cwp = E(unreal.MaterialExpressionWorldPosition, -600, 800)
+cus = E(unreal.MaterialExpressionCustom, -300, 650)
+cus.set_editor_property('output_type', unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+cus.set_editor_property('code', 'float m = 1; int n = (int)Count; for (int i = 0; i < n; i++) { float4 r = Cuts.Load(int3(i, 0, 0)); if (P.x > r.x && P.x < r.z && P.y > r.y && P.y < r.w) m = 0; } return m;')
+ins = []
+for nm in ('Cuts', 'Count', 'P'):
+    ci = unreal.CustomInput(); ci.set_editor_property('input_name', nm); ins.append(ci)
+cus.set_editor_property('inputs', ins)
+for a, b in ((cuts, 'Cuts'), (cnt, 'Count'), (cwp, 'P')):
+    if not mel.connect_material_expressions(a, '', cus, b): unreal.log_warning('ADP_WOOD: no link to ' + b)
+mel.connect_material_property(cus, '', unreal.MaterialProperty.MP_OPACITY_MASK)
 m.set_editor_property('used_with_instanced_static_meshes', True)
 mel.recompile_material(m)
 eal.save_loaded_asset(m, only_if_is_dirty=False)
