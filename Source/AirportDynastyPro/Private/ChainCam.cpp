@@ -5,6 +5,7 @@
 // camera's, so streaming and detail come with it. It only looks: nothing of the test changes. Off: -NoChainCam.
 // -ChainShots: the pictures of passengers in the jetway (Chain_Jetway_Inside / _Outside), taken at the game's own speed.
 #include "ChainTest.h"
+#include "ADPSpringCam.h"
 #include "ADPLog.h"
 #include "JetwayRigs.h"
 #include "PaxFlow.h"
@@ -39,6 +40,7 @@ namespace
 		FString Id, Line; int32 Kind = -1; double Since = 0.0, LostAt = 0.0; FVector Eye = FVector::ZeroVector, Look = FVector::ZeroVector, Drift = FVector::ZeroVector; FRotator Rot = FRotator::ZeroRotator;
 		TMap<int32, double> Shown;      // when each kind was last shown
 		bool bCut = true; float Fov = 60.f;
+		ADPSpringCam::FState Arm; FVector ArmOff = FVector::ZeroVector;   // (a moving subject: the spring-arm camera, its offset as chosen)
 		int32 Shot = 0; double ShotAt = 0.0; FString ShotName; float SpeedWas = 1.f, DilWas = 1.f;
 		FVector ShotEye = FVector::ZeroVector, ShotLook = FVector::ZeroVector; int32 Shots = 0;
 	};
@@ -221,6 +223,7 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 			else if (S.Jet != INDEX_NONE) { if (!CcJetway(W, S.Jet, (int32(Now) / 10) % 2 == 0, 0, All, Eye, Look)) continue; }
 			else if (!CcPlace(W, S.At, S.Face, S.Who.Get(), Eye)) continue;
 			GDir.Id = S.Id; GDir.Kind = S.Kind; GDir.Since = Now; GDir.LostAt = 0.0; GDir.Eye = Eye; GDir.Look = Look; GDir.Line = S.Line; GDir.bCut = true; GDir.Shown.Add(S.Kind, Now);
+			GDir.ArmOff = Eye - Look; GDir.Arm.Reset();
 			GDir.Drift = FVector::CrossProduct((Look - Eye).GetSafeNormal2D(), FVector::UpVector) * (S.Kind >= 20 ? 40.f : 9.f);
 			GDir.Fov = S.Jet != INDEX_NONE ? 70.f : S.Kind >= 20 ? 45.f : 58.f;
 			break;
@@ -230,10 +233,23 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 	if (GDir.Id.IsEmpty()) return;
 	// steady: the eye drifts slowly sideways, the look eases after the subject
 	if (Cur && !(Cur->Jet != INDEX_NONE && GDir.Fov == 70.f)) { const FVector To = Cur->At + FVector(0, 0, Cur->Kind >= 20 ? 250.f : 110.f); GDir.Look = GDir.bCut ? To : FMath::VInterpTo(GDir.Look, To, Dt, 2.f); GDir.Line = Cur->Line; }
-	const FVector Next = GDir.Eye + GDir.Drift * Dt;
-	if (GDir.Kind >= 20 || CcClear(W, GDir.Eye, Next, nullptr)) GDir.Eye = Next;
-	const FRotator Want = (GDir.Look - GDir.Eye).Rotation();
-	GDir.Rot = GDir.bCut ? Want : FMath::RInterpTo(GDir.Rot, Want, Dt, 2.5f);
+	const AActor* Mover = Cur && Cur->Jet == INDEX_NONE ? Cur->Who.Get() : nullptr;
+	if (Mover)
+	{
+		// (owner's golden rule 11-29: anything moving that a camera tracks goes through the spring-arm camera - the eye keeps
+		//  its chosen offset from the subject, gliding, pulled in before walls, its slow sideways drift on that offset)
+		GDir.ArmOff += GDir.Drift * Dt;
+		ADPSpringCam::FShot Sh; Sh.AimRaw = Cur->At + FVector(0, 0, Cur->Kind >= 20 ? 250.f : 110.f); Sh.Offset = GDir.ArmOff; Sh.RotSec = 0.3;
+		for (const double T : { 0.0, 30.0, -30.0, 60.0, -60.0 }) Sh.Alts.Add(T);
+		if (ADPSpringCam::Step(GDir.Arm, W, Mover, PC->GetPawn(), Sh, Dt, GDir.Eye, GDir.Rot)) GDir.bCut = true;
+	}
+	else
+	{
+		const FVector Next = GDir.Eye + GDir.Drift * Dt;
+		if (GDir.Kind >= 20 || CcClear(W, GDir.Eye, Next, nullptr)) GDir.Eye = Next;
+		const FRotator Want = (GDir.Look - GDir.Eye).Rotation();
+		GDir.Rot = GDir.bCut ? Want : FMath::RInterpTo(GDir.Rot, Want, Dt, 2.5f);
+	}
 	GDir.Cam->GetCameraComponent()->SetFieldOfView(GDir.Fov);
 	GDir.Cam->SetActorLocationAndRotation(GDir.Eye, GDir.Rot);
 	if (PC->GetViewTarget() != GDir.Cam.Get()) PC->SetViewTarget(GDir.Cam.Get());

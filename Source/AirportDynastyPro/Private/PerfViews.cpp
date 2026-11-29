@@ -86,6 +86,8 @@
 // The player's own character (its body, clothes, shadow and anything attached) is hidden for the whole run, put back at
 //   the end. Each step is named in ADP-Perf.log (---- lines), so a STALL there (-StallWatch) says which step it was in.
 #include "PerfViews.h"
+#include "ADPSpringCam.h"
+#include "GroomComponent.h"
 #include "PeopleLayers.h"
 #include "RoadNetwork.h"
 #include "MetaRoadActor.h"
@@ -282,6 +284,8 @@ namespace ADPPerfViewsInternal
 	}
 	// the people about and how fast each goes (looked at twice a second)
 	TMap<TWeakObjectPtr<AActor>, FVector> Was; TMap<TWeakObjectPtr<AActor>, FVector> Going; double LookedAt = 0.0;
+	ADPSpringCam::FState Arm; bool bCutNow = false;   // (bCutNow: the next Place is a real cut)
+	// (the one spring-arm camera every tracking view goes through: follow, look, chase, face, orbit)
 	TWeakObjectPtr<AActor> Subject; bool bFollow = false, bCut = false; float Stood = 0.f; int32 Need = 0; float Side = 35.f;
 	/** The part of the airport the feet are looked at in (plan metres): landside, hall, apron, upstairs ("" anywhere). */
 	FString Where;
@@ -417,23 +421,15 @@ namespace ADPPerfViewsInternal
 		if (bLow && (!Here(A->GetActorLocation()) || (G->Size2D() < 10.0 && (Stood += Dt) > 4.f))) { Stood = 0.f; if (NextSubject()) { A = Subject.Get(); G = Going.Find(A); if (!G) return true; } }
 		else if (G->Size2D() >= 10.0) Stood = 0.f;
 		const FVector Mid = A->GetActorLocation() + FVector(0, 0, bLow ? 38.f : 110.f), Fw = G->Size2D() > 30.0 ? G->GetSafeNormal2D() : A->GetActorRightVector().GetSafeNormal2D();
-		FCollisionQueryParams Q(SCENE_QUERY_STAT(ViewsCam), false, Me); Q.AddIgnoredActor(A);
-		static const float Turn[] = { 0.f, -70.f, 40.f, -110.f, 100.f, -30.f, 150.f };
-		const float Outs[2][3] = { { 480.f, 330.f, 230.f }, { 230.f, 180.f, 300.f } };
-		for (float Out : Outs[bLow ? 1 : 0])
-			for (float T : Turn)
-			{
-				const FVector C = Mid - Fw.RotateAngleAxis(Side + T, FVector::UpVector) * Out + FVector(0, 0, bLow ? 12.f : 70.f);
-				FHitResult H;
-				if (W->SweepSingleByChannel(H, Mid, C, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(24.f), Q) || Solid(W, C, Me)) continue;
-				// (gliding there; if something stands between, it cuts over instead of going through it)
-				const bool bWay = !bCut && FVector::Dist(Want, C) < 900.0 && !W->SweepSingleByChannel(H, Want, C, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(20.f), Q);
-				Want = bWay ? FMath::VInterpTo(Want, C, Dt, 2.5f) : C; bCut = false;
-				const FRotator To = (Mid - Want).Rotation(); Rot = bWay ? FMath::RInterpTo(Rot, To, Dt, 4.f) : To;
-				if (T != 0.f && bWay) Side = FRotator::NormalizeAxis(Side + T * FMath::Min(1.f, Dt));
-				return true;
-			}
-		return true;   // (no free place just now: the camera stays where it is)
+		// (the spring-arm camera: the aim glides, the side swings round only after it was blocked a while, the arm is pulled in
+		//  before walls - 11-29: the ring of places it hopped between and snapped to was the "jumping like crazy")
+		ADPSpringCam::FShot Sh; Sh.AimRaw = Mid;
+		Sh.Offset = -Fw.RotateAngleAxis(Side, FVector::UpVector) * (bLow ? 230.0 : 480.0) + FVector(0, 0, bLow ? 12.0 : 70.0);
+		for (const double T : { 0.0, -70.0, 40.0, -110.0, 100.0, -30.0, 150.0 }) Sh.Alts.Add(T);
+		if (bCut) Arm.Reset();
+		if (ADPSpringCam::Step(Arm, W, A, Me, Sh, Dt, Want, Rot)) bCutNow = true;
+		bCut = false;
+		return true;
 	}
 	// face (the voice test, 11-29): a close-up on a speaker's face, the talk camera's own picture (TalkCamera.cpp: 85 cm off the
 	//  eyes, up to 20 degrees off the face, the head's top to the collarbones 68 % of the height), pushed in slowly
@@ -446,7 +442,7 @@ namespace ADPPerfViewsInternal
 	double SpeechWaitEnd = 0.0, SpeechWaitT = 0.0, SpeechWaitTail = 1.0; bool bSpeechWaitBusy = false; TWeakObjectPtr<AActor> SpeechWaitWho; bool bSpeechWaitAll = true;
 	bool bVoiceFresh = false; double VoiceWaitEnd = 0.0, VoiceWaitSec = 0.0; int32 VoiceWaitMark = 0; FString VoiceWaitFor; TWeakObjectPtr<AActor> VoiceWho;
 	// the camera cut (frame generation reads View.bCameraCut: no motion smeared across a jump)
-	FVector CutLastAt = FVector::ZeroVector; FRotator CutLastRot = FRotator::ZeroRotator; bool bCutPlaced = false, bCutNow = false; bool bPeopleSoft = false;
+	FVector CutLastAt = FVector::ZeroVector, CutLastRef = FVector::ZeroVector; FRotator CutLastRot = FRotator::ZeroRotator; bool bCutPlaced = false; bool bPeopleSoft = false;
 	void Place(APlayerController* PC)
 	{
 		APawn* P = PC->GetPawn(); if (!P || !PC->PlayerCameraManager) return;
@@ -467,13 +463,15 @@ namespace ADPPerfViewsInternal
 		const FVector D = W - PC->PlayerCameraManager->GetCameraLocation();
 		P->SetActorLocation(P->GetActorLocation() + D, false, nullptr, ETeleportType::TeleportPhysics);
 		PC->SetControlRotation(R);
-		const bool bJump = bCutPlaced && (FVector::Dist(W, CutLastAt) > 250.0 || FMath::Abs(FRotator::NormalizeAxis(R.Yaw - CutLastRot.Yaw)) > 25.f || FMath::Abs(FRotator::NormalizeAxis(R.Pitch - CutLastRot.Pitch)) > 20.f);
+		// (a jump measured against the subject tracked: a camera gliding beside a fast aircraft is no jump)
+		const FVector Ref = Arm.bLive ? Arm.Aim : FVector::ZeroVector;
+		const bool bJump = bCutPlaced && (FVector::Dist(W - Ref, CutLastAt - CutLastRef) > 250.0 || FMath::Abs(FRotator::NormalizeAxis(R.Yaw - CutLastRot.Yaw)) > 25.f || FMath::Abs(FRotator::NormalizeAxis(R.Pitch - CutLastRot.Pitch)) > 20.f);
 		if (bCutNow || bJump)
 		{
 			PC->PlayerCameraManager->SetGameCameraCutThisFrame();
 			ADP_LOG(TEXT("Views: camera cut (%s) to %.1f %.1f %.1f"), bCutNow ? TEXT("a new view") : TEXT("a jump"), W.X / 100.0, W.Z / 100.0, -W.Y / 100.0);
 		}
-		bCutNow = false; CutLastAt = W; CutLastRot = R; bCutPlaced = true;
+		bCutNow = false; CutLastAt = W; CutLastRef = Ref; CutLastRot = R; bCutPlaced = true;
 	}
 	FString Stat(TArray<float> V)
 	{
@@ -709,37 +707,29 @@ namespace ADPPerfViewsInternal
 		if (bOrbitGround) { const double G = GroundTop(W, C, Me, nullptr, true); C.Z = (G > -1e29 ? G : Mid.Z + OrbitFoot) + OrbitHigh * 100.0; }
 		else C.Z = Mid.Z + OrbitFoot + OrbitHigh * 100.0;
 		AboveGround(W, C, Me, TEXT("orbit round ") + Sub.Nm, true);
-		// (never into anything: a short step is swept, a long one - the 10,000 ft jump - only checked where it ends)
-		FHitResult H; const FCollisionQueryParams Q(SCENE_QUERY_STAT(ViewsCam), false, Me);
-		const bool bLong = FVector::DistSquared(Want, C) > FMath::Square(5000.0);
-		// (high in the air - over 200 m above the ground - there is nothing to sweep into: a refused step there held the
-		//  camera one frame while the aircraft moved on, a judder in the 10,000 ft turn)
+		// (the spring-arm camera: the aim's speed fed forward, so a fast aircraft is not trailed; a long step - the 10,000 ft
+		//  jump - is a cut; high in the air - over 200 m above the ground - there is nothing to sweep into)
 		const double G0 = GroundTop(W, C, Me, nullptr, true);
-		const bool bHigh = G0 < -1e29 || C.Z - G0 > 20000.0;
-		if (!Solid(W, C, Me) && (bLong || bHigh || !W->SweepSingleByChannel(H, Want, C, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(20.f), Q))) Want = C;
+		ADPSpringCam::FShot Sh; Sh.AimRaw = Mid; Sh.Offset = C - Mid; Sh.YawSec = 0.4; Sh.bSweep = !(G0 < -1e29 || C.Z - G0 > 20000.0);
+		if (ADPSpringCam::Step(Arm, W, Own, Me, Sh, FApp::GetDeltaTime(), Want, Rot)) bCutNow = true;
 		Sub.Stays = Own->GetActorLocation();
-		Rot = (Mid - Want).Rotation();
 	}
 	/** Behind them along the way they move (the direction smoothed), at the distance or nearer (1, 0.7, 0.45 of it) where
 	 *  the line from their head is free; never moved through anything - a wall between the old and the new spot is a cut. */
 	void ChaseCam(UWorld* W, const AActor* Me, const AActor* Own, bool bFirst)
 	{
 		const FVector Foot = Own->GetActorLocation();
-		const FVector Mv = Foot - Sub.Stays; Sub.Stays = Foot; Sub.Box = PersonBox(Own);
+		const FVector Mv = Foot - Sub.Stays; Sub.Stays = Foot;
+		// (any actor: a person's box, or a vehicle's own - the arm and the aim height from its size)
+		const FBox Sz = ADPSpringCam::SizeOf(Own); Sub.Box = Sz;
 		if (bFirst) ChaseDir = Own->GetActorRightVector().GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
 		else if (Mv.SizeSquared2D() > 4.0) ChaseDir = FMath::Lerp(ChaseDir, Mv.GetSafeNormal2D(), 0.06).GetSafeNormal2D(UE_SMALL_NUMBER, ChaseDir);
-		const FVector Head = Foot + FVector(0, 0, 150);
-		FCollisionQueryParams Q(SCENE_QUERY_STAT(ViewsCam), false, Me); Q.AddIgnoredActor(Own); FHitResult H;
-		for (const double Fa : { 1.0, 0.7, 0.45 })
-		{
-			const FVector C = Foot - ChaseDir * ChaseDist * Fa + FVector(0, 0, ChaseHigh);
-			if (W->SweepSingleByChannel(H, Head, C, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(20.f), Q) || Solid(W, C, Me)) continue;
-			const FVector Nw = bFirst ? C : FMath::Lerp(Want, C, 0.15);
-			if (bFirst || W->SweepSingleByChannel(H, Want, Nw, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(20.f), Q) || Solid(W, Nw, Me)) Want = C;
-			else Want = Nw;
-			break;
-		}
-		Rot = (Sub.Box.GetCenter() - Want).Rotation();
+		const double AimZ = Sz.GetCenter().Z - Foot.Z, Reach = Sz.GetExtent().Size2D();
+		ADPSpringCam::FShot Sh; Sh.AimRaw = Foot + FVector(0, 0, AimZ);
+		Sh.Offset = -ChaseDir * FMath::Max(ChaseDist, Reach + 150.0) + FVector(0, 0, ChaseHigh - AimZ);
+		for (const double T : { 0.0, 25.0, -25.0, 50.0, -50.0, 80.0, -80.0 }) Sh.Alts.Add(T);
+		if (bFirst) Arm.Reset();
+		if (ADPSpringCam::Step(Arm, W, Own, Me, Sh, FApp::GetDeltaTime(), Want, Rot)) bCutNow = true;
 	}
 	/** A person's face as the talk camera finds it (TalkCamera.cpp MeasureFace): the eyes' middle, the face's way, the head's top, the collarbones. */
 	static void FaceOf(const AActor* Pa, FFaceShot& O)
@@ -802,12 +792,17 @@ namespace ADPPerfViewsInternal
 		}
 		const double T0 = FMath::Clamp((FPlatformTime::Seconds() - FaceCamT0) / FMath::Max(FaceCamSec, 0.5), 0.0, 1.0), T = T0 * T0 * (3.0 - 2.0 * T0);
 		const FVector P = Spot(FaceCamSide * (1.0 + 0.4 * FaceCamFrom * (1.0 - T)), FaceCamDist + 22.0 * FaceCamFrom * (1.0 - T));
-		const bool bOk = Clear(P); if (bOk) Want = P;
 		// the middle of the picture: half-way from the head's top to the collarbones, a little behind the eyes, 17 % over the screen's middle
 		const FVector Mid = FVector(S.Eye.X, S.Eye.Y, (S.Top + S.Low) * 0.5) - FRotator(0.0, S.Yaw, 0.0).Vector() * 4.0;
+		// (the spring-arm camera, kept at the talk camera's distance: pulled in before a wall, never through it, no snap)
+		ADPSpringCam::FShot Sh; Sh.AimRaw = S.Eye; Sh.Offset = P - S.Eye; Sh.LookOff = Mid - S.Eye; Sh.Radius = 9.0; Sh.AimSec = 0.25;
+		for (const double Tu : { 0.0, 14.0, -14.0, 28.0, -28.0 }) Sh.Alts.Add(Tu);
+		if (bFirst) Arm.Reset();
+		if (ADPSpringCam::Step(Arm, W, Pa, Me, Sh, float(Dt), Want, Rot)) bCutNow = true;
+		const bool bOk = Arm.Len >= Sh.Offset.Size() * 0.6;
 		const double Ds = FMath::Max(FVector::Dist(Want, Mid), 20.0), Hh = FMath::Max((S.Top - S.Low) / 0.68, 34.0);
 		Vdeg = float(FMath::Clamp(FMath::RadiansToDegrees(2.0 * FMath::Atan(Hh * 0.5 / Ds)), 22.0, 50.0));
-		Rot = (Mid - Want).Rotation(); Rot.Pitch -= FMath::RadiansToDegrees(FMath::Atan(0.17 * FMath::Tan(FMath::DegreesToRadians(Vdeg * 0.5)))); Rot.Roll = 0.0;
+		Rot.Pitch -= FMath::RadiansToDegrees(FMath::Atan(0.17 * FMath::Tan(FMath::DegreesToRadians(Vdeg * 0.5)))); Rot.Roll = 0.0;
 		return bOk;
 	}
 	/** untilvoice's speaker: any (but the announcer), agent:<gate> (that gate's agent), near:<gate> (within 15 m of that gate's agent), pa. */
@@ -841,11 +836,12 @@ namespace ADPPerfViewsInternal
 			const FTransform X(Own->GetActorRotation(), Own->GetActorLocation());
 			Want = X.TransformPosition(RelAt); AboveGround(W, Want, Me, TEXT("rel to ") + Sub.Nm, true); Rot = (X.GetRotation() * RelRot.Quaternion()).Rotator(); Rot.Roll = 0.0; return;
 		}
-		const FVector Mv = Own->GetActorLocation() - Sub.Stays; if (Mv.SizeSquared() < 1.0) return;
+		const FVector Mv = Own->GetActorLocation() - Sub.Stays;
 		Sub.Stays = Own->GetActorLocation(); Sub.Box = Sub.Box.ShiftBy(Mv);
-		FVector C = Sub.Box.GetCenter() + LookOff; AboveGround(W, C, Me, TEXT("following ") + Sub.Nm, true); FHitResult H; const FCollisionQueryParams Q(SCENE_QUERY_STAT(ViewsCam), false, Me);
-		if (!W->SweepSingleByChannel(H, Want, C, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(20.f), Q) && !Solid(W, C, Me)) Want = C;
-		Rot = (Sub.Box.GetCenter() - Want).Rotation();
+		// (the spring-arm camera: the box's middle glides, the arm is pulled in before anything between, never frozen then jumping)
+		ADPSpringCam::FShot Sh; Sh.AimRaw = Sub.Box.GetCenter(); Sh.Offset = LookOff;
+		for (const double T : { 0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0 }) Sh.Alts.Add(T);
+		if (ADPSpringCam::Step(Arm, W, Own, Me, Sh, FApp::GetDeltaTime(), Want, Rot)) bCutNow = true;
 	}
 	void FreeFov(APlayerController* PC) { if (bFovLook) { PC->PlayerCameraManager->UnlockFOV(); bFovLook = false; } }
 	void LockFov(APlayerController* PC, float Deg) { PC->PlayerCameraManager->SetFOV(Deg); bFovLook = true; }
@@ -1146,8 +1142,33 @@ namespace ADPPerfViewsInternal
 	// the camera kept on a moving subject and placed: after the world's actors and physics have moved this frame, just
 	// before the cameras are worked out (FTickableGameObject::TickObjects runs there), so it never trails a frame behind
 	bool GFollowAfterPhysics = false;
+	/** The hair of the one tracked (owner 11-29: "hair jumping a little"): once per subject its grooms - binding, socket,
+	 *  simulation - and every level-of-detail change of its body and hair while tracked, to find what makes it jump. */
+	TWeakObjectPtr<const AActor> HairWho; TMap<TWeakObjectPtr<const UActorComponent>, int32> HairLod;
+	void HairWatch()
+	{
+		const AActor* A = Arm.bLive ? Arm.Who.Get() : nullptr; if (!A) return;
+		TArray<USkeletalMeshComponent*> Sks; A->GetComponents(Sks); TArray<UGroomComponent*> Gs; A->GetComponents(Gs);
+		if (HairWho.Get() != A)
+		{
+			HairWho = A; HairLod.Reset();
+			for (const UGroomComponent* G : Gs)
+				ADP_LOG(TEXT("Views: hair of %s: %s, bound %s, on %s/%s, simulated %d, forced level %d"), *A->GetName(), G->GroomAsset ? *G->GroomAsset->GetName() : TEXT("none"),
+					G->BindingAsset ? TEXT("yes") : TEXT("no"), G->GetAttachParent() ? *G->GetAttachParent()->GetName() : TEXT("-"), *G->GetAttachSocketName().ToString(),
+					G->GroomAsset ? int32(G->IsSimulationEnable(0, FMath::Max(G->GetForcedLOD(), 0))) : -1, G->GetForcedLOD());
+			if (!Gs.Num()) ADP_LOG(TEXT("Views: %s has no groom (hair cards or none)"), *A->GetName());
+		}
+		const auto Note = [&](const UActorComponent* C, int32 L)
+		{
+			int32& Lw = HairLod.FindOrAdd(C, L);
+			if (Lw != L) { ADP_LOG(TEXT("Views: %s's %s level of detail %d -> %d"), *A->GetName(), *C->GetName(), Lw, L); Lw = L; }
+		};
+		for (const USkeletalMeshComponent* B : Sks) Note(B, B->GetPredictedLODLevel());
+		for (const UGroomComponent* G : Gs) Note(G, G->GetDesiredSyncLOD());
+	}
 	void Follow(UWorld* W, APlayerController* PC, float Dt)
 	{
+		HairWatch();
 		if (bFollow) FollowAt(W, PC->GetPawn(), Dt);
 		else if (bSub && bHeld) KeepSub(W, PC->GetPawn());
 		else if (bDriftCam && bHeld) DriftCam(W, PC->GetPawn());
@@ -1313,7 +1334,7 @@ namespace ADPPerfViewsInternal
 			else if (!LookFrom(W, PC->GetPawn(), S, FCString::Atof(*V[0]), FCString::Atof(*V[1]), FCString::Atof(*V[2]), C)) { SubLog(S); ADP_WARN(TEXT("Views: subject missing: no clear view of %s"), *Nm); }
 			else
 			{
-				SubLog(S); Sub = S; LookOff = C - S.Box.GetCenter(); Want = C; Rot = (-LookOff).Rotation(); bSub = bHeld = true; bMissing = bFollow = false; FlyLen = 0.0; LockFov(PC, 60.f);
+				SubLog(S); Sub = S; Arm.Reset(); LookOff = C - S.Box.GetCenter(); Want = C; Rot = (-LookOff).Rotation(); bSub = bHeld = true; bMissing = bFollow = false; FlyLen = 0.0; LockFov(PC, 60.f);
 				ADP_LOG(TEXT("Views: at %.1f %.1f %.1f %.0f %.0f"), C.X / 100.0, C.Z / 100.0, -C.Y / 100.0, Rot.Yaw, Rot.Pitch);
 			}
 		}
@@ -1346,7 +1367,7 @@ namespace ADPPerfViewsInternal
 				OrbitSec = FCString::Atod(*V[4]); OrbitT0 = FPlatformTime::Seconds();
 				bSub = bHeld = bOrbit = true; bMissing = bFollow = false; FlyLen = 0.0;
 				Want = S.Box.GetCenter() + NoseOf(Own).RotateAngleAxis(OrbitFrom, FVector::UpVector) * (OrbitDist * 100.0) + FVector(0, 0, OrbitFoot + OrbitHigh * 100.0);   // (placed at once, then kept clear)
-				OrbitCam(W, PC->GetPawn(), Own); LockFov(PC, 60.f);
+				Arm.Reset(); OrbitCam(W, PC->GetPawn(), Own); LockFov(PC, 60.f);
 				ADP_LOG(TEXT("Views: orbit round %s, %.0f m, %.0f to %.0f deg from its nose in %.0f s, %s%.1f m up"), *Nm, OrbitDist, OrbitFrom, OrbitTo, OrbitSec, bOrbitGround ? TEXT("ground + ") : TEXT(""), OrbitHigh);
 			}
 		}
