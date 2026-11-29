@@ -1,6 +1,7 @@
 // The passengers' own animation instance: the walk blend space plus a hand closed round a carried bag's handle, and the
 // idle movements with their IK (PaxAnimInstance.h).
 #include "PaxAnimInstance.h"
+#include <atomic>
 #include "PeopleLayers.h"
 #include "ADPLog.h"
 #include "Animation/AnimNodeBase.h"
@@ -486,7 +487,9 @@ bool FPaxAnimProxy::Evaluate(FPoseContext& Output)
 
 // ------------------------------------------------------------------ the feet on the ground (to-do 290)
 
-namespace { constexpr float PaxSoleGap = 0.25f; }   // (cm the sole stays over the ground: not noticed, never below)
+namespace { constexpr float PaxSoleGap = 0.25f; }
+// (to-do 388, -FeetCheck: how bent the knees are in the walk as animated and after the feet pass, and the hip lift used)
+namespace PaxKnee { std::atomic<int32> N{0}; float SumAnim = 0.f, SumOut = 0.f, SumHip = 0.f, SumUp = 0.f, MaxOut = 0.f; }   // (cm the sole stays over the ground: not noticed, never below)
 
 void FPaxAnimProxy::Feet(FCompactPose& Pose) const
 {
@@ -505,9 +508,12 @@ void FPaxAnimProxy::Feet(FCompactPose& Pose) const
 	const float W = FeetW, Up = -Soles.Sole + PaxSoleGap;
 	FTransform Th[2], Ca[2], Fo[2]; FTransform BaLo[2];
 	for (int32 S = 0; S < 2; ++S) { Th[S] = Pose[Lg[S][0]] * PvO; Ca[S] = Pose[Lg[S][1]] * Th[S]; Fo[S] = Pose[Lg[S][2]] * Ca[S]; BaLo[S] = Pose[Lg[S][3]]; }
-	FTransform PvN = PvO; PvN.AddToTranslation(FVector(0.f, 0.f, (Up + HipRise) * W));
-	Rel(Pv, PvN, PvPar);
-	const FVector Hip(0.f, 0.f, (Up + HipRise) * W);
+	// (to-do 388, owner 11-29 "walking about with sunken knees": measured 28 deg of knee bend in the walk as animated,
+	//  77 deg drawn - the feet were lifted onto the ground and the knees folded to reach them while the hips stayed put.
+	//  Now each foot's place is found first and the hips rise with the lower of the two lifts, so a leg only bends more
+	//  than the animation where one foot really stands higher: a step, a kerb)
+	FTransform FT[2];
+	float Lift[2];
 	for (int32 S = 0; S < 2; ++S)
 	{
 		FTransform F = Fo[S];
@@ -532,6 +538,15 @@ void FPaxAnimProxy::Feet(FCompactPose& Pose) const
 		float Need = 0.f;
 		for (int32 I = 0; I < 6; ++I) Need = FMath::Max(Need, Under[S][I] + PaxSoleGap - float(Pt(F, I).Z));
 		F.AddToTranslation(FVector(0.f, 0.f, FMath::Min(Need, 40.f) * W));
+		FT[S] = F; Lift[S] = float(F.GetLocation().Z - Fo[S].GetLocation().Z);
+	}
+	const float HipUp = FMath::Clamp(FMath::Max((Up + HipRise) * W, FMath::Min(Lift[0], Lift[1])), -30.f, 40.f);
+	FTransform PvN = PvO; PvN.AddToTranslation(FVector(0.f, 0.f, HipUp));
+	Rel(Pv, PvN, PvPar);
+	const FVector Hip(0.f, 0.f, HipUp);
+	for (int32 S = 0; S < 2; ++S)
+	{
+		FTransform F = FT[S];
 		// the leg to it (the knee stays the way it bends)
 		const FVector H0 = Th[S].GetLocation() + Hip, K0 = Ca[S].GetLocation() + Hip, A0 = Fo[S].GetLocation() + Hip;
 		FVector OJ, OE;
@@ -541,6 +556,13 @@ void FPaxAnimProxy::Feet(FCompactPose& Pose) const
 		const FQuat Qb = FQuat::FindBetweenVectors(Qa.RotateVector(A0 - K0), OE - OJ);
 		FTransform CaN(Qb * Qa * Ca[S].GetRotation(), OJ, Ca[S].GetScale3D());
 		Rel(Lg[S][0], ThN, PvN); Rel(Lg[S][1], CaN, ThN); F.SetLocation(OE); Rel(Lg[S][2], F, CaN);
+		static const bool bKneeCheck = FParse::Param(FCommandLine::Get(), TEXT("FeetCheck"));
+		if (bKneeCheck && W > 0.999f)
+		{
+			auto Bend = [](const FVector& H, const FVector& K, const FVector& A) { return 180.f - FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(float(FVector::DotProduct((H - K).GetSafeNormal(), (A - K).GetSafeNormal())), -1.f, 1.f))); };
+			const float Ba = Bend(Th[S].GetLocation(), Ca[S].GetLocation(), Fo[S].GetLocation()), Bo = Bend(H0, OJ, OE);
+			PaxKnee::SumAnim += Ba; PaxKnee::SumOut += Bo; PaxKnee::SumHip += HipUp; PaxKnee::SumUp += Up; PaxKnee::MaxOut = FMath::Max(PaxKnee::MaxOut, Bo); ++PaxKnee::N;
+		}
 	}
 }
 
@@ -739,6 +761,8 @@ void UPaxAnimInstance::StepFeet(float Dt, FPaxAnimProxy& P)
 	if (const double Now = FPlatformTime::Seconds(); Now - SaidAt > 10.0)
 	{
 		if (N > 0) ADP_LOG(TEXT("Feet: %d soles near the ground, %d under it (%.2f %%; %d more than 2 cm), on average %.2f cm over it, the lowest %.2f cm (%s)"), N, Under0, 100.f * Under0 / N, Deep, SumGap / N, Worst, *Who);
+		if (const int32 Kn = PaxKnee::N.load(); Kn > 0) ADP_LOG(TEXT("Knees (388): %d legs, bent on average %.1f deg as animated, %.1f deg drawn (most %.1f); hips raised %.1f cm (with the lower foot), %.1f cm by the soles"), Kn, PaxKnee::SumAnim / Kn, PaxKnee::SumOut / Kn, PaxKnee::MaxOut, PaxKnee::SumHip / Kn, PaxKnee::SumUp / Kn);
+		PaxKnee::N = 0; PaxKnee::SumAnim = PaxKnee::SumOut = PaxKnee::SumHip = PaxKnee::SumUp = PaxKnee::MaxOut = 0.f;
 		N = Under0 = Deep = 0; Worst = 100.f; SumGap = 0.f; SaidAt = Now;
 	}
 }
