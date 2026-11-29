@@ -1,13 +1,14 @@
 #!/bin/bash
 # THE AIRPLANE TEST (owner 2026-11-28), on his screen, full screen 3840 x 1080, visible (never -RenderOffscreen):
 #   bash Tools/airplane_test.sh video    recorded: 60 fps ddagrab + h264_nvenc, the game's own sound (-RecordAudio), no pictures
+#   bash Tools/airplane_test.sh watch    the same run for him to watch live: nothing recorded, no pictures (11-28 evening)
 #   bash Tools/airplane_test.sh photos   the same run (Tools/views/airplane-test.txt), a PNG at every shot4k, no recording
 #   ... video|photos flight              only the part in the air: 10,000 ft and the landing (Tools/views/airplane-flight.txt)
 #   ADP_EXTRA="-FGOnlyGen" bash Tools/airplane_test.sh video flight   extra game switches; the file name gets -fgonly (other switches: -x)
 # Out: F:/ADP-Export/airplane-test/ (the video, its -recorder.txt, three frames to look at) and a short summary there:
 #   airplane-test-<mode>-summary.txt. His careers / saves and GameUserSettings are put aside and back (perf_views does the latter).
 R="$(cd "$(dirname "$0")/.." && pwd)"; cd "$R"
-M="${1:-}"; case "$M" in video|photos) ;; *) echo "use: bash Tools/airplane_test.sh video|photos [flight]"; exit 2 ;; esac
+M="${1:-}"; case "$M" in video|photos|watch) ;; *) echo "use: bash Tools/airplane_test.sh video|photos|watch [flight]"; exit 2 ;; esac
 VF=Tools/views/airplane-test.txt; NM=airplane-test; [ "${2:-}" = flight ] && { VF=Tools/views/airplane-flight.txt; NM=airplane-flight; }
 OUT=/f/ADP-Export/airplane-test; mkdir -p "$OUT"
 EX="${ADP_EXTRA:-}"; [ -n "$EX" ] && { case "$EX" in *FGOnlyGen*) NM="$NM-fgonly" ;; *) NM="$NM-x" ;; esac; }
@@ -26,6 +27,9 @@ if [ "$M" = video ]; then
   python Tools/record_test.py "$(cygpath -w "$VID")" "$(cygpath -w "$R/Saved/Logs/Views.log")" 40 > "$OUT/recorder-console.txt" 2>&1 & RP=$!
   bash Tools/perf_views.sh "$VF" editor -AirplaneTest -RecordAudio -ViewsNoShots "-RecordAudioDir=F:/ADP-Export/airplane-test" $EX > "$OUT/views-console.txt" 2>&1
   wait $RP; REC=$?
+elif [ "$M" = watch ]; then
+  T0=$(date +%s)
+  bash Tools/perf_views.sh "$VF" editor -AirplaneTest -ViewsNoShots $EX > "$OUT/views-console.txt" 2>&1
 else
   T0=$(date +%s)
   bash Tools/perf_views.sh "$VF" editor -AirplaneTest $EX > "$OUT/views-console.txt" 2>&1

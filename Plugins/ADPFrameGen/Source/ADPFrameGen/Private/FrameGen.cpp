@@ -257,6 +257,13 @@ namespace ADPFrameGen
 				// the engine's own motion for this frame (to-do 387): every moving thing gets its exact move; the motion
 				// found from the pictures stays for what the engine has no motion for (shadows, reflections, glints)
 				const bool bMv = J.bMv && J.Mv.Res && J.Mv.W == W && J.Mv.H == H;
+				// (a line in the log now and then: how many in-between frames had the engine's motion, and why not)
+				{
+					static uint32 NAll = 0, NMv = 0, NNone = 0, NSize = 0, NCut = 0;
+					NAll++; if (bMv) NMv++; else if (!J.bMv) NNone++; else NSize++; if (bMv && J.Mv.bCut) NCut++;
+					if (NAll == 120 || NAll % 3600 == 0)
+						UE_LOG(LogADPFrameGen, Log, TEXT("Engine motion: %u of %u in-between frames (none %u, size %ux%u vs %ux%u: %u, cuts %u)"), NMv, NAll, NNone, J.Mv.W, J.Mv.H, W, H, NSize, NCut);
+				}
 				Pass(PInterp, Conv[O], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, Conv[P], F4s, Out, W, H, W, H, 0, 0, 0, bMv ? (ID3D12Resource*)J.Mv.Res : nullptr, bMv ? 1.f : 0.f);
 				// a camera cut: the in-between picture is the new view itself, never a blend of two different views
 				CopyToScreen(bMv && J.Mv.bCut ? Conv[P] : Out);

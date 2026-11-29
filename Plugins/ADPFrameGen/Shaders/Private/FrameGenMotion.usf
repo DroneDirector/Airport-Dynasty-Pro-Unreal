@@ -22,7 +22,10 @@ int2 OutExtent;
 float2 DecodeVel(float2 E)
 {
 	const float InvDiv = 1.0f / (0.499f * 0.5f);
-	return E * InvDiv - 32767.0f / 65535.0f * InvDiv;
+	float2 V = E * InvDiv - 32767.0f / 65535.0f * InvDiv;
+	// (owner 11-29 first run: the fuselage jumped - the engine stores it with a square root on SM5 and up, Common.ush
+	//  VELOCITY_ENCODE_GAMMA; without undoing that every moving thing got the wrong motion)
+	return (V * abs(V)) * 0.5f;
 }
 
 [numthreads(8, 8, 1)]
