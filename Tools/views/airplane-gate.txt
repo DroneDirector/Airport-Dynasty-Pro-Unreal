@@ -1,0 +1,25 @@
+# THE TAXI-IN TO THE GATE (owner 2026-11-29: "only start from taxiing to the gate. You do not have to fly."): an A320
+# (HB-GATE) on T about 250 m short of a free stand, then nose in along the lead-in line. The taxi light goes off about
+# 5 s before it stops and fades out in about 3 s like a strong LED; the turn-off lamps go off on the lead-in; the landing
+# lamps are off all the way. Every switch is in the log ("Traffic: HB-GATE lights - ...").
+#   ADP_EXTRA="-OwnFrameGen" bash Tools/airplane_test.sh watch gate
+cmd r.VSync 0
+framegen on
+cmd t.MaxFPS 30
+day 172
+hour 20.8
+weather 1
+flight taxiin a320
+wait 2
+# ===== 1 along T, from the side and the front
+orbit 45 40 80 3 20 HB-GATE
+wait 20
+orbit 40 80 30 3 20 HB-GATE
+flightwait 120 HB-GATE stand
+# ===== 2 on the stand: the lamps gone out, the engines shut down
+orbit 32 20 -20 2 25 HB-GATE
+wait 25
+# ===== end
+wait 2
+lives
+parkoff

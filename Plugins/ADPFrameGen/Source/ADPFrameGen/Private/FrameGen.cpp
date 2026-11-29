@@ -43,8 +43,8 @@ namespace ADPFrameGen
 
 	template <class T> static void Rel(T*& P) { if (P) { P->Release(); P = nullptr; } }
 
-	enum EPass { PConvert, PLuma4, PDown2, PFlow, PSmooth, PInterp, PCount };
-	static const char* GEntry[PCount] = {"Convert", "Luma4", "Down2", "Flow", "Smooth", "Interp"};
+	enum EPass { PConvert, PLuma4, PDown2, PFlow, PSmooth, PInterp, PSplatClear, PSplat, PCount };
+	static const char* GEntry[PCount] = {"Convert", "Luma4", "Down2", "Flow", "Smooth", "Interp", "SplatClear", "Splat"};
 
 	class FChain final : public IDXGISwapChain4
 	{
@@ -70,6 +70,7 @@ namespace ADPFrameGen
 		ID3D12Resource* Conv[2] = {}; ID3D12Resource* Out = nullptr;
 		ID3D12Resource* L4[2] = {}; ID3D12Resource* L8[2] = {}; ID3D12Resource* L16[2] = {};
 		ID3D12Resource* F16 = nullptr; ID3D12Resource* F8 = nullptr; ID3D12Resource* F4 = nullptr; ID3D12Resource* F4s = nullptr;
+		ID3D12Resource* Spl = nullptr;   // the engine's motion moved to the half-way moment (nearest wins), see Splat
 		UINT W = 0, H = 0, W4 = 0, H4 = 0, W8 = 0, H8 = 0, W16 = 0, H16 = 0;
 		DXGI_FORMAT EngFmt = DXGI_FORMAT_B8G8R8A8_UNORM, RealFmt = DXGI_FORMAT_R8G8B8A8_UNORM;
 		UINT RealFlags = 0;
@@ -100,8 +101,8 @@ namespace ADPFrameGen
 		bool MakePipelines()
 		{
 			D3D12_DESCRIPTOR_RANGE Ranges[2] = {};
-			Ranges[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV; Ranges[0].NumDescriptors = 4; Ranges[0].OffsetInDescriptorsFromTableStart = 0;
-			Ranges[1].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_UAV; Ranges[1].NumDescriptors = 1; Ranges[1].OffsetInDescriptorsFromTableStart = 4;
+			Ranges[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV; Ranges[0].NumDescriptors = 5; Ranges[0].OffsetInDescriptorsFromTableStart = 0;
+			Ranges[1].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_UAV; Ranges[1].NumDescriptors = 1; Ranges[1].OffsetInDescriptorsFromTableStart = 5;
 			D3D12_ROOT_PARAMETER Params[2] = {};
 			Params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS; Params[0].Constants.Num32BitValues = 8; Params[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 			Params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; Params[1].DescriptorTable.NumDescriptorRanges = 2; Params[1].DescriptorTable.pDescriptorRanges = Ranges; Params[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
@@ -140,7 +141,7 @@ namespace ADPFrameGen
 			for (auto*& R : Fake) Rel(R);
 			for (auto*& R : RealBuf) Rel(R);
 			for (int32 i = 0; i < 2; ++i) { Rel(Conv[i]); Rel(L4[i]); Rel(L8[i]); Rel(L16[i]); }
-			Rel(Out); Rel(F16); Rel(F8); Rel(F4); Rel(F4s);
+			Rel(Out); Rel(F16); Rel(F8); Rel(F4); Rel(F4s); Rel(Spl);
 		}
 
 		bool MakeSized()
@@ -160,8 +161,9 @@ namespace ADPFrameGen
 			Out = Tex(W, H, RealFmt, U, S);
 			F16 = Tex(W16, H16, DXGI_FORMAT_R16G16B16A16_FLOAT, U, S); F8 = Tex(W8, H8, DXGI_FORMAT_R16G16B16A16_FLOAT, U, S);
 			F4 = Tex(W4, H4, DXGI_FORMAT_R16G16B16A16_FLOAT, U, S); F4s = Tex(W4, H4, DXGI_FORMAT_R16G16B16A16_FLOAT, U, S);
+			Spl = Tex(W, H, DXGI_FORMAT_R32_UINT, U, S);
 			FakeIdx = 0; bHavePrev = false;
-			return Conv[0] && Conv[1] && Out && F4s && L16[1];
+			return Conv[0] && Conv[1] && Out && F4s && Spl && L16[1];
 		}
 
 		// ---- recording ----------------------------------------------------------------------------------------
@@ -187,14 +189,14 @@ namespace ADPFrameGen
 		}
 		/** One pass: up to three pictures read (made readable for it), one written; a fourth read as it is (the engine's
 		 *  motion, already readable when the engine's frame is finished). */
-		void Pass(EPass P, ID3D12Resource* T0, D3D12_RESOURCE_STATES S0, ID3D12Resource* T1, ID3D12Resource* T2, ID3D12Resource* Dst, UINT w, UINT h, UINT sw, UINT sh, float p0 = 0, float p1 = 0, float p3 = 0, ID3D12Resource* T3 = nullptr, float p2 = 0)
+		void Pass(EPass P, ID3D12Resource* T0, D3D12_RESOURCE_STATES S0, ID3D12Resource* T1, ID3D12Resource* T2, ID3D12Resource* Dst, UINT w, UINT h, UINT sw, UINT sh, float p0 = 0, float p1 = 0, float p3 = 0, ID3D12Resource* T3 = nullptr, float p2 = 0, ID3D12Resource* T4 = nullptr)
 		{
 			const D3D12_RESOURCE_STATES Read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, Uav = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-			Barrier(T0, S0, Read); if (T1) Barrier(T1, Uav, Read); if (T2) Barrier(T2, Uav, Read);
-			const UINT Base = (Frame % 2) * 128 + HeapAt; HeapAt += 5;
-			Srv(Base, T0); Srv(Base + 1, T1); Srv(Base + 2, T2); Srv(Base + 3, T3);
+			Barrier(T0, S0, Read); if (T1) Barrier(T1, Uav, Read); if (T2) Barrier(T2, Uav, Read); if (T4) Barrier(T4, Uav, Read);
+			const UINT Base = (Frame % 2) * 128 + HeapAt; HeapAt += 6;
+			Srv(Base, T0); Srv(Base + 1, T1); Srv(Base + 2, T2); Srv(Base + 3, T3); Srv(Base + 4, T4);
 			D3D12_UNORDERED_ACCESS_VIEW_DESC U = {}; U.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D; U.Format = Dst->GetDesc().Format;
-			D3D12_CPU_DESCRIPTOR_HANDLE C = Heap->GetCPUDescriptorHandleForHeapStart(); C.ptr += SIZE_T(Base + 4) * Inc;
+			D3D12_CPU_DESCRIPTOR_HANDLE C = Heap->GetCPUDescriptorHandleForHeapStart(); C.ptr += SIZE_T(Base + 5) * Inc;
 			Dev->CreateUnorderedAccessView(Dst, nullptr, &U, C);
 			List->SetPipelineState(Pso[P]);
 			const float K[8] = {0, 0, 0, 0, p0, p1, p2, p3};
@@ -205,7 +207,7 @@ namespace ADPFrameGen
 			List->SetComputeRootDescriptorTable(1, G);
 			List->Dispatch((w + 7) / 8, (h + 7) / 8, 1);
 			UavBarrier();
-			Barrier(T0, Read, S0); if (T1) Barrier(T1, Read, Uav); if (T2) Barrier(T2, Read, Uav);
+			Barrier(T0, Read, S0); if (T1) Barrier(T1, Read, Uav); if (T2) Barrier(T2, Read, Uav); if (T4) Barrier(T4, Read, Uav);
 		}
 		void Begin(UINT A)
 		{
@@ -264,7 +266,16 @@ namespace ADPFrameGen
 					if (NAll == 120 || NAll % 3600 == 0)
 						UE_LOG(LogADPFrameGen, Log, TEXT("Engine motion: %u of %u in-between frames (none %u, size %ux%u vs %ux%u: %u, cuts %u)"), NMv, NAll, NNone, J.Mv.W, J.Mv.H, W, H, NSize, NCut);
 				}
-				Pass(PInterp, Conv[O], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, Conv[P], F4s, Out, W, H, W, H, 0, 0, 0, bMv ? (ID3D12Resource*)J.Mv.Res : nullptr, bMv ? 1.f : 0.f);
+				ID3D12Resource* Mv = bMv ? (ID3D12Resource*)J.Mv.Res : nullptr;
+				// (owner 11-29 run 3: "see-through" flicker along the fuselage now and then - the engine's motion is kept where
+				//  things are in the new frame, so at the edge a thin band of the in-between picture took the sky's motion.
+				//  Like NVIDIA's and AMD's: the motion first moved to the half-way moment, the nearest thing winning a pixel)
+				if (bMv)
+				{
+					Pass(PSplatClear, Conv[P], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, nullptr, Spl, W, H, W, H);
+					Pass(PSplat, Conv[P], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, nullptr, Spl, W, H, W, H, 0, 0, 0, Mv, 1.f);
+				}
+				Pass(PInterp, Conv[O], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, Conv[P], F4s, Out, W, H, W, H, 0, 0, 0, Mv, bMv ? 1.f : 0.f, bMv ? Spl : nullptr);
 				// a camera cut: the in-between picture is the new view itself, never a blend of two different views
 				CopyToScreen(bMv && J.Mv.bCut ? Conv[P] : Out);
 				Submit(A);

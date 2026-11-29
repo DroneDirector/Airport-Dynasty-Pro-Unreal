@@ -537,6 +537,29 @@ bool ASimTraffic::TestTaxiOut(UWorld* W, FString& Reg)
 	return T->Moves.Last().Model.IsValid();
 }
 
+bool ASimTraffic::TestTaxiIn(UWorld* W, FString& Reg)
+{
+	ASimTraffic* T = nullptr;
+	if (W) for (TActorIterator<ASimTraffic> It(W); It; ++It) { T = *It; break; }
+	if (!T) { ADP_WARN(TEXT("Traffic: test taxi-in - no traffic here")); return false; }
+	Reg = TEXT("HB-GATE");
+	if (T->Moves.ContainsByPredicate([&](const FMove& O) { return O.Reg == Reg; })) { ADP_WARN(TEXT("Traffic: test %s is still about"), *Reg); return false; }
+	const FString Id = T->FreeStand();
+	const FAirfieldData::FStand* St = T->F.Stands.FindByPredicate([&](const FAirfieldData::FStand& S) { return S.Id == Id; });
+	if (!St) { ADP_WARN(TEXT("Traffic: test taxi-in - no free passenger stand")); return false; }
+	// on T, coming from the A connector's side (as every arrival does: off A down to T at x 362), about 250 m short of the stand
+	const float From = St->X < 362.f ? 1.f : -1.f;
+	FMove M; M.TypeId = TEXT("A320"); M.Reg = Reg; M.FlightId = TEXT("TEST-") + Reg; M.bDeparture = false; M.Stand = St->Id; M.Phase = EPhase::TaxiIn;
+	M.Nose = FVector2f(St->X + From * 250.f, T->F.TY); M.Main = M.Nose + FVector2f(From * Wheelbase, 0.f);
+	M.Path = {FVector2f(St->X, T->F.TY), St->Frame().P(0.f, 0.f)};
+	M.bTaxiInOk = true; M.bEnginesOn = true; M.Speed = 6.f;
+	T->Seen.Add(M.FlightId);
+	T->Moves.Add(M);
+	T->ModelFor(T->Moves.Last());
+	ADP_LOG(TEXT("Traffic: test %s taxis in along T to stand %s (nose at %.0f %.0f)"), *Reg, *St->Id, M.Nose.X, M.Nose.Y);
+	return T->Moves.Last().Model.IsValid();
+}
+
 FString ASimTraffic::TestPhase(const UWorld* W, const FString& Reg)
 {
 	if (!W) return TEXT("gone");
@@ -1102,8 +1125,8 @@ void ASimTraffic::Blink(FMove& M)
 	const bool bLanding = bAir ? M.Height < 3048.f : bRunway;
 	const bool bTaxiing = (M.Phase == EPhase::Taxi || M.Phase == EPhase::TaxiIn) && M.Speed > 0.3f;
 	const bool bNearStand = M.Phase == EPhase::TaxiIn && M.Step >= M.Path.Num() - 1;
-	// the final turn onto the stand (owner 2026-11-24): the nose's taxi light goes off once it is lined up on the stand's own
-	// heading (airfield.json: its nose towards the stand's Dir), on the lead-in line and closing in on the stop - before it
+	// the final turn onto the stand (owner 2026-11-24, 11-29): the nose's taxi light goes off once it is lined up on the stand's
+	// own heading (airfield.json: its nose towards the stand's Dir), on the lead-in line, a few seconds before it
 	// stops; from where it is and where it heads, not from a timer. Before that the light stays on as it taxis
 	bool bFinalTurn = false;
 	if (M.Phase == EPhase::TaxiIn)
@@ -1112,7 +1135,9 @@ void ASimTraffic::Blink(FMove& M)
 		{
 			const FVector2f Head = (M.Nose - M.Main).GetSafeNormal();
 			const FVector2f Stop = St->Frame().P(0.f, 0.f);   // (the nose tyre's stop, as the lead-in path ends: Advance)
-			bFinalTurn = FVector2f::DotProduct(Head, St->Frame().Face()) > FMath::Cos(FMath::DegreesToRadians(25.f)) && FMath::Abs(M.Nose.X - St->X) < 4.f && FVector2f::Distance(M.Nose, Stop) < 120.f;
+			bFinalTurn = FVector2f::DotProduct(Head, St->Frame().Face()) > FMath::Cos(FMath::DegreesToRadians(25.f)) && FMath::Abs(M.Nose.X - St->X) < 4.f && FVector2f::Distance(M.Nose, Stop) < FMath::Max(10.f, 5.f * M.Speed);
+			// (owner 2026-11-29: on the stand's lead-in line it stays on until a few seconds before it stops - about 5 s out at
+			//  the speed it has then - and fades out like a strong LED, AircraftLights.cpp)
 		}
 		else bFinalTurn = bNearStand;   // (no stand known: the last leg of its path is the lead-in)
 	}
@@ -1133,6 +1158,13 @@ void ASimTraffic::Blink(FMove& M)
 	S.bTaxi = (bTaxiing && !bFinalTurn) || bTakeoffL;   // (the nose switch's T.O position lights the taxi lamp too)
 	S.bTurnoff = bTurnoff;
 	S.bWingScan = S.bEngineScan = bNight && !bWaitAtGate && (!bAir || M.Height < 3048.f);
+	// (owner 2026-11-29: a nose / landing lamp seen still on at the gate - every switch of these is logged, with where it is)
+	{
+		const FADPLightState& Was = Lm->Now();
+		if (Was.bTaxi != S.bTaxi || Was.bTurnoff != S.bTurnoff || Was.bLanding != S.bLanding || Was.bTakeoff != S.bTakeoff)
+			ADP_LOG(TEXT("Traffic: %s lights - landing %d, take-off %d, taxi %d, turn-off %d (phase %d, step %d of %d, %.1f m/s, final turn %d, stand %s)"),
+				*M.Reg, int32(S.bLanding), int32(S.bTakeoff), int32(S.bTaxi), int32(S.bTurnoff), int32(M.Phase), M.Step, M.Path.Num(), M.Speed, int32(bFinalTurn), *M.Stand);
+	}
 	Lm->Set(S);
 }
 

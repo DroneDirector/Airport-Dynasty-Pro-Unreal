@@ -65,6 +65,7 @@ private:
 		TObjectPtr<UDecalComponent> Decal; TObjectPtr<UMaterialInstanceDynamic> DecalM;
 		TObjectPtr<ULocalLightComponent> Real;
 		float Was = -1.f, WasDecal = -1.f, WasReal = -1.f;
+		float Lvl = 0.f, OffT = 0.f;   // the bright lamps' switch-off fade (how lit now, seconds since switched off)
 	};
 	TArray<FLampRt> Rt;
 	int32 TypeIx = INDEX_NONE;

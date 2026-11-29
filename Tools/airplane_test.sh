@@ -10,6 +10,8 @@
 R="$(cd "$(dirname "$0")/.." && pwd)"; cd "$R"
 M="${1:-}"; case "$M" in video|photos|watch) ;; *) echo "use: bash Tools/airplane_test.sh video|photos|watch [flight]"; exit 2 ;; esac
 VF=Tools/views/airplane-test.txt; NM=airplane-test; [ "${2:-}" = flight ] && { VF=Tools/views/airplane-flight.txt; NM=airplane-flight; }
+[ "${2:-}" = air ] && { VF=Tools/views/airplane-air.txt; NM=airplane-air; }   # (in the air from the start)
+[ "${2:-}" = gate ] && { VF=Tools/views/airplane-gate.txt; NM=airplane-gate; }
 OUT=/f/ADP-Export/airplane-test; mkdir -p "$OUT"
 EX="${ADP_EXTRA:-}"; [ -n "$EX" ] && { case "$EX" in *FGOnlyGen*) NM="$NM-fgonly" ;; *) NM="$NM-x" ;; esac; }
 [ -e /f/ADP-Export/gpu.lock ] && { echo "STOP: /f/ADP-Export/gpu.lock is taken (another run uses the graphics card)"; exit 1; }

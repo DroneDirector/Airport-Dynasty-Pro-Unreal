@@ -20,8 +20,10 @@ cbuffer C : register(b0) { uint2 Size; uint2 Src; float4 P; };
 Texture2D<float4> T0 : register(t0);
 Texture2D<float4> T1 : register(t1);
 Texture2D<float4> T2 : register(t2);
-Texture2D<float4> T3 : register(t3);   // the engine's motion (old place - new place, px; z = 1 where known), P.z = 1 when given
+Texture2D<float4> T3 : register(t3);   // the engine's motion (old place - new place, px; z = 1 where known, w = depth), P.z = 1 when given
+Texture2D<uint> T4 : register(t4);     // that motion moved to the half-way moment (Splat): which new-frame pixel lands here, 0 = none
 RWTexture2D<float4> U0 : register(u0);
+RWTexture2D<uint> UI : register(u0);   // (the same slot, for the half-way motion passes)
 SamplerState S : register(s0);
 
 float Luma(float3 c) { return dot(c, float3(0.299, 0.587, 0.114)); }
@@ -88,6 +90,31 @@ float At(Texture2D<float4> t, int2 p) { return t[clamp(p, int2(0, 0), int2(Size)
 	U0[id.xy] = float4(s / w, 0, 0);
 }
 
+// the engine's motion moved to the half-way moment, the way NVIDIA's and AMD's frame generation do it: every pixel of the
+// new frame goes half-way back along its motion and claims the 2x2 pixels round where it lands; where two land on the same
+// pixel the nearer one wins (depth in the top 9 bits, the pixel it came from below: 12 bits x, 11 bits y)
+[numthreads(8, 8, 1)] void SplatClear(uint3 id : SV_DispatchThreadID)
+{
+	if (any(id.xy >= Size)) return;
+	UI[id.xy] = 0;
+}
+[numthreads(8, 8, 1)] void Splat(uint3 id : SV_DispatchThreadID)
+{
+	if (any(id.xy >= Size) || any(id.xy >= uint2(4096, 2048))) return;
+	float4 m = T3[id.xy];
+	if (m.z < 0.5) return;
+	float2 at = float2(id.xy) + 0.5 + 0.5 * m.xy;   // its place at the half-way moment
+	float z = max(m.w, 1e-12);
+	uint q = uint(saturate((log2(z) + 24.0) / 24.0) * 510.0) + 1;   // (reversed depth: larger = nearer)
+	uint key = (q << 23) | (id.y << 12) | id.x;
+	int2 b = int2(floor(at - 0.5));
+	[unroll] for (int y = 0; y < 2; y++) [unroll] for (int x = 0; x < 2; x++)
+	{
+		int2 t = b + int2(x, y);
+		if (all(t >= 0) && all(t < int2(Size))) InterlockedMax(UI[t], key);
+	}
+}
+
 // (owner 11-28 phone clip: wingtip lamps flickered - the in-between frame read between pixels, which turned a 1-2 px
 //  lamp or a thin window frame into a dimmer, wider blob; drawn frame sharp, in-between soft, 30 times a second. Whole
 //  pixels keep it as sharp and bright as in the drawn frames; the half-pixel place error does not show)
@@ -110,7 +137,13 @@ float3 Pick(Texture2D<float4> T, float2 uv) { int2 p = clamp(int2(floor(uv * flo
 	// (to-do 387: the engine's own motion - this point's, and the one of the point it lands on half-way back in the new
 	//  frame, so a moving edge takes the motion of what is really there at the in-between time)
 	const bool hasMv = P.z > 0.5 && T3[id.xy].z > 0.5;
-	float2 mv1 = 0, mv2 = 0;
+	float2 mv1 = 0, mv2 = 0, ms = 0; bool hasMs = false;
+	if (P.z > 0.5)
+	{
+		// the motion of what is really here at the half-way moment (moved there by Splat), the best first guess
+		uint key = T4[id.xy];
+		if (key != 0) { uint2 src = uint2(key & 0xFFF, (key >> 12) & 0x7FF); float4 m = T3[min(src, Size - 1)]; if (m.z > 0.5) { ms = m.xy; hasMs = true; } }
+	}
 	if (hasMv)
 	{
 		mv1 = T3[id.xy].xy;
@@ -118,17 +151,20 @@ float3 Pick(Texture2D<float4> T, float2 uv) { int2 p = clamp(int2(floor(uv * flo
 		float4 m2 = T3[p2];
 		mv2 = m2.z > 0.5 ? m2.xy : mv1;
 	}
-	const float2 ref = hasMv ? mv1 : f0;
+	const float2 ref = hasMs ? ms : (hasMv ? mv1 : f0);
+	const bool hasEng = hasMs || hasMv;
 	// (11-28 run 2: a moving sun glint on the tail cone still shattered - each point chose alone, so next-door points
 	//  took different blocks' motions. Now each motion is judged on a small patch (the point and four round it, 2 px
 	//  out), so neighbours agree, and a near tie goes to the smooth motion)
 	float2 px = 1.0 / float2(Size);
 	float bestC = 1e9; float3 ba = n, bb = n; float3 sa = n, sb = n;
-	[unroll] for (int c = 0; c < 13; c++)
+	[unroll] for (int c = -1; c < 13; c++)
 	{
-		if (c < 2 && !hasMv) continue;
+		if (c == -1 && !hasMs) continue;
+		if ((c == 0 || c == 1) && !hasMv) continue;
 		float2 f;
-		if (c == 0) f = mv1;
+		if (c == -1) f = ms;
+		else if (c == 0) f = mv1;
 		else if (c == 1) f = mv2;
 		else if (c == 2) f = f0;
 		else if (c == 12) f = float2(0, 0);
@@ -145,8 +181,8 @@ float3 Pick(Texture2D<float4> T, float2 uv) { int2 p = clamp(int2(floor(uv * flo
 			cost += (e.r + e.g + e.b) * 0.5;
 		}
 		// the engine's motion wins a near tie: the picture search only takes over where it lines up clearly better
-		cost = cost * 0.25 + 0.004 * length(f - ref) + (hasMv && c >= 2 ? 0.01 : 0);
-		if (c == (hasMv ? 0 : 2)) { sa = a; sb = b; }
+		cost = cost * 0.25 + 0.004 * length(f - ref) + (hasEng && c >= 2 ? 0.01 : 0);
+		if (c == (hasMs ? -1 : (hasMv ? 0 : 2))) { sa = a; sb = b; }
 		if (cost < bestC) { bestC = cost; ba = a; bb = b; }
 	}
 	// where even the best still disagrees (a strobe flashing, a glint or a lamp with its own movement, glass

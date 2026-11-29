@@ -50,6 +50,9 @@ public:
 	 *  centre lines to the holding point of the runway in use, holding short, lining up and taking off. A test landing
 	 *  (HB-LAND) gets a free stand the same way and taxis in to it. Its model is made at once (no career needed). */
 	static bool TestTaxiOut(UWorld* W, FString& Reg);
+	/** Views test: an A320 of no flight (HB-GATE) just landed, taxiing along T towards a free passenger stand about 250 m
+	 *  ahead, then nose in to it and on blocks (owner 2026-11-29: the nose / landing lamps at the gate). */
+	static bool TestTaxiIn(UWorld* W, FString& Reg);
 	/** Views test: where a test aircraft is now - taxi, hold, lineup, roll, climb, away, final, rollout, vacate, taxiin,
 	 *  stand; "gone" when it is not about. */
 	static FString TestPhase(const UWorld* W, const FString& Reg);

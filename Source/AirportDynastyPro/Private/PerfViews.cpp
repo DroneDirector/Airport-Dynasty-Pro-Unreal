@@ -1478,9 +1478,10 @@ namespace ADPPerfViewsInternal
 		}
 		else if (K == TEXT("flight") && V.Num() > 1)   // flight takeoff a320 | flight land a320 <seconds before touchdown> | flight taxiout a320
 		{
-			FString Reg; const bool bOff = V[0] == TEXT("takeoff"), bTaxi = V[0] == TEXT("taxiout");
-			if (!bTaxi && ASimTraffic::RunwayBusy(W)) { FlightRunway = L; FlightRunwayEnd = FPlatformTime::Seconds() + 120.0; NextLook = 0.0; ADP_LOG(TEXT("Views: %s waits for the runway to be free (up to 120 s)"), *L); return true; }
-			if (bTaxi ? ASimTraffic::TestTaxiOut(W, Reg) : ASimTraffic::TestMove(W, bOff, V.Num() > 2 ? FCString::Atof(*V[2]) : 20.f, Reg)) ADP_LOG(TEXT("Views: %s %s (look at it by %s)"), *Reg, bTaxi ? TEXT("taxis out") : bOff ? TEXT("takes off") : TEXT("on final"), *Reg);
+			FString Reg; const bool bOff = V[0] == TEXT("takeoff"), bTaxi = V[0] == TEXT("taxiout"), bGate = V[0] == TEXT("taxiin");
+			if (bGate) { if (ASimTraffic::TestTaxiIn(W, Reg)) ADP_LOG(TEXT("Views: %s taxis in to its stand (look at it by %s)"), *Reg, *Reg); else { ADP_WARN(TEXT("Views: %s left out"), *L); bMissing = true; } }   // (flight taxiin a320)
+			else if (!bTaxi && ASimTraffic::RunwayBusy(W)) { FlightRunway = L; FlightRunwayEnd = FPlatformTime::Seconds() + 120.0; NextLook = 0.0; ADP_LOG(TEXT("Views: %s waits for the runway to be free (up to 120 s)"), *L); return true; }
+			else if (bTaxi ? ASimTraffic::TestTaxiOut(W, Reg) : ASimTraffic::TestMove(W, bOff, V.Num() > 2 ? FCString::Atof(*V[2]) : 20.f, Reg)) ADP_LOG(TEXT("Views: %s %s (look at it by %s)"), *Reg, bTaxi ? TEXT("taxis out") : bOff ? TEXT("takes off") : TEXT("on final"), *Reg);
 			else { ADP_WARN(TEXT("Views: %s left out"), *L); bMissing = true; }
 		}
 		else if (K == TEXT("flightwait") && V.Num() > 2)   // flightwait <seconds> <reg> <phase>[|<phase>...]

@@ -323,10 +323,23 @@ void UADPAircraftLights::TickComponent(float Dt, ELevelTick TickType, FActorComp
 			default: break;
 			}
 		if (L.bNoseGear && !bNoseDown) b = false;   // (switched off by the gear lever: not down and locked)
-		const float On = b ? 1.f : 0.f;
+		// (owner 2026-11-29: a very bright lamp switched off goes out like a strong LED - a quick drop, then a soft tail, gone
+		//  in about 3 s; on at once. The landing, take-off, taxi, turn-off and scan lamps; flashes and steady small lamps stay
+		//  instant)
+		const bool bFades = L.G == GLanding || L.G == GTakeoff || L.G == GTaxi || L.G == GTurnoff || L.G == GWingScan || L.G == GEngineScan;
+		float On = b ? 1.f : 0.f;
+		if (b) { R.Lvl = 1.f; R.OffT = 0.f; }
+		else if (bFades && R.Lvl > 0.f)
+		{
+			R.OffT += Dt;
+			R.Lvl = FMath::Pow(FMath::Max(0.f, 1.f - R.OffT / 3.f), 4.f);   // (0.3 s: 66 %, 1 s: 20 %, 2 s: 1 %, 3 s: out)
+			if (R.Lvl < 0.002f) R.Lvl = 0.f;
+			On = R.Lvl;
+		}
+		else R.Lvl = 0.f;
 		// the lens: brighter against the dark, yet always a clear bright point (a lens is far brighter than the skin round it)
 		const float FaceV = On * FMath::Pow(Amb, 0.4f);
-		if (R.Face && FaceV != R.Was) { R.FaceM->SetScalarParameterValue(TEXT("Brightness"), L.Glow * FaceV); R.Face->SetVisibility(b); }
+		if (R.Face && FaceV != R.Was) { R.FaceM->SetScalarParameterValue(TEXT("Brightness"), L.Glow * FaceV); R.Face->SetVisibility(On > 0.f); }
 		R.Was = FaceV;
 		// its light on the skin and round it; on the nearest aircraft the decal gives way to the real light
 		const bool bRealLamp = (L.bPool && L.Lumens > 0.f && L.bDir) || L.Cd > 0.f;
