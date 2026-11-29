@@ -7,6 +7,7 @@
 #include "ADPLog.h"
 #include "People.h"
 #include "PaxNav.h"
+#include "Chatterbox.h"
 // (Windows' own OPAQUE macro would break Cesium's glTF names when the build puts a Windows file before this one)
 #ifdef OPAQUE
 #undef OPAQUE
@@ -88,6 +89,7 @@ void AADPHUD::EndStartLoad()
 void AADPHUD::StopLoading()
 {
 	bLoading = false; GLoadDoneAt = -1.0; GBase = 0.f;
+	ADPChatterbox::Start();   // (the NPC voice engine: loads quietly in the background from here, Kokoro until then)
 	if (AADPPeople* Pp = AADPPeople::Get(GetWorld())) Pp->StartWanderers();   // (the passengers about the terminal, once it is in - owner, 2026-11-19)
 	FShaderPipelineCache::SetBatchMode(FShaderPipelineCache::BatchMode::Background);   // (the rest, if any: quietly)
 	if (LoadingBox.IsValid()) LoadingBox->SetVisibility(EVisibility::Collapsed);
