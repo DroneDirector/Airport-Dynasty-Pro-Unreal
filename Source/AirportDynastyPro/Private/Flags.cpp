@@ -9,6 +9,7 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/World.h"
+#include "Async/ParallelFor.h"
 #include "Dom/JsonObject.h"
 
 namespace
@@ -171,14 +172,17 @@ void AFlags::Tick(float Dt)
 	Super::Tick(Dt);
 	Clock += Dt;
 	if (Mat) if (APuddles* P = APuddles::Get()) Mat->SetScalarParameterValue(TEXT("Wet"), P->GetWetness());
-	Accum = FMath::Min(Accum + Dt, 0.1f);
+	// (perf 11-29, Unreal Insights: 10.5 ms of every slow frame - a slow frame asked for up to 12 cloth steps, which made
+	//  the next frame slower still. Now at most 5 steps a frame (below ~24 fps the cloth moves a little slower, unseen),
+	//  and every flag steps on its own worker thread)
+	Accum = FMath::Min(Accum + Dt, 5.f * FlSubDt);
 	const int32 Steps = FMath::FloorToInt(Accum / FlSubDt);
 	Accum -= Steps * FlSubDt;
+	if (Steps > 0) ParallelFor(Cloths.Num(), [this, Steps](int32 n) { for (int32 s = 0; s < Steps; ++s) Step(Cloths[n], FlSubDt); });
 	for (FCloth& C : Cloths)
 	{
 		// always simulated (it never freezes: the old rest-while-unseen left it stuck where it stopped); only its mesh
 		// is redrawn less often while nobody sees it (every half second, so the bounds stay right and it is seen again)
-		for (int32 s = 0; s < Steps; ++s) Step(C, FlSubDt);
 		const bool bSeen = C.Mesh && C.Mesh->WasRecentlyRendered(1.f);
 		C.Pause += Dt;
 		if (Steps > 0 && (bSeen || C.Pause > 0.5f)) { Draw(C, false); C.Pause = 0.f; }

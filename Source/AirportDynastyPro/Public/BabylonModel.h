@@ -120,7 +120,7 @@ private:
 	// time. Each moving part is a node of the model (a sliding leaf, a hinge, the revolving wings) with the mesh instances
 	// under it; moving it moves them (and their collision).
 	struct FInst { UInstancedStaticMeshComponent* K; int32 I; FTransform Rel; };
-	struct FPart { FTransform Base, Parent; TArray<FInst> Inst; float Slide = 0; float Swing = 0; bool bSpin = false; USceneComponent* Sticker = nullptr; FTransform StickerRel; };
+	struct FPart { FTransform Base, Parent; TArray<FInst> Inst; float Slide = 0; float Swing = 0; bool bSpin = false; USceneComponent* Sticker = nullptr; FTransform StickerRel; float LastE = -1.f, LastSpin = -1e9f; FTransform LastParent; };   // (Last*: perf 11-29, a part left where it is is not re-sent)
 	// (owner's door rule, 2026-11-12 / to-do 20: only sliding doors open by themselves; every other door with the use key
 	// E / X, shown in the Buttons panel, and a door closer pulls it shut 4 s after you've gone)
 	struct FDoor { FString Id; FVector At; float Reach = 2.6f; float K = 0; TArray<FPart> Parts; bool bSpin = false; bool bSlide = false; bool bOpen = false; float Away = 0.f; bool bPax = false; bool bHand = false; int32 JwGate = 0; int32 JwIx = -2; FVector AtW = FVector::ZeroVector; };   // bPax: a sliding door passengers use (AtW: where, world)
@@ -160,7 +160,7 @@ private:
 	// every node kept after placing (for the moving parts): its name, glTF mesh, place in root space, children, instance
 	TArray<FString> NName; TArray<int32> NMesh; TArray<FTransform> NRoot; TArray<TArray<int32>> NKids;
 	TArray<TPair<UInstancedStaticMeshComponent*, int32>> NInst;
-	struct FGroup { TArray<FInst> Inst; };
+	struct FGroup { TArray<FInst> Inst; FTransform Last; bool bMoved = false; };   // (Last: where it was put, perf 11-29: the same place again is not re-sent)
 	TArray<FGroup> Groups;
 	TSet<UInstancedStaticMeshComponent*> MovedLists;
 	int32 MakeGroup(const TArray<int32>& Picked, const FTransform& Pivot);

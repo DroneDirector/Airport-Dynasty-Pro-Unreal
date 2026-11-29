@@ -1087,6 +1087,8 @@ void ATugs::GpuTick(FTug& T, float Dt)
 			G.Cable->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
 		}
 		const FVector A0 = M->GetActorLocation(), B0 = Receptacle(T);
+		if (G.CableFloor->GetComponentLocation().Z != 0.f && G.CabStill > 0.f) goto FloorDone;   // (perf 11-29: ends still = floor where it is)
+		{
 		const FVector Mid((A0.X + B0.X) * 0.5f, (A0.Y + B0.Y) * 0.5f, 0.f);
 		// (tilted with the apron between the two ends, lifted by the most the ground bulges above that line - so it follows the
 		//  slope and is never below the visible surface anywhere along the run)
@@ -1096,6 +1098,8 @@ void ATugs::GpuTick(FTug& T, float Dt)
 		const float Pitch = FMath::RadiansToDegrees(FMath::Atan2(Zb - Za, Run));
 		G.CableFloor->SetBoxExtent(FVector((Run + 600.f) * 0.5f, 400.f, 5.f));
 		G.CableFloor->SetWorldLocationAndRotation(FVector(Mid.X, Mid.Y, (Za + Zb) * 0.5f + Bulge + 0.6f - 5.f), FRotator(Pitch, (B0 - A0).Rotation().Yaw, 0.f));
+		}
+		FloorDone:;
 	}
 	// the panel door
 	if (G.PanelG != INDEX_NONE && !FMath::IsNearlyEqual(G.PanelAng, G.PanelWant, 0.1f))
@@ -1136,9 +1140,10 @@ void ATugs::GpuTick(FTug& T, float Dt)
 		if (bOut)
 		{
 			const FVector L = Root.InverseTransformPosition(PlugAt), D = Root.InverseTransformVectorNoScale(PlugDir.GetSafeNormal());
-			M->MoveGroup(G.PlugG, FTransform(FQuat::FindBetweenNormals(FVector(-1, 0, 0), D), L));
+			const FTransform Want(FQuat::FindBetweenNormals(FVector(-1, 0, 0), D), L);
+			if (!G.bPlugLast || !Want.Equals(G.PlugLast, 0.05f)) { M->MoveGroup(G.PlugG, Want); G.PlugLast = Want; G.bPlugLast = true; }
 		}
-		else M->MoveGroup(G.PlugG, FTransform(FVector(PlugNoseB.X, -PlugNoseB.Y, PlugNoseB.Z) * 100.f));
+		else if (G.bPlugLast) { M->MoveGroup(G.PlugG, FTransform(FVector(PlugNoseB.X, -PlugNoseB.Y, PlugNoseB.Z) * 100.f)); G.bPlugLast = false; }
 	}
 	// the cable: out of the gland to the plug's back, paid off the coils as far as it goes
 	if (G.Cable)
@@ -1148,18 +1153,33 @@ void ATugs::GpuTick(FTug& T, float Dt)
 			const FVector Gl = GpuW(T, GlandB.X, GlandB.Y, GlandB.Z);
 			const FVector Tail = PlugAt - PlugDir.GetSafeNormal() * 31.f;   // (the plug's boot tip, 31 cm behind its nose: the cable always ends in it)
 			const float Dist = FVector::Dist(Gl, Tail);
-			G.Cable->SetWorldLocation(Gl);
-			G.Cable->EndLocation = G.Cable->GetComponentTransform().InverseTransformPosition(Tail);
-			G.Cable->CableLength = Dist * 1.04f + 45.f;   // (less slack than the hose: a stiff cable lies in a long curve)
-			if (!G.Cable->IsVisible()) { G.Cable->SetVisibility(true); G.Cable->SetActive(true); G.Cable->SetComponentTickEnabled(true); }
+			// (perf 11-29, Unreal Insights: the resting cable's collision sweeps were ~59 ms of every 127 ms frame - 16 substeps x
+			//  36 pieces each frame for every GPU out. Once both ends have been still for 3 s the cable has settled on its floor and
+			//  stops simulating, keeping exactly the shape it lies in; any move of an end wakes it at once)
+			const bool bMoved = !G.Cable->IsVisible() || !Gl.Equals(G.CabA, 0.5f) || !Tail.Equals(G.CabB, 0.5f);
+			if (bMoved)
+			{
+				G.CabA = Gl; G.CabB = Tail; G.CabStill = 0.f;
+				G.Cable->SetWorldLocation(Gl);
+				G.Cable->EndLocation = G.Cable->GetComponentTransform().InverseTransformPosition(Tail);
+				G.Cable->CableLength = Dist * 1.04f + 45.f;   // (less slack than the hose: a stiff cable lies in a long curve)
+			}
+			else G.CabStill += Dt;
+			if (!G.Cable->IsVisible()) { G.Cable->SetVisibility(true); G.Cable->SetActive(true); }
+			const bool bSim = G.CabStill < 3.f;
+			if (G.Cable->IsComponentTickEnabled() != bSim) G.Cable->SetComponentTickEnabled(bSim);
 			// (22.6 m stowed in 5 loops: one loop off for every 4.5 m out; the short run to the parked plug off at once)
 			const int32 Off = FMath::Clamp(FMath::CeilToInt(G.Cable->CableLength / 452.f), 0, G.Coils.Num());
-			for (int32 k = 0; k < G.Coils.Num(); ++k) { auto& X = G.Coils[k]; FTransform Tr = X.Get<2>(); if (k < Off) Tr.SetScale3D(FVector(0.0001f)); X.Get<0>()->UpdateInstanceTransform(X.Get<1>(), Tr, false, true); }
-			for (auto& X : G.RunPlug) { FTransform Tr = X.Get<2>(); Tr.SetScale3D(FVector(0.0001f)); X.Get<0>()->UpdateInstanceTransform(X.Get<1>(), Tr, false, true); }
+			if (Off != G.CoilOff)   // (perf 11-29: the loops' instances only touched when one more pays off, not every frame)
+			{
+				const bool bFirst = G.CoilOff < 0; G.CoilOff = Off;
+				for (int32 k = 0; k < G.Coils.Num(); ++k) { auto& X = G.Coils[k]; FTransform Tr = X.Get<2>(); if (k < Off) Tr.SetScale3D(FVector(0.0001f)); X.Get<0>()->UpdateInstanceTransform(X.Get<1>(), Tr, false, true); }
+				if (bFirst) for (auto& X : G.RunPlug) { FTransform Tr = X.Get<2>(); Tr.SetScale3D(FVector(0.0001f)); X.Get<0>()->UpdateInstanceTransform(X.Get<1>(), Tr, false, true); }
+			}
 		}
 		else if (G.Cable->IsVisible())
 		{
-			G.Cable->SetVisibility(false); G.Cable->SetActive(false); G.Cable->SetComponentTickEnabled(false);
+			G.Cable->SetVisibility(false); G.Cable->SetActive(false); G.Cable->SetComponentTickEnabled(false); G.CoilOff = -1; G.CabStill = 0.f;
 			for (auto& X : G.Coils) X.Get<0>()->UpdateInstanceTransform(X.Get<1>(), X.Get<2>(), false, true);
 			for (auto& X : G.RunPlug) X.Get<0>()->UpdateInstanceTransform(X.Get<1>(), X.Get<2>(), false, true);
 		}

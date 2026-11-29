@@ -1122,6 +1122,10 @@ void ABabylonModel::LightFittings(const TArray<TSharedPtr<FJsonValue>>& Nodes, c
 void ABabylonModel::MovePart(FPart& P, float E, float Spin)
 {
 	if (P.bSpin && PaxNav::Making()) return;   // (a revolving door stands still while the walkers' map is made)
+	// (perf 11-29: every door of every building was put in place every frame, open or shut - each one re-sends its whole
+	//  instance list to the graphics card. Unchanged = left alone)
+	if (E == P.LastE && Spin == P.LastSpin && P.Parent.Equals(P.LastParent, 1e-4f)) return;
+	P.LastE = E; P.LastSpin = Spin; P.LastParent = P.Parent;
 	FTransform L = P.Base;
 	if (P.Slide != 0) L.AddToTranslation(L.GetRotation().RotateVector(FVector(P.Slide * E, 0, 0)));
 	if (P.Swing != 0) L.SetRotation(L.GetRotation() * FQuat(FVector::UpVector, P.Swing * E));
@@ -1200,7 +1204,7 @@ void ABabylonModel::Tick(float Dt)
 	if (P) Me = Root->GetComponentTransform().InverseTransformPosition(P->GetActorLocation() - FVector(0, 0, P->GetSimpleCollisionHalfHeight()));
 	for (FDoor& D : Doors)
 	{
-		if (D.bHand) { D.bHand = false; D.Away = 0.f; continue; }   // (in someone's hand this frame: StaffDoorHold moved it)
+		if (D.bHand) { D.bHand = false; D.Away = 0.f; for (FPart& Part : D.Parts) Part.LastE = -1.f; continue; }   // (in someone's hand this frame: StaffDoorHold moved it)
 		if (D.bSpin)
 		{
 			// (turned by the door's own works - the passengers' compartments: ATerminalDoors; alone, as doors.ts turns them)
@@ -1484,7 +1488,12 @@ void ABabylonModel::MoveGroup(int32 Group, const FTransform& NewPivot)
 		if (Told++ < 5) ADP_ERROR(TEXT("Babylon model %s: moving part group %d given a broken transform %s"), *GetName(), Group, *NewPivot.ToString());
 		return;
 	}
-	for (const FInst& In : Groups[Group].Inst)
+	// (perf 11-29, Unreal Insights: ~2800 instance lists re-sent to the graphics card every frame - most parts were "moved"
+	//  to exactly where they already were; each re-send rebuilds the whole list's render data and material lookup)
+	FGroup& Gr = Groups[Group];
+	if (Gr.bMoved && Gr.Last.Equals(NewPivot, 1e-3f)) return;
+	Gr.Last = NewPivot; Gr.bMoved = true;
+	for (const FInst& In : Gr.Inst)
 	{
 		In.K->UpdateInstanceTransform(In.I, In.Rel * NewPivot, false, false, true);
 		MovedLists.Add(In.K);
