@@ -31,7 +31,7 @@ int32 UChatterboxTestCommandlet::Main(const FString& Params)
 	ADP_LOG(TEXT("CBTEST loaded: %s"), *St);
 	struct FL { const TCHAR* Text; const TCHAR* Voice; float Ex; };
 	const FL Lines[] = {
-		{TEXT("Pushback complete, brakes set. You are clear to start engines."), TEXT("vctk_p227"), 0.5f},
+		{TEXT("Pushback complete, brakes set. You are clear to start engines."), TEXT("vctk_p232"), 0.5f},
 		{TEXT("Excuse me, I have been standing here for an hour and nobody has told us anything!"), TEXT("vctk_p294"), 0.9f},
 		{TEXT("Fuel truck is on its way. It will be with you in two minutes."), TEXT("bf_alice"), 0.5f},   // (a Kokoro name: resolved by gender)
 	};

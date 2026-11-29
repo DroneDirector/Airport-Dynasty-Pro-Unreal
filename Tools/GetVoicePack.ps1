@@ -31,3 +31,12 @@ foreach ($f in 'single\embed_tokens.onnx', 'single\language_model_q4.onnx', 'sin
     else { Write-Warning "Chatterbox: $f isn't in $S - the crew will speak with Kokoro" }
   }
 }
+# the turbo decoder (ResembleAI/chatterbox-turbo-ONNX, MIT): distilled, ~5x faster, same machine-checked quality on this
+# model's speech tokens; the game uses it by default (-ChatterboxDecoder=full picks the full one, which stays the fallback).
+# Re-saved with its weights inside (onnx.save_model, no external data) as F:/ADP-Voice/chatterbox-turbo/single/.
+$o = Join-Path $C 'conditional_decoder_turbo.onnx'
+$src = 'F:\ADP-Voice\chatterbox-turbo\single\conditional_decoder_turbo.onnx'
+if (-not (Test-Path $o)) {
+  if (Test-Path $src) { Write-Host 'Copying conditional_decoder_turbo.onnx'; Copy-Item $src $o }
+  else { Write-Warning "Chatterbox: $src isn't there - the full decoder is used" }
+}

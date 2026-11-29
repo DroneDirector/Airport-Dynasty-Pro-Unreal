@@ -287,17 +287,6 @@
    "licence": "CC BY 4.0"
   },
   {
-   "name": "vctk_p227",
-   "gender": "M",
-   "age": "38",
-   "age_band": "middle",
-   "accent": "English",
-   "accent_group": "British",
-   "region": "Cumbria",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
-  },
-  {
    "name": "vctk_p232",
    "gender": "M",
    "age": "23",
@@ -305,17 +294,6 @@
    "accent": "English",
    "accent_group": "British",
    "region": "Southern England",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
-  },
-  {
-   "name": "vctk_p234",
-   "gender": "F",
-   "age": "22",
-   "age_band": "young",
-   "accent": "Scottish",
-   "accent_group": "British",
-   "region": "West Dumfries",
    "source": "CSTR VCTK Corpus 0.92",
    "licence": "CC BY 4.0"
   },
@@ -364,17 +342,6 @@
    "licence": "CC BY 4.0"
   },
   {
-   "name": "vctk_p252",
-   "gender": "M",
-   "age": "22",
-   "age_band": "young",
-   "accent": "Scottish",
-   "accent_group": "British",
-   "region": "Edinburgh",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
-  },
-  {
    "name": "vctk_p253",
    "gender": "F",
    "age": "22",
@@ -415,28 +382,6 @@
    "accent": "English",
    "accent_group": "British",
    "region": "Yorkshire",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
-  },
-  {
-   "name": "vctk_p282",
-   "gender": "F",
-   "age": "23",
-   "age_band": "young",
-   "accent": "English",
-   "accent_group": "British",
-   "region": "Newcastle",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
-  },
-  {
-   "name": "vctk_p286",
-   "gender": "M",
-   "age": "23",
-   "age_band": "young",
-   "accent": "English",
-   "accent_group": "British",
-   "region": "Newcastle",
    "source": "CSTR VCTK Corpus 0.92",
    "licence": "CC BY 4.0"
   },

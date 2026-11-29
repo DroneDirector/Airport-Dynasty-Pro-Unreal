@@ -231,6 +231,9 @@ def clip_qc(a):
     return {'clipping': round(clip, 5), 'snr_db': round(snr, 1), 'ok': clip < 1e-4 and snr > 25}
 
 
+DROPPED_VOICES = {'vctk_p234', 'vctk_p252', 'vctk_p227', 'vctk_p282', 'vctk_p286'}
+
+
 def make_voices():
     import librosa
     os.makedirs(VOICES, exist_ok=True)
@@ -240,6 +243,8 @@ def make_voices():
         if not fn.endswith('.wav'):
             continue
         name = fn[:-4]
+        if name in DROPPED_VOICES:      # owner 11-29: no Scottish / Cumbria / Newcastle accents
+            continue
         meta = json.load(open(os.path.join(CLIPS, name + '.json')))['meta']
         a, _ = librosa.load(os.path.join(CLIPS, fn), sr=SR)
         qc = clip_qc(a)
@@ -364,7 +369,7 @@ def say(text, voice, ex=0.5, lm='q4', out=None):
 
 
 BENCH = os.path.join(SAMPLES, 'cb-bench.json')
-BENCH_LINES = [('vctk_p227', 'Pushback complete, brakes set. You are clear to start engines, have a good flight.'),
+BENCH_LINES = [('vctk_p232', 'Pushback complete, brakes set. You are clear to start engines, have a good flight.'),
                ('vctk_p294', 'Excuse me, I have been standing here for an hour and nobody has told us anything!')]
 
 

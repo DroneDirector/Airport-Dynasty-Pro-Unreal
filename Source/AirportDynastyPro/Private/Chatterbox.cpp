@@ -13,6 +13,7 @@
 #include "Misc/Paths.h"
 #include "Misc/CoreDelegates.h"
 #include "Async/Async.h"
+#include "Tasks/Task.h"
 #include "Hash/CityHash.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Dom/JsonObject.h"
@@ -25,7 +26,7 @@ namespace ADPChatterbox
 namespace Cb
 {
 	using namespace UE::NNE;
-	static constexpr int64 StartSpeech = 6561, StopSpeech = 6562, ExaggerationTok = 6563, StartText = 255, StopText = 0;
+	static constexpr int64 StartSpeech = 6561, StopSpeech = 6562, ExaggerationTok = 6563, StartText = 255, StopText = 0, SilenceToken = 4299;
 	static constexpr int32 KvHeads = 16, HeadDim = 64, MaxNewTokens = 600, SampleRate = 24000;
 	static constexpr float RepPenalty = 1.2f;
 
@@ -297,6 +298,7 @@ namespace Cb
 		TAtomic<bool> bStop{false};
 		FTokenizer Tok;
 		FNet Embed, Lm, Dec;
+		bool bTurboDec = false;   // Dec is conditional_decoder_turbo (distilled, few flow steps) rather than the full one
 		TMap<FString, FVoice> VoiceCache;
 		// voices.json (game thread or worker, under Lock)
 		bool bVoicesRead = false;
@@ -410,8 +412,8 @@ namespace Cb
 
 	struct FLineStats { int32 Tokens = 0; bool bStopped = false; double LmS = 0, DecS = 0, AudioS = 0; };
 
-	/** chatterbox_ref.py speech_tokens + decode: one sentence to 24 kHz floats. */
-	static bool Generate(const FString& Text, FVoice& V, float Ex, TArray<float>& Wav, FLineStats& St)
+	/** chatterbox_ref.py speech_tokens: one sentence to the decoder's speech tokens (voice prompt + new + turbo silence). */
+	static bool Generate(const FString& Text, FVoice& V, float Ex, TArray<int64>& Sp, FLineStats& St)
 	{
 		FState& S = G();
 		const double T0 = FPlatformTime::Seconds();
@@ -483,17 +485,27 @@ namespace Cb
 		if (St.Tokens <= 0) { ADP_WARN(TEXT("Chatterbox: no speech for \"%s\""), *Text); return false; }
 		// speech_tokens = prompt_token (voice) + the new ones; the decoder cuts the prompt part off itself
 		const int32 Np = int32(V.Prompt.Shape[1]);
-		TArray<int64> Sp; Sp.SetNumUninitialized(Np + St.Tokens);
+		Sp.SetNumUninitialized(Np + St.Tokens);
 		FMemory::Memcpy(Sp.GetData(), V.Prompt.Data.GetData(), int64(Np) * 8);
 		for (int32 i = 0; i < St.Tokens; ++i) Sp[Np + i] = Gen[1 + i];
+		// the turbo decoder wants 3 silence tokens at the end (its model card); the full one doesn't
+		if (S.bTurboDec) for (int32 i = 0; i < 3; ++i) Sp.Add(SilenceToken);
+		return true;
+	}
+
+	/** chatterbox_ref.py decode: speech tokens to 24 kHz floats (the decoder model; one call at a time). */
+	static bool DecodeTokens(const TArray<int64>& Sp, const FVoice& V, TArray<float>& Wav, FLineStats& St)
+	{
+		FState& S = G();
+		const double T1 = FPlatformTime::Seconds();
 		FNet& D = S.Dec;
 		TArray<TArray<uint32>> DSh; TArray<FTensorBindingCPU> DB;
 		for (const FTensorDesc& Dd : D.In)
 		{
 			const FString& Nm = Dd.GetName();
-			if (Nm == TEXT("speech_tokens")) { DSh.Add({1u, uint32(Sp.Num())}); DB.Add({Sp.GetData(), uint64(Sp.Num()) * 8}); }
-			else if (Nm == TEXT("speaker_embeddings")) { DSh.Add(V.Xvec.Shape); DB.Add({V.Xvec.Data.GetData(), uint64(V.Xvec.Data.Num())}); }
-			else { DSh.Add(V.Feat.Shape); DB.Add({V.Feat.Data.GetData(), uint64(V.Feat.Data.Num())}); }
+			if (Nm == TEXT("speech_tokens")) { DSh.Add({1u, uint32(Sp.Num())}); DB.Add({const_cast<int64*>(Sp.GetData()), uint64(Sp.Num()) * 8}); }
+			else if (Nm == TEXT("speaker_embeddings")) { DSh.Add(V.Xvec.Shape); DB.Add({const_cast<uint8*>(V.Xvec.Data.GetData()), uint64(V.Xvec.Data.Num())}); }
+			else { DSh.Add(V.Feat.Shape); DB.Add({const_cast<uint8*>(V.Feat.Data.GetData()), uint64(V.Feat.Data.Num())}); }
 		}
 		TArray<TArray<uint8>> DO; DO.SetNum(D.Out.Num());
 		DO[0].SetNumUninitialized((St.Tokens * 1200 + SampleRate) * D.Out[0].GetElementByteSize());
@@ -508,33 +520,24 @@ namespace Cb
 
 	static FString CachePath(const FString& Sentence, const FString& Voice, float Ex)
 	{
-		const FTCHARToUTF8 U(*FString::Printf(TEXT("cb1|%s|%.3f|%s"), *Voice, Ex, *Sentence));
+		const FTCHARToUTF8 U(*FString::Printf(TEXT("%s|%s|%.3f|%s"), G().bTurboDec ? TEXT("cb2t") : TEXT("cb1"), *Voice, Ex, *Sentence));
 		return CacheDir() / FString::Printf(TEXT("%016llx.pcm"), (unsigned long long)CityHash64(reinterpret_cast<const char*>(U.Get()), uint32(U.Length())));
 	}
 
-	/** One sentence: from the cache on disk, else made (and kept). */
-	static bool SaySentence(const FString& Sentence, const FString& VoiceName, float Ex, TArray<int16>& Pcm, FLineStats& St, bool& bHit, bool bUseCache = true)
+	static bool ReadCache(const FString& Cp, TArray<int16>& Pcm)
 	{
-		const FString Cp = CachePath(Sentence, VoiceName, Ex);
-		bHit = false;
-		if (bUseCache)
-		{
-			TArray<uint8> B;
-			if (FFileHelper::LoadFileToArray(B, *Cp, FILEREAD_Silent) && B.Num() >= 2)
-			{
-				Pcm.SetNumUninitialized(B.Num() / 2); FMemory::Memcpy(Pcm.GetData(), B.GetData(), Pcm.Num() * 2);
-				St.AudioS = Pcm.Num() / double(SampleRate); bHit = true; return true;
-			}
-		}
-		FVoice* V = GetVoice(VoiceName);
-		if (!V) return false;
-		TArray<float> W;
-		if (!Generate(Sentence, *V, Ex, W, St)) return false;
+		TArray<uint8> B;
+		if (!FFileHelper::LoadFileToArray(B, *Cp, FILEREAD_Silent) || B.Num() < 2) return false;
+		Pcm.SetNumUninitialized(B.Num() / 2); FMemory::Memcpy(Pcm.GetData(), B.GetData(), Pcm.Num() * 2);
+		return true;
+	}
+
+	static void ToPcmAndKeep(const TArray<float>& W, const FString& Cp, TArray<int16>& Pcm)
+	{
 		Pcm.SetNumUninitialized(W.Num());
 		for (int32 i = 0; i < W.Num(); ++i) Pcm[i] = int16(FMath::Clamp(W[i], -1.f, 1.f) * 32767.f);
 		IFileManager::Get().MakeDirectory(*CacheDir(), true);
 		FFileHelper::SaveArrayToFile(TArrayView<const uint8>(reinterpret_cast<const uint8*>(Pcm.GetData()), Pcm.Num() * 2), *Cp);
-		return true;
 	}
 
 	static bool LoadAll()
@@ -555,34 +558,100 @@ namespace Cb
 		}
 		if (S.LmEmbIn < 0 || S.LmMaskIn < 0 || S.LmLogits < 0 || S.LmKvIn.Num() < 2) { ADP_WARN(TEXT("Chatterbox: the language model's inputs aren't the expected ones")); return false; }
 		static const bool bCpuDec = FParse::Param(FCommandLine::Get(), TEXT("ChatterboxCpuDecoder"));
-		if (!LoadNet(S.Dec, TEXT("conditional_decoder"), !bCpuDec) || S.bStop) return false;
+		// Decoder switch: -ChatterboxDecoder=full|turbo. Default turbo: the distilled decoder of chatterbox-turbo-ONNX
+		// (Resemble AI, MIT) decodes this model's own speech tokens (emotion dial kept) with the same word error rate and
+		// speaker likeness as the full one in Tools/chatterbox_ref.py compare, ~5x faster and loading in seconds.
+		// The full decoder stays in the pack and is the fallback when the turbo file is missing or fails to load.
+		FString DecPick = TEXT("turbo");
+		FParse::Value(FCommandLine::Get(), TEXT("ChatterboxDecoder="), DecPick);
+		bool bDec = false;
+		if (DecPick != TEXT("full") && FPaths::FileExists(Dir() / TEXT("conditional_decoder_turbo.onnx")))
+		{
+			bDec = LoadNet(S.Dec, TEXT("conditional_decoder_turbo"), !bCpuDec);
+			if (S.bStop) return false;
+			S.bTurboDec = bDec;
+			if (!bDec) { S.Dec = FNet(); ADP_WARN(TEXT("Chatterbox: the turbo decoder didn't load - the full decoder instead")); }
+		}
+		if (!bDec && (!LoadNet(S.Dec, TEXT("conditional_decoder"), !bCpuDec) || S.bStop)) return false;
+		ADP_LOG(TEXT("Chatterbox: decoder = %s (asked: %s)"), S.bTurboDec ? TEXT("turbo") : TEXT("full"), *DecPick);
+		// warm the decoder up once (its first call builds the graphics card's kernels: ~1 s that would land on the first line)
+		{
+			const FString Wv = S.Men.Num() ? S.Men[0] : (S.Women.Num() ? S.Women[0] : FString());
+			if (FVoice* V = Wv.IsEmpty() ? nullptr : GetVoice(Wv))
+			{
+				const double Tw = FPlatformTime::Seconds();
+				const int32 Np = int32(V->Prompt.Shape[1]);
+				TArray<int64> Sp; Sp.SetNumUninitialized(Np);
+				FMemory::Memcpy(Sp.GetData(), V->Prompt.Data.GetData(), int64(Np) * 8);
+				for (int32 i = 0; i < 28; ++i) Sp.Add(SilenceToken);
+				TArray<float> W; FLineStats Ws; Ws.Tokens = 28;
+				DecodeTokens(Sp, *V, W, Ws);
+				ADP_LOG(TEXT("Chatterbox: decoder warmed up in %.2f s"), FPlatformTime::Seconds() - Tw);
+			}
+		}
 		S.LoadSeconds = FPlatformTime::Seconds() - T0;
-		ADP_LOG(TEXT("Chatterbox: loaded in %.1f s (%d layers, %d voices; decoder on the %s)"), S.LoadSeconds, S.LmKvIn.Num() / 2, S.Female.Num(), S.Dec.bGpu ? TEXT("graphics card") : TEXT("processor"));
+		ADP_LOG(TEXT("Chatterbox: loaded in %.1f s (%d layers, %d voices; %s decoder on the %s)"), S.LoadSeconds, S.LmKvIn.Num() / 2, S.Female.Num(), S.bTurboDec ? TEXT("turbo") : TEXT("full"), S.Dec.bGpu ? TEXT("graphics card") : TEXT("processor"));
 		return true;
 	}
 
 	static void ReleaseNets() { FState& S = G(); S.Embed.M.Reset(); S.Lm.M.Reset(); S.Dec.M.Reset(); }
 
-	/** A whole line, sentence by sentence; each piece handed on as it is ready. Logs the real-time factor. */
+	/** A whole line, sentence by sentence; each piece handed on as it is ready, in order. Pipelined: while the decoder
+	 *  (graphics card) decodes sentence i on a task, the language model (processor) already makes sentence i+1; one
+	 *  decoder call at a time. Logs the real-time factor (wall clock and summed compute). */
+	struct FPiece { TArray<int16> Pcm; FLineStats St; bool bHit = false, bOk = true; FString Cp; TArray<int64> Sp; TArray<float> W; };
 	static bool SayLine(const FJob& J, TFunctionRef<void(TArray<int16>&&)> Piece, int32& Pieces, bool bUseCache = true)
 	{
 		const FString VoiceName = Resolve(J.Voice);
-		double Compute = 0, Audio = 0, Lm = 0, Dec = 0; int32 Tok = 0, Hits = 0;
+		double Audio = 0, Lm = 0, Dec = 0; int32 Tok = 0, Hits = 0;
 		const double T0 = FPlatformTime::Seconds();
 		Pieces = 0;
+		TArray<TSharedRef<FPiece>> Queue;            // made or being decoded, not yet handed on
+		UE::Tasks::TTask<void> DecTask; bool bDecTask = false;
+		bool bOk = true;
+		auto WaitDecoder = [&]() { if (bDecTask) { DecTask.Wait(); bDecTask = false; } };
+		auto Flush = [&](bool bAll)              // hand on, in order, every piece that is ready
+		{
+			if (bAll) WaitDecoder();
+			while (Queue.Num())
+			{
+				TSharedRef<FPiece> P = Queue[0];
+				if (!P->bHit && P->Pcm.Num() == 0)
+				{
+					// (only the last made piece can still be on the decoder: the one before was waited for)
+					if (bDecTask) { if (!DecTask.IsCompleted()) break; WaitDecoder(); }
+					if (!P->bOk || P->W.Num() == 0) { bOk = false; return; }
+					ToPcmAndKeep(P->W, P->Cp, P->Pcm);
+				}
+				Queue.RemoveAt(0);
+				Audio += P->St.AudioS; Lm += P->St.LmS; Dec += P->St.DecS; Tok += P->St.Tokens; Hits += P->bHit;
+				if (!P->bHit && !P->St.bStopped) ADP_WARN(TEXT("Chatterbox: a sentence ran to %d tokens without its stop"), MaxNewTokens);
+				Piece(MoveTemp(P->Pcm)); ++Pieces;
+			}
+		};
+		FVoice* VP = nullptr;
+		TSharedPtr<FVoice> VCopy;                    // the decoder task's own copy (the voice map may grow meanwhile)
 		for (const FString& Sn : Sentences(J.Text))
 		{
-			if (G().bStop) return false;
-			TArray<int16> Pcm; FLineStats St; bool bHit;
-			const double Ts = FPlatformTime::Seconds();
-			if (!SaySentence(Sn, VoiceName, J.Ex, Pcm, St, bHit, bUseCache)) { ADP_WARN(TEXT("Chatterbox: \"%s\" (%s) failed"), *Sn, *VoiceName); return false; }
-			Compute += FPlatformTime::Seconds() - Ts; Audio += St.AudioS; Lm += St.LmS; Dec += St.DecS; Tok += St.Tokens; Hits += bHit;
-			if (!bHit && !St.bStopped) ADP_WARN(TEXT("Chatterbox: \"%s\" ran to %d tokens without its stop"), *Sn, MaxNewTokens);
-			Piece(MoveTemp(Pcm)); ++Pieces;
+			if (G().bStop || !bOk) break;
+			TSharedRef<FPiece> P = MakeShared<FPiece>();
+			P->Cp = CachePath(Sn, VoiceName, J.Ex);
+			if (bUseCache && ReadCache(P->Cp, P->Pcm)) { P->bHit = true; P->St.AudioS = P->Pcm.Num() / double(SampleRate); Queue.Add(P); Flush(false); continue; }
+			if (!VP) { VP = GetVoice(VoiceName); if (!VP) { bOk = false; break; } VCopy = MakeShared<FVoice>(*VP); }
+			if (!Generate(Sn, *VP, J.Ex, P->Sp, P->St)) { ADP_WARN(TEXT("Chatterbox: \"%s\" (%s) failed"), *Sn, *VoiceName); bOk = false; break; }
+			WaitDecoder();                           // one decoder call at a time
+			Flush(false);
+			Queue.Add(P);
+			TSharedPtr<FVoice> Vc = VCopy;
+			DecTask = UE::Tasks::Launch(UE_SOURCE_LOCATION, [P, Vc]() { P->bOk = DecodeTokens(P->Sp, *Vc, P->W, P->St); });
+			bDecTask = true;
 		}
-		ADP_LOG(TEXT("Chatterbox: %s, %.1f s of voice in %.2f s = real-time factor %.2f (language model %.2f s, %d tokens, %.0f ms/token; decoder %.2f s on the %s; %d/%d from the cache)"),
-			*VoiceName, Audio, FPlatformTime::Seconds() - T0, Compute / FMath::Max(Audio, 1e-3), Lm, Tok, Tok ? 1000.0 * Lm / Tok : 0.0, Dec,
-			G().Dec.bGpu ? TEXT("graphics card") : TEXT("processor"), Hits, Pieces);
+		Flush(true);
+		if (!bOk || G().bStop) { if (!G().bStop) ADP_WARN(TEXT("Chatterbox: line for %s failed"), *VoiceName); return false; }
+		const double Wall = FPlatformTime::Seconds() - T0;
+		ADP_LOG(TEXT("Chatterbox: %s, %.1f s of voice in %.2f s = real-time factor %.2f (compute %.2f: language model %.2f s, %d tokens, %.0f ms/token; %s decoder %.2f s on the %s, pipelined; %d/%d from the cache)"),
+			*VoiceName, Audio, Wall, Wall / FMath::Max(Audio, 1e-3), (Lm + Dec) / FMath::Max(Audio, 1e-3), Lm, Tok, Tok ? 1000.0 * Lm / Tok : 0.0,
+			G().bTurboDec ? TEXT("turbo") : TEXT("full"), Dec, G().Dec.bGpu ? TEXT("graphics card") : TEXT("processor"), Hits, Pieces);
 		return Pieces > 0;
 	}
 
@@ -714,7 +783,7 @@ namespace Cb
 	{
 		FState& S = G();
 		if (S.Status == 0) { S.Status = LoadAll() ? 2 : -1; }
-		Stats = FString::Printf(TEXT("load %.1f s, decoder on %s"), S.LoadSeconds, S.Dec.bGpu ? TEXT("GPU") : TEXT("CPU"));
+		Stats = FString::Printf(TEXT("load %.1f s, %s decoder on %s"), S.LoadSeconds, S.bTurboDec ? TEXT("turbo") : TEXT("full"), S.Dec.bGpu ? TEXT("GPU") : TEXT("CPU"));
 		return S.Status == 2;
 	}
 
