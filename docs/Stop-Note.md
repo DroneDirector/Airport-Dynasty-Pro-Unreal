@@ -1,3 +1,25 @@
+# Stop note - 2026-11-29, evening
+
+## Done (all pushed)
+- Recording fps 16.8 -> 43.3 (515f51e4); the cinematic "reveal delay at gate" in Full HD uploaded.
+- ee101c6f: loading waits for the ground fleet (no 9.3 s freeze after loading - seen in the run); the camera cuts away
+  when a person steps into a close-up (3 cuts in the run); the jetway corridor door shut except for you (always opens for
+  you) and for passengers while their flight boards/gets off there (you opening it NOT run); shadow detail LOW 256 MB by
+  default, slider shows 256 / 512 / 1024 MB.
+- To-do 393 added (hair jumping on walking people).
+
+## Half-done
+- Hair try 1 (to-do 393) FAILED in his live look: the face no longer has its own slower update rate and ticks after the
+  body (PaxFlow.cpp, after the update-rate loop). Compiled, NOT committed - left in the working copy; drop it or keep it
+  tomorrow (backup F:/ADP-Backups before that edit).
+- Graphics memory still ~610 MB over the card's budget (7565 of 6951 MB). Nanite pool: owner said leave it alone.
+
+## Next
+1. Hair try 2: look at the groom itself (cards at forced level 5, binding to the face, the hair's own bounds /
+   motion vectors with frame generation on - check with frame generation off first).
+2. Testing issues open: a 1.6 s hitch when about 20 passengers come before their models are loaded; ~46 InverseFast
+   NaN matrix errors while loading (older); glass material warnings on terminal_mesh_834 (older).
+
 # Stop note - 2026-11-27, evening
 
 ## Done
@@ -32,3 +54,8 @@ passengers), the hangar chain (366, 364, 367, 368, step 7, then the hangar visua
 
 ## Testing issues
 The seven above, none fixed. Nothing else was run.
+
+## 2026-11-29 ~15:25 - voice test stopped (camera jumping)
+- Done: lip sync (0ea506dd), belt hum (a7e07651), voice-test remake (f043bc7f), voice_test.sh fix (654b0f4b).
+- Half-done: spring-arm camera for every moving subject (NPCs + vehicles) + hair jitter cause - builder writing it.
+- Next: compile, commit, rerun bash Tools/voice_test.sh video, send a phone video under 30 MB.
