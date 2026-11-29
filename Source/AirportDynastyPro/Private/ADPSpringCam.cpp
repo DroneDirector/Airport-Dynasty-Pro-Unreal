@@ -5,6 +5,9 @@
 #include "GameFramework/Actor.h"
 #include "CollisionQueryParams.h"
 #include "WorldCollision.h"
+#include "GameFramework/Pawn.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/CapsuleComponent.h"
 
 namespace ADPSpringCam
 {
@@ -32,13 +35,35 @@ namespace ADPSpringCam
 		if (!B.IsValid || (Ext.Z > 70.0 && Ext.Z < 120.0 && Ext.X < 90.0 && Ext.Y < 90.0)) return FBox(Foot - FVector(38, 38, 0), Foot + FVector(38, 38, 182));   // (a person; a pet or any smaller or bigger thing: its own box)
 		return B;
 	}
-	/** The free length along a line from Base (a sphere of R; the whole length when nothing is hit). */
+	/** A person (or any walker): their body, capsule or pawn. People walking past are never a wall for the arm (11-29: a
+	 *  passer-by between camera and subject pulled the arm in to nothing and let it out again - the "jumping like crazy"). */
+	static bool IsPerson(const FHitResult& H)
+	{
+		const UPrimitiveComponent* C = H.GetComponent(); const AActor* A = H.GetActor();
+		return (C && (C->IsA<USkeletalMeshComponent>() || C->IsA<UCapsuleComponent>())) || (A && A->IsA<APawn>());
+	}
+	/** The first hit that is not a person (up to 6 people passed through). */
+	static bool SweepSolid(UWorld* W, FHitResult& H, const FVector& A, const FVector& B, double R, FCollisionQueryParams Q)
+	{
+		for (int32 k = 0; k < 6; ++k)
+		{
+			if (!W->SweepSingleByChannel(H, A, B, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(float(R)), Q)) return false;
+			if (!IsPerson(H)) return true;
+			if (H.GetComponent()) Q.AddIgnoredComponent(H.GetComponent()); if (H.GetActor()) Q.AddIgnoredActor(H.GetActor());
+		}
+		return false;
+	}
+	/** The free length along a line from Base (a sphere of R; the whole length when nothing is hit). Starting inside
+	 *  something (a sign, a pillar's edge brushing the aim) is retried from 30 cm along, never read as "no room at all". */
 	static double Free(UWorld* W, const FVector& Base, const FVector& Dir, double Len, double R, const FCollisionQueryParams& Q)
 	{
 		if (Len < 1.0) return Len;
 		FHitResult H;
-		if (!W->SweepSingleByChannel(H, Base, Base + Dir * Len, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(float(R)), Q)) return Len;
-		return H.bStartPenetrating ? 0.0 : FMath::Max(H.Distance - 2.0, 0.0);
+		if (!SweepSolid(W, H, Base, Base + Dir * Len, R, Q)) return Len;
+		if (!H.bStartPenetrating) return FMath::Max(H.Distance - 2.0, 0.0);
+		const double Skip = FMath::Min(30.0, Len * 0.5);
+		if (!SweepSolid(W, H, Base + Dir * Skip, Base + Dir * Len, R, Q)) return Len;
+		return H.bStartPenetrating ? Len : FMath::Max(Skip + H.Distance - 2.0, 0.0);
 	}
 	static FVector ArmDir(const FShot& Shot, double Yaw, double& Len)
 	{
@@ -71,7 +96,7 @@ namespace ADPSpringCam
 		if (bCut)
 		{
 			S.Who = Who; S.bLive = true; S.Aim = Shot.AimRaw; S.AimV = FVector::ZeroVector; S.RawV = FVector::ZeroVector; S.LastRaw = Shot.AimRaw;
-			S.Blocked = S.Lost = S.PrefClear = 0.0; S.YawV = S.LenV = S.RYawV = S.RPitchV = 0.0;
+			S.Blocked = S.Lost = S.PrefClear = 0.0; S.SinceSwap = 99.0; S.YawV = S.LenV = S.RYawV = S.RPitchV = 0.0;
 			// the first side whose line is free, else the freest
 			double Best = -1.0, BestAlt = Alts[0];
 			for (const double A : Alts)
@@ -98,7 +123,7 @@ namespace ADPSpringCam
 		if (Shot.bSweep && !bCut)
 		{
 			FHitResult H;
-			if (W->SweepSingleByChannel(H, Shot.AimRaw, S.Aim, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(8.f), Q)) Base = H.bStartPenetrating ? Shot.AimRaw : H.Location;
+			if (SweepSolid(W, H, Shot.AimRaw, S.Aim, 8.0, Q)) { Base = H.bStartPenetrating ? Shot.AimRaw : H.Location; S.Aim = Base; S.AimV *= 0.5; }   // (the spring itself held there: no hop back next frame)
 		}
 		// (2) the side: given up only after it was blocked over 0.6 s; back to the wanted one after it was free 1.5 s
 		double L = 0.0, F = 0.0;
@@ -107,7 +132,8 @@ namespace ADPSpringCam
 			const FVector Dw = ArmDir(Shot, BaseYaw + S.Alt, L);
 			F = Free(W, Base, Dw, L, Shot.Radius, Q);
 			S.Blocked = F < L * 0.6 ? S.Blocked + Dt : 0.0;
-			if (S.Blocked > 0.6 && Alts.Num() > 1)
+			S.SinceSwap += Dt;
+			if (S.Blocked > 0.6 && Alts.Num() > 1 && S.SinceSwap > 2.5)
 			{
 				TArray<double, TInlineAllocator<8>> Order(Alts.GetData(), Alts.Num());
 				const double Cur = S.Alt; Order.Sort([Cur](double A, double B) { return FMath::Abs(A - Cur) < FMath::Abs(B - Cur); });
@@ -120,13 +146,14 @@ namespace ADPSpringCam
 					if (Fa > Best * 1.3) { Best = Fa; BestAlt = A; }
 				}
 				if (BestAlt != S.Alt) ADP_LOG(TEXT("Spring camera: the side %.0f behind %s was blocked - swinging round to %.0f"), S.Alt, *Who->GetName(), BestAlt);
+				if (BestAlt != S.Alt) S.SinceSwap = 0.0;
 				S.Alt = BestAlt; S.Blocked = 0.0; S.PrefClear = 0.0;
 			}
 			if (S.Alt != Alts[0])
 			{
 				double Lp = 0.0; const FVector Dp = ArmDir(Shot, BaseYaw + Alts[0], Lp);
 				S.PrefClear = Free(W, Base, Dp, Lp, Shot.Radius, Q) >= Lp * 0.95 ? S.PrefClear + Dt : 0.0;
-				if (S.PrefClear > 1.5) { S.Alt = Alts[0]; S.PrefClear = 0.0; }
+				if (S.PrefClear > 1.5 && S.SinceSwap > 2.5) { S.Alt = Alts[0]; S.PrefClear = 0.0; S.SinceSwap = 0.0; }
 			}
 		}
 		if (!bCut) S.Yaw = DampAngle(S.Yaw, BaseYaw + S.Alt, S.YawV, Shot.YawSec, Dt);
@@ -136,7 +163,7 @@ namespace ADPSpringCam
 		{
 			const double Fr = Shot.bSweep ? Free(W, Base, D, L, Shot.Radius, Q) : L;
 			S.Len = Damp(S.Len, Fr, S.LenV, Fr < S.Len ? Shot.InSec : Shot.OutSec, Dt);
-			if (Shot.bSweep) { const double Hard = Free(W, Base, D, L, 6.0, Q); if (S.Len > Hard) { S.Len = Hard; S.LenV = 0.0; } }
+			if (Shot.bSweep) { const double Hard = Free(W, Base, D, L, 6.0, Q); if (S.Len > Hard) { S.Len = Hard; S.LenV = FMath::Min(S.LenV, 0.0); } }
 			S.Len = FMath::Clamp(S.Len, 0.0, L);
 		}
 		OutAt = Base + D * S.Len;
@@ -149,7 +176,14 @@ namespace ADPSpringCam
 		if (Shot.bSweep)
 		{
 			FHitResult H;
-			S.Lost = W->LineTraceSingleByChannel(H, OutAt, Shot.AimRaw + Shot.LookOff, ECC_Visibility, Q) ? S.Lost + Dt : 0.0;
+			bool bHid = false; FCollisionQueryParams Qs = Q;
+			for (int32 k = 0; k < 6; ++k)
+			{
+				if (!W->LineTraceSingleByChannel(H, OutAt, Shot.AimRaw + Shot.LookOff, ECC_Visibility, Qs)) break;
+				if (!IsPerson(H)) { bHid = true; break; }
+				if (H.GetComponent()) Qs.AddIgnoredComponent(H.GetComponent()); if (H.GetActor()) Qs.AddIgnoredActor(H.GetActor());
+			}
+			S.Lost = bHid ? S.Lost + Dt : 0.0;
 		}
 		return bCut;
 	}

@@ -23,7 +23,8 @@ PARTS="Careers Saves Autosaves ADP webcache_6613 LastActivity.txt"
 for p in $PARTS; do [ -e "Saved/$p" ] && cp -rp "Saved/$p" "$KEEP/$p"; done
 S="$(cygpath "$LOCALAPPDATA")/AirportDynastyPro/Saved"
 for d in Saved/Config/WindowsEditor "$S/Config/Windows"; do [ -f "$d/GameUserSettings.ini" ] && cp "$d/GameUserSettings.ini" "$KEEP/gus-$(echo "$d" | tr '/:' '__').ini"; done
-putback() { for i in $(seq 1 20); do tasklist | grep -qi "EpicWebHelper" || break; sleep 1; done
+putback() { [ -d "$KEEP/Careers" ] || [ -d "$KEEP/Saves" ] || { echo "putback: the kept copy $KEEP is missing - nothing removed"; return; }   # (11-29: a late putback once removed the saves after the copy was moved)
+  for i in $(seq 1 20); do tasklist | grep -qi "EpicWebHelper" || break; sleep 1; done
   for p in $PARTS; do rm -rf "Saved/$p"; [ -e "$KEEP/$p" ] && cp -rpT "$KEEP/$p" "Saved/$p"; done
   for d in Saved/Config/WindowsEditor "$S/Config/Windows"; do G="$KEEP/gus-$(echo "$d" | tr '/:' '__').ini"; [ -f "$G" ] && cp -f "$G" "$d/GameUserSettings.ini"; done
   find Saved/Screenshots -newer "$KEEP" \( -name 'Continue_*.png' -o -name 'NewGame_*.png' \) -delete 2>/dev/null   # (the Continue walk's own step pictures: not wanted)

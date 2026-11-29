@@ -466,6 +466,18 @@ namespace ADPPerfViewsInternal
 		// (a jump measured against the subject tracked: a camera gliding beside a fast aircraft is no jump)
 		const FVector Ref = Arm.bLive ? Arm.Aim : FVector::ZeroVector;
 		const bool bJump = bCutPlaced && (FVector::Dist(W - Ref, CutLastAt - CutLastRef) > 250.0 || FMath::Abs(FRotator::NormalizeAxis(R.Yaw - CutLastRot.Yaw)) > 25.f || FMath::Abs(FRotator::NormalizeAxis(R.Pitch - CutLastRot.Pitch)) > 20.f);
+		// (11-29: any jerk without a cut is logged - what moved: the aim, the arm's length, the side)
+		if (!bCutNow && !bJump && bCutPlaced)
+		{
+			const double Dt0 = FMath::Max(1e-3, double(FApp::GetDeltaTime())), Mv = FVector::Dist(W, CutLastAt), Turn = FMath::Abs(FRotator::NormalizeAxis(R.Yaw - CutLastRot.Yaw)) + FMath::Abs(FRotator::NormalizeAxis(R.Pitch - CutLastRot.Pitch));
+			static double JerkLogT = 0.0; const double Nw = FPlatformTime::Seconds();
+			if ((Mv / Dt0 > 600.0 || Turn / Dt0 > 90.0) && Nw - JerkLogT > 0.25)
+			{
+				JerkLogT = Nw;
+				ADP_WARN(TEXT("Views: camera jerk %.0f cm and %.1f degrees in %.0f ms (aim moved %.0f cm, arm %.0f cm, side %.0f, blocked %.2f s)"), Mv, Turn, Dt0 * 1000.0,
+					Arm.bLive ? FVector::Dist(Ref, CutLastRef) : -1.0, Arm.Len, Arm.Alt, Arm.Blocked);
+			}
+		}
 		if (bCutNow || bJump)
 		{
 			PC->PlayerCameraManager->SetGameCameraCutThisFrame();

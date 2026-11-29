@@ -33,7 +33,7 @@ namespace ADPSpringCam
 		TWeakObjectPtr<const AActor> Who; bool bLive = false;
 		FVector Aim = FVector::ZeroVector, AimV = FVector::ZeroVector, RawV = FVector::ZeroVector, LastRaw = FVector::ZeroVector;
 		double Yaw = 0.0, YawV = 0.0, Alt = 0.0, Len = 0.0, LenV = 0.0, RYaw = 0.0, RYawV = 0.0, RPitch = 0.0, RPitchV = 0.0;
-		double Blocked = 0.0, Lost = 0.0, PrefClear = 0.0;
+		double Blocked = 0.0, Lost = 0.0, PrefClear = 0.0, SinceSwap = 99.0;
 		void Reset() { bLive = false; }
 	};
 	/** One frame: the camera's place and rotation; true when this frame is a real cut (new subject, teleport, sight lost > 1 s). */
