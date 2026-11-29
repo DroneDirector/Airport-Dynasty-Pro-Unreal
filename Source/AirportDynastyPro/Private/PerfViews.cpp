@@ -34,6 +34,7 @@
 //   framegen on|off                       our own frame generation switched live (ADPFrameGen::SetActive); its state into the log
 //   shots <file> / shotcam <name>         named camera shots (Tools/views/camera-shots-1128.txt: "<name> <any step line>"),
 //                                         the named one run as the next step
+//   jetway <gate> untildocked [s=60]      the script waits until that jetway is docked
 //   jetway <gate> park|dock               the gate's jetway driven home quickly / to its aircraft at the real speed (JetwayRigs)
 //   jetway <gate> cam wide|side|cab|cabin|console|gate [seconds]   a camera by the jetway (cab: in the bridge towards the gate; cabin: in the cab towards the aircraft door; console: at its screen)
 //   jetway <gate> state / jetway beacons auto|on|flash     its state and beacons into the log / the beacons as usual,
@@ -66,6 +67,18 @@
 //   say <calm|frustrated|angry|furious>[:n] <words>   the nearest (n-th nearest) shown person says it in that mood
 //   chase <metres> <height> <name>        the camera behind them along their way (name late: the test's late passenger)
 //   agents <n>                            n gate agents of yours on duty here now, hired if fewer (PaxGate sends them to the desks)
+// (2026-11-29, the voice test's late aircraft at gate 4, owner: "Hollywood cinematic" - no shot longer than its action:)
+//   flight land a320 <s> gate <n>         HB-LAND s seconds before touchdown, taxiing in to gate n's own stand (a parked one
+//                                         there is hidden first); on blocks it counts as parked there: the jetway docks to it
+//   flightwait ... near<m>                also done once the test aircraft is within m metres of its stand's stop
+//   board <gate> <n> hold                 as board, but they wait (called, held) until boardgo
+//   boardgo <gate> [gap s=3]              the gate's views-run passengers board, one every gap s, through the docked jetway
+//   cheer <gate> <agent's words> | <cheer> | <cheer> ...   the gate's agent says it; that many waiting passengers nearest
+//                                         the desk answer gladly right after, each a little later (CrewVoice Reply: lip sync)
+//   gatewin <gate> [s]                    the camera inside the gate room behind its waiting passengers, looking out through
+//                                         the window to the stand (the aircraft at it if there)
+// (owner 11-29) no camera step cuts away from the one in the close-up while they still speak (held up to 15 s); talkcuts
+//   cuts to the next speaker just before they speak (their reply made, the one before finished), never in the middle of a line.
 // (2026-11-28, the airplane test, Tools/views/airplane-test.txt, bash Tools/airplane_test.sh video|photos:)
 //   orbit <metres> <from> <to> <height> <seconds> <name>   the camera on a circle round it in its own heading frame (degrees
 //                                         from its nose, + its right), swept from..to in that time and held there, following it
@@ -574,6 +587,7 @@ namespace ADPPerfViewsInternal
 	FVector OrbitLocal = FVector::ZeroVector; double OrbitFoot = 0.0;
 	// chase (the voice test, 11-29): the camera behind a walking or running person, along their own way (KeepSub)
 	bool bChase = false; double ChaseDist = 0.0, ChaseHigh = 0.0; FVector ChaseDir = FVector::ForwardVector;   // (its box's centre in its own frame; the foot below that centre)
+	int32 JetWaitJi = INDEX_NONE; double JetWaitEnd = 0.0;   // (jetway <gate> untildocked [s]: the script goes on once it is docked)
 	FString FlightRunway; double FlightRunwayEnd = 0.0;   // (flight takeoff|land: waits up to 120 s for the runway to be free - 11-28: HB-TOFF was refused
 	                                                      //  because HB-TAXI was still below 100 ft, and every later step lost its subject)
 
@@ -949,7 +963,8 @@ namespace ADPPerfViewsInternal
 		ADP_LOG(TEXT("Views: close-up on %s (%s), %.0f cm off the eyes, %.0f degrees off the face, %.0f degrees high"), *S.Nm, *Nm, FaceCamDist, FaceCamSide, Vd);
 	}
 	// talkcuts: while two (or more) talk, the camera cuts to each one as they start a line (owner 11-29)
-	double TalkEnd = 0.0, TalkQuiet = 4.0, TalkLast = 0.0; FString TalkFor; int32 TalkMark = 0, TalkCuts = 0; TArray<TWeakObjectPtr<AActor>> TalkPend;
+	double TalkEnd = 0.0, TalkQuiet = 4.0, TalkLast = 0.0; FString TalkFor; int32 TalkMark = 0, TalkCuts = 0; TArray<TWeakObjectPtr<AActor>> TalkPend; TArray<bool> TalkPendHeard;
+	double CamHoldSince = 0.0;   // (a camera step held while the close-up still speaks)
 	void LockFov(APlayerController* PC, float Deg) { PC->PlayerCameraManager->SetFOV(Deg); FovDeg = Deg; bFovLook = true; bFovSet = true; }
 	/** Where one stands to talk: before them, a step and a half off; false if there is no free place. */
 	bool TalkSpot(UWorld* W, const AActor* Me, const AActor* Pa)
@@ -1307,6 +1322,13 @@ namespace ADPPerfViewsInternal
 			else if (FPlatformTime::Seconds() >= Until && bPeopleSoft) { ADP_WARN(TEXT("Views: only %d people about instead of %d - going on"), Was.Num(), Need); Need = 0; Until = 0.0; }
 			else if (FPlatformTime::Seconds() >= Until) { ADP_ERROR(TEXT("Views: FAILED - %d people about instead of %d, the run ends here"), Was.Num(), Need); Finish(false); FPlatformMisc::RequestExit(false); return false; }
 		}
+		if (JetWaitJi != INDEX_NONE)
+		{
+			AJetwayRigs* Jw = AJetwayRigs::Get(W); const bool bDk = Jw && Jw->State(JetWaitJi) == AJetwayRigs::EState::Docked;
+			if (!bDk && FPlatformTime::Seconds() < JetWaitEnd) return true;
+			if (bDk) ADP_LOG(TEXT("Views: jetway %d docked"), JetWaitJi); else { ADP_WARN(TEXT("Views: jetway %d still not docked - going on"), JetWaitJi); bMissing = true; }
+			JetWaitJi = INDEX_NONE;
+		}
 		if (!FlightRunway.IsEmpty())   // (flight takeoff|land held until the runway is free)
 		{
 			const double Now = FPlatformTime::Seconds();
@@ -1315,8 +1337,9 @@ namespace ADPPerfViewsInternal
 			if (ASimTraffic::RunwayBusy(W) && Now < FlightRunwayEnd) return true;
 			TArray<FString> V; FlightRunway.ParseIntoArrayWS(V);
 			const bool bOff = V.Num() > 1 && V[1] == TEXT("takeoff");
-			FString Reg;
-			if (ASimTraffic::TestMove(W, bOff, V.Num() > 3 ? FCString::Atof(*V[3]) : 20.f, Reg)) ADP_LOG(TEXT("Views: %s %s (look at it by %s) - spawned after the runway came free"), *Reg, bOff ? TEXT("takes off") : TEXT("on final"), *Reg);
+			FString Reg; FVector Gro, Gdr; bool bGateNear = false;   // (flight land a320 <s> gate <n>)
+			if (!bOff && V.Num() > 5 && V[4] == TEXT("gate")) { APaxFlow* Pg = APaxFlow::Get(W); AJetwayRigs* Jg = AJetwayRigs::Get(W); const int32 Jgi = Pg ? Pg->GateJetway(FCString::Atoi(*V[5])) : INDEX_NONE; bGateNear = Jg && Jgi != INDEX_NONE && Jg->Frame(Jgi, Gro, Gdr); }
+			if (ASimTraffic::TestMove(W, bOff, V.Num() > 3 ? FCString::Atof(*V[3]) : 20.f, Reg, bGateNear ? &Gdr : nullptr)) ADP_LOG(TEXT("Views: %s %s (look at it by %s) - spawned after the runway came free"), *Reg, bOff ? TEXT("takes off") : TEXT("on final"), *Reg);
 			else { ADP_WARN(TEXT("Views: %s left out (the runway stayed busy for 120 s or the model failed)"), *FlightRunway); bMissing = true; }
 			FlightRunway.Reset(); NextLook = 0.0;
 		}
@@ -1327,7 +1350,10 @@ namespace ADPPerfViewsInternal
 			if (Now < NextLook && Now < FlightEnd) return true;
 			NextLook = Now + 0.5;
 			const FString Ph = ASimTraffic::TestPhase(W, FlightReg);
-			if (FlightWords.Contains(Ph)) ADP_LOG(TEXT("Views: %s is at %s"), *FlightReg, *Ph);
+			bool bNearIt = false;   // (near<m>: within that of its stand's stop)
+			for (const FString& Fw : FlightWords) if (Fw.StartsWith(TEXT("near"))) { const float Ds = ASimTraffic::TestToStand(W, FlightReg); if (Ds >= 0.f && Ds <= FCString::Atof(*Fw.Mid(4)) && (Ph == TEXT("taxiin") || Ph == TEXT("stand"))) bNearIt = true; }
+			if (bNearIt) ADP_LOG(TEXT("Views: %s is near its stand (%.0f m)"), *FlightReg, ASimTraffic::TestToStand(W, FlightReg));
+			else if (FlightWords.Contains(Ph)) ADP_LOG(TEXT("Views: %s is at %s"), *FlightReg, *Ph);
 			else if (Ph == TEXT("gone")) ADP_WARN(TEXT("Views: subject missing: %s is not there (waited for %s)"), *FlightReg, *FString::Join(FlightWords, TEXT("|")));
 			else if (Now < FlightEnd) return true;
 			else ADP_WARN(TEXT("Views: %s did not reach %s in time - it is at %s"), *FlightReg, *FString::Join(FlightWords, TEXT("|")), *Ph);
@@ -1352,18 +1378,27 @@ namespace ADPPerfViewsInternal
 			{
 				TalkMark = Nn;
 				if (!Wh || Wh->IsHidden() || !VoiceFits(W, Wh)) continue;
-				TalkLast = Now; TalkPend.AddUnique(Wh);
+				TalkLast = Now; if (!TalkPend.Contains(Wh)) { TalkPend.Add(Wh); TalkPendHeard.Add(false); }
 			}
 			VoiceWaitFor = WasFor;
 			// (a reply is asked while the other one still speaks - CrewVoice Reply: the cut comes when it is heard, not asked)
-			for (int32 k = TalkPend.Num() - 1; k >= 0; --k)
+			// (owner 11-29: the camera is on the next speaker just BEFORE they speak - their reply made and waiting, the one in the
+			//  close-up finished - and never leaves anyone in the middle of a line; one who said it all while another spoke is passed over)
+			TalkPendHeard.SetNum(TalkPend.Num());
+			bool bCurO = false; double CurEn = 0.0; if (AActor* Cf = FaceCamWho.Get()) ADPCrewVoice::SpeechOf(Cf, bCurO, CurEn);
+			const bool bCurTalks = bFaceCam && FaceCamWho.IsValid() && CurEn > Now;
+			for (int32 k = 0; k < TalkPend.Num(); ++k)
 			{
-				AActor* Tp = TalkPend[k].Get(); if (!Tp) { TalkPend.RemoveAt(k); continue; }
+				AActor* Tp = TalkPend[k].Get(); if (!Tp) { TalkPend.RemoveAt(k); TalkPendHeard.RemoveAt(k); --k; continue; }
 				bool bO = false; double En = 0.0; ADPCrewVoice::SpeechOf(Tp, bO, En);
 				if (bO) TalkLast = Now;
-				if (En <= Now) continue;
-				TalkPend.RemoveAt(k);
-				if (Tp != FaceCamWho.Get() || !bFaceCam) { ++TalkCuts; ADP_LOG(TEXT("Views: talk - %s speaks, the camera cuts to them (cut %d)"), *Tp->GetName(), TalkCuts); FaceOn(W, PC, Tp, 4.5, TEXT("talk"), FaceCamWho.Get()); }   // (a slow push-in while they speak)
+				const bool bReady = ADPCrewVoice::SpeechReady(Tp), bPlays = En > Now;
+				if (bPlays) TalkPendHeard[k] = true;
+				if (!bReady && !bPlays) { if (TalkPendHeard[k] && !bO) { TalkPend.RemoveAt(k); TalkPendHeard.RemoveAt(k); --k; } continue; }   // (not made yet / already said)
+				if (Tp == FaceCamWho.Get() && bFaceCam) { TalkPend.RemoveAt(k); TalkPendHeard.RemoveAt(k); --k; continue; }
+				if (bCurTalks) continue;   // (the one in the close-up still speaks)
+				TalkPend.RemoveAt(k); TalkPendHeard.RemoveAt(k); --k;
+				{ ++TalkCuts; ADP_LOG(TEXT("Views: talk - %s speaks, the camera cuts to them (cut %d)"), *Tp->GetName(), TalkCuts); FaceOn(W, PC, Tp, 4.5, TEXT("talk"), FaceCamWho.Get()); break; }   // (a slow push-in while they speak; one cut a frame)
 			}
 			if (AActor* Fc = FaceCamWho.Get()) { bool bO = false; double En = 0.0; ADPCrewVoice::SpeechOf(Fc, bO, En); if (bO || En > Now) TalkLast = Now; }
 			if (Now < TalkEnd && Now - TalkLast < TalkQuiet) return true;
@@ -1430,6 +1465,19 @@ namespace ADPPerfViewsInternal
 		if (!Name.IsEmpty()) { Report(*Name); Name.Reset(); bFollow = false; }
 		if (At >= Steps.Num()) { Finish(true); return false; }
 		const FString L = Steps[At++].TrimStartAndEnd();
+		{
+			// (owner 11-29: never cut away from the one in the close-up while they still speak - the next camera step waits, 15 s at most)
+			FString Kc, Ac; if (!L.Split(TEXT(" "), &Kc, &Ac)) Kc = L;
+			const bool bCamStep = Kc == TEXT("view") || Kc == TEXT("fly") || Kc == TEXT("look") || Kc == TEXT("rel") || Kc == TEXT("follow") || Kc == TEXT("chase") || Kc == TEXT("face") || Kc == TEXT("drift") || Kc == TEXT("orbit") || Kc == TEXT("gatewin") || Kc == TEXT("shotcam") || (Kc == TEXT("jetway") && Ac.Contains(TEXT(" cam")));
+			const AActor* Fw = FaceCamWho.Get(); const double Nw = FPlatformTime::Seconds();
+			bool bFwO = false; double FwEn = 0.0; if (bCamStep && bFaceCam && Fw) ADPCrewVoice::SpeechOf(Fw, bFwO, FwEn);
+			if (bCamStep && bFaceCam && Fw && FwEn > Nw && (CamHoldSince <= 0.0 || Nw - CamHoldSince < 15.0))
+			{
+				if (CamHoldSince <= 0.0) { CamHoldSince = Nw; ADP_LOG(TEXT("Views: %s waits - %s is still speaking (%.1f s left)"), *L, *Fw->GetName(), FwEn - Nw); }
+				--At; Until = Nw + 0.05; return true;
+			}
+			CamHoldSince = 0.0;
+		}
 		if (IsSec(L))   // (a section begins: the one before is finished)
 		{
 			const FString Id = SecId(L);
@@ -1442,7 +1490,7 @@ namespace ADPPerfViewsInternal
 		TArray<FString> V; A.ParseIntoArrayWS(V);
 		if (Cast<AFireTruck>(PC->GetPawn()) && (K == TEXT("view") || K == TEXT("fly") || K == TEXT("look") || K == TEXT("rel") || K == TEXT("shotcam") || (K == TEXT("jetway") && A.Contains(TEXT(" cam")))))
 		{ ADP_WARN(TEXT("Views: %s left out - the camera is in the fire truck (fire park first)"), *L); return true; }
-		if (K == TEXT("view") || K == TEXT("fly") || K == TEXT("look") || K == TEXT("rel") || K == TEXT("follow") || K == TEXT("talk") || K == TEXT("coachdoor") || K == TEXT("chase") || K == TEXT("face") || K == TEXT("drift") || (K == TEXT("jetway") && A.Contains(TEXT(" cam")))) { bOrbit = false; bChase = false; bFaceCam = false; bDriftCam = false; bCutNow = K != TEXT("fly") && K != TEXT("drift") && K != TEXT("follow"); }
+		if (K == TEXT("view") || K == TEXT("fly") || K == TEXT("look") || K == TEXT("rel") || K == TEXT("follow") || K == TEXT("talk") || K == TEXT("coachdoor") || K == TEXT("chase") || K == TEXT("face") || K == TEXT("drift") || K == TEXT("gatewin") || (K == TEXT("jetway") && A.Contains(TEXT(" cam")))) { bOrbit = false; bChase = false; bFaceCam = false; bDriftCam = false; bCutNow = K != TEXT("fly") && K != TEXT("drift") && K != TEXT("follow"); }
 		if ((K == TEXT("view") && V.Num() >= 5) || (K == TEXT("fly") && V.Num() >= 6))
 		{
 			FVector To(FCString::Atof(*V[0]) * 100.f, -FCString::Atof(*V[2]) * 100.f, FCString::Atof(*V[1]) * 100.f);
@@ -1680,6 +1728,7 @@ namespace ADPPerfViewsInternal
 			FVector Ro, Dr;
 			if (!J || Ji == INDEX_NONE || !J->Frame(Ji, Ro, Dr)) { ADP_WARN(TEXT("Views: gate %s has no jetway here%s"), *V[0], Pf ? TEXT("") : TEXT(" (no passenger flow)")); bMissing = true; return true; }
 			if (V[1] == TEXT("park")) { AJetwayRigs::Speed = 12.f; if (J->Undock(Ji)) ADP_LOG(TEXT("Views: jetway %d driving home"), Ji); else ADP_LOG(TEXT("Views: jetway %d not sent home: %s"), Ji, *AJetwayRigs::LastNote); }
+			else if (V[1] == TEXT("untildocked")) { JetWaitJi = Ji; JetWaitEnd = FPlatformTime::Seconds() + (V.Num() > 2 ? FCString::Atof(*V[2]) : 60.0); }
 			else if (V[1] == TEXT("dock")) { AJetwayRigs::Speed = 1.f; if (J->Dock(Ji)) ADP_LOG(TEXT("Views: jetway %d docking from rest, real speed"), Ji); else ADP_WARN(TEXT("Views: jetway %d does not dock: %s"), Ji, *AJetwayRigs::LastNote); }
 			else if (V[1] == TEXT("cam") && V.Num() > 2)
 			{
@@ -1779,7 +1828,7 @@ namespace ADPPerfViewsInternal
 		}
 		else if (K == TEXT("talkcuts") && V.Num() > 2)   // talkcuts <max s> <quiet s> <near:<gate>|any|...>: cut to each speaker as they start, until quiet that long
 		{
-			const double Now = FPlatformTime::Seconds(); TalkFor = V[2]; TalkEnd = Now + FCString::Atof(*V[0]); TalkQuiet = FMath::Max(1.0, double(FCString::Atof(*V[1]))); TalkLast = Now; TalkCuts = 0; TalkPend.Reset();
+			const double Now = FPlatformTime::Seconds(); TalkFor = V[2]; TalkEnd = Now + FCString::Atof(*V[0]); TalkQuiet = FMath::Max(1.0, double(FCString::Atof(*V[1]))); TalkLast = Now; TalkCuts = 0; TalkPend.Reset(); TalkPendHeard.Reset();
 			TalkMark = VoiceWaitMark;   // (from the line untilvoice found: that one is already in the close-up)
 			ADP_LOG(TEXT("Views: talkcuts - the camera goes to whoever speaks (%s), up to %.0f s"), *TalkFor, FCString::Atof(*V[0]));
 		}
@@ -1856,11 +1905,45 @@ namespace ADPPerfViewsInternal
 				ADP_LOG(TEXT("Views: agents - %d gate agents on duty at %s (%d hired for the test)"), On, *AtIcao, Hired);
 			}
 		}
+		else if (K == TEXT("boardgo") && V.Num())   // boardgo <gate> [gap s]: the held views-run passengers board
+		{
+			APaxFlow* Pf = APaxFlow::Get(W);
+			if (!Pf) ADP_WARN(TEXT("Views: boardgo: no passenger flow here"));
+			else if (!Pf->TestBoardGo(FCString::Atoi(*V[0]), V.Num() > 1 ? FCString::Atof(*V[1]) : 3.f)) ADP_WARN(TEXT("Views: boardgo: nobody waiting at gate %s"), *V[0]);
+		}
+		else if (K == TEXT("cheer") && V.Num() > 1)   // cheer <gate> <agent's words> | <cheer> | ...
+		{
+			APaxFlow* Pf = APaxFlow::Get(W); FString Why, Rest = A; Rest.Split(TEXT(" "), nullptr, &Rest);
+			TArray<FString> Parts; Rest.ParseIntoArray(Parts, TEXT("|")); for (FString& Pt : Parts) Pt.TrimStartAndEndInline();
+			if (!Pf || !Parts.Num()) ADP_WARN(TEXT("Views: cheer left out - %s"), Pf ? TEXT("no words") : TEXT("no passenger flow"));
+			else
+			{
+				const FString AgW = Parts[0]; Parts.RemoveAt(0);
+				if (!Pf->TestCheer(FCString::Atoi(*V[0]), AgW, Parts, Why)) { ADP_WARN(TEXT("Views: cheer left out - %s"), *Why); bMissing = true; }
+				else ADP_LOG(TEXT("Views: cheer at gate %s - the agent and %d glad answers%s%s"), *V[0], Parts.Num(), Why.IsEmpty() ? TEXT("") : TEXT(" - "), *Why);
+				// (the agent is the one speaking now: face speaker / talkcuts follow them)
+				if (AActor* Ag = Pf->TestAgentActor(FCString::Atoi(*V[0]))) VoiceWho = Ag;
+			}
+		}
+		else if (K == TEXT("gatewin") && V.Num())   // gatewin <gate> [s]: inside the gate room behind the waiting passengers, out through the window
+		{
+			APaxFlow* Pf = APaxFlow::Get(W); TArray<FVector> Cams; FVector Out;
+			bSub = bRel = false; FreeFov(PC);
+			if (!Pf || !Pf->TestGateSpots(FCString::Atoi(*V[0]), Cams, Out)) { ADP_WARN(TEXT("Views: subject missing: gate %s has no room here"), *V[0]); bMissing = true; return true; }
+			FVector Door = Cams[0]; Pf->GateDoor(FCString::Atoi(*V[0]), Door);
+			// (the aircraft at the gate if one is near - the test arrival or a parked one - else the stand ahead of the window)
+			FVector Aim = Door + Out * 3000.f + FVector(0, 0, 150.f); double Best = 12000.0 * 12000.0;
+			for (TActorIterator<ABabylonModel> It(W); It; ++It) if (!It->IsHidden()) { const double D2 = FVector::DistSquared2D(It->GetActorLocation(), Door); if (D2 < Best && FVector::DotProduct(It->GetActorLocation() - Door, Out) > 0.0) { Best = D2; Aim = It->GetActorLocation() + FVector(0, 0, 300.f); } }
+			const APawn* Me = PC->GetPawn(); bool bGot = false;
+			for (const FVector& C : Cams) if (!bGot && !Solid(W, C, Me)) { AimAt(W, PC, C, FMath::Lerp(Aim, Door + FVector(0, 0, 150.f), 0.25f), V.Num() > 1 ? FCString::Atof(*V[1]) : 0.0, FString::Printf(TEXT("gate %s window"), *V[0])); LockFov(PC, 62.f); bGot = true; }
+			if (!bGot) { ADP_WARN(TEXT("Views: gate %s window - every spot behind the passengers is inside something"), *V[0]); bMissing = true; }
+			else bMissing = false;
+		}
 		else if (K == TEXT("board") && V.Num() > 1)
 		{
 			APaxFlow* Pf = APaxFlow::Get(W); FString Why;
 			if (!Pf) ADP_WARN(TEXT("Views: board: no passenger flow here"));
-			else if (!Pf->TestBoard(FCString::Atoi(*V[0]), FCString::Atoi(*V[1]), V.Num() > 2 ? FCString::Atof(*V[2]) : 3.f, Why)) ADP_WARN(TEXT("Views: board: nobody - %s"), *Why);
+			else if (!Pf->TestBoard(FCString::Atoi(*V[0]), FCString::Atoi(*V[1]), V.Num() > 2 ? (V[2] == TEXT("hold") ? -1.f : FCString::Atof(*V[2])) : 3.f, Why)) ADP_WARN(TEXT("Views: board: nobody - %s"), *Why);
 			else ADP_LOG(TEXT("Views: board: passengers at gate %s%s%s"), *V[0], Why.IsEmpty() ? TEXT("") : TEXT(" - "), *Why);
 		}
 		else if (K == TEXT("fire") && V.Num())
@@ -1941,6 +2024,14 @@ namespace ADPPerfViewsInternal
 			FString Reg; const bool bOff = V[0] == TEXT("takeoff"), bTaxi = V[0] == TEXT("taxiout"), bGate = V[0] == TEXT("taxiin");
 			if (bGate) { if (ASimTraffic::TestTaxiIn(W, Reg)) ADP_LOG(TEXT("Views: %s taxis in to its stand (look at it by %s)"), *Reg, *Reg); else { ADP_WARN(TEXT("Views: %s left out"), *L); bMissing = true; } }   // (flight taxiin a320)
 			else if (!bTaxi && ASimTraffic::RunwayBusy(W)) { FlightRunway = L; FlightRunwayEnd = FPlatformTime::Seconds() + 120.0; NextLook = 0.0; ADP_LOG(TEXT("Views: %s waits for the runway to be free (up to 120 s)"), *L); return true; }
+			else if (!bOff && !bTaxi && V.Num() > 4 && V[3] == TEXT("gate"))   // (flight land a320 <s> gate <n>: to that gate's own stand)
+			{
+				APaxFlow* Pg = APaxFlow::Get(W); AJetwayRigs* Jg = AJetwayRigs::Get(W); const int32 Jgi = Pg ? Pg->GateJetway(FCString::Atoi(*V[4])) : INDEX_NONE;
+				FVector Gro, Gdr;
+				if (!Jg || Jgi == INDEX_NONE || !Jg->Frame(Jgi, Gro, Gdr)) { ADP_WARN(TEXT("Views: %s left out - gate %s has no jetway here"), *L, *V[4]); bMissing = true; }
+				else if (ASimTraffic::TestMove(W, false, FCString::Atof(*V[2]), Reg, &Gdr)) ADP_LOG(TEXT("Views: %s on final for gate %s (look at it by %s)"), *Reg, *V[4], *Reg);
+				else { ADP_WARN(TEXT("Views: %s left out"), *L); bMissing = true; }
+			}
 			else if (bTaxi ? ASimTraffic::TestTaxiOut(W, Reg) : ASimTraffic::TestMove(W, bOff, V.Num() > 2 ? FCString::Atof(*V[2]) : 20.f, Reg)) ADP_LOG(TEXT("Views: %s %s (look at it by %s)"), *Reg, bTaxi ? TEXT("taxis out") : bOff ? TEXT("takes off") : TEXT("on final"), *Reg);
 			else { ADP_WARN(TEXT("Views: %s left out"), *L); bMissing = true; }
 		}

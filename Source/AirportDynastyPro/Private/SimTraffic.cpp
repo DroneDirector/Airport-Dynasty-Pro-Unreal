@@ -482,7 +482,39 @@ void ASimTraffic::Pose(FMove& M)
 	B->SetActorLocationAndRotation(World, FRotator(-M.Bank, Yaw, Up));   // (the bank: a roll about the fuselage, + right wing down - Surfaces())
 }
 
-bool ASimTraffic::TestMove(UWorld* W, bool bTakeoff, float SecOut, FString& Reg)
+FString ASimTraffic::TestStandNear(UWorld* W, const FVector& At)
+{
+	ASimTraffic* T = nullptr;
+	if (W) for (TActorIterator<ASimTraffic> It(W); It; ++It) { T = *It; break; }
+	if (!T) return FString();
+	const FVector2f P(At.X / 100.f, -At.Y / 100.f);   // (world -> plan)
+	const FAirfieldData::FStand* Best = nullptr;
+	for (const FAirfieldData::FStand& S : T->F.Stands)
+		if (!S.bCargo && !S.bRemote && (!Best || FVector2f::Distance(S.Frame().P(0.f, 0.f), P) < FVector2f::Distance(Best->Frame().P(0.f, 0.f), P))) Best = &S;
+	if (!Best || FVector2f::Distance(Best->Frame().P(0.f, 0.f), P) > 80.f) { ADP_WARN(TEXT("Traffic: no passenger stand within 80 m of %s"), *At.ToCompactString()); return FString(); }
+	// (a parked model on it gives way - once, when the test asks; the camera is at the landing then)
+	const FVector2f Nz = Best->Frame().P(0.f, 0.f);
+	for (TActorIterator<ABabylonModel> It(W); It; ++It)
+	{
+		if (It->IsHidden() || It->Tags.ContainsByPredicate([](const FName& Tg) { return Tg.ToString().StartsWith(TEXT("MOVE/")); })) continue;
+		const FVector L = It->GetActorLocation();
+		if (FVector2f::Distance(FVector2f(L.X / 100.f, -L.Y / 100.f), Nz) < 30.f) { It->SetActorHiddenInGame(true); It->SetActorEnableCollision(false); ADP_WARN(TEXT("Traffic: stand %s had %s on it - hidden for the test landing"), *Best->Id, *It->GetName()); }
+	}
+	return Best->Id;
+}
+
+float ASimTraffic::TestToStand(const UWorld* W, const FString& Reg)
+{
+	if (!W) return -1.f;
+	for (TActorIterator<ASimTraffic> It(const_cast<UWorld*>(W)); It; ++It)
+		for (const FMove& M : It->Moves)
+			if (M.Reg == Reg)
+				if (const FAirfieldData::FStand* S = It->F.Stands.FindByPredicate([&](const FAirfieldData::FStand& X) { return X.Id == M.Stand; }))
+					return FVector2f::Distance(M.Nose, S->Frame().P(0.f, 0.f));
+	return -1.f;
+}
+
+bool ASimTraffic::TestMove(UWorld* W, bool bTakeoff, float SecOut, FString& Reg, const FVector* StandNear)
 {
 	ASimTraffic* T = nullptr;
 	if (W) for (TActorIterator<ASimTraffic> It(W); It; ++It) { T = *It; break; }
@@ -501,7 +533,8 @@ bool ASimTraffic::TestMove(UWorld* W, bool bTakeoff, float SecOut, FString& Reg)
 		const float Thr = bToX1 ? T->F.RwyX0 : T->F.RwyX1, TD = Thr + Dir * 500.f, Hd = HeadMs(bToX1), Out = (VappMs(PerfFor(TEXT("A320")), M.MassT, Hd) - Hd) * FMath::Max(SecOut, 5.f);
 		M.Phase = EPhase::Approach; M.Nose = FVector2f(TD - Dir * Out, RY); M.Main = M.Nose - FVector2f(Dir * Wheelbase, 0.f);
 		M.Height = Out * FMath::Tan(FMath::DegreesToRadians(Glide)); M.Speed = VappMs(PerfFor(TEXT("A320")), M.MassT, Hd) - Hd; M.Path = {FVector2f(TD, RY)};
-		M.Stand = T->FreeStand();   // (no flight, no stand from the simulation: a free one to taxi in to)
+		M.Stand = StandNear ? TestStandNear(W, *StandNear) : FString();   // (the voice test: the gate's own stand)
+		if (M.Stand.IsEmpty()) M.Stand = T->FreeStand();   // (no flight, no stand from the simulation: a free one to taxi in to)
 	}
 	if (T->Moves.ContainsByPredicate([&](const FMove& O) { return O.Reg == Reg; })) { ADP_WARN(TEXT("Traffic: test %s is still about"), *Reg); return false; }
 	T->Seen.Add(M.FlightId);
@@ -1222,11 +1255,18 @@ void ASimTraffic::Tick(float Dt)
 		if (Advance(M, FMath::Min(Dt, 0.1f)))
 		{
 			// an arrival waits at its stand until the parked aircraft (the simulation's, ParkedAircraft.cpp) takes over
-			if (!M.bDeparture && M.Clock < 600.f)
+			if (!M.bDeparture && M.Clock < (M.FlightId.StartsWith(TEXT("TEST-")) ? 1800.f : 600.f))
 			{
 				const bool bParked = ParkedRegs.Contains(M.Reg);
 				ADPParked::Coming.Remove(M.Reg);   // (on blocks: the parked one takes over as soon as the simulation has it here)
-				if (!bParked) { M.Clock += Dt; M.Phase = EPhase::Done; continue; }
+				if (!bParked)
+				{
+					// (a test arrival: tagged as parked on its stand, so its jetway docks to it - JetwayRigs::AircraftAtStand - and held
+					//  half an hour for the boarding, owner 2026-11-29 voice test)
+					const bool bTestArr = M.FlightId.StartsWith(TEXT("TEST-"));
+					if (bTestArr && M.Phase != EPhase::Done && !M.Stand.IsEmpty()) if (ABabylonModel* Bt = M.Model.Get()) { Bt->Tags.AddUnique(FName(*(M.Stand + TEXT("/A320")))); ADP_LOG(TEXT("Traffic: test %s on blocks at stand %s - the jetway may dock"), *M.Reg, *M.Stand); }
+					M.Clock += Dt; M.Phase = EPhase::Done; continue;
+				}
 			}
 			// (an arrival on its stand: the jetway, the ground power and the bags come with its turnaround - Turnaround.cpp)
 			ADPParked::Coming.Remove(M.Reg);

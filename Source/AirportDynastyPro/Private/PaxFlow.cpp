@@ -2685,7 +2685,8 @@ bool APaxFlow::TestBoard(int32 Gate, int32 N, float Gap, FString& Why)
 	if (!Made) { Why = TEXT("no free floor in front of the gate door"); return false; }
 	Runs[Ri].Visible = Runs[Ri].Pax = Made;
 	CallBoarding(Ri);
-	int32 k = 0; for (FPx& P : Pax) if (P.St != EPx::Gone && P.Run == Ri) P.BoardAt = RealT + 4.0 + (k++) * Gap;
+	if (Gap < 0.f) Runs[Ri].DepT = RealT + 90.0 * 60.0;   // (held until TestBoardGo: the voice test's late aircraft)
+	int32 k = 0; for (FPx& P : Pax) if (P.St != EPx::Gone && P.Run == Ri) P.BoardAt = Gap < 0.f ? 1e12 : RealT + 4.0 + (k++) * Gap;
 	ADP_LOG(TEXT("PaxFlow: %d of %d passengers at gate %d for the views run, boarding one every %.0f s through jetway %d"), Made, N, Gate, Gap, Runs[Ri].Jet);
 	if (Made < N) Why = FString::Printf(TEXT("only %d free spots"), Made);
 	return true;

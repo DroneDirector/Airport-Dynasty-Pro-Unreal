@@ -41,6 +41,8 @@ namespace ADPCrewVoice
 	void SpeechPlays(float Seconds, const AActor* Who = nullptr);
 	/** One speaker's state: a line asked and not yet made (bWaiting), and when what they play ends (0 none). */
 	void SpeechOf(const AActor* Who, bool& bWaiting, double& EndsAt);
+	/** A reply made (its first sentence there) and waiting for the one it answers to finish: it starts in about Gap s. */
+	bool SpeechReady(const AActor* Who);
 	struct FSpeechNow { int32 Open = 0, Asked = 0, Played = 0; double EndsAt = 0.0; };
 	FSpeechNow SpeechNow();
 	/** The speaker of the first line asked after line number After (FSpeechNow::Asked), and its number: false if none since; Who null = the announcer. */

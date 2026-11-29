@@ -89,6 +89,15 @@ public:
 	/** The fixed-views run (PerfViews "board"): N passengers on free floor a few metres in front of the gate's jetway door,
 	 *  boarding called at once, one every Gap seconds through the door once the jetway is docked. False and Why if not. */
 	bool TestBoard(int32 Gate, int32 N, float Gap, FString& Why);
+	/** The voice test (owner 2026-11-29): TestBoard's passengers with Gap < 0 wait at the gate, called but held; TestBoardGo
+	 *  lets the gate's views-run passengers go one every Gap seconds (through the jetway once it is docked). Returns how many. */
+	int32 TestBoardGo(int32 Gate, float Gap);
+	/** The voice test: the gate's agent says Words, and up to Cheers.Num() of that gate's waiting passengers nearest the desk
+	 *  answer cheerfully right after (CrewVoice Reply, each a little later, overlapping). False and Why if no agent is there. */
+	bool TestCheer(int32 Gate, const FString& Words, const TArray<FString>& Cheers, FString& Why);
+	/** The voice test: camera spots inside the gate room behind its waiting passengers (world, eye height, best first) and the
+	 *  way out through its window to the apron (a world direction). False: no such gate. */
+	bool TestGateSpots(int32 Gate, TArray<FVector>& Cams, FVector& Out) const;
 	/** The fixed-views run (PerfViews "coach out ... pax"): one passenger for a test coach run (Trip), made at At out of sight,
 	 *  handed to the town hub the usual way (St Coach, HubKind) - null while their body is still loading or none can be made. */
 	AActor* TestCoachPax(const FVector& At, float Yaw, int32 Trip, bool bBag, bool bShelter = false);   // (bShelter: waiting at the town hub's shelter, not seated)

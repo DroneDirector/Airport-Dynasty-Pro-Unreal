@@ -549,3 +549,64 @@ AActor* APaxFlow::TestLateActor(FString& Who) const
 	Who = P.Who;
 	return P.A.Get();
 }
+
+#pragma region VoiceTestArrival
+// (the voice test, owner 2026-11-29: the late aircraft rolls in to gate 4 - the agent's line, the waiting passengers cheer,
+//  then they board through the docked jetway; PerfViews "cheer", "boardgo", "gatewin")
+int32 APaxFlow::TestBoardGo(int32 Gate, float Gap)
+{
+	int32 k = 0;
+	for (FPx& P : Pax)
+	{
+		if (P.St == EPx::Gone || P.bArr || !Runs.IsValidIndex(P.Run)) continue;
+		const FRun& R = Runs[P.Run];
+		if (!R.bTest || R.Gate != Gate || !R.Key.StartsWith(TEXT("T:VIEW")) || P.St == EPx::Jetway || P.St == EPx::Call) continue;
+		P.BoardAt = RealT + 1.0 + (k++) * FMath::Max(Gap, 0.5f);
+	}
+	ADP_LOG(TEXT("PaxFlow: %d waiting passengers at gate %d go to board, one every %.1f s (through the jetway once docked)"), k, Gate, FMath::Max(Gap, 0.5f));
+	return k;
+}
+
+bool APaxFlow::TestCheer(int32 Gate, const FString& Words, const TArray<FString>& Cheers, FString& Why)
+{
+	const FAgent* Ag = AgentAt(Gate); AActor* AgA = AgentActor(Ag);
+	if (!Ag || !AgA) { Why = FString::Printf(TEXT("no gate agent of yours at gate %d"), Gate); return false; }
+	AgentSay(Ag, AgA, Words);
+	const FVector From = AgA->GetActorLocation();
+	TArray<TPair<double, int32>> Near;
+	for (int32 i = 0; i < Pax.Num(); ++i)
+	{
+		const FPx& P = Pax[i];
+		if (P.St == EPx::Gone || P.bArr || P.Late || !P.A.IsValid() || P.A->IsHidden() || !Runs.IsValidIndex(P.Run) || Runs[P.Run].Gate != Gate) continue;
+		if (P.St != EPx::Wait && P.St != EPx::Seated && P.St != EPx::Lean && P.St != EPx::Call) continue;
+		Near.Add(TPair<double, int32>(FVector::DistSquared(P.A->GetActorLocation(), From), i));
+	}
+	Near.Sort([](const TPair<double, int32>& X, const TPair<double, int32>& Y) { return X.Key < Y.Key; });
+	int32 Said = 0;
+	for (int32 k = 0; k < Cheers.Num() && k < Near.Num(); ++k)
+	{
+		const FPx& P = Pax[Near[k].Value];
+		// (glad: lively, not shouting; the first a breath after the agent, each next one a little later - they overlap)
+		ADPCrewVoice::Reply(P.A.Get(), AgA, Cheers[k], ADPCrewVoice::VoiceFor(P.Id, P.bFemale, P.Age, P.Name), 0.7f, 0.25f + 0.55f * k);
+		ADP_LOG(TEXT("PaxGate: %s, waiting at gate %d, cheers: %s"), *P.Name, Gate, *Cheers[k]);
+		++Said;
+	}
+	if (Said < Cheers.Num()) Why = FString::Printf(TEXT("only %d waiting passengers to cheer"), Said);
+	return true;
+}
+
+bool APaxFlow::TestGateSpots(int32 Gate, TArray<FVector>& Cams, FVector& Out) const
+{
+	const int32 Gi = GateRoom(Gate);
+	if (!Gates.IsValidIndex(Gi) || Gates[Gi].N != Gate) return false;
+	const FGate& G = Gates[Gi]; const float H = (G.bF2 ? F2Y : 0.f) + 1.75f;
+	Out = (PW(G.Jw.X, H, G.Jw.Y + 10.f) - PW(G.Jw.X, H, G.Jw.Y)).GetSafeNormal2D();   // (plan z up: out to the apron)
+	// (behind the passengers TestBoard puts in rows from 5 m before the door: 10 - 15 m back, a little to one side)
+	for (float Dz : {11.5f, 13.f, 10.f, 15.f}) for (float Dx : {2.5f, -2.5f, 4.f, -4.f, 0.f})
+	{
+		const FVector C = PW(G.Jw.X + Dx, H, G.Jw.Y - Dz);
+		if (!G.Box.bIsValid || G.Box.IsInside(FVector2D(C.X, C.Y))) Cams.Add(C);
+	}
+	return Cams.Num() > 0;
+}
+#pragma endregion

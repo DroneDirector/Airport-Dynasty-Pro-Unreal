@@ -422,6 +422,13 @@ namespace ADPCrewVoice
 	struct FLine { double FreeAt = 0.0; int32 Got = 0, Next = 0; TMap<int32, TArray<int16>> Done;
 		TWeakObjectPtr<const AActor> After; float Gap = 0.f; double AskedAt = 0.0; bool bTimer = false; };   // (a reply: its first piece waits for After's line)
 
+	// (a reply made and waiting for the other one to finish - the test camera cuts to them just before they speak, owner 11-29)
+	static TMap<TWeakObjectPtr<const AActor>, double> GSpeechReadyOf;
+	bool SpeechReady(const AActor* Who)
+	{
+		const double* T = Who ? GSpeechReadyOf.Find(TWeakObjectPtr<const AActor>(Who)) : nullptr;
+		return T && FPlatformTime::Seconds() - *T < 20.0;
+	}
 	static void PlayInTurn(const TWeakObjectPtr<AActor>& Who, const TSharedRef<FLine>& L, const FString& Voice, EMood Mood, const FString& Words)
 	{
 		AActor* A = Who.Get(); if (!A || !A->GetWorld()) { L->Done.Reset(); return; }
@@ -434,6 +441,7 @@ namespace ADPCrewVoice
 			const double Pn = FPlatformTime::Seconds();
 			if ((bW || Pn < End + L->Gap) && Pn - L->AskedAt < 20.0)
 			{
+				if (!GSpeechReadyOf.Contains(TWeakObjectPtr<const AActor>(A))) { if (GSpeechReadyOf.Num() > 32) for (auto It = GSpeechReadyOf.CreateIterator(); It; ++It) if (!It->Key.IsValid()) It.RemoveCurrent(); GSpeechReadyOf.Add(TWeakObjectPtr<const AActor>(A), Pn); }
 				if (!L->bTimer)
 				{
 					L->bTimer = true; FTimerHandle Th;
@@ -441,6 +449,7 @@ namespace ADPCrewVoice
 				}
 				return;
 			}
+			GSpeechReadyOf.Remove(TWeakObjectPtr<const AActor>(A));
 			if (L->AskedAt > 0.0) ADP_LOG(TEXT("Voice: %s replies %.2f s after %s ended (made %.1f s after it was asked)"), *A->GetName(), Pn - End, *L->After->GetName(), Pn - L->AskedAt);
 			L->After = nullptr;
 		}

@@ -45,7 +45,12 @@ public:
 	static bool RunwayBusy(const UWorld* W);
 	/** Views test: an A320 of no flight (tag MOVE/<Reg>): lined up on the runway in use and rolling now (bTakeoff), or on a
 	 *  3 degree final SecOut seconds before touchdown. False (logged) without traffic or with the runway busy. */
-	static bool TestMove(UWorld* W, bool bTakeoff, float SecOut, FString& Reg);
+	static bool TestMove(UWorld* W, bool bTakeoff, float SecOut, FString& Reg, const FVector* StandNear = nullptr);
+	/** Voice test (owner 2026-11-29): the passenger stand nearest a world point (a gate's jetway door): a landing given it
+	 *  (TestMove StandNear) taxis in to it; a parked model standing on it is hidden first, unseen (logged). Empty: none. */
+	static FString TestStandNear(UWorld* W, const FVector& At);
+	/** Voice test: metres from the test aircraft's nose to its stand's stop (-1: not about or no stand). */
+	static float TestToStand(const UWorld* W, const FString& Reg);
 	/** Views test: an A320 of no flight (HB-TAXI) on the taxilane by a free stand, as just pushed back, taxiing out on the
 	 *  centre lines to the holding point of the runway in use, holding short, lining up and taking off. A test landing
 	 *  (HB-LAND) gets a free stand the same way and taxis in to it. Its model is made at once (no career needed). */
