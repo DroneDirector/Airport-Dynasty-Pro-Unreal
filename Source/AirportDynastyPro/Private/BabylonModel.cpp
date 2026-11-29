@@ -173,6 +173,9 @@ bool ABabylonModel::Place(const FString& Name)
 		  // the three other offices' drawn desk chair (its seat, back, column, star base and arms) steps aside for the owner's
 		  // Meshy office chair, sittable (to-do 389, owner 2026-11-29: Offices.cpp places it where this one stood)
 		  if (Name == TEXT("Office") && (Nm.StartsWith(TEXT("chair~")) || Nm == TEXT("c-67") || Nm == TEXT("b-68") || Nm == TEXT("b-69") || Nm == TEXT("b-70") || Nm == TEXT("b-71") || Nm == TEXT("b-72") || Nm == TEXT("b-75") || Nm == TEXT("b-76"))) return;
+		  // the first office (yours since 2026-11-26, Offices.cpp PlaceYours) keeps none of the old furniture: its meeting table,
+		  // the blue chairs round it and the painting stood among the rendered office's pieces (owner 2026-11-29)
+		  if (Nm.StartsWith(TEXT("F1-OFFICE-1/")) && !Nm.Contains(TEXT("/STRUCTURE")) && !Nm.Contains(TEXT("/LAMP-"))) return;
 		  if (Nm.StartsWith(TEXT("F1-OFFICE-")) && (Nm.Contains(TEXT("/DESK")) || Nm.Contains(TEXT("/OFFICE-CHAIR")) || Nm.Contains(TEXT("/SHELF")) || Nm.Contains(TEXT("/CABINET")) || Nm.Contains(TEXT("/PLANT")) || Nm.EndsWith(TEXT("/CHAIR-001")) || Nm.EndsWith(TEXT("/CHAIR-002")))) return;
 		  // and so does the operations room's and the Academy's (their lamps and the clocks stay)
 		  if (Nm.StartsWith(TEXT("F1-OPS/")) && (Nm.Contains(TEXT("/DESK")) || Nm.Contains(TEXT("/OFFICE-CHAIR")) || Nm.Contains(TEXT("/MONITOR-WALL")))) return;

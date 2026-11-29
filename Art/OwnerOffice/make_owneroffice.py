@@ -26,6 +26,7 @@ def make_pictures():
         Image.merge('RGB', ch).save(os.path.join(HERE, out))
     tinted('Art/WoodFloor/T_WoodFloor_D.png', 'T_Walnut.png', (0.55, 0.42, 0.34))
     tinted('Art/WoodFloor/T_WoodFloor_D.png', 'T_Oak.png', (1.3, 1.15, 0.95))
+    tinted('Art/WoodFloor/T_WoodFloor_D.png', 'T_OfficeFloor.png', (1.0, 1.0, 1.0), size=2048)   # the render's floor, untinted
     tinted('Art/Fabrics/wool_suiting/albedo.png', 'T_ChairFabric.png', (0.9, 0.9, 1.0))
     tinted('Art/Fabrics/leather/albedo.png', 'T_Leather.png', (3.2, 2.2, 1.6))
     tinted('Art/Fabrics/knit/albedo.png', 'T_SofaFabric.png', (0.85, 0.9, 1.0))
@@ -98,6 +99,7 @@ POLALU = mat('OO_PolishedAlu', (0.8, 0.8, 0.82), 0.15, 1.0)
 FABRIC = mat('OO_ChairFabric', (1, 1, 1), 0.9, tex='T_ChairFabric.png', tile=0.25, nrm='T_ChairFabric_N.png')
 LEATHER = mat('OO_Leather', (1, 1, 1), 0.45, tex='T_Leather.png', tile=0.3, nrm='T_Leather_N.png')
 SOFAFAB = mat('OO_SofaFabric', (1, 1, 1), 0.9, tex='T_SofaFabric.png', tile=0.3, nrm='T_Knit_N.png')
+FLOORWOOD = mat('OO_Floor', (1, 1, 1), 0.35, tex='T_OfficeFloor.png', tile=2.4, nrm='T_Wood_N.png')   # the render's floor (Tools/render_owner_office.py WOODFLOOR)
 RUG = mat('OO_Rug', (1, 1, 1), 0.95, tex='T_Rug.png', tile=0.6, nrm='T_Knit_N.png')
 PLASTIC = mat('OO_BlackPlastic', (0.03, 0.03, 0.032), 0.45)
 GREYPL = mat('OO_GreyPlastic', (0.18, 0.18, 0.19), 0.5)
@@ -379,6 +381,9 @@ plant('PL_Corner', (11.6, 0.9, 0.0), 0.22, 0.45, 1.1, 34, 0.26, 0.42)
 # #endregion
 
 # #region ── The rest of the room: rug, sofa corner, art, the dog's bed with its bowls and football, meeting table, sideboard, pendants ──
+# the render's oak floor (owner 2026-11-29: the office as rendered): a 1.5 mm finish laid on Floor 2's own floor, wall to wall
+# (the Grand Hall glass at x 0, the partitions' faces at x 12.24 and y 8.94), its top 1.2 mm under the model's 0 (clear of the feet for find_zfight), 0.8 mm over the slab
+group('Floor', [box('FL_Floor', (12.24 / 2, 8.94 / 2, -0.00155), (12.24, 8.94, 0.0007), FLOORWOOD)])
 group('Rug', [box('RG_Rug', (DCX, DCY, 0.0075), (3.4, 2.8, 0.012), RUG, bevel=0.004)])
 SX = W_ - 0.58                                         # (its back 4 cm clear of the east partition's face, x 12.24)
 sf = [box('SF_Base', (SX, 4.3, 0.22), (0.9, 2.3, 0.3), SOFAFAB, bevel=0.03), box('SF_Back', (SX + 0.33, 4.3, 0.6), (0.24, 2.3, 0.55), SOFAFAB, bevel=0.06, segs=4)]
@@ -412,12 +417,8 @@ bw = [box('BW_Mat', (BX + 1.2, 0.6, 0.004), (0.6, 0.32, 0.008), PLASTIC, bevel=0
 for k in (-1, 1): bw.append(lathe(f'BW_Bowl{k}', [(0.0, 0.0), (0.075, 0.0), (0.11, 0.07), (0.105, 0.072), (0.07, 0.008), (0.0, 0.008)], (BX + 1.2 + k * 0.14, 0.6, 0.0095), BOWL))
 bw.append(cyl('BW_Water', (BX + 1.06, 0.6, 0.06), 0.094, 0.004, WATER))
 group('DogBowls', bw)
-fbl = [sph('FB_Ball', (BX - 0.85, 1.9, 0.11), 0.11, WHITE, segs=32)]
-for k in range(12):
-    a, b = rng.uniform(0, 2 * math.pi), math.acos(rng.uniform(-1, 1))
-    p_ = sph(f'FB_Patch{k}', (BX - 0.85 + 0.1 * math.sin(b) * math.cos(a), 1.9 + 0.1 * math.sin(b) * math.sin(a), 0.11 + 0.1 * math.cos(b)), 0.028, PLASTIC, scale=(1, 1, 0.5), segs=10)
-    p_.rotation_euler = (b, 0, a); fbl.append(p_)
-group('Football', fbl)
+# (no football by the bed, owner 2026-11-29: no fake dog in the office - the only animal here is the
+#  pet he chose, Pets.cpp PlaceHome, lying in this bed)
 MX, MY = 2.4, 7.0                                       # the round meeting table with four chairs (north-west corner)
 group('MeetTable', [cyl('MT_Top', (MX, MY, 0.735), 0.7, 0.035, WALNUT, verts=64, bevel=0.006), cyl('MT_Stem', (MX, MY, 0.3695), 0.06, 0.7, BLACKSTEEL),
                     cyl('MT_Foot', (MX, MY, 0.012), 0.38, 0.024, BLACKSTEEL, verts=48, bevel=0.005),
@@ -437,7 +438,7 @@ sb += [cyl('SB_ModelStand', (fx, fy, 0.547), 0.07, 0.01, BLACKSTEEL), cyl('SB_Mo
        box('SB_ModelWing', (fx, fy - 0.01, fz - 0.008), (0.40, 0.07, 0.006), WHITE), box('SB_ModelTail', (fx, fy - 0.19, fz + 0.04), (0.006, 0.05, 0.07), TAILBLUE),
        box('SB_ModelStab', (fx, fy - 0.2, fz + 0.005), (0.14, 0.035, 0.004), WHITE)]
 for s_ in (-1, 1): sb.append(cyl(f'SB_ModelEngine{s_}', (fx + s_ * 0.08, fy + 0.02, fz - 0.025), 0.012, 0.05, GREYPL, axis='Y', verts=16))
-sb += [box('SB_PhotoFrame', (4.6, SBY - 0.04, 0.63), (0.24, 0.02, 0.18), BLACKSTEEL, bevel=0.002, rot=(-0.15, 0, 0)),
+sb += [box('SB_PhotoFrame', (4.6, SBY - 0.04, 0.6325), (0.24, 0.02, 0.18), BLACKSTEEL, bevel=0.002, rot=(-0.15, 0, 0)),
        lathe('SB_Bowl', [(0.0, 0.0), (0.06, 0.0), (0.16, 0.08), (0.155, 0.083), (0.055, 0.006), (0.0, 0.006)], (2.4, SBY, 0.542), CERAMIC)]
 group('Sideboard', sb)
 PEND = []                                               # pendant lights over the desk: two linear bars on thin cables

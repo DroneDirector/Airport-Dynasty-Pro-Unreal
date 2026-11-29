@@ -25,6 +25,9 @@ for d in Saved/Config/WindowsEditor Saved/Config/Windows "$S/Config/Windows"; do
 if [ "$W" = editor ]; then
   # (his own game settings, so the run draws what he sees)
   [ -f "$S/Config/Windows/GameUserSettings.ini" ] && mkdir -p Saved/Config/WindowsEditor && cp "$S/Config/Windows/GameUserSettings.ini" Saved/Config/WindowsEditor/GameUserSettings.ini
+  # (but the pet he chose stays: his installed game may be older than the pet choice - the office bed stood empty, 2026-11-29)
+  E=Saved/Config/WindowsEditor/GameUserSettings.ini; PET=$(grep -h "^Pet=" "$E.bak-views" 2>/dev/null | head -1)
+  [ -n "$PET" ] && ! grep -q "^Pet=" "$E" && { echo; echo "[ADP.Player]"; echo "$PET"; } >> "$E"
   rm -f Saved/Logs/Views-Exit.txt; powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w $PWD/Tools/run_exit.ps1)" 3600 "C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe" "$(cygpath -w $PWD/AirportDynastyPro.uproject)" -game -fullscreen -ResX=3840 -ResY=1080 -ForceRes -Site=chablais -LocalTerrain -UIShot -UIChablais "-UIPerfViews=$F" "$@" -nosplash -log=Views.log > /dev/null 2>&1; EC=$?
   L=Saved/Logs/Views.log; P=Saved/Logs/ADP-Perf.log; G=Saved/Logs/Views-Progress.txt
 else

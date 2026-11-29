@@ -84,8 +84,11 @@ def main(blend_script, glb, name):
     #     every frame as an invalid material on a Nanite mesh, 2026-11-24); every other part stays Nanite
     log = editor_py('%s %s' % ((ROOT / 'Tools/fix_glass_nanite.py').as_posix(), name), 'glass not Nanite')
     print([l for l in log.splitlines() if 'ADP_GLASS' in l][-1:])
-    # 5. the layout, from the names the import actually gave
-    print(run([sys.executable, 'Tools/glb_nodes.py', glb, lower], 'layout from the imported names').strip())
+    # 5. the layout, from the names the import actually gave; a model whose layout had "nodeTransforms" keeps it (its meshes
+    #    are not baked in place: without it the owner's office furniture all stood at the model's origin, 2026-11-29)
+    old = ROOT / 'Data' / ('babylon-%s.json' % lower)
+    nt = old.exists() and '"nodeTransforms": true' in old.read_text(encoding='utf-8').replace('"nodeTransforms":true', '"nodeTransforms": true')
+    print(run([sys.executable, 'Tools/glb_nodes.py', glb, lower] + (['--node-transforms'] if nt else []), 'layout from the imported names').strip())
     # 6. where the editor reads it first
     shutil.copy(ROOT / 'Data' / ('babylon-%s.json' % lower), ROOT / 'Content' / 'Data' / ('babylon-%s.json' % lower))
     print('== done: %s ready to place with ABabylonModel::Place("%s")' % (name, name))

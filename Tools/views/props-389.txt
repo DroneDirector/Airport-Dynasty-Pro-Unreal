@@ -5,8 +5,8 @@ speed 1 1
 wait 5
 hideui
 speed 5 1
-people 8 150
-wait 40
+wait 20
+wait 5
 speed 1 1
 # --- the self check-ins: row 1 and row 2 from the check-in side (passengers at their screens), and both rows from the entrance
 view 61.2 1.9 10.8 90 -10

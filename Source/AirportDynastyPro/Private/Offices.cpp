@@ -38,6 +38,14 @@ namespace ADPOffices
 		if (!M->Place(TEXT("OfficeOwner"))) { M->Destroy(); ADP_WARN(TEXT("Offices: your office's furniture (OfficeOwner) did not load")); return false; }
 		M->Tags.Add(TEXT("OwnerOffice"));   // (your pet lives here: Pets.cpp PlaceHome)
 		const FTransform R = M->GetModelRoot()->GetComponentTransform();
+		// (where its main pieces really are, in plan metres: x, floor height, z - the render has the desk at 119.3 / 4.3,
+		//  your chair at 120.15 / 4.2, the visitor's at 118.25 / 4.3)
+		for (const TCHAR* Nm : {TEXT("DK_Pedestal"), TEXT("OC_SitPoint"), TEXT("VC_SitPoint"), TEXT("MT_Top")})
+		{
+			FTransform T; if (!M->NodeBase(Nm, T)) { ADP_WARN(TEXT("Offices: your office has no %s"), Nm); continue; }
+			const FVector Wp = R.TransformPosition(T.GetLocation());
+			ADP_LOG(TEXT("Offices: your office's %s at plan %.2f, %.2f, %.2f"), Nm, Wp.X / 100.f, Wp.Z / 100.f, -Wp.Y / 100.f);
+		}
 		const FLinearColor Warm(1.f, 0.93f, 0.84f);
 		// the pendant bars: their LED strips (0.76 x 0.04 m, 2.52 m up, over the desk at y 4.3 -+ 0.45), facing down
 		for (const float Y : {3.85f, 4.75f})

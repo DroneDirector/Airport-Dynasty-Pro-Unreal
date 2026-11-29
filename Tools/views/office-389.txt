@@ -1,0 +1,16 @@
+# your office (to-do 389-390, Floor 2 over the Grand Hall, x 114..126.3): 4K pictures, then it closes
+#   bash Tools/perf_views.sh Tools/views/office-389.txt
+cmd r.VSync 0
+speed 1 1
+wait 8
+hideui
+view 124.8 7.6 7.9 145 -15
+wait 4
+shot4k 389-390-your-office
+view 115.2 7.5 1.2 -35 -15
+wait 4
+shot4k 389-390-your-office-2
+view 117.0 7.4 4.3 0 -12
+wait 4
+shot4k 390-visitor-view
+quit
