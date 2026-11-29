@@ -786,6 +786,14 @@ details behind each item. Marks: [ ] open, [~] started or partly done, [?] built
       - pole mount: a strap band round a pillar or tree column with a short arm;
       - flush dome: under the low suspended ceilings, the dome set into the ceiling tile with only the bubble below;
       - all in one colour (the terminal's white or light grey, matt), the smoked bubble under it.
+      Blueprint: Blueprints/Terminal/PA-CCTV/CCTV-Mounts.png (Tools/blueprint_pa_cctv.py).
+- [ ] **Real loudspeaker models** (owner, 2026-11-29: "the kinds you normally find on airports"). The ~400 PA sound points
+      (Announcements.cpp) are invisible today. The three kinds real terminals use, each placed exactly on a sound point:
+      A flush round ceiling speaker (grille 250 mm, matt white, fine perforations) under ceilings lower than 4 m;
+      B pendant speaker (260 mm, 300 tall, on a 1-6 m cable, hung about 6 m up) under the high ceilings of the Grand
+      Hall, check-in and baggage claim; C slim steerable column array (90 wide, 900 tall, about 4 m up, tilted 5 deg
+      down) on the walls and pillars of the tall glass halls; outdoors (forecourt, apron, car park) a weatherproof horn.
+      Blueprint: Blueprints/Terminal/PA-CCTV/Loudspeakers.png.
 
 ## Done recently (for reference)
 - 0.14.4 the globe's satellite pictures and land cover in the right place; the detailed sea only near the ground
