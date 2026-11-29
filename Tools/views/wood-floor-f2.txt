@@ -1,0 +1,23 @@
+# the second floor's wood = your office's floor (owner 2026-11-29): the food walk, the walkway, the bar, a gate room,
+# your office for comparison; 4K pictures, then it closes
+#   bash Tools/perf_views.sh Tools/views/wood-floor-f2.txt
+cmd r.VSync 0
+speed 1 1
+wait 8
+hideui
+view 16 7.6 37 0 -14
+wait 4
+shot4k wood-f2-food-walk
+view 40 7.6 60 0 -12
+wait 4
+shot4k wood-f2-walkway
+view 107 7.6 50 90 -16
+wait 4
+shot4k wood-f2-bar
+view 50 7.6 70 -90 -14
+wait 4
+shot4k wood-f2-gate-room
+view 124.8 7.6 7.9 145 -15
+wait 4
+shot4k wood-f2-your-office
+quit

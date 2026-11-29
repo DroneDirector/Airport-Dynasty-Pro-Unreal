@@ -3,9 +3,8 @@
 # landing by the stairs, the food court, the bar, the family room, tax-free, the gate rooms and their view areas, and
 # the eateries (their floors; their tiled walls keep a dark tile colour). The stairs are their own meshes and keep
 # theirs; the slab's underside (the ground floor's ceiling) is another mesh and is not touched; the toilets keep tiles.
-# The wood is laid by world position (no stretching anywhere, the planks run along the building), 18 cm planks;
-# matte, as oiled wood is: the room's light shows it clearly but nothing mirrors in it (owner, 2026-11-09); a separate
-# detail layer of wood fibres (at two sizes) so the light catches the grain's filaments up close.
+# The wood is laid by world position (no stretching anywhere), exactly as the owner's office floor: 2.4 m tile, planks
+# across the building, roughness 0.35 (owner 2026-11-29: 'use the wooden floor in my office' on every second-floor wood floor).
 #   UnrealEditor-Cmd.exe AirportDynastyPro.uproject -ExecutePythonScript="Tools/set_wood_floor.py" -unattended -nullrhi
 import os
 import unreal
@@ -44,20 +43,20 @@ else:
     m = at.create_asset('M_WoodFloor', DEST, unreal.Material, unreal.MaterialFactoryNew())
 E = lambda cls, x, y: mel.create_material_expression(m, cls, x, y)
 
-# the planks by world position: across the planks along world Y, along them world X (the building's long way);
-# one tile is three 18 cm planks by 70 cm
+# the planks by world position, laid as in the owner's office (Art/OwnerOffice/make_owneroffice.py OO_Floor, the
+# render's floor): one tile 2.4 m square, the planks running across the building (the plan's z), owner 2026-11-29
 wp = E(unreal.MaterialExpressionWorldPosition, -1400, 0)
 mx = E(unreal.MaterialExpressionComponentMask, -1200, -60); mx.set_editor_property('r', True); mx.set_editor_property('g', False); mx.set_editor_property('b', False); mx.set_editor_property('a', False)
 my = E(unreal.MaterialExpressionComponentMask, -1200, 60); my.set_editor_property('r', False); my.set_editor_property('g', True); my.set_editor_property('b', False); my.set_editor_property('a', False)
 mel.connect_material_expressions(wp, '', mx, '')
 mel.connect_material_expressions(wp, '', my, '')
-sx = E(unreal.MaterialExpressionScalarParameter, -1200, -160); sx.set_editor_property('parameter_name', 'TileAlong'); sx.set_editor_property('default_value', 70.0)
-sy = E(unreal.MaterialExpressionScalarParameter, -1200, 160); sy.set_editor_property('parameter_name', 'TileAcross'); sy.set_editor_property('default_value', 54.0)
+sx = E(unreal.MaterialExpressionScalarParameter, -1200, -160); sx.set_editor_property('parameter_name', 'TileAlong'); sx.set_editor_property('default_value', 240.0)
+sy = E(unreal.MaterialExpressionScalarParameter, -1200, 160); sy.set_editor_property('parameter_name', 'TileAcross'); sy.set_editor_property('default_value', -240.0)
 dx = E(unreal.MaterialExpressionDivide, -1000, -60); mel.connect_material_expressions(mx, '', dx, 'A'); mel.connect_material_expressions(sx, '', dx, 'B')
 dy = E(unreal.MaterialExpressionDivide, -1000, 60); mel.connect_material_expressions(my, '', dy, 'A'); mel.connect_material_expressions(sy, '', dy, 'B')
 uv = E(unreal.MaterialExpressionAppendVector, -850, 0)
-mel.connect_material_expressions(dy, '', uv, 'A')
-mel.connect_material_expressions(dx, '', uv, 'B')
+mel.connect_material_expressions(dx, '', uv, 'A')
+mel.connect_material_expressions(dy, '', uv, 'B')
 
 def sample(t, x, y, kind):
     s = E(unreal.MaterialExpressionTextureSample, x, y)
@@ -70,28 +69,8 @@ sn = sample(N, -600, 0, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
 sr = sample(R, -600, 300, unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE)
 for s in (sd, sn, sr):
     mel.connect_material_expressions(uv, '', s, 'UVs')
-# the fine detail (pores, fibres), seven times smaller, added to the planks' normal
-k7 = E(unreal.MaterialExpressionMultiply, -800, 150); k7.set_editor_property('const_b', 7.0)
-mel.connect_material_expressions(uv, '', k7, 'A')
-sdn = sample(DN, -600, 150, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
-mel.connect_material_expressions(k7, '', sdn, 'UVs')
-half = E(unreal.MaterialExpressionMultiply, -400, 150)
-c3 = E(unreal.MaterialExpressionConstant3Vector, -600, 260); c3.set_editor_property('constant', unreal.LinearColor(1.3, 1.3, 0.0, 0.0))
-mel.connect_material_expressions(sdn, '', half, 'A'); mel.connect_material_expressions(c3, '', half, 'B')
-# the same fibres a second time, larger (two and a half times the pores' size), turned a little so they never line up
-k2 = E(unreal.MaterialExpressionMultiply, -800, 330); k2.set_editor_property('const_b', 2.7)
-mel.connect_material_expressions(uv, '', k2, 'A')
-sdn2 = sample(DN, -600, 400, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
-mel.connect_material_expressions(k2, '', sdn2, 'UVs')
-half2 = E(unreal.MaterialExpressionMultiply, -400, 330)
-c32 = E(unreal.MaterialExpressionConstant3Vector, -600, 500); c32.set_editor_property('constant', unreal.LinearColor(0.9, 0.9, 0.0, 0.0))
-mel.connect_material_expressions(sdn2, '', half2, 'A'); mel.connect_material_expressions(c32, '', half2, 'B')
-nsum0 = E(unreal.MaterialExpressionAdd, -320, 50)
-mel.connect_material_expressions(sn, '', nsum0, 'A'); mel.connect_material_expressions(half, '', nsum0, 'B')
-nsum = E(unreal.MaterialExpressionAdd, -250, 50)
-mel.connect_material_expressions(nsum0, '', nsum, 'A'); mel.connect_material_expressions(half2, '', nsum, 'B')
 nn = E(unreal.MaterialExpressionNormalize, -120, 50)
-mel.connect_material_expressions(nsum, '', nn, '')
+mel.connect_material_expressions(sn, '', nn, '')
 
 # only the faces that look up are wood; any other face of the same mesh (an eatery's tiled wall) a plain tile colour
 vn = E(unreal.MaterialExpressionVertexNormalWS, -600, -520)
@@ -119,16 +98,13 @@ flat = E(unreal.MaterialExpressionConstant3Vector, -120, 160); flat.set_editor_p
 nup = E(unreal.MaterialExpressionLinearInterpolate, 0, 80)
 mel.connect_material_expressions(flat, '', nup, 'A'); mel.connect_material_expressions(nn, '', nup, 'B'); mel.connect_material_expressions(up, '', nup, 'Alpha')
 mel.connect_material_property(nup, '', unreal.MaterialProperty.MP_NORMAL)
-# matte: roughness 0.78 to 0.9 (the map's grain and gaps still vary it), a low specular: no mirror image of anything
-rs = E(unreal.MaterialExpressionMultiply, -300, 300); rs.set_editor_property('const_b', 0.35)
-mel.connect_material_expressions(sr, 'R', rs, 'A')
-ra = E(unreal.MaterialExpressionAdd, -180, 300); ra.set_editor_property('const_b', 0.6)
-mel.connect_material_expressions(rs, '', ra, 'A')
+# the office's finish: roughness 0.35, satin (owner 2026-11-29: the office's floor everywhere on the second floor)
+ra = E(unreal.MaterialExpressionConstant, -180, 300); ra.set_editor_property('r', 0.35)
 rside = E(unreal.MaterialExpressionConstant, -120, 300); rside.set_editor_property('r', 0.6)
 rup = E(unreal.MaterialExpressionLinearInterpolate, 0, 300)
 mel.connect_material_expressions(rside, '', rup, 'A'); mel.connect_material_expressions(ra, '', rup, 'B'); mel.connect_material_expressions(up, '', rup, 'Alpha')
 mel.connect_material_property(rup, '', unreal.MaterialProperty.MP_ROUGHNESS)
-spec = E(unreal.MaterialExpressionConstant, -120, 380); spec.set_editor_property('r', 0.25)
+spec = E(unreal.MaterialExpressionConstant, -120, 380); spec.set_editor_property('r', 0.5)
 mel.connect_material_property(spec, '', unreal.MaterialProperty.MP_SPECULAR)
 m.set_editor_property('used_with_instanced_static_meshes', True)
 mel.recompile_material(m)

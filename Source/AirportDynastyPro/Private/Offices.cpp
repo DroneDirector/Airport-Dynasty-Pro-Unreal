@@ -52,14 +52,18 @@ namespace ADPOffices
 		{
 			URectLightComponent* L = NewObject<URectLightComponent>(M);
 			L->SetSourceWidth(76.f); L->SetSourceHeight(4.f);
-			M->AddLamp(L, R.InverseTransformPosition(P(5.2f, Y, 2.515f)), 400.f, 600.f, Warm);
+			// (soft, owner 2026-11-29: at 400 cd with full highlights they washed the floor and the chairs out white;
+			//  a diffused strip: less light, a quarter of the mirror glint, a wider source)
+			L->SetSourceHeight(12.f); L->SetSpecularScale(0.25f);
+			M->AddLamp(L, R.InverseTransformPosition(P(5.2f, Y, 2.515f)), 140.f, 600.f, Warm);
 			L->SetWorldRotation(FRotator(-90.f, 0.f, 0.f));           // (down; its width along its Y: the bar, the plan's z)
 		}
 		// the desk lamp: its LED in the shade, shining down and towards you (the render's (0.342, 0, -0.94))
 		{
 			USpotLightComponent* L = NewObject<USpotLightComponent>(M);
 			L->SetOuterConeAngle(50.f); L->SetInnerConeAngle(22.f); L->SetSourceRadius(4.f);
-			M->AddLamp(L, R.InverseTransformPosition(P(5.328f, 4.96f, 1.13f)), 150.f, 300.f, Warm);
+			L->SetSpecularScale(0.5f);
+			M->AddLamp(L, R.InverseTransformPosition(P(5.328f, 4.96f, 1.13f)), 100.f, 300.f, Warm);
 			const FVector Dir = P(5.328f + 0.342f, 4.96f, 1.13f - 0.94f) - P(5.328f, 4.96f, 1.13f);
 			L->SetWorldRotation(Dir.Rotation());
 		}
