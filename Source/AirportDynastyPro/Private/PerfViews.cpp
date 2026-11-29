@@ -105,6 +105,9 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "InteractOutline.h"
 #include "RHI.h"
 #include "RenderCore.h"
 #include "RenderTargetPool.h"
@@ -258,8 +261,17 @@ namespace ADPPerfViewsInternal
 			}
 		}
 	}
+	// (11-29: the views' own camera, set exactly where the shot wants it each frame - the player's camera hangs on a spring arm
+	//  that shortens whenever somebody walks between it and the character, and that was the shake seen on screen)
+	TWeakObjectPtr<ACameraActor> ViewCam; float FovDeg = 90.f; bool bFovSet = false;
 	void ShowMe()
 	{
+		if (ACameraActor* C = ViewCam.Get())
+		{
+			if (UWorld* Wd = C->GetWorld()) if (APlayerController* PC = Wd->GetFirstPlayerController()) if (PC->GetPawn() && PC->GetViewTarget() == C) PC->SetViewTarget(PC->GetPawn());
+			C->Destroy(); ViewCam.Reset(); ADP_LOG(TEXT("Views: the views' own camera handed back to the player's"));
+		}
+		AInteractOutline::bOn = true;
 		for (const TPair<TWeakObjectPtr<UPrimitiveComponent>, uint8>& E : ViewsMeWas) if (UPrimitiveComponent* P = E.Key.Get()) { P->SetHiddenInGame((E.Value & 1) != 0); P->SetCastShadow((E.Value & 2) != 0); }
 		if (ViewsMe.IsValid()) ADP_LOG(TEXT("Views: the player's own character shown again (%d parts)"), ViewsMeWas.Num());
 		ViewsMeWas.Reset(); ViewsMe.Reset();
@@ -460,8 +472,28 @@ namespace ADPPerfViewsInternal
 			}
 		}
 		else AboveGround(P->GetWorld(), W, P, TEXT("held"), true);
-		const FVector D = W - PC->PlayerCameraManager->GetCameraLocation();
-		P->SetActorLocation(P->GetActorLocation() + D, false, nullptr, ETeleportType::TeleportPhysics);
+		ACameraActor* VC = ViewCam.Get();
+		if (!VC)
+		{
+			FActorSpawnParameters Sp; Sp.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn; Sp.ObjectFlags |= RF_Transient;
+			VC = P->GetWorld()->SpawnActor<ACameraActor>(W, R, Sp);
+			if (VC) { VC->GetCameraComponent()->bConstrainAspectRatio = false; ViewCam = VC; ADP_LOG(TEXT("Views: own camera made - the shot is placed exactly, nothing on a spring arm moves it")); }
+			else ADP_WARN(TEXT("Views: own camera could not be made - the player's camera is moved instead"));
+		}
+		AInteractOutline::bOn = false;   // (no white outlines on the people filmed)
+		if (VC)
+		{
+			VC->SetActorLocationAndRotation(W, R, false, nullptr, ETeleportType::TeleportPhysics);
+			const float Fv = bFovSet ? FovDeg : PC->PlayerCameraManager->DefaultFOV;
+			if (FMath::Abs(VC->GetCameraComponent()->FieldOfView - Fv) > 0.01f) VC->GetCameraComponent()->SetFieldOfView(Fv);
+			if (PC->GetViewTarget() != VC) PC->SetViewTarget(VC);
+			P->SetActorLocation(W - FVector(0, 0, P->BaseEyeHeight), false, nullptr, ETeleportType::TeleportPhysics);   // (streaming and the people's "seen" checks go by the character)
+		}
+		else
+		{
+			const FVector D = W - PC->PlayerCameraManager->GetCameraLocation();
+			P->SetActorLocation(P->GetActorLocation() + D, false, nullptr, ETeleportType::TeleportPhysics);
+		}
 		PC->SetControlRotation(R);
 		// (a jump measured against the subject tracked: a camera gliding beside a fast aircraft is no jump)
 		const FVector Ref = Arm.bLive ? Arm.Aim : FVector::ZeroVector;
@@ -480,14 +512,18 @@ namespace ADPPerfViewsInternal
 		}
 		{
 			static FVector LastStep = FVector::ZeroVector; static double ShakeSum = 0.0, FrSum = 0.0; static int32 ShakeN = 0; static double ShakeT = 0.0; static double ShakeMax = 0.0, DtMax = 0.0; static int32 Hitches = 0;
-			const FVector Step = W - CutLastAt;
-			if (bCutPlaced && !bCutNow && !bJump) { const double Sk = (Step - LastStep).Size(), Df = FApp::GetDeltaTime(); ShakeSum += Sk; ShakeMax = FMath::Max(ShakeMax, Sk); FrSum += Df; DtMax = FMath::Max(DtMax, Df); if (ShakeN > 3 && Df > 1.7 * FrSum / (ShakeN + 1)) ++Hitches; ++ShakeN; }
-			LastStep = (bCutNow || bJump) ? FVector::ZeroVector : Step;
+			static double TurnLast = 0.0, PitchLast = 0.0, TurnSum = 0.0, TurnMax = 0.0, OffMax = 0.0;
+			// (measured on the camera really drawn last frame, not on the wish: 11-29 the wish was steady while the screen shook)
+			static FVector DrawnLast = FVector::ZeroVector; const FVector Drawn = PC->PlayerCameraManager->GetCameraLocation();
+			const FVector Step = Drawn - DrawnLast; DrawnLast = Drawn; OffMax = FMath::Max(OffMax, FVector::Dist(Drawn, CutLastAt));
+			const double Ty = FRotator::NormalizeAxis(R.Yaw - CutLastRot.Yaw), Tp = FRotator::NormalizeAxis(R.Pitch - CutLastRot.Pitch);
+			if (bCutPlaced && !bCutNow && !bJump) { const double Sk = (Step - LastStep).Size(), Df = FApp::GetDeltaTime(), Tk = FMath::Abs(Ty - TurnLast) + FMath::Abs(Tp - PitchLast); ShakeSum += Sk; ShakeMax = FMath::Max(ShakeMax, Sk); TurnSum += Tk; TurnMax = FMath::Max(TurnMax, Tk); FrSum += Df; DtMax = FMath::Max(DtMax, Df); if (ShakeN > 3 && Df > 1.7 * FrSum / (ShakeN + 1)) ++Hitches; ++ShakeN; }
+			LastStep = (bCutNow || bJump) ? FVector::ZeroVector : Step; TurnLast = (bCutNow || bJump) ? 0.0 : Ty; PitchLast = (bCutNow || bJump) ? 0.0 : Tp;
 			const double Nw = FPlatformTime::Seconds();
 			if (Nw - ShakeT > 5.0 && ShakeN > 10)
 			{
-				ADP_LOG(TEXT("Views: camera steadiness: %.1f cm of back-and-forth a frame (worst %.0f cm), %.0f fps, %d uneven frames (longest %.0f ms) (%s)"), ShakeSum / ShakeN, ShakeMax, ShakeN / FMath::Max(FrSum, 1e-3), Hitches, DtMax * 1000.0, bFaceCam ? TEXT("face") : bDriftCam ? TEXT("drift") : TEXT("follow, look, chase or orbit"));
-				ShakeT = Nw; ShakeSum = FrSum = ShakeMax = DtMax = 0.0; ShakeN = Hitches = 0;
+				ADP_LOG(TEXT("Views: camera steadiness (as drawn): %.1f cm of back-and-forth a frame (worst %.0f cm), turn %.2f degrees (worst %.1f), drawn off the shot by up to %.0f cm, %.0f fps, %d uneven frames (longest %.0f ms) (%s)"), ShakeSum / ShakeN, ShakeMax, TurnSum / ShakeN, TurnMax, OffMax, ShakeN / FMath::Max(FrSum, 1e-3), Hitches, DtMax * 1000.0, bFaceCam ? TEXT("face") : bDriftCam ? TEXT("drift") : TEXT("follow, look, chase or orbit"));
+				ShakeT = Nw; ShakeSum = FrSum = ShakeMax = DtMax = TurnSum = TurnMax = OffMax = 0.0; ShakeN = Hitches = 0;
 			}
 		}
 		if (bCutNow || bJump)
@@ -892,8 +928,8 @@ namespace ADPPerfViewsInternal
 		for (const double T : { 0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0 }) Sh.Alts.Add(T);
 		if (ADPSpringCam::Step(Arm, W, Own, Me, Sh, FApp::GetDeltaTime(), Want, Rot)) bCutNow = true;
 	}
-	void FreeFov(APlayerController* PC) { if (bFovLook) { PC->PlayerCameraManager->UnlockFOV(); bFovLook = false; } }
-	void LockFov(APlayerController* PC, float Deg) { PC->PlayerCameraManager->SetFOV(Deg); bFovLook = true; }
+	void FreeFov(APlayerController* PC) { if (bFovLook) { PC->PlayerCameraManager->UnlockFOV(); bFovLook = false; bFovSet = false; } }
+	void LockFov(APlayerController* PC, float Deg) { PC->PlayerCameraManager->SetFOV(Deg); FovDeg = Deg; bFovLook = true; bFovSet = true; }
 	/** Where one stands to talk: before them, a step and a half off; false if there is no free place. */
 	bool TalkSpot(UWorld* W, const AActor* Me, const AActor* Pa)
 	{

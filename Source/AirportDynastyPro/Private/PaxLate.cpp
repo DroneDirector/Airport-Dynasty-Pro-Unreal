@@ -308,7 +308,16 @@ bool APaxFlow::StepLate(int32 i, float Dt)
 		P.Late = 6; GoHome(i, TEXT("the flight is off")); return true;
 	}
 	const bool bStill = P.St == EPx::Wait || P.St == EPx::Seated || P.St == EPx::Lean;
-	if (!bStill) return false;   // (walking, riding: as everyone - the late ones' speed is in Follow)
+	if (!bStill)
+	{
+		// (11-29: paged while still on the way to the shop - they hear it walking, turn and go: before, only once they had stood there)
+		if (P.Late == 1 && P.St == EPx::Walk && P.Do == EDo::LateSpot && P.LateReact >= 0.f && P.T >= P.LateReact)
+		{
+			ADP_LOG(TEXT("PaxLate: %s hears the call on the way and turns back"), *P.Who);
+			LateReact(i); return true;
+		}
+		return false;   // (walking, riding: as everyone - the late ones' speed is in Follow)
+	}
 	P.LateT += Dt;
 	switch (P.Late)
 	{
@@ -366,7 +375,7 @@ bool APaxFlow::StepLate(int32 i, float Dt)
 			return true;
 		}
 		AgentLook(R.Gate, A, 6.f);   // (the agent looks at them while they say it)
-		if (Rng.FRand() < 0.85f) LateSay(A, LateLine(P.bLateRan ? TEXT("apologise_breathless") : TEXT("apologise"), A->GetActorLocation(), R), ADPCrewVoice::VoiceFor(P.Id, P.bFemale, P.Age, P.Name), 0.5f);
+		if (i == LateTestI || Rng.FRand() < 0.85f) LateSay(A, LateLine(P.bLateRan ? TEXT("apologise_breathless") : TEXT("apologise"), A->GetActorLocation(), R), ADPCrewVoice::VoiceFor(P.Id, P.bFemale, P.Age, P.Name), 0.5f);
 		P.Late = 3; P.St = EPx::Wait;
 		if (P.BoardAt < 0.0 || P.BoardAt > Clock(R) + 3.0) P.BoardAt = Clock(R) + 3.0;
 		P.Stage = TEXT("made it - boarding");
