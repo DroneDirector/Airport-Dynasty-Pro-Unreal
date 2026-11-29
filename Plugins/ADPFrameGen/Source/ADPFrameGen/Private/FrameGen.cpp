@@ -249,7 +249,8 @@ namespace ADPFrameGen
 			Pass(PLuma4, Conv[P], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, nullptr, L4[P], W4, H4, W, H);
 			Pass(PDown2, L4[P], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, nullptr, L8[P], W8, H8, W4, H4);
 			Pass(PDown2, L8[P], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, nullptr, L16[P], W16, H16, W8, H8);
-			const bool bGen = bHavePrev && Interval < 1.0 / 20 && !GHold.Load() && GActive.Load();   // (switched off: each frame straight through)
+			// (owner 11-29: always on, however few real frames - 1 real makes 2, 3 make 6; only the menus hold it)
+			const bool bGen = bHavePrev && !GHold.Load() && GActive.Load();
 			if (bGen)
 			{
 				Pass(PFlow, L16[P], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, L16[O], nullptr, F16, W16, H16, W16, H16, 6, 0.02f, 0);
@@ -386,7 +387,7 @@ namespace ADPFrameGen
 			if (FAILED(LastHr)) { const HRESULT H2 = LastHr; LastHr = S_OK; SetEvent(IdleEvent); return H2; }
 			EngineQ->Signal(FE, ++NE);
 			const double T = FPlatformTime::Seconds();
-			if (LastT > 0) Interval = FMath::Clamp(Interval * 0.8 + (T - LastT) * 0.2, 1.0 / 400, 0.5);
+			if (LastT > 0) Interval = FMath::Clamp(Interval * 0.8 + (T - LastT) * 0.2, 1.0 / 400, 2.0);   // (up to 1 real frame a 2 s: the in-between still half-way)
 			LastT = T;
 			FMotion Mv; const bool bMv = TakeMotion(Mv);
 			Job = {NE, FakeIdx, T, Sync, (Sync ? Flags & ~DXGI_PRESENT_ALLOW_TEARING : Flags), Mv, bMv};
