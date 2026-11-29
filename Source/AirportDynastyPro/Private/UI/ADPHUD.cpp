@@ -2772,6 +2772,7 @@ void AADPHUD::Tick(float Dt)
 	if (Indoor) Indoor->BlendWeight = IndoorWeight;
 	for (UAudioComponent* A : {VoiceOut.Get(), GongOut.Get()})
 		if (A) { A->SetVolumeMultiplier(FMath::Max(0.001f, CallGain())); A->SetLowPassFilterEnabled(true); A->SetLowPassFilterFrequency(ZoneMuffle()); }
+	UpdatePaSpeakers(FMath::Max(Dt, 0.0001f));   // the real loudspeakers in 3D (Announcements.cpp)
 	if ((CallsClock += Dt) >= 1.f) { CallsClock = 0; RunCalls(); }
 	if (SpeakIn > 0 && (SpeakIn -= Dt) <= 0) Speak(CallText);
 	if (MakingFor > 0) MakingFor -= Dt;

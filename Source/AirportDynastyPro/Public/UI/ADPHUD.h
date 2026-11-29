@@ -432,6 +432,25 @@ private:
 	float ZoneMuffle() const;
 	/** The room kind where you stand ("" outside, "lounge" in the business lounge). */
 	FString ZoneKind() const;
+	/** Index in Plan.Rooms of the room you stand in (-1 outside, in the lounge or without a pawn). */
+	int32 ZoneRoom() const;
+	/** The loudspeakers: placed once on the ceilings of the public rooms; the call is played from the few nearest
+	 *  as 3D sounds, each muffled by the walls between its room and yours (PaHops: boundaries between two rooms). */
+	struct FPaSpeaker { FVector At = FVector::ZeroVector; int32 Room = -1; int32 Floor = 1; };
+	struct FPaVoice { int32 Speaker = -1; float Gain = 0, Hz = 20000, Want = 0, WantHz = 20000; bool bDrop = false; };
+	TArray<FPaSpeaker> PaSpeakers;
+	TArray<uint8> PaHops;
+	bool bPaBuilt = false;
+	TArray<int16> PaPcm;
+	double PaStart = -1;
+	float PaClock = 0;
+	TArray<FPaVoice> PaVoices;
+	UPROPERTY() TArray<TObjectPtr<class UAudioComponent>> PaComps;
+	UPROPERTY() TObjectPtr<class USoundAttenuation> PaAtt;
+	void BuildPaSpeakers();
+	void UpdatePaSpeakers(float Dt);
+	bool StartPaVoice(int32 Speaker);
+	float PaVol() const;
 	/** The volumes: 0 all announcements, 1 flight calls, 2 passenger calls, 3 information; 0..1, kept in the settings file. */
 	float Vol[4] = {1, 1, 1, 1};
 	float NextInfoAt = -1;

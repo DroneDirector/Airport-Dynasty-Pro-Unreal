@@ -38,19 +38,35 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "PaxFlow.h"
+#include "PerfLog.h"
+#include "ADPKeep.h"
+#include "Sound/SoundAttenuation.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 
 #pragma region Where you are
+int32 AADPHUD::ZoneRoom() const
+{
+	if (bInLounge) return -1;
+	const APawn* P = GetOwningPawn();
+	if (!P) return -1;
+	const FVector L = P->GetActorLocation();
+	const float X = L.X / 100.f, Z = -L.Y / 100.f, Feet = (L.Z - P->GetSimpleCollisionHalfHeight()) / 100.f;
+	const TCHAR* Floor = Feet > Plan.F2Y * 0.5f ? TEXT("F2-") : TEXT("F1-");
+	for (int32 I = 0; I < Plan.Rooms.Num(); ++I)
+	{
+		const FPlanRoom& R = Plan.Rooms[I];
+		if (R.Id.StartsWith(Floor) && X >= R.X0 && X <= R.X1 && Z >= R.Z0 && Z <= R.Z1) return I;
+	}
+	return -1;   // outside: the kerb, the apron
+}
+
 FString AADPHUD::ZoneKind() const
 {
 	if (bInLounge) return TEXT("lounge");
-	const APawn* P = GetOwningPawn();
-	if (!P) return TEXT("hall");
-	const FVector L = P->GetActorLocation();
-	const float X = L.X / 100.f, Z = -L.Y / 100.f, Feet = (L.Z - P->GetSimpleCollisionHalfHeight()) / 100.f;
-	const FString Floor = Feet > Plan.F2Y * 0.5f ? TEXT("F2-") : TEXT("F1-");
-	for (const FPlanRoom& R : Plan.Rooms)
-		if (R.Id.StartsWith(Floor) && X >= R.X0 && X <= R.X1 && Z >= R.Z0 && Z <= R.Z1) return R.Kind;
-	return FString();   // outside: the kerb, the apron
+	if (!GetOwningPawn()) return TEXT("hall");
+	const int32 I = ZoneRoom();
+	return I >= 0 ? Plan.Rooms[I].Kind : FString();
 }
 
 float AADPHUD::ZoneGain() const
@@ -255,6 +271,21 @@ void AADPHUD::PlayPa(int32 Id, const TArray<int16>& Pa)
 		W.Append((const uint8*)"data", 4); U32(Pa.Num() * 2); W.Append(reinterpret_cast<const uint8*>(Pa.GetData()), Pa.Num() * 2);
 		FFileHelper::SaveArrayToFile(W, *(FPaths::ProjectSavedDir() / TEXT("Announcer.wav")));
 	}
+	// the real loudspeakers: the call comes from the few nearest, in 3D, muffled by the walls between
+	if (!bPaBuilt) BuildPaSpeakers();
+	if (VoiceOut) { VoiceOut->Stop(); VoiceOut = nullptr; }
+	for (FPaVoice& V : PaVoices) { V.bDrop = true; V.Speaker = -1; }   // the last call fades out, never reused
+	if (PaSpeakers.Num() && !bInLounge)
+	{
+		PaPcm = Pa;
+		PaStart = FPlatformTime::Seconds();
+		PaClock = 0;
+		UpdatePaSpeakers(0.f);   // starts the nearest at once, at their full level (no fade-in on the chime)
+		CaptionTime = FMath::Max(CaptionTime, Pa.Num() / 24000.f + 1.f);
+		MakingFor = 0;
+		return;
+	}
+	// no plan (or the lounge, a place of its own): one flat sound, as heard in the room
 	USoundWaveProcedural* W = NewObject<USoundWaveProcedural>(this);
 	W->SetSampleRate(24000);
 	W->NumChannels = 1;
@@ -262,12 +293,225 @@ void AADPHUD::PlayPa(int32 Id, const TArray<int16>& Pa)
 	W->SoundGroup = SOUNDGROUP_Voice;
 	W->bLooping = false;
 	W->QueueAudio(reinterpret_cast<const uint8*>(Pa.GetData()), Pa.Num() * sizeof(int16));
-	if (VoiceOut) VoiceOut->Stop();
 	VoiceOut = UGameplayStatics::CreateSound2D(this, W, 1.f, 1.f, 0.f, nullptr, false, false);
 	if (VoiceOut) { VoiceOut->SetVolumeMultiplier(FMath::Max(0.001f, CallGain())); VoiceOut->Play(); }
 	CaptionTime = FMath::Max(CaptionTime, W->Duration + 1.f);
 	MakingFor = 0;
 }
+
+#pragma region The real loudspeakers
+namespace
+{
+	// what the boundaries between your room and a speaker's do: 0 the same space, 1 one wall or shut door,
+	// 2 two or more, 3 another floor (owner 2026-11-29: slightly muffled behind one wall, more deeper in or below)
+	constexpr float PaHopGain[4] = {1.f, 0.708f, 0.316f, 0.2f};   // 0, -3, -10, -14 dB
+	constexpr float PaHopHz[4] = {20000.f, 5000.f, 1500.f, 900.f};
+	constexpr int32 PaMaxVoices = 5;
+	constexpr float PaSpacing = 13.f;   // metres between speakers in the big rooms
+	constexpr float PaSoundSpeed = 343.f;
+
+	bool PaPublic(const FString& K)
+	{
+		static const TCHAR* Kinds[] = {TEXT("hall"), TEXT("vestibule"), TEXT("airside"), TEXT("security"), TEXT("gate1"), TEXT("gate2"),
+			TEXT("view"), TEXT("food"), TEXT("eatery"), TEXT("taxfree"), TEXT("bar"), TEXT("link"), TEXT("landing"), TEXT("walk"),
+			TEXT("claim"), TEXT("customs"), TEXT("corridor"), TEXT("museum")};
+		for (const TCHAR* Kd : Kinds) if (K == Kd) return true;
+		return false;
+	}
+	int32 PaFloorOf(const FPlanRoom& R) { return R.Id.StartsWith(TEXT("F2-")) ? 2 : 1; }
+	float PaOverlap(float A0, float A1, float B0, float B1) { return FMath::Min(A1, B1) - FMath::Max(A0, B0); }
+}
+
+void AADPHUD::BuildPaSpeakers()
+{
+	bPaBuilt = true;
+	PaSpeakers.Reset();
+	const int32 N = Plan.Rooms.Num();
+	if (!N) { ADP_WARN(TEXT("Loudspeakers: no terminal plan rooms, the calls stay one flat sound")); return; }
+	// the boundaries between every two rooms: doors (open passages count none, any other door one), shared walls one,
+	// stairs and escalators one (the floor above heard through the stairwell)
+	TMap<FString, int32> ById;
+	for (int32 I = 0; I < N; ++I) ById.Add(Plan.Rooms[I].Id, I);
+	TArray<TArray<TPair<int32, uint8>>> Links;
+	Links.SetNum(N);
+	auto Link = [&Links](int32 A, int32 B, uint8 Cost) { if (A >= 0 && B >= 0 && A != B) { Links[A].Add({B, Cost}); Links[B].Add({A, Cost}); } };
+	for (const FPlanDoor& D : Plan.Doors)
+	{
+		const int32* A = ById.Find(D.A); const int32* B = ById.Find(D.B);
+		if (A && B) Link(*A, *B, D.Type == TEXT("open") ? 0 : 1);
+	}
+	for (const FPlanStair& St : Plan.Stairs)
+	{
+		const int32* A = ById.Find(St.From); const int32* B = ById.Find(St.To);
+		if (A && B) Link(*A, *B, 1);
+	}
+	for (int32 I = 0; I < N; ++I)
+		for (int32 J = I + 1; J < N; ++J)
+		{
+			const FPlanRoom& A = Plan.Rooms[I]; const FPlanRoom& B = Plan.Rooms[J];
+			if (PaFloorOf(A) != PaFloorOf(B)) continue;
+			const float Ox = PaOverlap(A.X0, A.X1, B.X0, B.X1), Oz = PaOverlap(A.Z0, A.Z1, B.Z0, B.Z1);
+			if (Ox > -0.3f && Oz > -0.3f && (Ox > 0.5f || Oz > 0.5f)) Link(I, J, 1);
+		}
+	// the fewest boundaries from every room to every other (a small graph: a queue with re-visits), capped at three
+	PaHops.Init(3, N * N);
+	TArray<uint8> Dist;
+	TArray<int32> Queue;
+	for (int32 S = 0; S < N; ++S)
+	{
+		Dist.Init(255, N);
+		Dist[S] = 0;
+		Queue.Reset();
+		Queue.Add(S);
+		for (int32 Head = 0; Head < Queue.Num(); ++Head)
+		{
+			const int32 U = Queue[Head];
+			for (const TPair<int32, uint8>& E : Links[U])
+			{
+				const int32 Nd = Dist[U] + E.Value;
+				if (Nd < Dist[E.Key] && Nd <= 3) { Dist[E.Key] = uint8(Nd); Queue.Add(E.Key); }
+			}
+		}
+		for (int32 T = 0; T < N; ++T)
+		{
+			const bool bOtherFloor = PaFloorOf(Plan.Rooms[S]) != PaFloorOf(Plan.Rooms[T]);
+			const int32 Dd = Dist[T];
+			PaHops[S * N + T] = uint8(bOtherFloor ? (Dd <= 1 ? 1 : 3) : FMath::Min(Dd, 2));
+		}
+	}
+	// the speakers: on the ceiling of every public room, about every 13 m, one per corridor stretch
+	for (int32 I = 0; I < N; ++I)
+	{
+		const FPlanRoom& R = Plan.Rooms[I];
+		if (!PaPublic(R.Kind)) continue;
+		const float W = R.X1 - R.X0, D = R.Z1 - R.Z0;
+		if (W <= 0.5f || D <= 0.5f) continue;
+		const int32 Nx = FMath::Max(1, FMath::RoundToInt(W / PaSpacing)), Nz = FMath::Max(1, FMath::RoundToInt(D / PaSpacing));
+		const int32 Fl = PaFloorOf(R);
+		const float Y = Plan.CeilY(Fl) - 0.3f;
+		for (int32 Ix = 0; Ix < Nx; ++Ix)
+			for (int32 Iz = 0; Iz < Nz; ++Iz)
+			{
+				FPaSpeaker Sp;
+				Sp.At = FTerminalPlan::ToWorld(R.X0 + (Ix + 0.5f) * W / Nx, Y, R.Z0 + (Iz + 0.5f) * D / Nz);
+				Sp.Room = I;
+				Sp.Floor = Fl;
+				PaSpeakers.Add(Sp);
+			}
+	}
+	PaAtt = NewObject<USoundAttenuation>(this);
+	FSoundAttenuationSettings& St = PaAtt->Attenuation;
+	St.bAttenuate = true; St.bSpatialize = true; St.AttenuationShapeExtents = FVector(400.f); St.FalloffDistance = 4000.f;
+	St.DistanceAlgorithm = EAttenuationDistanceModel::NaturalSound; St.dBAttenuationAtMax = -40.f;
+	St.bEnableOcclusion = false;   // the walls are counted from the plan (PaHops), not traced
+	ADP_LOG(TEXT("Loudspeakers: %d placed in the public rooms (%d rooms in the plan)"), PaSpeakers.Num(), N);
+}
+
+float AADPHUD::PaVol() const
+{
+	return (bGame ? 0.f : 1.f) * Vol[0] * Vol[FMath::Clamp<int32>(CallKind, 1, 3)] * 0.75f;
+}
+
+bool AADPHUD::StartPaVoice(int32 Speaker)
+{
+	const FPaSpeaker& Sp = PaSpeakers[Speaker];
+	FVector Ear = Sp.At;
+	if (const APlayerController* PC = GetOwningPlayerController()) if (PC->PlayerCameraManager) Ear = PC->PlayerCameraManager->GetCameraLocation();
+	// the sound reaches you a little later from the far speakers
+	const double Elapsed = FPlatformTime::Seconds() - PaStart - FVector::Dist(Ear, Sp.At) / 100.0 / PaSoundSpeed;
+	const int32 From = int32(Elapsed * 24000.0);
+	if (From >= PaPcm.Num() - 2400) return false;   // less than a tenth of a second left
+	TArray<int16> Buf;
+	if (From < 0) { Buf.AddZeroed(-From); Buf.Append(PaPcm); }
+	else Buf.Append(PaPcm.GetData() + From, PaPcm.Num() - From);
+	USoundWaveProcedural* W = NewObject<USoundWaveProcedural>(this);
+	W->SetSampleRate(24000);
+	W->NumChannels = 1;
+	W->Duration = Buf.Num() / 24000.f;
+	W->SoundGroup = SOUNDGROUP_Voice;
+	W->bLooping = false;
+	W->QueueAudio(reinterpret_cast<const uint8*>(Buf.GetData()), Buf.Num() * sizeof(int16));
+	UAudioComponent* C = UGameplayStatics::SpawnSoundAtLocation(this, W, Sp.At, FRotator::ZeroRotator, 1.f, 1.f, 0.f, PaAtt, nullptr, false);
+	if (!C) { ADP_WARN(TEXT("Loudspeakers: speaker %d (room %s) could not play"), Speaker, *Plan.Rooms[Sp.Room].Id); return false; }
+	C->SetVolumeMultiplier(0.001f);
+	C->SetLowPassFilterEnabled(true);
+	C->SetLowPassFilterFrequency(20000.f);
+	FPaVoice V;
+	V.Speaker = Speaker;
+	PaVoices.Add(V);
+	PaComps.Add(C);
+	return true;
+}
+
+void AADPHUD::UpdatePaSpeakers(float Dt)
+{
+	if (!PaVoices.Num() && PaStart < 0) return;
+	ADP_PERF_SCOPE("PA loudspeakers", 0.2f);
+	const bool bFirst = Dt <= 0.f;
+	const bool bOn = PaStart >= 0 && FPlatformTime::Seconds() - PaStart < PaPcm.Num() / 24000.0 + 0.5;
+	if (!bOn) { PaStart = -1; for (FPaVoice& V : PaVoices) V.bDrop = true; }
+	// which speakers you hear: the loudest few by distance and walls, chosen four times a second (never all)
+	if (bOn && (bFirst || (PaClock += Dt) >= 0.25f))
+	{
+		PaClock = 0;
+		const int32 Here = ZoneRoom(), N = Plan.Rooms.Num();
+		FVector Ear = FVector::ZeroVector;
+		if (const APawn* P = GetOwningPawn()) Ear = P->GetActorLocation();
+		if (const APlayerController* PC = GetOwningPlayerController()) if (PC->PlayerCameraManager) Ear = PC->PlayerCameraManager->GetCameraLocation();
+		TArray<TPair<float, int32>> Best;   // (loudness in dB, speaker)
+		if (Here >= 0)   // outside the building: not heard (owner 2026-11-09)
+			for (int32 S = 0; S < PaSpeakers.Num(); ++S)
+			{
+				const FPaSpeaker& Sp = PaSpeakers[S];
+				const uint8 H = PaHops[Here * N + Sp.Room];
+				const float M = FMath::Max(2.f, float(FVector::Dist(Ear, Sp.At)) / 100.f);
+				if (M > 44.f) continue;   // past the speakers' reach
+				float Db = -20.f * FMath::LogX(10.f, M / 2.f) + 20.f * FMath::LogX(10.f, PaHopGain[H]);
+				for (const FPaVoice& V : PaVoices) if (V.Speaker == S && !V.bDrop) { Db += 2.f; break; }   // the playing ones stay: no flicker at a border
+				if (Db > -40.f) Best.Add({Db, S});
+			}
+		Best.Sort([](const TPair<float, int32>& A, const TPair<float, int32>& B) { return A.Key > B.Key; });
+		if (Best.Num() > PaMaxVoices) Best.SetNum(PaMaxVoices);
+		for (FPaVoice& V : PaVoices) V.bDrop = true;
+		for (const TPair<float, int32>& B : Best)
+		{
+			const uint8 H = PaHops[Here * N + PaSpeakers[B.Value].Room];
+			int32 Found = INDEX_NONE;
+			for (int32 I = 0; I < PaVoices.Num(); ++I) if (PaVoices[I].Speaker == B.Value && PaVoices[I].Gain > 0.01f) { Found = I; break; }
+			if (Found == INDEX_NONE && StartPaVoice(B.Value))
+			{
+				Found = PaVoices.Num() - 1;
+				if (bFirst) { PaVoices[Found].Gain = PaHopGain[H]; PaVoices[Found].Hz = PaHopHz[H]; }
+			}
+			if (Found == INDEX_NONE) continue;
+			FPaVoice& V = PaVoices[Found];
+			V.bDrop = false;
+			V.Want = PaHopGain[H];
+			V.WantHz = PaHopHz[H];
+		}
+	}
+	// smooth: through a door the walls fade in or out over about half a second, never a jump
+	for (int32 I = PaVoices.Num() - 1; I >= 0; --I)
+	{
+		FPaVoice& V = PaVoices[I];
+		UAudioComponent* C = PaComps.IsValidIndex(I) ? PaComps[I].Get() : nullptr;
+		if (!bFirst)
+		{
+			V.Gain = FMath::FInterpTo(V.Gain, V.bDrop ? 0.f : V.Want, Dt, V.bDrop ? 5.f : 3.f);
+			V.Hz = FMath::Exp(FMath::FInterpTo(FMath::Loge(V.Hz), FMath::Loge(V.WantHz), Dt, 3.f));
+		}
+		if (!C || (V.bDrop && V.Gain < 0.01f))   // a call that has ended is dropped by bOn above
+		{
+			if (C) { C->Stop(); C->DestroyComponent(); }
+			PaVoices.RemoveAt(I);
+			if (PaComps.IsValidIndex(I)) PaComps.RemoveAt(I);
+			continue;
+		}
+		C->SetVolumeMultiplier(FMath::Max(0.001f, V.Gain * PaVol()));
+		C->SetLowPassFilterFrequency(V.Hz);
+	}
+}
+#pragma endregion
 
 bool AADPHUD::CrewIds(int32 Id, const FString& Words)
 {
