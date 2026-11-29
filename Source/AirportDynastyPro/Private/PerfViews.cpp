@@ -807,7 +807,7 @@ namespace ADPPerfViewsInternal
 		// the middle of the picture: half-way from the head's top to the collarbones, a little behind the eyes, 17 % over the screen's middle
 		const FVector Mid = FVector(S.Eye.X, S.Eye.Y, (S.Top + S.Low) * 0.5) - FRotator(0.0, S.Yaw, 0.0).Vector() * 4.0;
 		// (the spring-arm camera, kept at the talk camera's distance: pulled in before a wall, never through it, no snap)
-		ADPSpringCam::FShot Sh; Sh.AimRaw = S.Eye; Sh.Offset = P - S.Eye; Sh.LookOff = Mid - S.Eye; Sh.Radius = 9.0; Sh.AimSec = 0.25;
+		ADPSpringCam::FShot Sh; Sh.AimRaw = S.Eye; Sh.Offset = P - S.Eye; Sh.LookOff = Mid - S.Eye; Sh.Radius = 9.0; Sh.AimSec = 0.6; Sh.RotSec = 0.5; Sh.YawSec = 1.2;   // (the eyes bob as they talk: 11-29 log, 5 degrees a frame - held calm)
 		for (const double Tu : { 0.0, 14.0, -14.0, 28.0, -28.0 }) Sh.Alts.Add(Tu);
 		if (bFirst) Arm.Reset();
 		if (ADPSpringCam::Step(Arm, W, Pa, Me, Sh, float(Dt), Want, Rot)) bCutNow = true;

@@ -163,7 +163,22 @@ namespace ADPSpringCam
 		{
 			const double Fr = Shot.bSweep ? Free(W, Base, D, L, Shot.Radius, Q) : L;
 			S.Len = Damp(S.Len, Fr, S.LenV, Fr < S.Len ? Shot.InSec : Shot.OutSec, Dt);
-			if (Shot.bSweep) { const double Hard = Free(W, Base, D, L, 6.0, Q); if (S.Len > Hard) { S.Len = Hard; S.LenV = FMath::Min(S.LenV, 0.0); } }
+			// (11-29 log: "jerk 128 cm in 65 ms, aim moved 9 cm" - the old hard probe snapped the arm short the moment a pillar or
+			//  a seat crossed the line; now the arm only eases in, and is set hard only when the camera itself would be inside something)
+			if (Shot.bSweep)
+			{
+				FCollisionQueryParams Qo = Q;
+				const FVector Cam = Base + D * FMath::Clamp(S.Len, 0.0, L);
+				for (int32 k = 0; k < 6; ++k)
+				{
+					FHitResult Ho;
+					if (!W->SweepSingleByChannel(Ho, Cam, Cam + FVector(0, 0, 0.1), FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(8.f), Qo) || !Ho.bStartPenetrating) break;
+					if (IsPerson(Ho)) { if (Ho.GetComponent()) Qo.AddIgnoredComponent(Ho.GetComponent()); if (Ho.GetActor()) Qo.AddIgnoredActor(Ho.GetActor()); continue; }
+					const double Hard = Free(W, Base, D, L, 6.0, Q);
+					if (S.Len > Hard) { S.Len = Hard; S.LenV = FMath::Min(S.LenV, 0.0); }
+					break;
+				}
+			}
 			S.Len = FMath::Clamp(S.Len, 0.0, L);
 		}
 		OutAt = Base + D * S.Len;

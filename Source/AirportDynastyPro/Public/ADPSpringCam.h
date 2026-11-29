@@ -24,7 +24,7 @@ namespace ADPSpringCam
 		FVector Offset = FVector(-400, 0, 80);   // the wanted camera spot minus the aim point
 		FVector LookOff = FVector::ZeroVector;   // the point looked at, minus the aim point
 		TArray<double, TInlineAllocator<8>> Alts;   // yaw alternatives (degrees from the offset's yaw) tried when blocked; empty: 0 only
-		double AimSec = 0.35, YawSec = 0.8, RotSec = 0.18, InSec = 0.1, OutSec = 0.8, Radius = 20.0;
+		double AimSec = 0.35, YawSec = 0.8, RotSec = 0.3, InSec = 0.35, OutSec = 1.0, Radius = 20.0;
 		bool bSweep = true;                      // false high in the air (nothing to sweep into)
 	};
 	/** Kept from frame to frame (one per camera). */
