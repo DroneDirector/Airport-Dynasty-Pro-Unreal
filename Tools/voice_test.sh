@@ -4,7 +4,7 @@
 #   bash Tools/voice_test.sh watch    the same run for him to watch and hear live: nothing recorded
 # The steps: Tools/views/voice-test.txt (PerfViews.cpp: pa, late, missed, say, chase, agents). It continues the career save
 # point two hours before its flight (VT_CAREER=<save> for another; Saved/NewGameTest/chain/chaintest-3.json) through
-# -UIContinueGame, so the terminal is full of real passengers; without that save it runs in the plain test world.
+# -UINewGame -ChainTest=3 (the new career resumes that save point: ADPCareer.cpp; Continue needs the menus' own save), so the terminal is full of real passengers; without that save it runs in the plain test world.
 # Out: F:/ADP-Export/voice-test/ (the video, its -recorder.txt, the wav) and voice-test-<mode>-summary.txt there: how the game
 # ended, the recorder's result and every "Announcer:", "Voice:", "PaxLate:" and "PaxGate:" line. His careers / saves and
 # GameUserSettings are put aside and back; /f/ADP-Export/gpu.lock is taken for the run.
@@ -18,18 +18,21 @@ tasklist | grep -qiE "UnrealEditor.exe|AirportDynastyPro" && { echo "STOP: the g
 echo "voice-test $M $(date +%F_%T)" > /f/ADP-Export/gpu.lock
 STAMP=$(date +%m%d-%H%M); SUMF="$OUT/voice-test-$M-summary.txt"
 KEEP=$(mktemp -d "$OUT/keep-XXXXXX")
-for p in Careers Saves Autosaves; do [ -e "Saved/$p" ] && cp -rp "Saved/$p" "$KEEP/$p"; done
+# (the New game walk writes the menus' storage too: put aside with the careers, as new_game_test.sh does)
+PARTS="Careers Saves Autosaves ADP webcache_6613 LastActivity.txt"
+for p in $PARTS; do [ -e "Saved/$p" ] && cp -rp "Saved/$p" "$KEEP/$p"; done
 S="$(cygpath "$LOCALAPPDATA")/AirportDynastyPro/Saved"
 for d in Saved/Config/WindowsEditor "$S/Config/Windows"; do [ -f "$d/GameUserSettings.ini" ] && cp "$d/GameUserSettings.ini" "$KEEP/gus-$(echo "$d" | tr '/:' '__').ini"; done
-putback() { for p in Careers Saves Autosaves; do rm -rf "Saved/$p"; [ -e "$KEEP/$p" ] && cp -rpT "$KEEP/$p" "Saved/$p"; done
+putback() { for i in $(seq 1 20); do tasklist | grep -qi "EpicWebHelper" || break; sleep 1; done
+  for p in $PARTS; do rm -rf "Saved/$p"; [ -e "$KEEP/$p" ] && cp -rpT "$KEEP/$p" "Saved/$p"; done
   for d in Saved/Config/WindowsEditor "$S/Config/Windows"; do G="$KEEP/gus-$(echo "$d" | tr '/:' '__').ini"; [ -f "$G" ] && cp -f "$G" "$d/GameUserSettings.ini"; done
-  find Saved/Screenshots -newer "$KEEP" -name 'Continue_*.png' -delete 2>/dev/null   # (the Continue walk's own step pictures: not wanted)
+  find Saved/Screenshots -newer "$KEEP" \( -name 'Continue_*.png' -o -name 'NewGame_*.png' \) -delete 2>/dev/null   # (the Continue walk's own step pictures: not wanted)
   rm -rf "$KEEP"; rm -f /f/ADP-Export/gpu.lock; }
 trap putback EXIT
 rm -f Saved/Logs/Views.log Saved/Logs/Views-Progress.txt Saved/Logs/Views-Exit.txt
 FW="$(cygpath -w "$R/$VF")"
 GAMEARGS=(-game -fullscreen -ResX=3840 -ResY=1080 -ForceRes -Site=chablais -LocalTerrain "-UIPerfViews=$FW" -StallWatch -nosplash -log=Views.log)
-if [ -f "$CAR" ]; then mkdir -p Saved/Careers; cp "$CAR" Saved/Careers/career-chablais.json; GAMEARGS+=(-UIContinueGame); WHERE="career $CAR"
+if [ -f "$CAR" ]; then mkdir -p Saved/Careers; cp "$CAR" Saved/Careers/career-chablais.json; GAMEARGS+=(-UINewGame -ChainTest=3); WHERE="career $CAR"
 else GAMEARGS+=(-UIShot -UIChablais); WHERE="the plain test world (no career save $CAR)"; fi
 [ "$M" = video ] && GAMEARGS+=(-RecordAudio -ViewsNoShots "-RecordAudioDir=F:/ADP-Export/voice-test") || GAMEARGS+=(-ViewsNoShots)
 run() { powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$R/Tools/run_exit.ps1")" 1800 "C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe" "$(cygpath -w "$R/AirportDynastyPro.uproject")" "${GAMEARGS[@]}" > "$OUT/views-console.txt" 2>&1; }
