@@ -1145,6 +1145,18 @@ void ATugs::GpuTick(FTug& T, float Dt)
 		}
 		else if (G.bPlugLast) { M->MoveGroup(G.PlugG, FTransform(FVector(PlugNoseB.X, -PlugNoseB.Y, PlugNoseB.Z) * 100.f)); G.bPlugLast = false; }
 	}
+	// (perf 11-29, owner: a cable only simulates while it is really in use - counted every 30 s, so a run shows it)
+	{
+		static uint64 Fr = 0; static int32 NOut = 0, NSim = 0, NConn = 0, NHand = 0; static double Next = 0.;
+		if (Fr != GFrameCounter)
+		{
+			const double Now = FPlatformTime::Seconds();
+			if (Fr != 0 && Now > Next) { Next = Now + 30.; ADP_LOG(TEXT("GPU cables: %d out (%d plugged into aircraft, %d in a hand), %d simulating"), NOut, NConn, NHand, NSim); }
+			Fr = GFrameCounter; NOut = NSim = NConn = NHand = 0;
+		}
+		if (bOut) { ++NOut; NConn += G.bConnected ? 1 : 0; NHand += (G.bInHand || G.bYou) ? 1 : 0; }
+		if (G.Cable && G.Cable->IsComponentTickEnabled()) ++NSim;
+	}
 	// the cable: out of the gland to the plug's back, paid off the coils as far as it goes
 	if (G.Cable)
 	{
