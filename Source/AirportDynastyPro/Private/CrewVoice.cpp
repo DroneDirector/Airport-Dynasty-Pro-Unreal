@@ -309,31 +309,112 @@ namespace ADPCrewVoice
 	void Say(AActor* Speaker, const FString& Words, const FString& Voice, float Exaggeration) { SayAs(Speaker, Words, Voice, Exaggeration, EMood::Calm); }
 	void Say(AActor* Speaker, const FString& Words, const FString& Voice, EMood Mood) { SayAs(Speaker, Words, Voice, MoodExaggeration(Voice, Mood), Mood); }
 
-	static void SayAs(AActor* Speaker, const FString& Words0, const FString& Voice, float Exaggeration, EMood Mood)
+	// voices spread out nearby (owner 2026-11-29): two people near each other should not sound alike. When a person's
+	// voice was heard from someone else within 30 m in the last 2 minutes, they take the next voice of the same group and
+	// gender (same age band first) that nobody near used; the choice then stays theirs for the session.
+	struct FHeard { FString Base, Person; FVector At; double T = 0.0; };
+	static TArray<FHeard> Heard;
+	static TMap<FString, FString> Chosen;   // (the person's "voice|seed" from VoiceFor -> the voice they speak with)
+
+	static FString Spread(const AActor* Speaker, const FString& Voice)
+	{
+		int32 Bar;
+		if (!Speaker || !Voice.FindChar(TEXT('|'), Bar)) return Voice;   // (a fixed voice, not a person's: as it is)
+		const double Now = FPlatformTime::Seconds();
+		const FVector At = Speaker->GetActorLocation();
+		Heard.RemoveAll([Now](const FHeard& H) { return Now - H.T > 120.0; });
+		FString Out;
+		if (const FString* C = Chosen.Find(Voice)) Out = *C;
+		else
+		{
+			Out = Voice;
+			const FString Base = Voice.Left(Bar), Seed = Voice.Mid(Bar);
+			TSet<FString> Near;   // (the voices others used near here lately)
+			for (const FHeard& H : Heard) if (H.Person != Voice && FVector::DistSquared(H.At, At) < 3000.0 * 3000.0) Near.Add(H.Base);
+			ADPChatterbox::FVoiceInfo Me;
+			if (Near.Contains(Base) && ADPChatterbox::VoiceInfo(Base, Me))
+			{
+				const TArray<ADPChatterbox::FVoiceInfo> All = ADPChatterbox::PeopleVoices();   // (sorted by name: stable)
+				TArray<const ADPChatterbox::FVoiceInfo*> Group;
+				int32 From = 0;
+				for (const ADPChatterbox::FVoiceInfo& V : All)
+				{
+					if (V.Group != Me.Group || V.bFemale != Me.bFemale) continue;
+					if (V.Name == Base) From = Group.Num();
+					Group.Add(&V);
+				}
+				FString Take;
+				for (int32 Pass = 0; Pass < 2 && Take.IsEmpty(); ++Pass)
+					for (int32 K = 1; K < Group.Num(); ++K)
+					{
+						const ADPChatterbox::FVoiceInfo* V = Group[(From + K) % Group.Num()];
+						if (Near.Contains(V->Name) || (Pass == 0 && V->AgeBand != Me.AgeBand)) continue;
+						Take = V->Name; break;
+					}
+				if (!Take.IsEmpty())
+				{
+					Out = Take + Seed;
+					ADP_LOG(TEXT("Voice: %s's voice %s was heard nearby from someone else - %s instead"), *Speaker->GetName(), *Base, *Take);
+				}
+			}
+			Chosen.Add(Voice, Out);
+		}
+		int32 B2; const FString OutBase = Out.FindChar(TEXT('|'), B2) ? Out.Left(B2) : Out;
+		Heard.Add({OutBase, Voice, At, Now});
+		if (Heard.Num() > 256) Heard.RemoveAt(0, Heard.Num() - 256);
+		return Out;
+	}
+
+	/** One line's pieces in order: shaped on pool threads (they may finish out of turn), played on the game thread in
+	 *  the order they came, each after the one before has ended (0.18 s apart). Game thread only, but Got. */
+	struct FLine { double FreeAt = 0.0; int32 Got = 0, Next = 0; TMap<int32, TArray<int16>> Done; };
+
+	static void PlayInTurn(const TWeakObjectPtr<AActor>& Who, const TSharedRef<FLine>& L, const FString& Voice, EMood Mood)
+	{
+		AActor* A = Who.Get(); if (!A || !A->GetWorld()) { L->Done.Reset(); return; }
+		UWorld* W = A->GetWorld();
+		while (TArray<int16>* P = L->Done.Find(L->Next))
+		{
+			TArray<int16> Pcm = MoveTemp(*P);
+			L->Done.Remove(L->Next); ++L->Next;
+			const double Now = W->GetTimeSeconds(), At = FMath::Max(Now, L->FreeAt);
+			L->FreeAt = At + Pcm.Num() / 24000.0 + 0.18;
+			if (At - Now < 0.02) { Play(A, Pcm, Voice, TEXT("Chatterbox"), Mood); continue; }
+			FTimerHandle Th;
+			W->GetTimerManager().SetTimer(Th, FTimerDelegate::CreateLambda([Who, Pcm = MoveTemp(Pcm), Voice, Mood]() { Play(Who.Get(), Pcm, Voice, TEXT("Chatterbox"), Mood); }), float(At - Now), false);
+		}
+	}
+
+	static void SayAs(AActor* Speaker, const FString& Words0, const FString& Voice0, float Exaggeration, EMood Mood)
 	{
 		if (!Speaker || !Speaker->GetWorld()) return;
 		const FString Words = Mood >= EMood::Angry ? Shouted(Words0) : Words0;
+		const FString Voice = Spread(Speaker, Voice0);
+		const FString Kv = ADPChatterbox::KokoroFallback(Voice);
+		// (Settings - Sound: Kokoro for the people's voices = Chatterbox is never asked)
+		if (!ADPChatterbox::ForPeople()) { SayKokoro(Speaker, Words, Kv, Voice, Mood); return; }
 		ADPChatterbox::Start();   // (normally started after the loading screen; here if a line comes first)
 		const APlayerController* PC = Speaker->GetWorld()->GetFirstPlayerController();
-		const FString Kv = ADPChatterbox::KokoroFallback(Voice);
 		if (!ADPChatterbox::IsReady() || !PC) { SayKokoro(Speaker, Words, Kv, Voice, Mood); return; }
 		const FVector Ear = PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : Speaker->GetActorLocation();
 		const float Dist = float(FVector::Dist(Ear, Speaker->GetActorLocation()));
-		// sentence by sentence: each piece plays when it is ready and the one before has ended (0.18 s apart)
+		// sentence by sentence: each piece shaped off the game thread, then played in turn
 		TWeakObjectPtr<AActor> Who(Speaker);
-		TSharedRef<double> FreeAt = MakeShared<double>(0.0);
+		TSharedRef<FLine> L = MakeShared<FLine>();
 		const FString Cb = ADPChatterbox::Resolve(Voice);
-		auto OnPiece = [Who, FreeAt, Voice, Mood](TArray<int16>&& Pcm0)
+		auto OnPiece = [Who, L, Voice, Mood](TArray<int16>&& Pcm0)
 		{
-			AActor* A = Who.Get(); if (!A || !A->GetWorld()) return;
-			TArray<int16> Pcm = MoveTemp(Pcm0);
-			Shape(Pcm, Voice, Mood, true);
-			UWorld* W = A->GetWorld();
-			const double Now = W->GetTimeSeconds(), At = FMath::Max(Now, *FreeAt);
-			*FreeAt = At + Pcm.Num() / 24000.0 + 0.18;
-			if (At - Now < 0.02) { Play(A, Pcm, Voice, TEXT("Chatterbox"), Mood); return; }
-			FTimerHandle Th;
-			W->GetTimerManager().SetTimer(Th, FTimerDelegate::CreateLambda([Who, Pcm = MoveTemp(Pcm), Voice, Mood]() { Play(Who.Get(), Pcm, Voice, TEXT("Chatterbox"), Mood); }), float(At - Now), false);
+			if (!Who.IsValid()) return;
+			const int32 Idx = L->Got++;
+			Async(EAsyncExecution::ThreadPool, [Who, L, Voice, Mood, Idx, Pcm = MoveTemp(Pcm0)]() mutable
+			{
+				Shape(Pcm, Voice, Mood, true);
+				AsyncTask(ENamedThreads::GameThread, [Who, L, Voice, Mood, Idx, Pcm = MoveTemp(Pcm)]() mutable
+				{
+					L->Done.Add(Idx, MoveTemp(Pcm));
+					PlayInTurn(Who, L, Voice, Mood);
+				});
+			});
 		};
 		auto OnDone = [Who, Words, Kv, Voice, Mood](bool bOk, int32 Pieces)
 		{

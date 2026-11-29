@@ -18,6 +18,15 @@ namespace ADPChatterbox
 	/** True when loading failed (files missing, a model that can't run here): Kokoro for good. */
 	bool IsFailed();
 
+	/** The player's choice in Settings - Sound (owner 2026-11-29; default Chatterbox for both): Chatterbox or Kokoro for the
+	 *  people's voices and for the announcer. Kokoro = that side never asks Chatterbox; both Kokoro = it is not started. */
+	bool ForPeople();
+	bool ForAnnouncer();
+	/** Saves the choice (GameUserSettings, [ADP.Voices]) and applies it at once (starts Chatterbox if one side wants it). */
+	void SetUse(bool bPeople, bool bAnnouncer);
+	/** One line for the Sound card from this PC's processor, memory and graphics card (a suggestion; never applied). */
+	FString SpecsHint();
+
 	/** A voices.json voice name for this voice: a Chatterbox name as is; a Kokoro name (bm_george...) -> a Chatterbox
 	 *  voice of the same gender, always the same one for it. Empty if there are no Chatterbox voices. */
 	FString Resolve(const FString& Voice);

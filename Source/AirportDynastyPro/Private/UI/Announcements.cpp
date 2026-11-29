@@ -541,7 +541,7 @@ void AADPHUD::Speak(const FString& Words)
 	SpokenText = Said;
 	// (owner 2026-11-29) the announcer is Chatterbox's US-1 voice (ljspeech) for every call: made sentence by sentence,
 	// a breath between, then played through the loudspeakers; Kokoro only if Chatterbox can't
-	if (ADPChatterbox::IsReady())
+	if (ADPChatterbox::ForAnnouncer() && ADPChatterbox::IsReady())   // (Settings - Sound: the announcer Kokoro = never asked)
 	{
 		TWeakObjectPtr<AADPHUD> Me(this); const int32 Id = SpeechId;
 		TSharedPtr<TArray<int16>> Acc = MakeShared<TArray<int16>>();

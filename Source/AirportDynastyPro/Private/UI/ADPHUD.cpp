@@ -1239,7 +1239,24 @@ TSharedRef<SWidget> AADPHUD::MakeSettings()
 			+ SVerticalBox::Slot().AutoHeight()[Caption(TEXT("Passenger calls (passengers asked to the gate or the information desk)"))]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 6)[VolumeSlider(2)]
 			+ SVerticalBox::Slot().AutoHeight()[Caption(TEXT("Information (notices for everyone)"))]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 10)[VolumeSlider(3)];
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 10)[VolumeSlider(3)]
+			// (owner 2026-11-29) which voice engine speaks: Chatterbox (natural) or Kokoro (lighter), for the people and
+			// for the announcer; applied at once and kept; the line under them is only a suggestion from this PC
+			+ SVerticalBox::Slot().AutoHeight()[Caption(TEXT("People's voices"))]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 6)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)[ChoiceButton(TEXT("CHATTERBOX (NATURAL, USES THE GPU/CPU)"), []() { ADPChatterbox::SetUse(true, ADPChatterbox::ForAnnouncer()); }, []() { return ADPChatterbox::ForPeople(); })]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)[ChoiceButton(TEXT("KOKORO (LIGHTER)"), []() { ADPChatterbox::SetUse(false, ADPChatterbox::ForAnnouncer()); }, []() { return !ADPChatterbox::ForPeople(); })]
+			]
+			+ SVerticalBox::Slot().AutoHeight()[Caption(TEXT("Announcer"))]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 6)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)[ChoiceButton(TEXT("CHATTERBOX"), []() { ADPChatterbox::SetUse(ADPChatterbox::ForPeople(), true); }, []() { return ADPChatterbox::ForAnnouncer(); })]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)[ChoiceButton(TEXT("KOKORO"), []() { ADPChatterbox::SetUse(ADPChatterbox::ForPeople(), false); }, []() { return !ADPChatterbox::ForAnnouncer(); })]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)[SNew(STextBlock).Font(Font(9, "Regular")).ColorAndOpacity(Ink).AutoWrapText(true).Text_Lambda([]() { return FText::FromString(ADPChatterbox::SpecsHint()); })];
 	GNeonLastHead.Reset(); GNeonNoDividers = false;
 	TSharedRef<SVerticalBox> CatWorld = SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[Caption(TEXT("Satellite pictures on the globe (free sources, the whole Earth)"))]
@@ -2783,7 +2800,7 @@ void AADPHUD::Tick(float Dt)
 	{
 		CallText = Calls[0].Key; CallKind = Calls[0].Value; Calls.RemoveAt(0);
 		// (owner 2026-11-29) Chatterbox's announcer: made first, then the chime and her words together through the speakers
-		if (ADPChatterbox::IsReady()) { MakingFor = 60.f; Speak(CallText); }
+		if (ADPChatterbox::ForAnnouncer() && ADPChatterbox::IsReady()) { MakingFor = 60.f; Speak(CallText); }
 		else { CaptionTime = 12.f; PlayGong(); SpeakIn = 1.7f; }
 	}
 	if (Dt > 0) FpsSmooth = FMath::Lerp(FpsSmooth, 1.f / Dt, 0.05f);

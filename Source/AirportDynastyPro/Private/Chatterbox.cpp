@@ -12,6 +12,8 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Misc/CoreDelegates.h"
+#include "Misc/ConfigCacheIni.h"
+#include "HAL/PlatformMisc.h"
 #include "Async/Async.h"
 #include "Tasks/Task.h"
 #include "Hash/CityHash.h"
@@ -711,6 +713,7 @@ namespace Cb
 	{
 		FState& S = G();
 		if (S.Status != 0 || S.Thread) return;
+		if (!ForPeople() && !ForAnnouncer()) return;   // (both Kokoro in Settings: not loaded at all)
 		S.Status = 1;
 		S.Wake = FPlatformProcess::GetSynchEventFromPool(false);
 		S.Exited = FPlatformProcess::GetSynchEventFromPool(true);
@@ -733,6 +736,46 @@ namespace Cb
 
 	bool IsReady() { return G().Status == 2 && !G().bStop; }
 	bool IsFailed() { return G().Status == -1; }
+
+	// (game thread) the Settings choice, read once from GameUserSettings and kept
+	static int8 GPeople = -1, GAnnouncer = -1;
+	static void ReadUse()
+	{
+		if (GPeople >= 0) return;
+		bool bP = true, bA = true;
+		if (GConfig)
+		{
+			GConfig->GetBool(TEXT("ADP.Voices"), TEXT("PeopleChatterbox"), bP, GGameUserSettingsIni);
+			GConfig->GetBool(TEXT("ADP.Voices"), TEXT("AnnouncerChatterbox"), bA, GGameUserSettingsIni);
+		}
+		GPeople = bP ? 1 : 0; GAnnouncer = bA ? 1 : 0;
+	}
+	bool ForPeople() { ReadUse(); return GPeople == 1; }
+	bool ForAnnouncer() { ReadUse(); return GAnnouncer == 1; }
+
+	void SetUse(bool bPeople, bool bAnnouncer)
+	{
+		ReadUse();
+		GPeople = bPeople ? 1 : 0; GAnnouncer = bAnnouncer ? 1 : 0;
+		if (GConfig)
+		{
+			GConfig->SetBool(TEXT("ADP.Voices"), TEXT("PeopleChatterbox"), bPeople, GGameUserSettingsIni);
+			GConfig->SetBool(TEXT("ADP.Voices"), TEXT("AnnouncerChatterbox"), bAnnouncer, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+		ADP_LOG(TEXT("Chatterbox: Settings - people %s, announcer %s"), bPeople ? TEXT("Chatterbox") : TEXT("Kokoro"), bAnnouncer ? TEXT("Chatterbox") : TEXT("Kokoro"));
+		if (bPeople || bAnnouncer) Start();   // (a model already loaded stays loaded until the game ends: no reload when switched back)
+	}
+
+	FString SpecsHint()
+	{
+		const int32 Cores = FPlatformMisc::NumberOfCores();
+		const double RamGB = double(FPlatformMemory::GetConstants().TotalPhysical) / (1024.0 * 1024.0 * 1024.0);
+		if (IsFailed()) return TEXT("Suggestion: Chatterbox could not load on this PC, so Kokoro speaks for now - Kokoro for both fits it.");
+		if (Cores < 6 || RamGB < 15.0)
+			return FString::Printf(TEXT("Suggestion for this PC (%d cores, %.0f GB memory): Kokoro for the people's voices; Chatterbox for the announcer is fine."), Cores, RamGB);
+		return FString::Printf(TEXT("Suggestion for this PC (%d cores, %.0f GB memory): Chatterbox for both."), Cores, RamGB);
+	}
 
 	FString VoiceByGender(const FString& Key, bool bFemale)
 	{
