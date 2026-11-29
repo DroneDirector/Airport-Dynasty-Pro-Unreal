@@ -1,5 +1,7 @@
 # CINEMATIC REVEAL DELAY AT GATE (owner 2026-11-29: saved as a named cinematic): the voice-test story, recorded Full HD.
 #   VT_VIEWS=Tools/views/cinematic-reveal-delay-at-gate.txt VT_HD=1 bash Tools/voice_test.sh video
+#   (VT_HD=1: the game draws a 1920x1080 window in the middle of the screen, recorded from that window only:
+#    43 fps recorded on 11-29, against 17 when the whole 3840x1080 screen was drawn and half cut away)
 # THE VOICE TEST (owner 2026-11-29, second story): the terminal from outside, gate 4's agent with a late passenger near,
 # a far runner and three missed flights; then the A320 lands, taxis in past the terminal, is watched through gate 4's
 # window by the waiting passengers (the agent: "look at that", glad answers over each other), parks, the jetway docks and

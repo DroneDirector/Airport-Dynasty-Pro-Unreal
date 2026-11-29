@@ -84,7 +84,18 @@ def main():
     idx = os.environ.get('REC_OUTPUT', '0' if main_screen else '1')
     raw = os.path.splitext(OUT)[0] + '-picture.mkv'   # (mkv: still readable if the stop is cut short - an mp4 without its end is lost)
     hz = refresh_hz()
-    cmd = [FF, '-y', '-hide_banner', '-loglevel', 'info', '-f', 'lavfi', '-i', 'ddagrab=output_idx=%s:framerate=%d:draw_mouse=0:dup_frames=0' % (idx, hz),   # (only frames the screen really changed: at 144 Hz with repeats the encoder fell behind, 0.8x)
+    # (REC_WINDOW=1: only the game window's picture, its border and title bar left out - the game draws Full HD in a window
+    #  instead of the whole 3840 x 1080 screen with half of it cut away afterwards: half the pixels to draw, owner 11-29)
+    reg = ''
+    if os.environ.get('REC_WINDOW'):
+        rc = wt.RECT(); u.GetClientRect(h, ctypes.byref(rc)); pt = wt.POINT(0, 0); u.ClientToScreen(h, ctypes.byref(pt))
+        class MI(ctypes.Structure): _fields_ = [('cb', wt.DWORD), ('rc', wt.RECT), ('work', wt.RECT), ('flags', wt.DWORD)]
+        mi = MI(); mi.cb = ctypes.sizeof(MI); u.GetMonitorInfoW(u.MonitorFromWindow(h, 2), ctypes.byref(mi))
+        cw, ch = (rc.right - rc.left) // 2 * 2, (rc.bottom - rc.top) // 2 * 2
+        reg = ':offset_x=%d:offset_y=%d:video_size=%dx%d' % (pt.x - mi.rc.left, pt.y - mi.rc.top, cw, ch)
+        say('the game window only: %dx%d at %d,%d on its screen' % (cw, ch, pt.x - mi.rc.left, pt.y - mi.rc.top))
+        os.environ.pop('REC_CROP', None)
+    cmd = [FF, '-y', '-hide_banner', '-loglevel', 'info', '-f', 'lavfi', '-i', 'ddagrab=output_idx=%s:framerate=%d:draw_mouse=0:dup_frames=0%s' % (idx, hz, reg),   # (only frames the screen really changed: at 144 Hz with repeats the encoder fell behind, 0.8x)
            '-c:v', 'h264_nvenc', '-preset', 'p6', '-tune', 'hq', '-rc', 'vbr', '-cq', '19', '-b:v', '60M', '-maxrate', '80M',
            '-bufsize', '160M', '-profile:v', 'high', '-g', '240', '-bf', '2', '-fps_mode', 'passthrough', raw]
     say('screen %dx%d at %d Hz (output %s), game %s; ffmpeg:' % (w, hh, hz, idx, exe), ' '.join(cmd[4:]))

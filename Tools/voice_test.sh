@@ -10,7 +10,7 @@
 # GameUserSettings are put aside and back; /f/ADP-Export/gpu.lock is taken for the run.
 R="$(cd "$(dirname "$0")/.." && pwd)"; cd "$R"
 M="${1:-}"; case "$M" in video|watch) ;; *) echo "use: bash Tools/voice_test.sh video|watch"; exit 2 ;; esac
-VF=Tools/views/voice-test.txt; NM=voice-test
+VF="${VT_VIEWS:-Tools/views/voice-test.txt}"; NM=voice-test   # (VT_VIEWS=<steps file>: another story, e.g. Tools/views/cinematic-reveal-delay-at-gate.txt)
 OUT=/f/ADP-Export/voice-test; mkdir -p "$OUT"
 CAR="${VT_CAREER:-Saved/NewGameTest/chain/chaintest-3.json}"
 [ -e /f/ADP-Export/gpu.lock ] && { echo "STOP: /f/ADP-Export/gpu.lock is taken (another run uses the graphics card)"; exit 1; }
@@ -31,8 +31,11 @@ putback() { [ -d "$KEEP/Careers" ] || [ -d "$KEEP/Saves" ] || { echo "putback: t
   rm -rf "$KEEP"; rm -f /f/ADP-Export/gpu.lock; }
 trap putback EXIT
 rm -f Saved/Logs/Views.log Saved/Logs/Views-Progress.txt Saved/Logs/Views-Exit.txt
-FW="$(cygpath -w "$R/$VF")"
-GAMEARGS=(-game -fullscreen -ResX=3840 -ResY=1080 -ForceRes -Site=chablais -LocalTerrain "-UIPerfViews=$FW" -StallWatch -nosplash -log=Views.log)
+case "$VF" in /*|?:*) FW="$(cygpath -w "$VF")" ;; *) FW="$(cygpath -w "$R/$VF")" ;; esac   # (a full path stays as it is)
+# (VT_HD=1: the game draws Full HD itself, in a window in the middle of the screen - half the pixels of 3840 x 1080, owner
+#  11-29: 17 fps when the whole screen was drawn and half cut away; the recorder takes the window's picture only)
+if [ -n "${VT_HD:-}" ]; then SCR=(-windowed -ResX=1920 -ResY=1080 -WinX=960 -WinY=0); else SCR=(-fullscreen -ResX=3840 -ResY=1080); fi
+GAMEARGS=(-game "${SCR[@]}" -ForceRes -Site=chablais -LocalTerrain "-UIPerfViews=$FW" -StallWatch -nosplash -log=Views.log)
 if [ -f "$CAR" ]; then mkdir -p Saved/Careers; cp "$CAR" Saved/Careers/career-chablais.json; GAMEARGS+=(-UINewGame -ChainTest=3); WHERE="career $CAR"
 else GAMEARGS+=(-UIShot -UIChablais); WHERE="the plain test world (no career save $CAR)"; fi
 [ "$M" = video ] && GAMEARGS+=(-RecordAudio -ViewsNoShots "-RecordAudioDir=F:/ADP-Export/voice-test") || GAMEARGS+=(-ViewsNoShots)
@@ -40,7 +43,7 @@ run() { powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$R/To
 if [ "$M" = video ]; then
   VID="$OUT/$NM-$STAMP.mp4"
   # (VT_HD=1: Full HD, 1920 x 1080 from the middle of the screen; the shots are framed on the middle - owner 11-29)
-  [ -n "${VT_HD:-}" ] && { export REC_CROP=1920:1080:960:0; VID="$OUT/$NM-$STAMP-fullhd.mp4"; }
+  [ -n "${VT_HD:-}" ] && { export REC_WINDOW=1; VID="$OUT/$NM-$STAMP-fullhd.mp4"; }
   python Tools/record_test.py "$(cygpath -w "$VID")" "$(cygpath -w "$R/Saved/Logs/Views.log")" 40 > "$OUT/recorder-console.txt" 2>&1 & RP=$!
   run; EC=$?
   wait $RP; REC=$?
