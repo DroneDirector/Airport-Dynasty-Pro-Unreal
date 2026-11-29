@@ -310,6 +310,10 @@ void FPaxAnimProxy::Fidget(FCompactPose& Pose)
 		}
 		bLook = true; LookAt = DevC; bDev = !bBag; break;
 	}
+	case EPaxFidget::CatchBreath:
+		// (out of breath after a run: the hands on the thighs just above the knees, elbows out, the head up to see where to go)
+		for (int32 S = 0; S < 2; ++S) { Hand(S, Loc(L3[S][1]) + BU * 16.f + BF * 6.f + OutOf(S) * 2.f, OutOf(S) + BU * 0.3f, -BU + BF * 0.2f, BF - BU * 0.3f, 0.3f); ShUp[S] = 5.f + 5.f * FMath::Sin(Ts * 7.5f); }
+		HP = -35.f; break;
 	default: break;
 	}
 
@@ -325,6 +329,12 @@ void FPaxAnimProxy::Fidget(FCompactPose& Pose)
 	Tw = FMath::Clamp(Tw * W + HY * 0.2f, -40.f, 40.f);
 	const FVector YawAx = FVector::CrossProduct(BF, BL).GetSafeNormal();
 	if (Sp.Num() && FMath::Abs(Tw) > 0.01f) { const FQuat Q(YawAx, FMath::DegreesToRadians(Tw) / Sp.Num()); for (const int32 X : Sp) Turn(X, Q); }
+	if (FidKind == EPaxFidget::CatchBreath && Sp.Num())   // (bent forward from the waist, shared along the spine; it heaves a little with the breath)
+	{
+		const FVector BendAx = FVector::CrossProduct(BU, BF).GetSafeNormal();
+		const FQuat Q(BendAx, FMath::DegreesToRadians((52.f + 3.f * FMath::Sin(Ts * 7.5f)) * W) / Sp.Num());
+		for (const int32 X : Sp) Turn(X, Q);
+	}
 	for (int32 S = 0; S < 2; ++S)
 		if (Cl[S] >= 0 && (ShUp[S] != 0.f || ShFw[S] != 0.f) && !(S == 1 && bBag))
 		{
@@ -803,6 +813,7 @@ int32 UPaxAnimInstance::PickFidget(bool bSeated, bool bRightHandBusy) const
 	for (int32 K = 0; K < EPaxFidget::Num; ++K)
 	{
 		if (bLooks && LooksAway(K)) continue;                             // (talking to you: nothing that looks elsewhere)
+		if (K == EPaxFidget::CatchBreath) continue;                       // (only after a run, PaxLate.cpp)
 		if (K == LastFid) continue;                                       // (never the same twice running)
 		if (bSeated && !FidgetSeatedOk(K)) continue;                      // (seated: only the subtle ones)
 		if (bRightHandBusy && FidgetUsesRightArm(K)) continue;            // (a bag in the right hand)
@@ -829,8 +840,8 @@ void UPaxAnimInstance::IdleFidgets(float Dt, bool bStill, bool bSeated, bool bRi
 	bFidSeated = bSeated;
 	const int32 K = PickFidget(bSeated, bRightHandBusy);
 	if (K < 0) { NextFidT = 5.f; return; }
-	static const float Lo[EPaxFidget::Num] = {2.8f, 2.2f, 3.5f, 4.f, 4.f, 4.f, 4.f, 4.f, 3.5f, 3.f, 4.f};
-	static const float Hi[EPaxFidget::Num] = {3.6f, 3.2f, 5.f, 6.f, 5.5f, 6.f, 6.f, 6.f, 5.5f, 4.f, 6.f};
+	static const float Lo[EPaxFidget::Num] = {2.8f, 2.2f, 3.5f, 4.f, 4.f, 4.f, 4.f, 4.f, 3.5f, 3.f, 4.f, 4.f};
+	static const float Hi[EPaxFidget::Num] = {3.6f, 3.2f, 5.f, 6.f, 5.5f, 6.f, 6.f, 6.f, 5.5f, 4.f, 6.f, 6.f};
 	const float Dur = FMath::FRandRange(Lo[K], Hi[K]);
 	PlayFidget(K, Dur, FMath::RandBool() ? 1.f : -1.f);
 	NextFidT = Dur + FMath::FRandRange(6.f, 20.f);   // (plain idle between)

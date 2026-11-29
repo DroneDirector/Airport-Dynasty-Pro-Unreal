@@ -44,6 +44,7 @@ namespace EPaxFidget
 		HandOnHip,       // the left hand on the hip (left arm)
 		RubNeck,         // the left hand rubbing the nape, the head down (left arm)
 		Tablet,          // a tablet (17 x 25 cm, landscape) in both hands, the head down at it (both arms)
+		CatchBreath,     // bent forward, the hands on the thighs above the knees, the head up, the shoulders heaving (late runners - PaxLate.cpp; never picked at random)
 		Num
 	};
 }

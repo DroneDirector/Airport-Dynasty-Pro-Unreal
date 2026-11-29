@@ -349,7 +349,14 @@ bool APaxFlow::Prepare()
 		{
 			TArray<TSharedPtr<FJsonValue>> Rows;
 			if (FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Rows))
-				for (const TSharedPtr<FJsonValue>& V : Rows) if (const TSharedPtr<FJsonObject> O = V->AsObject()) if (O->GetStringField(TEXT("role")) == TEXT("passenger")) Names.Add(O->GetStringField(TEXT("name")));
+				for (const TSharedPtr<FJsonValue>& V : Rows) if (const TSharedPtr<FJsonObject> O = V->AsObject()) if (O->GetStringField(TEXT("role")) == TEXT("passenger"))
+				{
+					Names.Add(O->GetStringField(TEXT("name")));
+					// (PaxLate.cpp: who they are - the build as Tools/make_metahumans.py made the body)
+					static const TCHAR* Builds[] = {TEXT("slim"), TEXT("average"), TEXT("sturdy"), TEXT("heavy"), TEXT("obese")};
+					uint32 Bi = 1; FString Bs; if (O->TryGetStringField(TEXT("build"), Bs)) for (uint32 k = 0; k < 5; ++k) if (Bs == Builds[k]) Bi = k;
+					Looks.Add(Names.Last(), (O->GetBoolField(TEXT("female")) ? 1u : 0u) | (uint32(FMath::Clamp(int32(O->GetNumberField(TEXT("age"))), 1, 99)) << 1) | (Bi << 8));
+				}
 		}
 		// (only those this game has: a face left out of a package must not make its passenger vanish)
 		const int32 All = Names.Num();
@@ -608,10 +615,14 @@ void APaxFlow::StepRun(int32 Ri, float Dt)
 		}
 		else
 		{
+			LatePage(Ri);   // (its late ones by name, PaxLate.cpp)
 			if (!R.bFinal && Now >= R.CallT + 45.0 + R.BoardSpanS * 0.8)
 			{
 				R.bFinal = true;
-				AADPHUD::Announce(FString::Printf(TEXT("This is the final call for flight %s. Would all remaining passengers please proceed immediately to gate %d, where the flight is now closing."), *R.Label, R.Gate), 1);
+				FString Still;   // (the paged ones not at the gate yet, by name again)
+				for (const FPx& X : Pax) if (X.Run == Ri && X.St != EPx::Gone && (X.Late == 1 || X.Late == 2) && !X.Who.IsEmpty()) Still += (Still.IsEmpty() ? TEXT(" ") : TEXT(", ")) + X.Who;
+				if (!Still.IsEmpty()) Still = TEXT(" We are still waiting for") + Still + TEXT(".");
+				AADPHUD::Announce(FString::Printf(TEXT("This is the final call for flight %s. Would all remaining passengers please proceed immediately to gate %d, where the flight is now closing.%s"), *R.Label, R.Gate, *Still), 1);
 				ADP_LOG(TEXT("PaxFlow: final call - %s at gate %d (%d of %d walkers aboard)"), *R.Label, R.Gate, R.Aboard, R.Spawned);
 			}
 			if (!R.bAllLogged && R.Spawned >= R.Visible && R.Aboard + R.Home >= R.Spawned && R.Spawned > 0)
@@ -1322,10 +1333,11 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	if (W.Mode == 0 && !P.bArr && Runs.IsValidIndex(P.Run) && P.Do != EDo::JoinDesk && P.Do != EDo::JoinLane && P.Do != EDo::Screened)
 	{
 		const FRun& Rn = Runs[P.Run];
-		const bool bNotThere = P.Do != EDo::Aboard && P.St == EPx::Walk;
+		const bool bNotThere = P.Do != EDo::Aboard && P.St == EPx::Walk && (P.Late == 0 || P.Late == 3);   // (the late ones go at their own speed, PaxLate.cpp)
 		if (bNotThere && Rn.bFinal) Want = FMath::Max(Want, 330.f + float(FMath::Fmod(FMath::Abs(P.Jit.Y) * 97.0, 40.0)));        // (a run)
 		else if (bNotThere && Rn.bCalled) Want = FMath::Max(Want, 175.f + float(FMath::Fmod(FMath::Abs(P.Jit.Y) * 97.0, 25.0)));  // (a brisk, fast walk)
 	}
+	if (W.Mode == 0 && P.Late == 2) Want = FMath::Max(Want, P.LateSpeed);   // (paged: a brisk walk, or a real run - PaxLate.cpp)
 	if (bLast && !bRide) Want *= FMath::Clamp(Dist / 90.f, 0.3f, 1.f);
 	if (bRide) P.Speed = FMath::FInterpTo(P.Speed, 0.f, Dt, 6.f); else P.Speed = FMath::FInterpTo(P.Speed, Want, Dt, 4.f);
 	// (a revolving door: there at the end of its queue - each one waiting stands 90 cm further out)
@@ -1988,9 +2000,12 @@ void APaxFlow::Arrive(int32 i)
 	case EDo::Upstairs:
 		++R.NF2;
 		if (R.bOff || R.bGone) { GoHome(i, R.bOff ? TEXT("the flight is off") : TEXT("missed the flight")); break; }
+		if (LateChoose(i)) break;   // (one of its late ones: to a place airside first, PaxLate.cpp)
 		if (!WayToWait(P)) { P.St = EPx::Wait; break; }
 		P.St = EPx::Walk;
 		break;
+	case EDo::LateSpot: P.St = EPx::Wait; P.Stage = TEXT("airside, not watching the time"); break;
+	case EDo::LateDesk: P.St = EPx::Wait; P.Late = 5; P.LateT = 0.f; P.Stage = TEXT("at the airline desk - missed the flight, rebooking"); break;
 	case EDo::AtSeat:
 	{
 		AADPPeople* People = AADPPeople::Get(GetWorld());
@@ -2205,8 +2220,9 @@ void APaxFlow::StepPx(int32 i, float Dt)
 		}
 	}
 	P.T += Dt;
-	if ((R.bOff || R.bGone) && !P.bArr && P.St == EPx::Seated && People) { People->StandFrom(A); P.St = EPx::Wait; return; }
-	if ((R.bOff || R.bGone) && !P.bHome && !P.bArr && P.St != EPx::Revolve && P.St != EPx::Jetway && P.St != EPx::Apron && !(People && People->IsHeld(A)))
+	if (P.Late && StepLate(i, Dt)) return;   // (a late one, PaxLate.cpp: their own steps until they are at the gate in time)
+	if ((R.bOff || R.bGone) && !P.bArr && (P.Late == 0 || P.Late == 3) && P.St == EPx::Seated && People) { People->StandFrom(A); P.St = EPx::Wait; return; }
+	if ((R.bOff || R.bGone) && !P.bHome && !P.bArr && (P.Late == 0 || P.Late == 3) && P.St != EPx::Revolve && P.St != EPx::Jetway && P.St != EPx::Apron && !(People && People->IsHeld(A)))
 	{
 		// (in the lanes, the corridor and on the escalators they go on to Floor 2 first: the way out is down the arrivals escalators)
 		const FVector L = PlanOf(A->GetActorLocation());
@@ -2472,6 +2488,7 @@ void APaxFlow::Tick(float Dt)
 		if (!bNear && (Frame + i) % 4 != 0 && i != Watched && P.St != EPx::Revolve) continue;   // (at a revolving door: every frame - its windows are short)
 		const float Step = FMath::Min(P.Acc, 0.3f); P.Acc = 0.f;
 		StepPx(i, Step);
+		if (Pax.IsValidIndex(i) && Pax[i].Late == 2) LateAfter(i, Step);   // (a late runner: out of breath, a heavy one's sway - PaxLate.cpp)
 		// the idle movements (owner 2026-11-21, PaxAnimInstance.h): only near the camera (within 60 m: the close ones above, every frame), standing
 		// still - a desk or security queue, at the desk once the bag is on the belt, waiting at the gate or for the jetway, at
 		// the claim belt; never walking, riding an escalator, in a revolving door or while setting the bag down. A bag

@@ -119,7 +119,7 @@ public:
 
 private:
 	enum class EPx : uint8 { Walk, DeskQ, Desk, LaneQ, Wait, Seated, Lean, Call, Jetway, Apron, ClaimWait, ToBag, Revolve, Gone, Coach };   // (Coach stays LAST: the 30 s count in APaxFlow::Tick is sized from it) (Coach: at the town hub / on its coach - ATownHub has them until FromCoach)   // (Revolve: at / in a revolving door - waiting, stepping in, riding round, stepping out)
-	enum class EDo : uint8 { None, JoinDesk, JoinLane, Screened, Upstairs, AtSeat, AtWall, AtGateSpot, Aboard, AtClaim, OutCarPark, ArrIn, ToTaxi, ApronOut };
+	enum class EDo : uint8 { None, JoinDesk, JoinLane, Screened, Upstairs, AtSeat, AtWall, AtGateSpot, Aboard, AtClaim, OutCarPark, ArrIn, ToTaxi, ApronOut, LateSpot, LateDesk };
 	struct FWp { FVector P = FVector::ZeroVector; float Pause = 0.f; FVector Face = FVector::ZeroVector; uint8 Mode = 0; bool bGround = false; bool bNav = false; int8 Rev = -1, RevSide = 0; };   // Mode 0 walk, 1 slow, 2 ride, 3 a revolving door (Rev: ATerminalDoors' revolving door, RevSide: the side they come from, +-1 along its axis; P: the queue's head spot); bNav: the leg to it already walked out on the navmesh
 	struct FPx
 	{
@@ -141,6 +141,10 @@ private:
 		FVector LooseFrom = FVector::ZeroVector, LooseTo = FVector::ZeroVector; float LooseT = -1.f;       // (truly held by geometry: eased back to the nearest free point)
 		int32 Hide = INDEX_NONE, HideTries = 0; float HideIn = 0.f;   // (leaving, to-do 294: the unseen place they walk to - ADPUnseen; how many were seen when they got there)
 		bool bHome = false;          // (on the way home: too late, or their flight is off)
+		// (late ones paged by name, PaxLate.cpp. Late: 1 at their place airside, 2 on the way to the gate, 3 there in time,
+		//  4 too late - told at the gate, 5 at the airline desk downstairs. LateSpot: ELateSpot. Build: 0 slim .. 4 obese, roster)
+		uint8 Late = 0, LateSpot = 0, Build = 1, LateStep = 0; bool bFemale = false, bLateRan = false, bLateBreathed = false; int32 Age = 40;
+		float LateSpeed = 0.f, LateT = 0.f, LateReact = -1.f; FString Who;
 		bool bHubBag = false;        // (came by the town coach with a suitcase: it becomes their check-in bag at FromCoach)
 		bool bHubWalk = false, bHubAt = false, bHubOut = false;   // (walking for the town hub / standing at its point / arrived, walking out of view)
 		int32 HubKind = 1; USceneComponent* HubBagC = nullptr;   // (the bag's model kind; its mesh in hand while PaxFlow walks them for the hub)
@@ -168,6 +172,7 @@ private:
 		double CallT = 0.0, BoardSpanS = 0.0, ArrStart = -1.0, NextArr = 0.0, HoldSince = -1.0, SaidAt = -1.0e9; bool bNoShowGo = false, bLateTun = false;   // (arrivals: HoldSince, bNoShowGo - the wait for the last ones off, given up)
 		int32 InTunnel = 0, AtDoor = 0; float DoorT = 0.f, DoorSaid = 30.f;   // (counted four times a second: in the jetway or on their way through the gate's door; waiting at that door shut)
 		float DockWait = 0.f;
+		int32 LateWant = -1, LateN = 0; bool bLatePaged = false; double LatePageT = 0.0;   // (PaxLate.cpp: how many late ones it has, chosen, paged)
 	};
 	struct FGate { int32 N = 0; FString Room; FBox2D Box; FVector2f Jw = FVector2f::ZeroVector; int32 Place = INDEX_NONE; bool bF2 = true; };
 	struct FLine { TArray<int32> Who; };
@@ -291,6 +296,22 @@ private:
 	bool PlaneAtJetway(const class AJetwayRigs* J, int32 Jet, const FString& Reg) const;   // (the flight's aircraft at that jetway's stand)
 	float GateDoorsIn = 0.f;
 	void GoHome(int32 i, const TCHAR* Why);
+	/** Late passengers paged by name (PaxLate.cpp): chosen on Floor 2, at a real place airside; paged, they hurry or run to
+	 *  the gate, apologise - or, the gate closed, hear why from the agent and walk to their airline's desk downstairs. */
+	TMap<FString, uint32> Looks;   // (the roster by body: bit 0 female, bits 1-7 age, bits 8-10 build)
+	TMap<FString, TArray<FString>> LateLines;   // (Data/dialogue-late.json)
+	struct FLateSaid { FString Line; FVector At; double T; };
+	TArray<FLateSaid> LateSaid;    // (the lines said lately, and where: nobody near repeats one)
+	bool bLateLoaded = false;
+	bool LateChoose(int32 i);
+	bool StepLate(int32 i, float Dt);
+	void LatePage(int32 Ri);
+	void LateReact(int32 i);
+	void LateAfter(int32 i, float Dt);
+	void LateToDesk(int32 i);
+	FString LateLine(const FString& Kind, const FVector& At, const FRun& R);
+	void LateSay(AActor* A, const FString& Words, const FString& Voice, float Ex);
+	bool LateClosed(const FRun& R, int32& Why) const;
 	void Held(int32 i, float Dt);
 	void AddPlanWay(FPx& P, int32 FromPlace, const FVector& FromPlan, int32 ToPlace, const FVector& ToPlan, bool bJit = true);
 	void Crossing(FPx& P, bool bToTerminal, float NearX);

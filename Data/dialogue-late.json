@@ -1,0 +1,104 @@
+{
+ "_about": "Late passengers paged by the announcer (PaxLate.cpp). Each situation has many wordings; nobody near says a line heard there in the last 10 min. {gate} and {flight} are filled in.",
+ "page_near": [
+  "Oh, that's me. Right, right.",
+  "Wait, they just said my name?",
+  "Oh no, I lost track of time.",
+  "That's my flight. Okay, going.",
+  "Oops. That's me, sorry.",
+  "Gate {gate}. Right there. Okay.",
+  "Huh? Oh! Yes, that's me.",
+  "I was right here the whole time.",
+  "Okay, okay, I'm coming."
+ ],
+ "page_asleep": [
+  "I fell asleep. Oh man.",
+  "What? Did I sleep? Oh no.",
+  "Oh no, I dozed off.",
+  "Was that my name? I must have nodded off.",
+  "Great. I fell asleep at the gate.",
+  "Oh man, how long was I out?"
+ ],
+ "page_far": [
+  "Don't close the gate, wait!",
+  "Shit, I'm gonna be late again.",
+  "No no no, gate {gate}!",
+  "Oh God, that's me. Run!",
+  "Hold the plane, I'm coming!",
+  "That's my flight! Damn it!",
+  "I can't miss this one, not again!",
+  "Gate {gate}? That's miles away!",
+  "Oh no. Oh no, oh no.",
+  "Coming! I'm coming!"
+ ],
+ "page_toilet": [
+  "Seriously? Right now?",
+  "Oh, come on. Not now.",
+  "Okay, okay, I'm done, I'm going!",
+  "Of course they call me now.",
+  "Wait, that's me? Hurry, hurry."
+ ],
+ "catch_breath": [
+  "I can't... breathe...",
+  "Hold on... one second...",
+  "Oh God... my lungs...",
+  "Just... a moment...",
+  "Too old for this...",
+  "Keep going... keep going...",
+  "Why is gate {gate}... so far..."
+ ],
+ "apologise": [
+  "Sorry, sorry, I didn't hear the call.",
+  "I'm so sorry, I lost track of time.",
+  "Sorry, am I still in time?",
+  "I'm really sorry about that.",
+  "Sorry, I did not see the time.",
+  "So sorry. Thank you for waiting.",
+  "Sorry, that was me they were calling."
+ ],
+ "apologise_breathless": [
+  "Sorry... I ran all the way...",
+  "Made it... sorry... so sorry...",
+  "Sorry... I didn't hear... the call...",
+  "Thank you... for waiting... sorry...",
+  "Am I... still in time? Sorry..."
+ ],
+ "agent_pushback": [
+  "I'm sorry, the aircraft has already pushed back. I can't get you on it now. Please go to the {airline} desk downstairs, they will rebook you.",
+  "I'm afraid it's too late, the aircraft has left the gate. The {airline} desk in the check-in hall will help you with the next flight.",
+  "Sorry, it has pushed back already. Please see the {airline} desk downstairs about another flight."
+ ],
+ "agent_doors": [
+  "I'm sorry, the aircraft doors are already closed. I can't open them again. Please go to the {airline} desk downstairs, they will rebook you.",
+  "I'm afraid the doors are closed now and we can't reopen them. The {airline} desk in the check-in hall will help you.",
+  "Sorry, boarding is finished and the doors are shut. Please see the {airline} desk downstairs."
+ ],
+ "agent_closed": [
+  "I'm sorry, boarding has closed. We called you several times. Please go to the {airline} desk downstairs, they will rebook you.",
+  "I'm afraid the gate is closed now. The {airline} desk in the check-in hall will find you another flight.",
+  "Sorry, we had to close the flight. Please see the {airline} desk downstairs about rebooking."
+ ],
+ "react_understanding": [
+  "Okay. My own fault. I'll go down.",
+  "Right. I should have been here. Thanks anyway.",
+  "Okay, I understand. The desk downstairs?",
+  "Fine. That was stupid of me.",
+  "Oh well. Thanks, I'll sort it out.",
+  "I understand. I just lost track of time."
+ ],
+ "react_self_angry": [
+  "Unbelievable. I'm such an idiot!",
+  "Every time! Every single time!",
+  "Damn it! I knew I should have come earlier!",
+  "Great. Just great. Well done, me.",
+  "How could I be so stupid!"
+ ],
+ "react_agent_angry": [
+  "You could have waited two minutes!",
+  "This is ridiculous! I was right there!",
+  "I am standing right here! Open the door!",
+  "I want to speak to your manager!",
+  "Nobody called me! This is a joke!",
+  "Two minutes! You couldn't wait two minutes?"
+ ]
+}

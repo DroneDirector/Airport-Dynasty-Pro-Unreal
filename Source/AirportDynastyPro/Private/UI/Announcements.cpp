@@ -561,6 +561,7 @@ void AADPHUD::RunCalls()
 			D.bBoarding = true;
 			Announce(FString::Printf(TEXT("Ladies and gentlemen, %s flight %s to %s is now boarding at gate %d.%s Please have your boarding pass and passport ready. Flight %s to %s, now boarding at gate %d."), *Who, *F, *D.Place, D.Gate, *ADPCalls::Bus(this, D.PlanId), *F, *D.Place, D.Gate));
 		}
+		if (!D.bPaged && bBoards && bLive && APaxFlow::CallsState(GetWorld(), D.PlanId) >= 0) D.bPaged = true;   // (its passengers walk: the real late ones are paged by name from PaxLate.cpp)
 		if (!D.bPaged && bBoards && Left <= 25.f)
 		{
 			D.bPaged = true;
