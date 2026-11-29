@@ -349,6 +349,10 @@ public:
 	/** The announcer's line through the menus' pronunciation - only when the game's own (G2P.cpp) can't. */
 	void SpeakWeb(int32 Id);
 	void PlayAnnouncer(int32 Id, const TArray<int16>& Pcm);
+	/** The announcer's line through Kokoro (the fallback when Chatterbox isn't ready or fails). */
+	void SpeakKokoro(int32 Id);
+	/** Plays the finished loudspeaker sound (game thread). */
+	void PlayPa(int32 Id, const TArray<int16>& Pa);
 	/** -UIPack: one of each call, as heard in the main hall, to Saved/AnnouncementPack.wav. */
 	void WritePreviewPack();
 
@@ -420,6 +424,8 @@ private:
 	int32 SpeechId = 0;
 	FString SpokenText;
 	float HeardGain = 1.f, CallsClock = 0, SpeakIn = -1;
+	/** Seconds a call may still take to be made (Chatterbox: the chime is in the sound, played when the voice is ready). */
+	float MakingFor = 0;
 	/** How well the loudspeakers are heard where you stand (1 in the public areas, faint in offices, 0 in toilets). */
 	float ZoneGain() const;
 	/** How the loudspeakers sound where you stand: the highest frequency that comes through (walls muffle them). */

@@ -1,6 +1,7 @@
 // The walking-mode interface: the holographic map, the top-left bar, Hide UI, the settings panel and the performance
 // overlay, all in Slate, styled in the Android edition's holographic blues.
 #include "UI/ADPHUD.h"
+#include "Chatterbox.h"
 #include "RollerDoor.h"
 #include "TalkCamera.h"
 #include "SiteTrees.h"
@@ -2773,10 +2774,17 @@ void AADPHUD::Tick(float Dt)
 		if (A) { A->SetVolumeMultiplier(FMath::Max(0.001f, CallGain())); A->SetLowPassFilterEnabled(true); A->SetLowPassFilterFrequency(ZoneMuffle()); }
 	if ((CallsClock += Dt) >= 1.f) { CallsClock = 0; RunCalls(); }
 	if (SpeakIn > 0 && (SpeakIn -= Dt) <= 0) Speak(CallText);
+	if (MakingFor > 0) MakingFor -= Dt;
 	if (CaptionTime > 0) CaptionTime -= Dt;
 	// only in the 3D view: while the menus are open the calls wait (and old ones are dropped)
 	else if (Calls.Num() && bGame) Calls.RemoveAt(0);   // in the menus: read on the Overview instead, never played later
-	else if (Calls.Num()) { CallText = Calls[0].Key; CallKind = Calls[0].Value; Calls.RemoveAt(0); CaptionTime = 12.f; PlayGong(); SpeakIn = 1.7f; }
+	else if (Calls.Num() && MakingFor <= 0)
+	{
+		CallText = Calls[0].Key; CallKind = Calls[0].Value; Calls.RemoveAt(0);
+		// (owner 2026-11-29) Chatterbox's announcer: made first, then the chime and her words together through the speakers
+		if (ADPChatterbox::IsReady()) { MakingFor = 60.f; Speak(CallText); }
+		else { CaptionTime = 12.f; PlayGong(); SpeakIn = 1.7f; }
+	}
 	if (Dt > 0) FpsSmooth = FMath::Lerp(FpsSmooth, 1.f / Dt, 0.05f);
 	const APawn* P = GetOwningPawn();
 	if (P && HoloMap.IsValid())

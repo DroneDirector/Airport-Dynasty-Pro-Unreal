@@ -18,6 +18,7 @@
 #include "UI/ADPHUD.h"
 #include "UI/AirportCalls.h"
 #include "G2P.h"
+#include "Chatterbox.h"
 #include "ADPLog.h"
 #include "SWebBrowser.h"
 #include "Components/AudioComponent.h"
@@ -96,55 +97,71 @@ namespace
 		float Run(float X) { const float Y = B0 * X + B1 * X1 + B2 * X2 - A1 * Y1 - A2 * Y2; X2 = X1; X1 = X; Y2 = Y1; Y1 = Y; return Y; }
 	};
 
-	/** A voice through a public-address system: the speaker's narrow band, a little drive, a far loudspeaker's echo and
-	 *  the hall's reverberation. 24 kHz mono in and out, with a tail added for the echo to die away. */
+	/** A voice through a public-address system (owner 2026-11-29, "pa2"): the horn speaker's band (350-4500 Hz) with its
+	 *  presence lift, a little drive, and a light short echo of the hall - two far loudspeakers and a short soft tail,
+	 *  much less reverb than before. 24 kHz mono in and out, with a tail added for the echo to die away. */
 	TArray<int16> Intercom(const TArray<int16>& In, int32 Rate)
 	{
-		const int32 Tail = Rate * 1.4f, N = In.Num() + Tail;
+		const int32 Tail = Rate * 0.85f, N = In.Num() + Tail;
 		TArray<float> X; X.SetNumZeroed(N);
-		FBiquad Hp = FBiquad::Make(true, 330.f, Rate), Hp2 = FBiquad::Make(true, 330.f, Rate), Lp = FBiquad::Make(false, 3600.f, Rate), Lp2 = FBiquad::Make(false, 3600.f, Rate);
-		const float Drive = 1.9f, Norm = 1.f / FMath::Tanh(Drive);
+		// 4th-order Butterworth band (two biquads each way), and the horn's 1.8-3.2 kHz presence added at 0.6
+		FBiquad H1 = FBiquad::Make(true, 350.f, Rate, 0.5412f), H2 = FBiquad::Make(true, 350.f, Rate, 1.3066f);
+		FBiquad L1 = FBiquad::Make(false, 4500.f, Rate, 0.5412f), L2 = FBiquad::Make(false, 4500.f, Rate, 1.3066f);
+		FBiquad P1 = FBiquad::Make(true, 1800.f, Rate), P2 = FBiquad::Make(false, 3200.f, Rate);
+		float Peak = 1e-4f;
 		for (int32 i = 0; i < In.Num(); ++i)
 		{
-			float S = In[i] / 32768.f;
-			S = Lp2.Run(Lp.Run(Hp2.Run(Hp.Run(S))));
-			X[i] = FMath::Tanh(S * Drive * 1.6f) * Norm * 0.8f;
+			const float S = In[i] / 32768.f, B = L2.Run(L1.Run(H2.Run(H1.Run(S))));
+			X[i] = B + 0.6f * P2.Run(P1.Run(S));
+			Peak = FMath::Max(Peak, FMath::Abs(X[i]));
 		}
-		// a second loudspeaker further down the hall
-		const int32 Slap = Rate * 0.13f;
-		TArray<float> Y = X;
-		for (int32 i = Slap; i < N; ++i) Y[i] += X[i - Slap] * 0.045f;
-		// the hall: four damped combs and two all-passes (Schroeder)
-		const int32 CombLen[4] = {int32(Rate * 0.0353f), int32(Rate * 0.0367f), int32(Rate * 0.0338f), int32(Rate * 0.0322f)};
+		for (int32 i = 0; i < In.Num(); ++i) X[i] = FMath::Tanh(X[i] / Peak * 2.2f);
+		// the hall: direct, 45 ms at 0.30, 130 ms at 0.15, and a soft noise tail from 30 ms dying in 0.8 s (velvet noise)
+		TArray<TPair<int32, float>> Taps = {{0, 1.f}, {int32(Rate * 0.045f), 0.3f}, {int32(Rate * 0.13f), 0.15f}};
+		FRandomStream Rng(7);
+		const float Dens = 1500.f, Amp = FMath::Sqrt(0.01f * Rate / Dens);
+		for (float T = 0.03f; T < 0.83f; T += 1.f / Dens)
+		{
+			const float Tt = T + Rng.FRand() / Dens;
+			Taps.Add({int32(Rate * Tt), (Rng.FRand() < 0.5f ? -1.f : 1.f) * Amp * FMath::Exp(-(Tt - 0.03f) * 6.9f / 0.8f)});
+		}
 		TArray<float> Wet; Wet.SetNumZeroed(N);
-		for (int32 c = 0; c < 4; ++c)
+		for (const TPair<int32, float>& Tp : Taps)
 		{
-			TArray<float> Buf; Buf.SetNumZeroed(CombLen[c] * 3);
-			const int32 L = Buf.Num();
-			float Damp = 0;
-			for (int32 i = 0, j = 0; i < N; ++i, j = (j + 1) % L)
-			{
-				const float Out = Buf[j];
-				Damp = Out * 0.6f + Damp * 0.4f;
-				Buf[j] = Y[i] + Damp * 0.55f;   // a short tail (owner, 2026-11-09: a quarter of the first version's reverb)
-				Wet[i] += Out * 0.25f;
-			}
+			const int32 D = Tp.Key; const float G = Tp.Value;
+			const int32 Last = FMath::Min(In.Num(), N - D);
+			for (int32 i = 0; i < Last; ++i) Wet[i + D] += X[i] * G;
 		}
-		for (const float Len : {0.0051f, 0.0126f})
-		{
-			TArray<float> Buf; Buf.SetNumZeroed(FMath::Max(1, int32(Rate * Len)));
-			for (int32 i = 0, j = 0; i < N; ++i, j = (j + 1) % Buf.Num())
-			{
-				const float B = Buf[j], In2 = Wet[i];
-				Buf[j] = In2 + B * 0.5f;
-				Wet[i] = B - In2 * 0.5f;
-			}
-		}
+		float WetPeak = 1e-4f; for (const float W : Wet) WetPeak = FMath::Max(WetPeak, FMath::Abs(W));
+		TArray<float> Y; Y.SetNumUninitialized(N);
+		float YPeak = 1e-4f;
+		for (int32 i = 0; i < N; ++i) { Y[i] = 0.85f * X[i] + 0.15f * Wet[i] / WetPeak; YPeak = FMath::Max(YPeak, FMath::Abs(Y[i])); }
 		TArray<int16> Out; Out.SetNumUninitialized(N);
-		float Peak = 0.01f;
-		for (int32 i = 0; i < N; ++i) { Y[i] = Y[i] * 0.97f + Wet[i] * 0.0425f; Peak = FMath::Max(Peak, FMath::Abs(Y[i])); }
-		const float G = 0.85f / Peak;
+		const float G = 0.9f / YPeak;
 		for (int32 i = 0; i < N; ++i) Out[i] = int16(FMath::Clamp(Y[i] * G, -1.f, 1.f) * 32767);
+		return Out;
+	}
+
+	/** The airport's two-tone chime (E then C) and a short breath, put before the announcer's words (pa2). */
+	TArray<int16> WithChime(const TArray<int16>& Voice)
+	{
+		const int32 R = 24000;
+		TArray<float> All; All.SetNumZeroed(int32(R * 1.5f) + int32(R * 0.35f) + Voice.Num());
+		int32 k = 0;
+		for (const float Hz : {659.25f, 523.25f})
+		{
+			const int32 At = int32(R * 0.55f) * k++;
+			for (int32 i = 0; At + i < int32(R * 1.5f); ++i)
+			{
+				const float T = i / float(R), Env = FMath::Exp(-T * 3.2f) * FMath::Min(1.f, T * 200.f);
+				All[At + i] += (FMath::Sin(2 * PI * Hz * T) + 0.3f * FMath::Sin(4 * PI * Hz * T) + 0.1f * FMath::Sin(6 * PI * Hz * T)) * Env * 0.35f;
+			}
+		}
+		int32 VPeak = 1; for (const int16 V : Voice) VPeak = FMath::Max(VPeak, FMath::Abs(int32(V)));
+		const int32 Start = int32(R * 1.5f) + int32(R * 0.35f);
+		for (int32 i = 0; i < Voice.Num(); ++i) All[Start + i] = Voice[i] / float(VPeak) * 0.85f;
+		TArray<int16> Out; Out.SetNumUninitialized(All.Num());
+		for (int32 i = 0; i < All.Num(); ++i) Out[i] = int16(FMath::Clamp(All[i], -1.f, 1.f) * 32767);
 		return Out;
 	}
 	/** Windows' own speech (SAPI): a female English voice (British first), 24 kHz 16-bit mono, into memory. */
@@ -214,25 +231,28 @@ void AADPHUD::SpeechFallback(int32 Id)
 void AADPHUD::PlayAnnouncer(int32 Id, const TArray<int16>& Pcm)
 {
 	if (Id != SpeechId) return;
-	const TArray<int16> Pa = Intercom(Pcm, 24000);
-	ADP_LOG(TEXT("Announcer: %.1f s of voice, heard at %.0f%% here (%s)"), Pcm.Num() / 24000.f, CallGain() * 100.f, *ZoneKind());
-	// -UICall: the call as heard in the main hall (the chime, then the announcer) also written to Saved/Announcer.wav
+	// (Chatterbox's announcer: nothing was played yet - the chime goes in front of her words, all through the speakers)
+	const bool bChime = MakingFor > 0;
+	ADP_LOG(TEXT("Announcer: %.1f s of voice%s, heard at %.0f%% here (%s)"), Pcm.Num() / 24000.f, bChime ? TEXT(" with the chime") : TEXT(""), CallGain() * 100.f, *ZoneKind());
+	TWeakObjectPtr<AADPHUD> Me(this);
+	Async(EAsyncExecution::ThreadPool, [Me, Id, Pcm, bChime]()
+	{
+		TArray<int16> Pa = Intercom(bChime ? WithChime(Pcm) : Pcm, 24000);
+		AsyncTask(ENamedThreads::GameThread, [Me, Id, Pa = MoveTemp(Pa)]() { if (Me.IsValid()) Me->PlayPa(Id, Pa); });
+	});
+}
+
+void AADPHUD::PlayPa(int32 Id, const TArray<int16>& Pa)
+{
+	if (Id != SpeechId || !Pa.Num()) { MakingFor = 0; return; }
+	// -UICall: the call as heard in the main hall also written to Saved/Announcer.wav
 	if (FParse::Param(FCommandLine::Get(), TEXT("UICall")))
 	{
-		TArray<int16> All;
-		for (const float Hz : {659.f, 523.f})
-			for (int32 i = 0; i < 24000 * 0.8f; ++i)
-			{
-				const float T = i / 24000.f, Env = FMath::Exp(-T * 3.2f) * FMath::Min(1.f, T * 40.f);
-				All.Add(int16((FMath::Sin(2 * PI * Hz * T) + 0.12f * FMath::Sin(4 * PI * Hz * T)) * Env * 0.3f * 32767));
-			}
-		All.AddZeroed(24000 / 10);
-		All.Append(Pa);
 		TArray<uint8> W;
 		auto U32 = [&W](uint32 V) { W.Append(reinterpret_cast<uint8*>(&V), 4); };
 		auto U16 = [&W](uint16 V) { W.Append(reinterpret_cast<uint8*>(&V), 2); };
-		W.Append((const uint8*)"RIFF", 4); U32(36 + All.Num() * 2); W.Append((const uint8*)"WAVEfmt ", 8); U32(16); U16(1); U16(1); U32(24000); U32(48000); U16(2); U16(16);
-		W.Append((const uint8*)"data", 4); U32(All.Num() * 2); W.Append(reinterpret_cast<const uint8*>(All.GetData()), All.Num() * 2);
+		W.Append((const uint8*)"RIFF", 4); U32(36 + Pa.Num() * 2); W.Append((const uint8*)"WAVEfmt ", 8); U32(16); U16(1); U16(1); U32(24000); U32(48000); U16(2); U16(16);
+		W.Append((const uint8*)"data", 4); U32(Pa.Num() * 2); W.Append(reinterpret_cast<const uint8*>(Pa.GetData()), Pa.Num() * 2);
 		FFileHelper::SaveArrayToFile(W, *(FPaths::ProjectSavedDir() / TEXT("Announcer.wav")));
 	}
 	USoundWaveProcedural* W = NewObject<USoundWaveProcedural>(this);
@@ -244,8 +264,9 @@ void AADPHUD::PlayAnnouncer(int32 Id, const TArray<int16>& Pcm)
 	W->QueueAudio(reinterpret_cast<const uint8*>(Pa.GetData()), Pa.Num() * sizeof(int16));
 	if (VoiceOut) VoiceOut->Stop();
 	VoiceOut = UGameplayStatics::CreateSound2D(this, W, 1.f, 1.f, 0.f, nullptr, false, false);
-	if (VoiceOut) { VoiceOut->SetVolumeMultiplier(FMath::Max(0.001f, HeardGain)); VoiceOut->Play(); }
+	if (VoiceOut) { VoiceOut->SetVolumeMultiplier(FMath::Max(0.001f, CallGain())); VoiceOut->Play(); }
 	CaptionTime = FMath::Max(CaptionTime, W->Duration + 1.f);
+	MakingFor = 0;
 }
 
 bool AADPHUD::CrewIds(int32 Id, const FString& Words)
@@ -258,7 +279,6 @@ bool AADPHUD::CrewIds(int32 Id, const FString& Words)
 
 void AADPHUD::Speak(const FString& Words)
 {
-	if (!Browser.IsValid()) { ADP_WARN(TEXT("Announcer: no menus page to make the voice")); return; }
 	++SpeechId;
 	ADP_LOG(TEXT("Announcer: line %d asked for"), SpeechId);
 	// flight numbers as announcers say them: letter by letter, digit by digit (ATN201: "A T N 2 0 1")
@@ -275,19 +295,43 @@ void AADPHUD::Speak(const FString& Words)
 		}
 	}
 	SpokenText = Said;
-	// (owner 2026-11-21: the voices in Unreal itself, no web layer - the pronunciation is ours in C++ now, G2P.cpp)
+	// (owner 2026-11-29) the announcer is Chatterbox's US-1 voice (ljspeech) for every call: made sentence by sentence,
+	// a breath between, then played through the loudspeakers; Kokoro only if Chatterbox can't
+	if (ADPChatterbox::IsReady())
 	{
 		TWeakObjectPtr<AADPHUD> Me(this); const int32 Id = SpeechId;
-		Async(EAsyncExecution::Thread, [Me, Id, Said]()
-		{
-			const TArray<TArray<int64>> S = ADPG2P::Ready() ? ADPG2P::Ids(Said) : TArray<TArray<int64>>();
-			FString Json = TEXT("[");
-			for (int32 i = 0; i < S.Num(); ++i) { Json += i ? TEXT(",[") : TEXT("["); for (int32 k = 0; k < S[i].Num(); ++k) { if (k) Json += TEXT(","); Json += FString::Printf(TEXT("%lld"), S[i][k]); } Json += TEXT("]"); }
-			Json += TEXT("]");
-			AsyncTask(ENamedThreads::GameThread, [Me, Id, Json, bOk = S.Num() > 0]() { if (Me.IsValid() && bOk) Me->KokoroSpeak(Id, Json); else if (Me.IsValid()) Me->SpeakWeb(Id); });
-		});
-		return;
+		TSharedPtr<TArray<int16>> Acc = MakeShared<TArray<int16>>();
+		const bool bQueued = ADPChatterbox::Enqueue(Said, TEXT("ljspeech"), 0.4f, 0.f,
+			[Acc](TArray<int16>&& Piece) { if (Acc->Num()) Acc->AddZeroed(int32(24000 * 0.45f)); Acc->Append(Piece); },
+			[Me, Id, Acc](bool bOk, int32 Pieces)
+			{
+				AsyncTask(ENamedThreads::GameThread, [Me, Id, Acc, bOk, Pieces]()
+				{
+					if (!Me.IsValid()) return;
+					if (bOk && Pieces > 0 && Acc->Num()) Me->PlayAnnouncer(Id, *Acc);
+					else { ADP_WARN(TEXT("Announcer: Chatterbox made nothing for line %d - Kokoro speaks it"), Id); Me->SpeakKokoro(Id); }
+				});
+			});
+		if (bQueued) return;
+		ADP_WARN(TEXT("Announcer: Chatterbox's queue is full - Kokoro speaks line %d"), SpeechId);
 	}
+	SpeakKokoro(SpeechId);
+}
+
+void AADPHUD::SpeakKokoro(int32 Id)
+{
+	if (Id != SpeechId) return;
+	const FString Said = SpokenText;
+	// (owner 2026-11-21: the voices in Unreal itself, no web layer - the pronunciation is ours in C++ now, G2P.cpp)
+	TWeakObjectPtr<AADPHUD> Me(this);
+	Async(EAsyncExecution::Thread, [Me, Id, Said]()
+	{
+		const TArray<TArray<int64>> S = ADPG2P::Ready() ? ADPG2P::Ids(Said) : TArray<TArray<int64>>();
+		FString Json = TEXT("[");
+		for (int32 i = 0; i < S.Num(); ++i) { Json += i ? TEXT(",[") : TEXT("["); for (int32 k = 0; k < S[i].Num(); ++k) { if (k) Json += TEXT(","); Json += FString::Printf(TEXT("%lld"), S[i][k]); } Json += TEXT("]"); }
+		Json += TEXT("]");
+		AsyncTask(ENamedThreads::GameThread, [Me, Id, Json, bOk = S.Num() > 0]() { if (Me.IsValid() && bOk) Me->KokoroSpeak(Id, Json); else if (Me.IsValid()) Me->SpeakWeb(Id); });
+	});
 }
 
 void AADPHUD::SpeakWeb(int32 Id)
@@ -487,6 +531,9 @@ void AADPHUD::RunCalls()
 	const float NowMin = Now.GetHour() * 60 + Now.GetMinute() + Now.GetSecond() / 60.f;
 	// now and then (every 12 to 20 minutes): a passenger or a car's driver asked for, something found, or a notice for everyone
 	const float T = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	static float NextSecurityAt = -1.f;
+	if (NextSecurityAt < 0 || NextSecurityAt > T + 3600.f) NextSecurityAt = T + FMath::FRandRange(2.f, 6.f) * 60.f;
+	else if (T >= NextSecurityAt) { NextSecurityAt = T + FMath::FRandRange(20.f, 30.f) * 60.f; ADPCalls::Security(this); }
 	if (NextInfoAt < 0) NextInfoAt = T + FMath::FRandRange(5.f, 10.f) * 60.f;
 	else if (T >= NextInfoAt)
 	{
@@ -512,7 +559,7 @@ void AADPHUD::RunCalls()
 		if (!D.bBoarding && bBoards)
 		{
 			D.bBoarding = true;
-			Announce(FString::Printf(TEXT("Ladies and gentlemen, %s flight %s to %s is now boarding at gate %d.%s Please have your boarding pass and passport ready."), *Who, *F, *D.Place, D.Gate, *ADPCalls::Bus(this, D.PlanId)));
+			Announce(FString::Printf(TEXT("Ladies and gentlemen, %s flight %s to %s is now boarding at gate %d.%s Please have your boarding pass and passport ready. Flight %s to %s, now boarding at gate %d."), *Who, *F, *D.Place, D.Gate, *ADPCalls::Bus(this, D.PlanId), *F, *D.Place, D.Gate));
 		}
 		if (!D.bPaged && bBoards && Left <= 25.f)
 		{
@@ -531,7 +578,7 @@ void AADPHUD::RunCalls()
 				P.bRun = WalkMin > Time * 0.75f;
 				P.ArriveAt = NowMin + (P.bRun ? WalkMin * 0.55f : WalkMin);
 				D.Late.Add(P);
-				Announce2(FString::Printf(TEXT("This is a passenger announcement. Would passenger %s, travelling to %s on %s flight %s, please proceed immediately to gate %d, where your flight is ready to depart."), *P.Name, *D.Place, *Who, *F, D.Gate));
+				Announce2(FString::Printf(TEXT("This is a passenger announcement. Would passenger %s, travelling to %s on %s flight %s, please proceed immediately to gate %d, where your flight is ready to depart. I repeat, passenger %s, to gate %d, please."), *P.Name, *D.Place, *Who, *F, D.Gate, *P.Name, D.Gate));
 			}
 		}
 		for (FLatePassenger& P : D.Late) if (!P.bBoarded && !D.bClosed && NowMin >= P.ArriveAt) P.bBoarded = true;
@@ -540,13 +587,13 @@ void AADPHUD::RunCalls()
 			D.bFinal = true;
 			FString Names;
 			for (const FLatePassenger& P : D.Late) if (!P.bBoarded) Names += (Names.IsEmpty() ? TEXT("") : TEXT(" and ")) + P.Name;
-			Announce(FString::Printf(TEXT("This is the final call for %s flight %s to %s. %sWould all remaining passengers please proceed immediately to gate %d. This gate will close in five minutes."),
-				*Who, *F, *D.Place, Names.IsEmpty() ? TEXT("") : *FString::Printf(TEXT("Would %s please make your way to gate %d now. "), *Names, D.Gate), D.Gate));
+			Announce(FString::Printf(TEXT("This is the final call for %s flight %s to %s. %sWould all remaining passengers please proceed immediately to gate %d. This gate will close in five minutes. I repeat, final call for flight %s to %s, gate %d."),
+				*Who, *F, *D.Place, Names.IsEmpty() ? TEXT("") : *FString::Printf(TEXT("Would passenger %s please make your way to gate %d now. I repeat, passenger %s, to gate %d. "), *Names, D.Gate, *Names, D.Gate), D.Gate, *F, *D.Place, D.Gate));
 		}
 		if (!D.bClosed && bShut)
 		{
 			D.bClosed = true;
-			Announce(FString::Printf(TEXT("%s flight %s to %s is now closed. Gate %d is closed."), *Who, *F, *D.Place, D.Gate));
+			Announce(FString::Printf(TEXT("Ladies and gentlemen, %s flight %s to %s is now closed. Boarding is complete, and the aircraft is preparing for departure. Once again, flight %s to %s is now closed."), *Who, *F, *D.Place, *F, *D.Place));
 			for (const FLatePassenger& P : D.Late)
 				ADP_LOG(TEXT("Flight %s: %s %s"), *F, *P.Name, P.bBoarded ? (P.bRun ? TEXT("ran to the gate and boarded") : TEXT("walked to the gate and boarded")) : TEXT("did not reach the gate in time"));
 		}

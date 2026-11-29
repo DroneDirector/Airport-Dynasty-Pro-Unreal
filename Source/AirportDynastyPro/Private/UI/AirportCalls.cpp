@@ -20,10 +20,10 @@ namespace
 	const FAcRow GAcRows[] = {
 		// departures
 		{TEXT("checkin-open"), 1, false, true, 600, TEXT("{who} flight {flight} to {place}: check-in and baggage drop are now open.")},
-		{TEXT("checkin-closing"), 1, false, true, 600, TEXT("Check-in for {who} flight {flight} to {place} closes in ten minutes. Passengers who have not yet checked in, please go to the check-in desks immediately.")},
+		{TEXT("checkin-closing"), 1, false, true, 600, TEXT("Check-in for {who} flight {flight} to {place} closes in ten minutes. Passengers who have not yet checked in, please go to the check-in desks immediately. Once again, check-in for flight {flight} to {place} closes in ten minutes.")},
 		{TEXT("gate-open"), 1, false, true, 600, TEXT("Passengers for {who} flight {flight} to {place}, please make your way to gate {gate}. Boarding begins shortly.")},
-		{TEXT("gate-change"), 1, false, false, 5, TEXT("Attention please. This is a gate change. {who} flight {flight} to {place} will now depart from gate {gate}, and not from gate {old}. Passengers are asked to go to gate {gate}.")},
-		{TEXT("delay"), 1, false, false, 5, TEXT("{who} regrets to announce that flight {flight} to {place} is delayed{why}. The new expected departure time is {time}. We apologise for any inconvenience.")},
+		{TEXT("gate-change"), 1, false, false, 5, TEXT("Attention please. This is a gate change. {who} flight {flight} to {place} will now depart from gate {gate}, and not from gate {old}. Passengers are asked to go to gate {gate}. I repeat, flight {flight} to {place} now departs from gate {gate}.")},
+		{TEXT("delay"), 1, false, false, 5, TEXT("{who} regrets to announce that flight {flight} to {place} is delayed{why}. The new expected departure time is {time}. Once again, flight {flight} to {place} is now expected to depart at {time}. We apologise for any inconvenience.")},
 		{TEXT("delay-open"), 1, false, false, 30, TEXT("{who} regrets to announce that flight {flight} to {place} is delayed{why}. A new departure time will be announced as soon as possible. We apologise for any inconvenience.")},
 		{TEXT("delay-more"), 1, false, false, 20, TEXT("{who} regrets to announce a further delay to flight {flight} to {place}{why}. The new expected departure time is {time}. Thank you for your patience.")},
 		{TEXT("delay-over"), 1, false, false, 60, TEXT("Good news for passengers of {who} flight {flight} to {place}. Your flight is now expected to depart at {time}. Please make sure you are at your gate in good time.")},
@@ -50,10 +50,14 @@ namespace
 		{TEXT("fire-alarm"), 3, true, false, 1, TEXT("Attention please. A fire alarm has been activated in {where}. It is being looked into. Please stay calm and wait for further instructions.")},
 		{TEXT("evacuate"), 3, true, false, 1, TEXT("Attention please. Attention please. For safety reasons this building has to be cleared. Please leave at once by the nearest emergency exit. Do not use the lifts, and leave your baggage behind.")},
 		{TEXT("all-clear"), 3, true, false, 1, TEXT("Attention please. The alarm is over and the building is safe. Thank you for your cooperation.")},
-		{TEXT("unattended-bag"), 2, true, false, 10, TEXT("Attention please. Would the owner of the baggage left in {where} return to it immediately, or speak to a member of security.")},
+		{TEXT("unattended-bag"), 2, true, false, 10, TEXT("Attention please. Would the owner of the baggage left in {where} return to it immediately, or speak to a member of security. I repeat, would the owner of the baggage left in {where} return to it immediately.")},
+		{TEXT("bag-removed"), 3, false, false, 10, TEXT("Attention please. The unattended baggage in {where} has been removed by security. Thank you for your patience.")},
 		{TEXT("area-closed"), 3, true, false, 10, TEXT("Attention please. {where} is closed for a short time for security reasons. Please follow the instructions of the staff.")},
 		{TEXT("doctor"), 2, true, false, 10, TEXT("If there is a doctor or a nurse in the terminal, please come to {where} immediately.")},
-		{TEXT("lost-child"), 2, true, false, 10, TEXT("Would the parents of {name}, aged {age}, please come to the information desk in the main hall, where your child is waiting for you.")},
+		{TEXT("lost-child"), 2, true, false, 10, TEXT("Would the parents of {name}, aged {age}, please come to the information desk in the main hall, where your child is waiting for you. I repeat, would the parents of {name} please come to the information desk in the main hall.")},
+		{TEXT("missing-child"), 2, true, false, 10, TEXT("Attention please. We are looking for a {sex} named {name}, aged {age}, wearing {clothes}, last seen {where}. If you see {them}, please stay with {them} and tell a member of staff. Once again, we are looking for {name}, aged {age}, wearing {clothes}.")},
+		{TEXT("child-found"), 3, false, false, 10, TEXT("Thank you for your help. {name} has been found and is back with {their} family.")},
+		{TEXT("page-party"), 2, false, true, 5, TEXT("This is a passenger announcement. Would {name}, travelling with {other}, please come to the information desk in the main hall, where {other} is waiting for you. I repeat, {name}, please come to the information desk.")},
 		{TEXT("security-queue"), 3, false, true, 60, TEXT("Waiting times at security are longer than usual. Please go through security as early as you can.")},
 		{TEXT("passport-queue"), 3, false, true, 60, TEXT("Waiting times at passport control are longer than usual. Please have your passport ready.")},
 		{TEXT("lift-out"), 3, false, true, 240, TEXT("The lift at {where} is out of service. Passengers needing help, please speak to a member of staff.")},
@@ -62,11 +66,11 @@ namespace
 		{TEXT("system-failure"), 3, false, false, 60, TEXT("Because of a technical fault in {where}, waiting times are longer than usual. We apologise for any inconvenience.")},
 		{TEXT("terminal-closing"), 3, false, false, 300, TEXT("Ladies and gentlemen, the last flight of the day has departed and the terminal closes in thirty minutes. Please make your way to the exits. We wish you a good night.")},
 		{TEXT("parking-full"), 3, false, true, 120, TEXT("{where} is full. Drivers, please follow the signs to the other car parks.")},
-		{TEXT("car-lights"), 2, false, true, 30, TEXT("Would the driver of the {colour} car with the registration {plate} please return to the car, where the lights have been left on.")},
-		{TEXT("car-blocking"), 2, false, true, 30, TEXT("Would the driver of the {colour} car with the registration {plate}, parked in front of the terminal, please return to it at once. Otherwise it will be towed away.")},
+		{TEXT("car-lights"), 2, false, true, 30, TEXT("Would the driver of the {colour} car with the registration {plate} please return to the car, where the lights have been left on. Once again, a {colour} car, registration {plate}.")},
+		{TEXT("car-blocking"), 2, false, true, 30, TEXT("Would the driver of the {colour} car with the registration {plate}, parked in front of the terminal, please return to it at once. Otherwise it will be towed away. I repeat, the {colour} car, registration {plate}.")},
 		{TEXT("found"), 2, false, true, 5, TEXT("{what} has been handed in {where}. Would the owner please contact the information desk in the main hall.")},
-		{TEXT("page"), 2, false, true, 5, TEXT("This is a passenger announcement. Would {name} please make your way to the information desk in the main hall, where a message is waiting for you. Thank you.")},
-		{TEXT("page-to"), 2, false, true, 5, TEXT("This is a passenger announcement. Would passenger {name}, travelling to {place}, please contact the information desk in the main hall. Thank you.")},
+		{TEXT("page"), 2, false, true, 5, TEXT("This is a passenger announcement. Would {name} please make your way to the information desk in the main hall, where a message is waiting for you. I repeat, {name}, to the information desk, please. Thank you.")},
+		{TEXT("page-to"), 2, false, true, 5, TEXT("This is a passenger announcement. Would passenger {name}, travelling to {place}, please contact the information desk in the main hall. I repeat, passenger {name}, to the information desk. Thank you.")},
 		{TEXT("page-met"), 2, false, true, 5, TEXT("Would {name} please come to the meeting point in the arrivals hall, where your driver is waiting for you.")},
 		{TEXT("bus-leaves"), 3, false, true, 10, TEXT("The {line} to {place} departs in {min} minutes from {where}.")},
 		{TEXT("train-leaves"), 3, false, true, 10, TEXT("The {line} to {place} departs in {min} minutes from platform {where}.")},
@@ -78,7 +82,6 @@ namespace
 	/** The notices now and then. Needs: "" always, "room:<kind>" once the terminal has such a room, else a feature. */
 	struct FAcNote { const TCHAR* Needs; const TCHAR* Text; };
 	const FAcNote GAcNotes[] = {
-		{TEXT(""), TEXT("For safety and security reasons, please do not leave your baggage unattended at any time. Unattended baggage may be removed and destroyed by security.")},
 		{TEXT("escalator"), TEXT("Please take care on the escalators. Hold the handrail, keep children by the hand, and use the lifts with trolleys, pushchairs and large baggage.")},
 		{TEXT("room:security"), TEXT("Passengers are reminded that liquids in hand luggage must be in containers of one hundred millilitres or less, carried in a single clear plastic bag.")},
 		{TEXT("taxi"), TEXT("Please use only the licensed taxis and airport buses at the stands in front of the terminal.")},
@@ -105,9 +108,19 @@ namespace
 		{TEXT("train"), TEXT("Trains leave from the railway station at the airport. Please buy your ticket before boarding.")},
 		{TEXT("hotel"), TEXT("Guests of the airport hotel, please follow the signs to the hotel or use the hotel shuttle.")},
 		{TEXT("cargo"), TEXT("Customers of the cargo terminal, please report to the cargo reception with your papers.")},
+		{TEXT(""), TEXT("Passengers are reminded that jokes or remarks about bombs, weapons or security are taken seriously, and may lead to arrest and the loss of your flight.")},
+		{TEXT("room:security"), TEXT("Sharp objects, tools, firearms and replicas are not allowed beyond security. Please put them in your checked baggage, or hand them in at the check-in desk.")},
+		{TEXT(""), TEXT("Flying drones anywhere near the airport is strictly forbidden.")},
+		{TEXT("walkway"), TEXT("Please take care on the moving walkway. Stand on the right, walk on the left, and mind the end of the walkway.")},
+		{TEXT(""), TEXT("Free wireless internet is available throughout the terminal. Please select the airport network on your device.")},
+		{TEXT("room:security"), TEXT("Laptops and large electronic devices must be taken out of your bag and placed in a separate tray at security.")},
+		{TEXT(""), TEXT("Please keep your children with you at all times in the terminal.")},
+		{TEXT(""), TEXT("Lost property is kept at the information desk in the main hall. If you have lost something, please ask there.")},
+		{TEXT("room:claim"), TEXT("Arriving passengers: please do not leave your baggage trolley on the escalators or in the lifts.")},
+		{TEXT(""), TEXT("Defibrillators are found by the information desk and at the gates. In an emergency, please call any member of staff.")},
 	};
 
-	TSet<FString> GAcFeatures = {TEXT("escalator"), TEXT("taxi"), TEXT("parking"), TEXT("carrental"), TEXT("pets"), TEXT("trolleys")};
+	TSet<FString> GAcFeatures = {TEXT("escalator"), TEXT("taxi"), TEXT("parking"), TEXT("carrental"), TEXT("pets"), TEXT("trolleys"), TEXT("walkway")};
 
 	TMap<FString, FDateTime> GAcSaid;
 	struct FAcDep { FString Status; int32 Gate = 0; FDateTime Told; bool bClosing = false, bTold = false; };
@@ -288,6 +301,18 @@ void ADPCalls::Step(const UObject* Ctx)
 	AcDepartures(Ctx, *S, ADPBoards::Local(NowU));
 	AcArrivals(Ctx, *S, NowU);
 	if (Real >= GAcSkyNext) { GAcSkyNext = Real + 20.0; AcSky(Ctx, *S, NowU); }
+}
+
+void ADPCalls::Security(const UObject* Ctx)
+{
+	// (owner 2026-11-29) the recorded security message, as terminals play it: on its own clock, every 20 to 30 minutes
+	static int32 Turn = 0;
+	static const TCHAR* Lines[] = {
+		TEXT("For safety and security reasons, please do not leave your baggage unattended at any time. Unattended baggage may be removed and destroyed by security."),
+		TEXT("Ladies and gentlemen, please keep your baggage and personal belongings with you at all times. Any unattended item will be treated as suspicious, and may be destroyed."),
+		TEXT("This is a security announcement. Please do not leave your bags unattended, and report any unattended item to a member of staff or security. Thank you."),
+	};
+	AADPHUD::Announce(Lines[Turn++ % UE_ARRAY_COUNT(Lines)], 3);
 }
 
 void ADPCalls::Notice(const UObject* Ctx, const FTerminalPlan& Plan, const FString& Passenger, const FString& Place)

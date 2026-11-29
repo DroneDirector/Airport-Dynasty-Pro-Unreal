@@ -442,7 +442,10 @@ namespace Cb
 		TArray<TArray<uint8>> Outs;
 		TArray<float> Logits;
 		TSet<int64> Seen = {StartSpeech};
-		for (int32 Step = 0; Step < MaxNewTokens; ++Step)
+		// a sentence never runs on: about 0.9 s a word at most (25 tokens a second), then it is cut and made again
+		int32 Words = 1; for (const TCHAR Ch : Text.TrimStartAndEnd()) Words += Ch == TEXT(' ');
+		const int32 MaxSteps = FMath::Min(MaxNewTokens, Words * 22 + 40);
+		for (int32 Step = 0; Step < MaxSteps; ++Step)
 		{
 			const int32 T = X.Num() / Hidden;
 			Mask.Init(1, PastLen + T);
@@ -625,7 +628,7 @@ namespace Cb
 				}
 				Queue.RemoveAt(0);
 				Audio += P->St.AudioS; Lm += P->St.LmS; Dec += P->St.DecS; Tok += P->St.Tokens; Hits += P->bHit;
-				if (!P->bHit && !P->St.bStopped) ADP_WARN(TEXT("Chatterbox: a sentence ran to %d tokens without its stop"), MaxNewTokens);
+				if (!P->bHit && !P->St.bStopped) ADP_WARN(TEXT("Chatterbox: a sentence still ran to %d tokens without its stop"), P->St.Tokens);
 				Piece(MoveTemp(P->Pcm)); ++Pieces;
 			}
 		};
@@ -639,6 +642,14 @@ namespace Cb
 			if (bUseCache && ReadCache(P->Cp, P->Pcm)) { P->bHit = true; P->St.AudioS = P->Pcm.Num() / double(SampleRate); Queue.Add(P); Flush(false); continue; }
 			if (!VP) { VP = GetVoice(VoiceName); if (!VP) { bOk = false; break; } VCopy = MakeShared<FVoice>(*VP); }
 			if (!Generate(Sn, *VP, J.Ex, P->Sp, P->St)) { ADP_WARN(TEXT("Chatterbox: \"%s\" (%s) failed"), *Sn, *VoiceName); bOk = false; break; }
+			// (owner 2026-11-29: lines that ran on past their words) no stop token in time: made again a little calmer or livelier
+			for (const float D : {-0.1f, 0.1f, -0.05f})
+			{
+				if (P->St.bStopped) break;
+				ADP_WARN(TEXT("Chatterbox: \"%s\" (%s) ran on to %d tokens, made again at %.2f"), *Sn, *VoiceName, P->St.Tokens, J.Ex + D);
+				TArray<int64> Sp2; FLineStats St2;
+				if (Generate(Sn, *VP, FMath::Clamp(J.Ex + D, 0.25f, 2.f), Sp2, St2)) { St2.LmS += P->St.LmS; P->Sp = MoveTemp(Sp2); P->St = St2; }
+			}
 			WaitDecoder();                           // one decoder call at a time
 			Flush(false);
 			Queue.Add(P);

@@ -15,6 +15,8 @@ namespace ADPCalls
 {
 	/** Makes the call of that name, its {words} filled in; the same one (Event and Key) not again for the minutes its line
 	 *  says. False: unknown, said lately, or too small a matter while the career runs fast. */
+	/** The recorded security message (unattended baggage), on its own clock. */
+	void Security(const UObject* Ctx);
 	bool Say(const UObject* Ctx, const FString& Event, const TMap<FString, FString>& Words = TMap<FString, FString>(), const FString& Key = FString());
 	/** Something the airport has from now on: its notices are played too. */
 	void Feature(const FString& Name);
