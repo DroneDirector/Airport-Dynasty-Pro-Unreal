@@ -406,18 +406,27 @@ bool APaxFlow::StepLate(int32 i, float Dt)
 				ADP_LOG(TEXT("PaxLate: no gate agent of yours at gate %d - the gate's words come from where %s stands"), R.Gate, *P.Who);
 			}
 		}
-		else if (P.LateStep == 1 && P.LateT > 7.f)
+		else if (P.LateStep == 1 && P.LateT > 0.6f)
 		{
+			// (owner 11-29: the talk flows like it really happens - the answer is made while the agent still speaks and comes
+			//  right after: a breath when they take it in, at once when angry, cutting in when they shout - CrewVoice Reply)
+			const AActor* Sp = GateAg && Ag ? GateAg : A;
 			P.LateStep = 2;
 			const float Q = P.LateForce == 0 ? 0.1f : P.LateForce == 1 ? 0.6f : P.LateForce == 2 ? 0.9f : Rng.FRand();   // (the voice test gives the answer)
 			const FString Kind = Q < 0.55f ? TEXT("react_understanding") : Q < 0.8f ? TEXT("react_self_angry") : TEXT("react_agent_angry");
 			// (understanding: calm and low; angry at themselves: angry; shouting at the agent: furious - CrewVoice.h EMood)
 			const FString Vo = ADPCrewVoice::VoiceFor(P.Id, P.bFemale, P.Age, P.Name), Said = LateLine(Kind, A->GetActorLocation(), R);
-			if (Q < 0.55f) LateSay(A, Said, Vo, 0.45f);
-			else if (!Said.IsEmpty()) ADPCrewVoice::Say(A, Said, Vo, Q < 0.8f ? ADPCrewVoice::EMood::Angry : ADPCrewVoice::EMood::Furious);
+			if (Said.IsEmpty()) {}
+			else if (Q < 0.55f) ADPCrewVoice::Reply(A, Sp, Said, Vo, 0.45f, 0.8f);
+			else ADPCrewVoice::Reply(A, Sp, Said, Vo, Q < 0.8f ? ADPCrewVoice::EMood::Angry : ADPCrewVoice::EMood::Furious, Q < 0.8f ? 0.35f : 0.15f);
 			ADP_LOG(TEXT("PaxLate: %s - %s"), *P.Who, Q < 0.55f ? TEXT("takes it calmly") : Q < 0.8f ? TEXT("angry at themselves") : TEXT("shouts at the agent"));
 		}
-		else if (P.LateStep == 2 && P.LateT > 11.f) LateToDesk(i);
+		else if (P.LateStep == 2 && P.LateT > 2.f)
+		{
+			// (they go once their answer has been said, not after a fixed wait)
+			bool bW = false; double End = 0.0; ADPCrewVoice::SpeechOf(A, bW, End);
+			if ((!bW && FPlatformTime::Seconds() > End + 0.7) || P.LateT > 25.f) LateToDesk(i);
+		}
 		return true;
 	}
 	case 5:
@@ -536,7 +545,7 @@ AActor* APaxFlow::TestLateActor(FString& Who) const
 {
 	if (!Pax.IsValidIndex(LateTestI)) return nullptr;
 	const FPx& P = Pax[LateTestI];
-	if ((P.Late != 1 && P.Late != 2) || !P.A.IsValid()) return nullptr;
+	if (P.Late < 1 || P.Late > 4 || !P.A.IsValid()) return nullptr;   // (on the way, at the gate, made it or too late: still the one to film)
 	Who = P.Who;
 	return P.A.Get();
 }

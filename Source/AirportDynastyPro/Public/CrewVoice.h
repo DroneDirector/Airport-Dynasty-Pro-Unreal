@@ -19,6 +19,10 @@ namespace ADPCrewVoice
 	 *  (an actor), within about 30 m. Chatterbox (Chatterbox.cpp) says it; while it isn't loaded, its queue is full of
 	 *  nearer speakers or it fails, Kokoro in a voice of the same gender. Exaggeration: 0.5 calm, 0.7+ lively, 0.9 angry. */
 	void Say(AActor* Speaker, const FString& Words, const FString& Voice, float Exaggeration = 0.5f);
+	/** A reply to To (owner 11-29: the talk flows like it really happens): made at once, while To still speaks, and played
+	 *  Gap seconds after To's line has ended (short, about 0.3 s; longer only when the speaker thinks first). */
+	void Reply(AActor* Speaker, const AActor* To, const FString& Words, const FString& Voice, float Exaggeration, float Gap);
+	void Reply(AActor* Speaker, const AActor* To, const FString& Words, const FString& Voice, EMood Mood, float Gap);
 	/** The voice for a person (owner 2026-11-29: a voice that fits the person): a Chatterbox voice of their gender, age
 	 *  band (Age < 0: any) and accent group - from Country (ISO code) if given, else from the skin tone of their body (Body,
 	 *  or Key itself, a built MetaHuman name: Data/people-roster.json "skin"): dark-skinned people get African voices

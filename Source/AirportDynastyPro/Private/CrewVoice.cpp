@@ -354,10 +354,12 @@ namespace ADPCrewVoice
 	}
 
 	static void SayKokoro(AActor* Speaker, const FString& Words, const FString& Voice, const FString& Person, EMood Mood);
-	static void SayAs(AActor* Speaker, const FString& Words0, const FString& Voice, float Exaggeration, EMood Mood);
+	static void SayAs(AActor* Speaker, const FString& Words0, const FString& Voice, float Exaggeration, EMood Mood, const AActor* After = nullptr, float Gap = 0.f);
 
 	void Say(AActor* Speaker, const FString& Words, const FString& Voice, float Exaggeration) { SayAs(Speaker, Words, Voice, Exaggeration, EMood::Calm); }
 	void Say(AActor* Speaker, const FString& Words, const FString& Voice, EMood Mood) { SayAs(Speaker, Words, Voice, MoodExaggeration(Voice, Mood), Mood); }
+	void Reply(AActor* Speaker, const AActor* To, const FString& Words, const FString& Voice, float Exaggeration, float Gap) { SayAs(Speaker, Words, Voice, Exaggeration, EMood::Calm, To, Gap); }
+	void Reply(AActor* Speaker, const AActor* To, const FString& Words, const FString& Voice, EMood Mood, float Gap) { SayAs(Speaker, Words, Voice, MoodExaggeration(Voice, Mood), Mood, To, Gap); }
 
 	// voices spread out nearby (owner 2026-11-29): two people near each other should not sound alike. When a person's
 	// voice was heard from someone else within 30 m in the last 2 minutes, they take the next voice of the same group and
@@ -417,12 +419,31 @@ namespace ADPCrewVoice
 
 	/** One line's pieces in order: shaped on pool threads (they may finish out of turn), played on the game thread in
 	 *  the order they came, each after the one before has ended (0.18 s apart). Game thread only, but Got. */
-	struct FLine { double FreeAt = 0.0; int32 Got = 0, Next = 0; TMap<int32, TArray<int16>> Done; };
+	struct FLine { double FreeAt = 0.0; int32 Got = 0, Next = 0; TMap<int32, TArray<int16>> Done;
+		TWeakObjectPtr<const AActor> After; float Gap = 0.f; double AskedAt = 0.0; bool bTimer = false; };   // (a reply: its first piece waits for After's line)
 
 	static void PlayInTurn(const TWeakObjectPtr<AActor>& Who, const TSharedRef<FLine>& L, const FString& Voice, EMood Mood, const FString& Words)
 	{
 		AActor* A = Who.Get(); if (!A || !A->GetWorld()) { L->Done.Reset(); return; }
 		UWorld* W = A->GetWorld();
+		// a reply (owner 11-29: the talk flows, no waiting between the two): made while the other one still speaks, it
+		// starts Gap after their line has ended - never on top of it (20 s at most, then it plays anyway)
+		if (L->Next == 0 && L->After.IsValid() && L->Done.Contains(0))
+		{
+			bool bW = false; double End = 0.0; SpeechOf(L->After.Get(), bW, End);
+			const double Pn = FPlatformTime::Seconds();
+			if ((bW || Pn < End + L->Gap) && Pn - L->AskedAt < 20.0)
+			{
+				if (!L->bTimer)
+				{
+					L->bTimer = true; FTimerHandle Th;
+					W->GetTimerManager().SetTimer(Th, FTimerDelegate::CreateLambda([Who, L, Voice, Mood, Words]() { L->bTimer = false; PlayInTurn(Who, L, Voice, Mood, Words); }), 0.04f, false);
+				}
+				return;
+			}
+			if (L->AskedAt > 0.0) ADP_LOG(TEXT("Voice: %s replies %.2f s after %s ended (made %.1f s after it was asked)"), *A->GetName(), Pn - End, *L->After->GetName(), Pn - L->AskedAt);
+			L->After = nullptr;
+		}
 		while (TArray<int16>* P = L->Done.Find(L->Next))
 		{
 			TArray<int16> Pcm = MoveTemp(*P);
@@ -436,7 +457,7 @@ namespace ADPCrewVoice
 		}
 	}
 
-	static void SayAs(AActor* Speaker, const FString& Words0, const FString& Voice0, float Exaggeration, EMood Mood)
+	static void SayAs(AActor* Speaker, const FString& Words0, const FString& Voice0, float Exaggeration, EMood Mood, const AActor* After, float Gap)
 	{
 		if (!Speaker || !Speaker->GetWorld()) return;
 		SpeechAsked(Speaker);
@@ -453,6 +474,7 @@ namespace ADPCrewVoice
 		// sentence by sentence: each piece shaped off the game thread, then played in turn
 		TWeakObjectPtr<AActor> Who(Speaker);
 		TSharedRef<FLine> L = MakeShared<FLine>();
+		L->After = After; L->Gap = Gap; L->AskedAt = FPlatformTime::Seconds();
 		const FString Cb = ADPChatterbox::Resolve(Voice);
 		auto OnPiece = [Who, L, Voice, Mood, Words](TArray<int16>&& Pcm0)
 		{

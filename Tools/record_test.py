@@ -140,6 +140,8 @@ def main():
     #  show any rate; never made up to 60 by repeating)
     good = 20 <= rate <= 150
     vf = ('%s,setpts=N/%.5f/TB' % (DEC, rate)) if good else 'fps=60'
+    # (REC_CROP=w:h:x:y: a part of the screen only - the voice test's Full HD from the middle of the 3840 x 1080 screen, owner 11-29)
+    if os.environ.get('REC_CROP'): vf = 'crop=%s,%s' % (os.environ['REC_CROP'], vf)
     say('game frames: %d unique in %.1f s = %.2f a second; picture filter %s' % (uniq, dur, rate, vf))
     mux = [FF, '-y', '-hide_banner', '-loglevel', 'error', '-i', raw, '-ss', '%.3f' % off, '-i', wav, '-map', '0:v:0', '-map', '1:a:0',
            '-vf', vf, '-r', ('%.5f' % rate) if good else '60', '-c:v', 'h264_nvenc', '-preset', 'p6', '-tune', 'hq', '-rc', 'vbr', '-cq', '19', '-b:v', '60M', '-maxrate', '80M',

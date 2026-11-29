@@ -448,6 +448,7 @@ namespace ADPPerfViewsInternal
 	struct FFaceShot { FVector Eye = FVector::ZeroVector; double Yaw = 0.0, Top = 0.0, Low = 0.0; };
 	bool bFaceCam = false; double FaceCamT0 = 0.0, FaceCamSec = 6.0, FaceCamSide = 20.0, FaceCamDist = 85.0, FaceCamFrom = 0.0; FFaceShot FaceCamShot;
 	TWeakObjectPtr<AActor> FaceCamWho; TArray<TWeakObjectPtr<AActor>> FacedSoFar; bool bFaceSkip = false;
+	TWeakObjectPtr<const AActor> FaceListener;   // (a talk close-up: the one they speak to - the camera keeps to that side, the 180-degree rule)
 	// drift: a slow pan or crane from where the camera is (plan metres and degrees, over seconds)
 	bool bDriftCam = false; double DriftT0 = 0.0, DriftSec = 1.0; FVector DriftFrom = FVector::ZeroVector, DriftTo = FVector::ZeroVector; FRotator DriftRFrom = FRotator::ZeroRotator, DriftRTo = FRotator::ZeroRotator;
 	// waitspeech / untilvoice: the next step waits for the line said, or for somebody to start one
@@ -846,7 +847,11 @@ namespace ADPPerfViewsInternal
 			bool bGot = false;
 			for (const double Ds : {85.0, 74.0, 62.0})
 			{
-				for (const double Sd : {20.0, -20.0, 0.0, 34.0, -34.0, 48.0, -48.0}) if (Clear(Spot(Sd, Ds))) { FaceCamSide = Sd; FaceCamDist = Ds; bGot = true; break; }
+				// (a talk: on the listener's side of the face, so the speaker looks past the lens towards them, and every cut
+				//  between the two stays on one side of the line between them - owner 11-29 "cinematic where it makes sense")
+				double Sg = 1.0;
+				if (const AActor* Li = FaceListener.Get()) Sg = FRotator::NormalizeAxis((Li->GetActorLocation() - S.Eye).Rotation().Yaw - S.Yaw) < 0.0 ? -1.0 : 1.0;
+				for (const double Sd0 : {28.0, 20.0, 40.0, 0.0, -20.0, -34.0, 52.0, -48.0}) { const double Sd = Sd0 * Sg; if (Clear(Spot(Sd, Ds))) { FaceCamSide = Sd; FaceCamDist = Ds; bGot = true; break; } }
 				if (bGot) break;
 			}
 			if (!bGot) { FaceCamSide = 20.0; FaceCamDist = 85.0; }
@@ -929,6 +934,22 @@ namespace ADPPerfViewsInternal
 		if (ADPSpringCam::Step(Arm, W, Own, Me, Sh, FApp::GetDeltaTime(), Want, Rot)) bCutNow = true;
 	}
 	void FreeFov(APlayerController* PC) { if (bFovLook) { PC->PlayerCameraManager->UnlockFOV(); bFovLook = false; bFovSet = false; } }
+	void LockFov(APlayerController* PC, float Deg);
+	/** The talk camera's close-up on one person (the face step; talkcuts on each new speaker). */
+	void FaceOn(UWorld* W, APlayerController* PC, AActor* Pa, double PushSec, const FString& Nm, const AActor* Listener = nullptr)
+	{
+		FaceListener = Listener;
+		bOrbit = bChase = bDriftCam = bRel = bFollow = false;
+		FSub S; S.Who = Pa; S.Nm = Pa->GetName(); S.Box = PersonBox(Pa); S.Fw = Pa->GetActorRightVector().GetSafeNormal2D(); S.Stays = Pa->GetActorLocation();
+		SubLog(S); Sub = S; FaceCamWho = Pa; FacedSoFar.Add(Pa);
+		FaceCamSec = PushSec; FaceCamT0 = FPlatformTime::Seconds();
+		float Vd = 30.f; const bool bFree = FaceCam(W, PC->GetPawn(), Pa, true, Vd);
+		if (!bFree) ADP_WARN(TEXT("Views: face - no free place before the face of %s; the camera waits where it is"), *S.Nm);
+		bSub = bHeld = bFaceCam = true; bMissing = false; FlyLen = 0.0; LockFov(PC, HorizFov(Vd)); bCutNow = true;
+		ADP_LOG(TEXT("Views: close-up on %s (%s), %.0f cm off the eyes, %.0f degrees off the face, %.0f degrees high"), *S.Nm, *Nm, FaceCamDist, FaceCamSide, Vd);
+	}
+	// talkcuts: while two (or more) talk, the camera cuts to each one as they start a line (owner 11-29)
+	double TalkEnd = 0.0, TalkQuiet = 4.0, TalkLast = 0.0; FString TalkFor; int32 TalkMark = 0, TalkCuts = 0; TArray<TWeakObjectPtr<AActor>> TalkPend;
 	void LockFov(APlayerController* PC, float Deg) { PC->PlayerCameraManager->SetFOV(Deg); FovDeg = Deg; bFovLook = true; bFovSet = true; }
 	/** Where one stands to talk: before them, a step and a half off; false if there is no free place. */
 	bool TalkSpot(UWorld* W, const AActor* Me, const AActor* Pa)
@@ -1323,6 +1344,32 @@ namespace ADPPerfViewsInternal
 			else ADP_WARN(TEXT("Views: waitspeech - %s after %.0f s (%s)"), bBegun ? TEXT("still talking") : TEXT("nothing said"), Now - SpeechWaitT, Wh ? *Wh->GetName() : TEXT("all"));
 			SpeechWaitEnd = 0.0; Until = 0.0;
 		}
+		if (TalkEnd > 0.0)   // (talkcuts: a close-up on each new speaker, until all is quiet)
+		{
+			const double Now = FPlatformTime::Seconds(); AActor* Wh = nullptr; int32 Nn = 0;
+			const FString WasFor = VoiceWaitFor; VoiceWaitFor = TalkFor;
+			while (ADPCrewVoice::SpeakerAfter(TalkMark, Wh, &Nn))
+			{
+				TalkMark = Nn;
+				if (!Wh || Wh->IsHidden() || !VoiceFits(W, Wh)) continue;
+				TalkLast = Now; TalkPend.AddUnique(Wh);
+			}
+			VoiceWaitFor = WasFor;
+			// (a reply is asked while the other one still speaks - CrewVoice Reply: the cut comes when it is heard, not asked)
+			for (int32 k = TalkPend.Num() - 1; k >= 0; --k)
+			{
+				AActor* Tp = TalkPend[k].Get(); if (!Tp) { TalkPend.RemoveAt(k); continue; }
+				bool bO = false; double En = 0.0; ADPCrewVoice::SpeechOf(Tp, bO, En);
+				if (bO) TalkLast = Now;
+				if (En <= Now) continue;
+				TalkPend.RemoveAt(k);
+				if (Tp != FaceCamWho.Get() || !bFaceCam) { ++TalkCuts; ADP_LOG(TEXT("Views: talk - %s speaks, the camera cuts to them (cut %d)"), *Tp->GetName(), TalkCuts); FaceOn(W, PC, Tp, 4.5, TEXT("talk"), FaceCamWho.Get()); }   // (a slow push-in while they speak)
+			}
+			if (AActor* Fc = FaceCamWho.Get()) { bool bO = false; double En = 0.0; ADPCrewVoice::SpeechOf(Fc, bO, En); if (bO || En > Now) TalkLast = Now; }
+			if (Now < TalkEnd && Now - TalkLast < TalkQuiet) return true;
+			ADP_LOG(TEXT("Views: talk over - %d cuts between the speakers (%s)"), TalkCuts, Now >= TalkEnd ? TEXT("its time is up") : TEXT("all quiet"));
+			TalkEnd = 0.0; Until = 0.0;
+		}
 		if (VoiceWaitEnd > 0.0)   // (untilvoice: somebody starts a line)
 		{
 			const double Now = FPlatformTime::Seconds(); AActor* Wh = nullptr; int32 Nn = 0; bool bGot = false;
@@ -1710,16 +1757,7 @@ namespace ADPPerfViewsInternal
 			else if (Nm.StartsWith(TEXT("agent:"))) { APaxFlow* Pf = APaxFlow::Get(W); Pa = Pf ? Pf->TestAgentActor(FCString::Atoi(*Nm.Mid(6))) : nullptr; }
 			else { bFaceSkip = Nm.StartsWith(TEXT("person")); if (FindSub(W, Nm, Want, S)) Pa = S.Who.Get(); bFaceSkip = false; }
 			if (!Pa || Pa->IsHidden()) ADP_WARN(TEXT("Views: subject missing: %s is not there - no close-up"), *Nm);
-			else
-			{
-				S = FSub(); S.Who = Pa; S.Nm = Pa->GetName(); S.Box = PersonBox(Pa); S.Fw = Pa->GetActorRightVector().GetSafeNormal2D(); S.Stays = Pa->GetActorLocation();
-				SubLog(S); Sub = S; FaceCamWho = Pa; FacedSoFar.Add(Pa);
-				FaceCamSec = FCString::Atof(*V[0]) > 0.f ? FCString::Atof(*V[0]) : 6.0; FaceCamT0 = FPlatformTime::Seconds();
-				float Vd = 30.f; const bool bFree = FaceCam(W, PC->GetPawn(), Pa, true, Vd);
-				if (!bFree) ADP_WARN(TEXT("Views: face - no free place before the face of %s; the camera waits where it is"), *S.Nm);
-				bSub = bHeld = bFaceCam = true; bMissing = false; FlyLen = 0.0; LockFov(PC, HorizFov(Vd)); bCutNow = true;
-				ADP_LOG(TEXT("Views: close-up on %s (%s), %.0f cm off the eyes, %.0f degrees off the face, %.0f degrees high"), *S.Nm, *Nm, FaceCamDist, FaceCamSide, Vd);
-			}
+			else FaceOn(W, PC, Pa, FCString::Atof(*V[0]) > 0.f ? FCString::Atof(*V[0]) : 6.0, Nm);
 		}
 		else if (K == TEXT("drift") && V.Num() >= 6)   // drift <dx> <dh> <dz> <dyaw> <dpitch> <seconds>: a slow pan or crane (plan metres, degrees)
 		{
@@ -1738,6 +1776,12 @@ namespace ADPPerfViewsInternal
 			SpeechWaitT = Now; SpeechWaitEnd = Now + (V.Num() > 0 ? FCString::Atof(*V[0]) : 25.0); SpeechWaitTail = V.Num() > 1 ? FCString::Atof(*V[1]) : 1.0;
 			bool bOpen = Sn.Open > 0; double Ends = Sn.EndsAt; if (!bSpeechWaitAll) ADPCrewVoice::SpeechOf(FaceCamWho.Get(), bOpen, Ends);
 			bSpeechWaitBusy = bOpen || Ends > Now || (bVoiceFresh && !bSpeechWaitAll && VoiceWho.Get() == FaceCamWho.Get()); bVoiceFresh = false;   // (untilvoice found their line: it is theirs to finish)
+		}
+		else if (K == TEXT("talkcuts") && V.Num() > 2)   // talkcuts <max s> <quiet s> <near:<gate>|any|...>: cut to each speaker as they start, until quiet that long
+		{
+			const double Now = FPlatformTime::Seconds(); TalkFor = V[2]; TalkEnd = Now + FCString::Atof(*V[0]); TalkQuiet = FMath::Max(1.0, double(FCString::Atof(*V[1]))); TalkLast = Now; TalkCuts = 0; TalkPend.Reset();
+			TalkMark = VoiceWaitMark;   // (from the line untilvoice found: that one is already in the close-up)
+			ADP_LOG(TEXT("Views: talkcuts - the camera goes to whoever speaks (%s), up to %.0f s"), *TalkFor, FCString::Atof(*V[0]));
 		}
 		else if (K == TEXT("untilvoice") && V.Num() > 1)   // untilvoice <max s> <any|agent:<gate>|near:<gate>|pa>: until such a speaker starts a line (face speaker then)
 		{

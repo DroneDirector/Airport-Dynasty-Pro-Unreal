@@ -54,7 +54,7 @@ waitspeech 15 0.6
 chase 4 1.8 late
 untilvoice 45 near:4
 face 3 speaker
-waitspeech 15 1
+talkcuts 40 3 near:4
 
 # ===== d a far runner, frantic and out of breath, the camera behind them
 late 4 far
@@ -66,7 +66,7 @@ waitspeech 15 0.6
 chase 5 2 late
 untilvoice 70 near:4
 face 3 speaker
-waitspeech 15 1
+talkcuts 40 3 near:4
 
 # ===== e three missed flights at gate 4: understanding, angry at themselves, shouting - each the agent, then the answer
 jetway 4 cam gate
@@ -77,21 +77,8 @@ wait 6
 missed 4 furious
 untilvoice 40 near:4
 face 3 speaker
-waitspeech 15 0.6
-untilvoice 20 near:4
-face 3 speaker
-waitspeech 15 0.6
-untilvoice 20 near:4
-face 3 speaker
-waitspeech 15 0.6
-untilvoice 20 near:4
-face 3 speaker
-waitspeech 15 0.6
-untilvoice 20 near:4
-face 3 speaker
-waitspeech 15 0.6
-untilvoice 20 near:4
-face 3 speaker
+# (talkcuts: each one who speaks next gets the close-up at once - the agent, then the answer, owner 11-29)
+talkcuts 120 5 near:4
 waitspeech 15 1
 
 # ===== f four people in the hall, calm to furious, each in a close-up

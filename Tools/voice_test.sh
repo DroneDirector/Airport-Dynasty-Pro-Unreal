@@ -39,6 +39,8 @@ else GAMEARGS+=(-UIShot -UIChablais); WHERE="the plain test world (no career sav
 run() { powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$R/Tools/run_exit.ps1")" 1800 "C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe" "$(cygpath -w "$R/AirportDynastyPro.uproject")" "${GAMEARGS[@]}" > "$OUT/views-console.txt" 2>&1; }
 if [ "$M" = video ]; then
   VID="$OUT/$NM-$STAMP.mp4"
+  # (VT_HD=1: Full HD, 1920 x 1080 from the middle of the screen; the shots are framed on the middle - owner 11-29)
+  [ -n "${VT_HD:-}" ] && { export REC_CROP=1920:1080:960:0; VID="$OUT/$NM-$STAMP-fullhd.mp4"; }
   python Tools/record_test.py "$(cygpath -w "$VID")" "$(cygpath -w "$R/Saved/Logs/Views.log")" 40 > "$OUT/recorder-console.txt" 2>&1 & RP=$!
   run; EC=$?
   wait $RP; REC=$?
