@@ -342,7 +342,10 @@ void AADPPeople::Say(AActor* Who, const FString& Line, ETone T)
 	if (Who && !Hearing(Who->GetActorLocation())) return;   // (too far off to hear)
 	SubWho = Name; SubLine = Line; SubTone = T; SubT = FMath::Clamp(1.5f + Line.Len() * 0.06f, 2.5f, 7.f);
 	// (heard aloud too, owner 2026-11-26: each person's own Kokoro voice, from where they stand - CrewVoice.h; Chatterbox later, to-do 223)
-	if (Who) ADPCrewVoice::Say(Who, Line, ADPCrewVoice::VoiceFor(W ? W->Name : Name, W && W->bFemale));
+	// (the tone is how they sound: firm a little raised, aggressive angry, very aggressive furious - CrewVoice.h EMood)
+	using ADPCrewVoice::EMood;
+	const EMood Mood = T == ETone::VeryAggressive ? EMood::Furious : T == ETone::Aggressive ? EMood::Angry : T == ETone::Firm ? EMood::Frustrated : EMood::Calm;
+	if (Who) ADPCrewVoice::Say(Who, Line, ADPCrewVoice::VoiceFor(W ? W->Name : Name, W && W->bFemale, W ? W->Age : -1), Mood);
 }
 
 void AADPPeople::Moment(AActor* Who, const TCHAR* Name)

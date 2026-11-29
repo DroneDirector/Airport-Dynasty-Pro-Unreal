@@ -223,7 +223,7 @@ void APaxFlow::LateReact(int32 i)
 	const bool bUnfit = P.Build >= 3 || P.Age >= 60 || (P.Build == 2 && P.Age >= 45);
 	// what they say (the line fits where they were and how far the gate is)
 	const FString Kind = P.LateSpot == PaxLateT::SpToilet ? TEXT("page_toilet") : P.LateSpot == PaxLateT::SpAsleep ? TEXT("page_asleep") : bFar ? TEXT("page_far") : TEXT("page_near");
-	LateSay(A, LateLine(Kind, A->GetActorLocation(), R), ADPCrewVoice::VoiceFor(P.Who, P.bFemale), bFar ? 0.8f : P.LateSpot == PaxLateT::SpToilet ? 0.65f : 0.5f);
+	LateSay(A, LateLine(Kind, A->GetActorLocation(), R), ADPCrewVoice::VoiceFor(P.Id, P.bFemale, P.Age, P.Name), bFar ? 0.8f : P.LateSpot == PaxLateT::SpToilet ? 0.65f : 0.5f);
 	P.bLateRan = bFar;
 	P.LateSpeed = !bFar ? 185.f : P.Build >= 4 ? 220.f : P.Build == 3 ? 240.f : bUnfit ? 290.f : 340.f;   // (cm/s: a brisk walk; a run - heavier, slower)
 	P.Way.Reset(); P.Wi = 0; P.PauseT = 0.f;
@@ -341,7 +341,7 @@ bool APaxFlow::StepLate(int32 i, float Dt)
 			return true;
 		}
 		AgentLook(R.Gate, A, 6.f);   // (the agent looks at them while they say it)
-		if (Rng.FRand() < 0.85f) LateSay(A, LateLine(P.bLateRan ? TEXT("apologise_breathless") : TEXT("apologise"), A->GetActorLocation(), R), ADPCrewVoice::VoiceFor(P.Who, P.bFemale), 0.5f);
+		if (Rng.FRand() < 0.85f) LateSay(A, LateLine(P.bLateRan ? TEXT("apologise_breathless") : TEXT("apologise"), A->GetActorLocation(), R), ADPCrewVoice::VoiceFor(P.Id, P.bFemale, P.Age, P.Name), 0.5f);
 		P.Late = 3; P.St = EPx::Wait;
 		if (P.BoardAt < 0.0 || P.BoardAt > Clock(R) + 3.0) P.BoardAt = Clock(R) + 3.0;
 		P.Stage = TEXT("made it - boarding");
@@ -377,8 +377,10 @@ bool APaxFlow::StepLate(int32 i, float Dt)
 			P.LateStep = 2;
 			const float Q = Rng.FRand();
 			const FString Kind = Q < 0.55f ? TEXT("react_understanding") : Q < 0.8f ? TEXT("react_self_angry") : TEXT("react_agent_angry");
-			const float Ex = Q < 0.55f ? 0.45f : Q < 0.8f ? 0.75f : 0.9f;
-			LateSay(A, LateLine(Kind, A->GetActorLocation(), R), ADPCrewVoice::VoiceFor(P.Who, P.bFemale), Ex);
+			// (understanding: calm and low; angry at themselves: angry; shouting at the agent: furious - CrewVoice.h EMood)
+			const FString Vo = ADPCrewVoice::VoiceFor(P.Id, P.bFemale, P.Age, P.Name), Said = LateLine(Kind, A->GetActorLocation(), R);
+			if (Q < 0.55f) LateSay(A, Said, Vo, 0.45f);
+			else if (!Said.IsEmpty()) ADPCrewVoice::Say(A, Said, Vo, Q < 0.8f ? ADPCrewVoice::EMood::Angry : ADPCrewVoice::EMood::Furious);
 			ADP_LOG(TEXT("PaxLate: %s - %s"), *P.Who, Q < 0.55f ? TEXT("takes it calmly") : Q < 0.8f ? TEXT("angry at themselves") : TEXT("shouts at the agent"));
 		}
 		else if (P.LateStep == 2 && P.LateT > 11.f) LateToDesk(i);
@@ -407,7 +409,7 @@ void APaxFlow::LateAfter(int32 i, float Dt)
 		if (UPaxAnimInstance* Pa = P.Body.IsValid() ? Cast<UPaxAnimInstance>(P.Body->GetAnimInstance()) : nullptr) Pa->PlayFidget(EPaxFidget::CatchBreath, FMath::Max(1.f, P.PauseT - 0.5f));
 		if (USoundBase* S = LoadObject<USoundBase>(nullptr, P.bFemale ? TEXT("/Game/Player/Sounds/BreathAfterF.BreathAfterF") : TEXT("/Game/Player/Sounds/BreathAfterM.BreathAfterM")))
 			UGameplayStatics::PlaySoundAtLocation(this, S, A->GetActorLocation(), FRotator::ZeroRotator, 0.9f, 1.f, 0.f, PaxLateT::Near());
-		if (Rng.FRand() < 0.6f && Runs.IsValidIndex(P.Run)) LateSay(A, LateLine(TEXT("catch_breath"), A->GetActorLocation(), Runs[P.Run]), ADPCrewVoice::VoiceFor(P.Who, P.bFemale), 0.4f);
+		if (Rng.FRand() < 0.6f && Runs.IsValidIndex(P.Run)) LateSay(A, LateLine(TEXT("catch_breath"), A->GetActorLocation(), Runs[P.Run]), ADPCrewVoice::VoiceFor(P.Id, P.bFemale, P.Age, P.Name), 0.4f);
 	}
 	if (P.PauseT <= 0.f) P.bLateBreathed = false;
 	if (P.Speed > 150.f && bUnfit && (P.LateT -= Dt) <= 0.f)

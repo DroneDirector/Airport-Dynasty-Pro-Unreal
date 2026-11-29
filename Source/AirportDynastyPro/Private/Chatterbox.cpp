@@ -304,6 +304,7 @@ namespace Cb
 		bool bVoicesRead = false;
 		TArray<FString> Women, Men;
 		TMap<FString, bool> Female;
+		TMap<FString, FVoiceInfo> Info;             // (each voice's age band, accent group, pitch, pace, shout limit)
 		TArray<int32> LmKvIn, LmKvOut;              // past_key_values.{l}.{key,value} / present.* indices, l*2+k
 		int32 LmEmbIn = -1, LmMaskIn = -1, LmLogits = -1;
 		double LoadSeconds = 0;
@@ -329,6 +330,12 @@ namespace Cb
 			if (Nm.IsEmpty() || !FPaths::FileExists(Dir() / TEXT("voices") / (Nm + TEXT(".bin")))) continue;
 			(bF ? S.Women : S.Men).Add(Nm);
 			S.Female.Add(Nm, bF);
+			FVoiceInfo& I = S.Info.Add(Nm);
+			I.Name = Nm; I.bFemale = bF; I.AgeBand = O->GetStringField(TEXT("age_band")); I.Group = O->GetStringField(TEXT("accent_group"));
+			double D = 0.0;
+			if (O->TryGetNumberField(TEXT("pitch"), D)) I.Pitch = FMath::Clamp(float(D), -3.f, 3.f);
+			if (O->TryGetNumberField(TEXT("pace"), D)) I.Pace = FMath::Clamp(float(D), 0.85f, 1.15f);
+			if (O->TryGetNumberField(TEXT("shoutMax"), D)) I.ShoutMax = FMath::Clamp(float(D), 0.5f, 2.f);
 		}
 	}
 
@@ -736,8 +743,33 @@ namespace Cb
 		return L.Num() ? L[GetTypeHash(Key) % uint32(L.Num())] : FString();
 	}
 
-	FString Resolve(const FString& Voice)
+	/** A person's voice is "name|seed" (CrewVoice.cpp: their own pitch and pace): the voice name alone. */
+	static FString BaseName(const FString& Voice) { int32 Bar; return Voice.FindChar(TEXT('|'), Bar) ? Voice.Left(Bar) : Voice; }
+
+	TArray<FVoiceInfo> PeopleVoices()
 	{
+		ReadVoicesJson();
+		FState& S = G();
+		FScopeLock Guard(&S.Lock);
+		TArray<FVoiceInfo> R;
+		for (const TPair<FString, FVoiceInfo>& P : S.Info) if (P.Key != TEXT("ljspeech")) R.Add(P.Value);   // (the announcer's own voice)
+		R.Sort([](const FVoiceInfo& A, const FVoiceInfo& B) { return A.Name < B.Name; });   // (the same order every run: same person, same voice)
+		return R;
+	}
+
+	bool VoiceInfo(const FString& Voice, FVoiceInfo& Out)
+	{
+		ReadVoicesJson();
+		FState& S = G();
+		FScopeLock Guard(&S.Lock);
+		const FVoiceInfo* I = S.Info.Find(BaseName(Voice));
+		if (I) Out = *I;
+		return I != nullptr;
+	}
+
+	FString Resolve(const FString& Voice0)
+	{
+		const FString Voice = BaseName(Voice0);
 		ReadVoicesJson();
 		{
 			FState& S = G();
@@ -749,8 +781,9 @@ namespace Cb
 		return VoiceByGender(Voice, bF);
 	}
 
-	FString KokoroFallback(const FString& Voice)
+	FString KokoroFallback(const FString& Voice0)
 	{
+		const FString Voice = BaseName(Voice0);
 		ReadVoicesJson();
 		bool bF = false;
 		{

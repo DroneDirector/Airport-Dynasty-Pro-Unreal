@@ -362,7 +362,7 @@ ADPRunwayRadio::FWho AGSE::VanWho(int32 Ti) const
 	{
 		Who.Driver = G->Crew[T.Driver].A.Get();
 		AADPPeople* Pp = AADPPeople::Get(GetWorld()); const AADPPeople::FWho* Wh = Pp ? Pp->Find(Who.Driver) : nullptr;
-		Who.Voice = ADPCrewVoice::VoiceFor(G->Crew[T.Driver].Name, Wh && Wh->bFemale);
+		Who.Voice = ADPCrewVoice::VoiceFor(G->Crew[T.Driver].Name, Wh && Wh->bFemale, Wh ? Wh->Age : -1, Wh ? Wh->Name : FString());
 	}
 	else Who.Voice = ADPCrewVoice::VoiceFor(Who.Callsign, false);
 	return Who;

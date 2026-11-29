@@ -6,7 +6,8 @@
   "female": true,
   "age": 48,
   "teen": false,
-  "build": "heavy"
+  "build": "heavy",
+  "skin": 0.728
  },
  {
   "name": "MH_001_passenger",
@@ -15,7 +16,8 @@
   "female": true,
   "age": 22,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.845
  },
  {
   "name": "MH_002_passenger",
@@ -24,7 +26,8 @@
   "female": true,
   "age": 63,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.9
  },
  {
   "name": "MH_003_passenger",
@@ -33,7 +36,8 @@
   "female": true,
   "age": 34,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.835
  },
  {
   "name": "MH_004_passenger",
@@ -42,7 +46,8 @@
   "female": true,
   "age": 34,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.465
  },
  {
   "name": "MH_005_passenger",
@@ -51,7 +56,8 @@
   "female": true,
   "age": 48,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.471
  },
  {
   "name": "MH_006_passenger",
@@ -60,7 +66,8 @@
   "female": true,
   "age": 55,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.798
  },
  {
   "name": "MH_007_passenger",
@@ -69,7 +76,8 @@
   "female": false,
   "age": 34,
   "teen": false,
-  "build": "heavy"
+  "build": "heavy",
+  "skin": 0.213
  },
  {
   "name": "MH_008_passenger",
@@ -78,7 +86,8 @@
   "female": false,
   "age": 72,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.395
  },
  {
   "name": "MH_009_passenger",
@@ -87,7 +96,8 @@
   "female": false,
   "age": 28,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.639
  },
  {
   "name": "MH_010_passenger",
@@ -96,7 +106,8 @@
   "female": false,
   "age": 22,
   "teen": false,
-  "build": "heavy"
+  "build": "heavy",
+  "skin": 0.913
  },
  {
   "name": "MH_011_passenger",
@@ -105,7 +116,8 @@
   "female": false,
   "age": 41,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.506
  },
  {
   "name": "MH_012_passenger",
@@ -114,7 +126,8 @@
   "female": false,
   "age": 63,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.142
  },
  {
   "name": "MH_013_passenger",
@@ -123,7 +136,8 @@
   "female": false,
   "age": 68,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.69
  },
  {
   "name": "MH_014_passenger",
@@ -132,7 +146,8 @@
   "female": false,
   "age": 31,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.79
  },
  {
   "name": "MH_015_passenger",
@@ -141,7 +156,8 @@
   "female": true,
   "age": 66,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.084
  },
  {
   "name": "MH_016_passenger",
@@ -150,7 +166,8 @@
   "female": true,
   "age": 68,
   "teen": false,
-  "build": "heavy"
+  "build": "heavy",
+  "skin": 0.125
  },
  {
   "name": "MH_017_passenger",
@@ -159,7 +176,8 @@
   "female": true,
   "age": 47,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.305
  },
  {
   "name": "MH_018_passenger",
@@ -168,7 +186,8 @@
   "female": true,
   "age": 78,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.06
  },
  {
   "name": "MH_019_passenger",
@@ -177,7 +196,8 @@
   "female": false,
   "age": 27,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.146
  },
  {
   "name": "MH_020_passenger",
@@ -186,7 +206,8 @@
   "female": true,
   "age": 73,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.89
  },
  {
   "name": "MH_021_passenger",
@@ -195,7 +216,8 @@
   "female": true,
   "age": 75,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.837
  },
  {
   "name": "MH_022_passenger",
@@ -204,7 +226,8 @@
   "female": true,
   "age": 19,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.831
  },
  {
   "name": "MH_023_passenger",
@@ -213,7 +236,8 @@
   "female": false,
   "age": 58,
   "teen": false,
-  "build": "heavy"
+  "build": "heavy",
+  "skin": 0.571
  },
  {
   "name": "MH_024_passenger",
@@ -222,7 +246,8 @@
   "female": false,
   "age": 23,
   "teen": false,
-  "build": "heavy"
+  "build": "heavy",
+  "skin": 0.594
  },
  {
   "name": "MH_025_passenger",
@@ -231,7 +256,8 @@
   "female": false,
   "age": 74,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.11
  },
  {
   "name": "MH_026_passenger",
@@ -240,7 +266,8 @@
   "female": false,
   "age": 71,
   "teen": false,
-  "build": "heavy"
+  "build": "heavy",
+  "skin": 0.304
  },
  {
   "name": "MH_027_passenger",
@@ -249,7 +276,8 @@
   "female": true,
   "age": 19,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.796
  },
  {
   "name": "MH_028_passenger",
@@ -258,7 +286,8 @@
   "female": false,
   "age": 77,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.821
  },
  {
   "name": "MH_029_passenger",
@@ -267,7 +296,8 @@
   "female": true,
   "age": 76,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.583
  },
  {
   "name": "MH_030_passenger",
@@ -276,7 +306,8 @@
   "female": true,
   "age": 78,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.575
  },
  {
   "name": "MH_031_passenger",
@@ -285,7 +316,8 @@
   "female": false,
   "age": 42,
   "teen": false,
-  "build": "heavy"
+  "build": "heavy",
+  "skin": 0.847
  },
  {
   "name": "MH_032_passenger",
@@ -294,7 +326,8 @@
   "female": true,
   "age": 27,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.355
  },
  {
   "name": "MH_033_passenger",
@@ -303,7 +336,8 @@
   "female": false,
   "age": 27,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.904
  },
  {
   "name": "MH_034_passenger",
@@ -312,7 +346,8 @@
   "female": false,
   "age": 78,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.561
  },
  {
   "name": "MH_035_passenger",
@@ -321,7 +356,8 @@
   "female": true,
   "age": 71,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.088
  },
  {
   "name": "MH_036_passenger",
@@ -330,7 +366,8 @@
   "female": false,
   "age": 58,
   "teen": false,
-  "build": "heavy"
+  "build": "heavy",
+  "skin": 0.085
  },
  {
   "name": "MH_037_passenger",
@@ -339,7 +376,8 @@
   "female": false,
   "age": 76,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.486
  },
  {
   "name": "MH_038_passenger",
@@ -348,7 +386,8 @@
   "female": true,
   "age": 23,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.396
  },
  {
   "name": "MH_039_passenger",
@@ -357,7 +396,8 @@
   "female": false,
   "age": 67,
   "teen": false,
-  "build": "heavy"
+  "build": "heavy",
+  "skin": 0.851
  },
  {
   "name": "MH_040_cabin",
@@ -366,7 +406,8 @@
   "female": false,
   "age": 45,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.247
  },
  {
   "name": "MH_041_cabin",
@@ -375,7 +416,8 @@
   "female": true,
   "age": 40,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.468
  },
  {
   "name": "MH_042_cabin",
@@ -384,7 +426,8 @@
   "female": true,
   "age": 37,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.551
  },
  {
   "name": "MH_043_cabin",
@@ -393,7 +436,8 @@
   "female": true,
   "age": 54,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.905
  },
  {
   "name": "MH_044_cabin",
@@ -402,7 +446,8 @@
   "female": true,
   "age": 46,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.796
  },
  {
   "name": "MH_045_cabin",
@@ -411,7 +456,8 @@
   "female": false,
   "age": 58,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.649
  },
  {
   "name": "MH_046_cabin",
@@ -420,7 +466,8 @@
   "female": false,
   "age": 21,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.404
  },
  {
   "name": "MH_047_cabin",
@@ -429,7 +476,8 @@
   "female": true,
   "age": 55,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.754
  },
  {
   "name": "MH_048_cabin",
@@ -438,7 +486,8 @@
   "female": true,
   "age": 26,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.237
  },
  {
   "name": "MH_049_cabin",
@@ -447,7 +496,8 @@
   "female": true,
   "age": 26,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.167
  },
  {
   "name": "MH_050_cabin",
@@ -456,7 +506,8 @@
   "female": true,
   "age": 28,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.324
  },
  {
   "name": "MH_051_cabin",
@@ -465,7 +516,8 @@
   "female": false,
   "age": 38,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.158
  },
  {
   "name": "MH_052_cabin",
@@ -474,7 +526,8 @@
   "female": false,
   "age": 47,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.307
  },
  {
   "name": "MH_053_cabin",
@@ -483,7 +536,8 @@
   "female": true,
   "age": 41,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.586
  },
  {
   "name": "MH_054_cabin",
@@ -492,7 +546,8 @@
   "female": false,
   "age": 49,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.751
  },
  {
   "name": "MH_055_cabin",
@@ -501,7 +556,8 @@
   "female": false,
   "age": 54,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.862
  },
  {
   "name": "MH_056_cabin",
@@ -510,7 +566,8 @@
   "female": false,
   "age": 24,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.522
  },
  {
   "name": "MH_057_cabin",
@@ -519,7 +576,8 @@
   "female": false,
   "age": 35,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.284
  },
  {
   "name": "MH_058_cabin",
@@ -528,7 +586,8 @@
   "female": true,
   "age": 38,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.415
  },
  {
   "name": "MH_059_cabin",
@@ -537,7 +596,8 @@
   "female": false,
   "age": 26,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.481
  },
  {
   "name": "MH_060_pilot",
@@ -546,7 +606,8 @@
   "female": false,
   "age": 50,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.195
  },
  {
   "name": "MH_061_pilot",
@@ -555,7 +616,8 @@
   "female": false,
   "age": 31,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.341
  },
  {
   "name": "MH_062_pilot",
@@ -564,7 +626,8 @@
   "female": true,
   "age": 42,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.636
  },
  {
   "name": "MH_063_pilot",
@@ -573,7 +636,8 @@
   "female": false,
   "age": 33,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.298
  },
  {
   "name": "MH_064_pilot",
@@ -582,7 +646,8 @@
   "female": true,
   "age": 57,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.446
  },
  {
   "name": "MH_065_pilot",
@@ -591,7 +656,8 @@
   "female": false,
   "age": 31,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.382
  },
  {
   "name": "MH_066_pilot",
@@ -600,7 +666,8 @@
   "female": false,
   "age": 42,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.862
  },
  {
   "name": "MH_067_pilot",
@@ -609,7 +676,8 @@
   "female": false,
   "age": 45,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.86
  },
  {
   "name": "MH_068_pilot",
@@ -618,7 +686,8 @@
   "female": true,
   "age": 36,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.534
  },
  {
   "name": "MH_069_pilot",
@@ -627,7 +696,8 @@
   "female": true,
   "age": 29,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.233
  },
  {
   "name": "MH_070_pilot",
@@ -636,7 +706,8 @@
   "female": false,
   "age": 27,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.261
  },
  {
   "name": "MH_071_pilot",
@@ -645,7 +716,8 @@
   "female": true,
   "age": 41,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.15
  },
  {
   "name": "MH_072_pilot",
@@ -654,7 +726,8 @@
   "female": true,
   "age": 49,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.909
  },
  {
   "name": "MH_073_pilot",
@@ -663,7 +736,8 @@
   "female": true,
   "age": 37,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.538
  },
  {
   "name": "MH_074_pilot",
@@ -672,7 +746,8 @@
   "female": true,
   "age": 38,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.604
  },
  {
   "name": "MH_075_pilot",
@@ -681,7 +756,8 @@
   "female": false,
   "age": 42,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.234
  },
  {
   "name": "MH_076_ground",
@@ -690,7 +766,8 @@
   "female": true,
   "age": 45,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.288
  },
  {
   "name": "MH_077_ground",
@@ -699,7 +776,8 @@
   "female": true,
   "age": 57,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.672
  },
  {
   "name": "MH_078_ground",
@@ -708,7 +786,8 @@
   "female": false,
   "age": 53,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.081
  },
  {
   "name": "MH_079_ground",
@@ -717,7 +796,8 @@
   "female": false,
   "age": 39,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.642
  },
  {
   "name": "MH_080_ground",
@@ -726,7 +806,8 @@
   "female": false,
   "age": 29,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.355
  },
  {
   "name": "MH_081_ground",
@@ -735,7 +816,8 @@
   "female": true,
   "age": 47,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.83
  },
  {
   "name": "MH_082_ground",
@@ -744,7 +826,8 @@
   "female": true,
   "age": 38,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.324
  },
  {
   "name": "MH_083_ground",
@@ -753,7 +836,8 @@
   "female": true,
   "age": 32,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.917
  },
  {
   "name": "MH_084_ground",
@@ -762,7 +846,8 @@
   "female": false,
   "age": 25,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.561
  },
  {
   "name": "MH_085_ground",
@@ -771,7 +856,8 @@
   "female": true,
   "age": 56,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.904
  },
  {
   "name": "MH_086_ground",
@@ -780,7 +866,8 @@
   "female": false,
   "age": 57,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.778
  },
  {
   "name": "MH_087_ground",
@@ -789,7 +876,8 @@
   "female": false,
   "age": 57,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.314
  },
  {
   "name": "MH_088_ground",
@@ -798,7 +886,8 @@
   "female": true,
   "age": 32,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.633
  },
  {
   "name": "MH_089_ground",
@@ -807,7 +896,8 @@
   "female": false,
   "age": 45,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.377
  },
  {
   "name": "MH_090_ground",
@@ -816,7 +906,8 @@
   "female": true,
   "age": 25,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.169
  },
  {
   "name": "MH_091_ground",
@@ -825,7 +916,8 @@
   "female": false,
   "age": 40,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.731
  },
  {
   "name": "MH_092_security",
@@ -834,7 +926,8 @@
   "female": true,
   "age": 40,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.622
  },
  {
   "name": "MH_093_security",
@@ -843,7 +936,8 @@
   "female": true,
   "age": 33,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.857
  },
  {
   "name": "MH_094_security",
@@ -852,7 +946,8 @@
   "female": true,
   "age": 46,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.37
  },
  {
   "name": "MH_095_security",
@@ -861,7 +956,8 @@
   "female": false,
   "age": 50,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.128
  },
  {
   "name": "MH_096_security",
@@ -870,7 +966,8 @@
   "female": true,
   "age": 54,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.831
  },
  {
   "name": "MH_097_security",
@@ -879,7 +976,8 @@
   "female": true,
   "age": 53,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.351
  },
  {
   "name": "MH_098_security",
@@ -888,7 +986,8 @@
   "female": false,
   "age": 22,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.148
  },
  {
   "name": "MH_099_security",
@@ -897,7 +996,8 @@
   "female": true,
   "age": 26,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.588
  },
  {
   "name": "MH_100_security",
@@ -906,7 +1006,8 @@
   "female": false,
   "age": 54,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.321
  },
  {
   "name": "MH_101_security",
@@ -915,7 +1016,8 @@
   "female": false,
   "age": 45,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.741
  },
  {
   "name": "MH_102_security",
@@ -924,7 +1026,8 @@
   "female": false,
   "age": 50,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.308
  },
  {
   "name": "MH_103_security",
@@ -933,7 +1036,8 @@
   "female": false,
   "age": 38,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.801
  },
  {
   "name": "MH_104_security",
@@ -942,7 +1046,8 @@
   "female": false,
   "age": 32,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.686
  },
  {
   "name": "MH_105_security",
@@ -951,7 +1056,8 @@
   "female": true,
   "age": 31,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.366
  },
  {
   "name": "MH_106_fire",
@@ -960,7 +1066,8 @@
   "female": true,
   "age": 50,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.11
  },
  {
   "name": "MH_107_fire",
@@ -969,7 +1076,8 @@
   "female": true,
   "age": 27,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.433
  },
  {
   "name": "MH_108_fire",
@@ -978,7 +1086,8 @@
   "female": true,
   "age": 35,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.245
  },
  {
   "name": "MH_109_fire",
@@ -987,7 +1096,8 @@
   "female": false,
   "age": 27,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.942
  },
  {
   "name": "MH_110_fire",
@@ -996,7 +1106,8 @@
   "female": true,
   "age": 41,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.532
  },
  {
   "name": "MH_111_fire",
@@ -1005,7 +1116,8 @@
   "female": false,
   "age": 40,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.817
  },
  {
   "name": "MH_112_fire",
@@ -1014,7 +1126,8 @@
   "female": false,
   "age": 21,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.308
  },
  {
   "name": "MH_113_fire",
@@ -1023,7 +1136,8 @@
   "female": true,
   "age": 55,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.467
  },
  {
   "name": "MH_114_fire",
@@ -1032,7 +1146,8 @@
   "female": false,
   "age": 53,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.175
  },
  {
   "name": "MH_115_fire",
@@ -1041,7 +1156,8 @@
   "female": false,
   "age": 46,
   "teen": false,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.054
  },
  {
   "name": "MH_116_fire",
@@ -1050,7 +1166,8 @@
   "female": true,
   "age": 57,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.34
  },
  {
   "name": "MH_117_fire",
@@ -1059,7 +1176,8 @@
   "female": true,
   "age": 58,
   "teen": false,
-  "build": "sturdy"
+  "build": "sturdy",
+  "skin": 0.261
  },
  {
   "name": "MH_118_fire",
@@ -1068,7 +1186,8 @@
   "female": false,
   "age": 57,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.173
  },
  {
   "name": "MH_119_fire",
@@ -1077,7 +1196,8 @@
   "female": false,
   "age": 24,
   "teen": false,
-  "build": "average"
+  "build": "average",
+  "skin": 0.843
  },
  {
   "name": "MH_120_passenger",
@@ -1086,7 +1206,8 @@
   "female": true,
   "age": 31,
   "teen": false,
-  "build": "obese"
+  "build": "obese",
+  "skin": 0.39
  },
  {
   "name": "MH_121_passenger",
@@ -1095,7 +1216,8 @@
   "female": false,
   "age": 64,
   "teen": false,
-  "build": "obese"
+  "build": "obese",
+  "skin": 0.798
  },
  {
   "name": "MH_122_passenger",
@@ -1104,7 +1226,8 @@
   "female": true,
   "age": 45,
   "teen": false,
-  "build": "obese"
+  "build": "obese",
+  "skin": 0.176
  },
  {
   "name": "MH_123_passenger",
@@ -1113,7 +1236,8 @@
   "female": false,
   "age": 38,
   "teen": false,
-  "build": "obese"
+  "build": "obese",
+  "skin": 0.852
  },
  {
   "name": "MH_124_passenger",
@@ -1122,7 +1246,8 @@
   "female": true,
   "age": 38,
   "teen": false,
-  "build": "obese"
+  "build": "obese",
+  "skin": 0.808
  },
  {
   "name": "MH_125_passenger",
@@ -1131,7 +1256,8 @@
   "female": false,
   "age": 52,
   "teen": false,
-  "build": "obese"
+  "build": "obese",
+  "skin": 0.336
  },
  {
   "name": "MH_126_passenger",
@@ -1140,7 +1266,8 @@
   "female": true,
   "age": 58,
   "teen": false,
-  "build": "obese"
+  "build": "obese",
+  "skin": 0.897
  },
  {
   "name": "MH_127_passenger",
@@ -1149,7 +1276,8 @@
   "female": true,
   "age": 14,
   "teen": true,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.59
  },
  {
   "name": "MH_128_passenger",
@@ -1158,7 +1286,8 @@
   "female": false,
   "age": 14,
   "teen": true,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.095
  },
  {
   "name": "MH_129_passenger",
@@ -1167,7 +1296,8 @@
   "female": true,
   "age": 16,
   "teen": true,
-  "build": "average"
+  "build": "average",
+  "skin": 0.074
  },
  {
   "name": "MH_130_passenger",
@@ -1176,7 +1306,8 @@
   "female": false,
   "age": 17,
   "teen": true,
-  "build": "average"
+  "build": "average",
+  "skin": 0.473
  },
  {
   "name": "MH_131_passenger",
@@ -1185,7 +1316,8 @@
   "female": true,
   "age": 17,
   "teen": true,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.944
  },
  {
   "name": "MH_132_passenger",
@@ -1194,7 +1326,8 @@
   "female": false,
   "age": 14,
   "teen": true,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.553
  },
  {
   "name": "MH_133_passenger",
@@ -1203,7 +1336,8 @@
   "female": true,
   "age": 14,
   "teen": true,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.745
  },
  {
   "name": "MH_134_passenger",
@@ -1212,7 +1346,8 @@
   "female": false,
   "age": 15,
   "teen": true,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.906
  },
  {
   "name": "MH_135_passenger",
@@ -1221,7 +1356,8 @@
   "female": true,
   "age": 15,
   "teen": true,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.317
  },
  {
   "name": "MH_136_passenger",
@@ -1230,7 +1366,8 @@
   "female": false,
   "age": 14,
   "teen": true,
-  "build": "slim"
+  "build": "slim",
+  "skin": 0.522
  },
  {
   "name": "MH_900_player",
@@ -1239,6 +1376,7 @@
   "female": true,
   "age": 58,
   "teen": false,
-  "build": "obese"
+  "build": "obese",
+  "skin": 0.735
  }
 ]

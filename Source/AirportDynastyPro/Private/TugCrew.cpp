@@ -895,7 +895,7 @@ void ATugs::SeqTick(FTug& T, float Dt)
 						{
 							Pp->SubWho = T.Handler != INDEX_NONE ? TEXT("Pushback crew") : TEXT("Tug driver"); Pp->SubLine = L.Text; Pp->SubTone = AADPPeople::ETone::Calm; Pp->SubT = FMath::Clamp(1.5f + L.Text.Len() * 0.06f, 2.5f, 7.f);
 							const AADPPeople::FWho* Wh = Pp->Find(Crew[Ci].A.Get());
-							ADPCrewVoice::Say(Crew[Ci].A.Get(), L.Text, ADPCrewVoice::VoiceFor(Crew[Ci].Name, Wh && Wh->bFemale));
+							ADPCrewVoice::Say(Crew[Ci].A.Get(), L.Text, ADPCrewVoice::VoiceFor(Crew[Ci].Name, Wh && Wh->bFemale, Wh ? Wh->Age : -1, Wh ? Wh->Name : FString()));
 						}
 			int32 Words = 1; for (const TCHAR C : L.Text) Words += C == TEXT(' ');
 			T.TalkT = 0.8f + Words * 0.36f + FMath::FRandRange(0.4f, 1.2f);

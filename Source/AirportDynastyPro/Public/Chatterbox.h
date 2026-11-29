@@ -26,6 +26,14 @@ namespace ADPChatterbox
 	/** A Chatterbox voice by gender, picked by the key (always the same for it); empty if voices.json is missing. */
 	FString VoiceByGender(const FString& Key, bool bFemale);
 
+	/** One voice of voices.json as the people's voices use it (CrewVoice.cpp picks by these). Pitch: semitones (-1.5..+1.5),
+	 *  Pace: a speed (0.94..1.06), ShoutMax: the highest exaggeration that passed its quality gate. */
+	struct FVoiceInfo { FString Name, AgeBand, Group; bool bFemale = false; float Pitch = 0.f, Pace = 1.f, ShoutMax = 0.9f; };
+	/** All the voices people may speak with (the announcer's ljspeech left out); empty if voices.json is missing. */
+	TArray<FVoiceInfo> PeopleVoices();
+	/** One voice's entry (a Chatterbox name; a "name|seed" person voice as well); false for a Kokoro name. */
+	bool VoiceInfo(const FString& Voice, FVoiceInfo& Out);
+
 	/** Queues a line (game thread). Distance = from the listener, cm: the nearest speaker is said first; at most 2 lines
 	 *  wait. Each sentence's sound comes back on the game thread (OnPiece: 24 kHz mono 16-bit), then OnDone(bOk, pieces).
 	 *  Returns false (nothing queued, nothing will be called) when not ready or the queue is full of nearer speakers. */

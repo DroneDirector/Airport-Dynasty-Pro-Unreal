@@ -81,7 +81,7 @@ bool ATugs::TowRadio(const FString& Key, AActor*& Tug, AActor*& Driver, FString&
 	{
 		Driver = Crew[T.Driver].A.Get();
 		const AADPPeople::FWho* Wh = AADPPeople::Get(GetWorld()) ? AADPPeople::Get(GetWorld())->Find(Driver) : nullptr;
-		Voice = ADPCrewVoice::VoiceFor(Crew[T.Driver].Name, Wh && Wh->bFemale);
+		Voice = ADPCrewVoice::VoiceFor(Crew[T.Driver].Name, Wh && Wh->bFemale, Wh ? Wh->Age : -1, Wh ? Wh->Name : FString());
 	}
 	else Voice = ADPCrewVoice::VoiceFor(Key, false);
 	return Tug != nullptr;
