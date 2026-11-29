@@ -856,7 +856,14 @@ namespace ADPPerfViewsInternal
 		const AActor* Own = Sub.Who.Get(); if (!Own) return;
 		if (bOrbit) { OrbitCam(W, Me, Own); return; }
 		if (bChase) { ChaseCam(W, Me, Own, false); return; }
-		if (bFaceCam) { float Vd = 0.f; FaceCam(W, Me, Own, false, Vd); return; }
+		if (bFaceCam)
+		{
+			// (the arm squeezed under 60 % of its length for a quarter second: a clean cut to a freer side, never a slide into the face)
+			static double FaceBad = 0.0; float Vd = 0.f;
+			if (FaceCam(W, Me, Own, false, Vd)) FaceBad = 0.0;
+			else if ((FaceBad += FApp::GetDeltaTime()) > 0.25) { FaceBad = 0.0; ADP_LOG(TEXT("Views: the face close-up was squeezed - cut to a freer side")); FaceCam(W, Me, Own, true, Vd); bCutNow = true; }
+			return;
+		}
 		if (bRel)
 		{
 			const FTransform X(Own->GetActorRotation(), Own->GetActorLocation());

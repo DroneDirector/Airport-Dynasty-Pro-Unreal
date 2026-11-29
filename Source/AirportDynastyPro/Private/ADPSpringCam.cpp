@@ -156,7 +156,13 @@ namespace ADPSpringCam
 				if (S.PrefClear > 1.5 && S.SinceSwap > 2.5) { S.Alt = Alts[0]; S.PrefClear = 0.0; S.SinceSwap = 0.0; }
 			}
 		}
-		if (!bCut) S.Yaw = DampAngle(S.Yaw, BaseYaw + S.Alt, S.YawV, Shot.YawSec, Dt);
+		if (!bCut)
+		{
+			// (11-29 watch run: a swing round a blocked side went 55 cm in one long frame - the swing is capped at 40 degrees a second, whatever the frame rate)
+			const double Y0 = S.Yaw, Y1 = DampAngle(S.Yaw, BaseYaw + S.Alt, S.YawV, Shot.YawSec, Dt);
+			const double Cap = 40.0 * Dt, Dy = FMath::Clamp(FRotator::NormalizeAxis(Y1 - Y0), -Cap, Cap);
+			S.Yaw = FRotator::NormalizeAxis(Y0 + Dy); if (FMath::Abs(Dy) >= Cap) S.YawV = FMath::Clamp(S.YawV, -40.0, 40.0);
+		}
 		// (3) the arm along the smoothed yaw: pulled in before anything (fast), let out slowly; never inside it
 		const FVector D = ArmDir(Shot, S.Yaw, L);
 		if (!bCut)
@@ -175,7 +181,7 @@ namespace ADPSpringCam
 					if (!W->SweepSingleByChannel(Ho, Cam, Cam + FVector(0, 0, 0.1), FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(8.f), Qo) || !Ho.bStartPenetrating) break;
 					if (IsPerson(Ho)) { if (Ho.GetComponent()) Qo.AddIgnoredComponent(Ho.GetComponent()); if (Ho.GetActor()) Qo.AddIgnoredActor(Ho.GetActor()); continue; }
 					const double Hard = Free(W, Base, D, L, 6.0, Q);
-					if (S.Len > Hard) { S.Len = Hard; S.LenV = FMath::Min(S.LenV, 0.0); }
+					if (S.Len > Hard) { S.LenV = FMath::Min(S.LenV, 0.0); S.Len = Damp(S.Len, Hard, S.LenV, 0.08, Dt); }   // (11-29 watch run: snapped, it was an 80 cm jump into a face - a quick ease instead)
 					break;
 				}
 			}
