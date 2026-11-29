@@ -78,3 +78,11 @@ Every performance change to the game, newest last. Only performance work goes in
   full stress walk (terminal + coaches, day and night, -UIFullWalk / perf_walk.sh both): 54 fps drawn on average,
   slowest 1% 40, worst 82 ms; on screen about 108 (frame generation adds a picture for every drawn one again).
   Graphics card 16-21 ms a frame everywhere (it was 50-60 outdoors with the savers off).
+
+## 2026-11-29 - ground test (cinematic_test.sh, 3840x1080, editor -game), Unreal Insights game-thread timings
+Before -> after (commits 000f3cae + cable count log):
+- Average frame 127 ms -> 33 ms (about 8 -> 30 real frames a second; frame generation doubles what is shown)
+- Ground-power cables 60.7 -> 0.1 ms: 8-9 plugged in, all resting (they simulated every frame; now only while a plug moves, 3 s after)
+- Flags 10.5 -> 2.2 ms (at most 5 cloth steps a frame, one worker thread per flag)
+- Instance lists re-sent to the GPU 14.8 -> 3.3 ms, end-of-frame render updates 15.4 -> 3.6 ms (unchanged parts and shut doors no longer re-sent)
+- Left, biggest now: Tugs 2.4 ms, Cesium 2.7 ms incl, animation bones 1.3 ms
