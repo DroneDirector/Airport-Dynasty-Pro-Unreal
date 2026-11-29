@@ -22,7 +22,7 @@ everything). All compiled, NOTHING run yet. Part 3: the hiring UI, built 2026-11
 ## The sim's roles and the 3D duties
 `ground` (shown as "Baggage handlers" / ground crew) is one generic ramp role: it covers ALL of tug driver, pushback handler,
 wing walker, GPU handler, tractor driver, baggage handler, belt loader operator. `fuel`, `catering`, `cleaning` have no 3D
-job yet; `checkin`, `security`, `mech`, `captain`, `fo`, `fa`, `fire` are other plans (210, 211, 202). `gate`, `bus`,
+job yet; `checkin`, `security`, `mech`, `captain`, `fo`, `fa`, `fire` are other plans (210, 211, 202). `bus`,
 `tower`, `ops` have a wage but nobody is made for them in the hiring pool (`ADPStaff::FillPool`).
 
 | Task | Full team | Minimum to start |
@@ -35,6 +35,19 @@ job yet; `checkin`, `security`, `mech`, `captain`, `fo`, `fa`, `fire` are other 
 
 One A320 turn-round at once: 4 at the bags and loader, 1 at the GPU, then 5 for the push: 5-6 people; 2 can do it one job
 after another (the rule today in `ADPSchedule::MissingStaff`: 2 for the ground power, the bags and the pushback).
+
+## Gate agents as built (2026-11-29, compiled, NOT run) - `PaxGate.cpp`
+- A departure boarding (called, not closed) or with late passengers on the way / being told wants its gate room's agent.
+  The longest-hired `gate` person of yours here, on shift, at no other gate goes there; face from `UStaffPeople::FaceFor`.
+  Nobody hired / all off shift / no face: no body, one log line per gate and flight (`PaxGate: no gate agent at ...`).
+- They are `APaxFlow` walkers (`bAgent`, Run -1): appear where nobody sees it, 14 m+ away, only where the walking map has a
+  full way to the desk; walk that way corner by corner, step round people (`Follow`/`Held`). No staff door to the public side.
+- At the desk (plan x+0.75 of the desk, z1-0.75) they face the queue (+y), idle. Late ones face them; they look back.
+- Too late (PaxLate case 4): the agent says the line in their own voice (`VoiceFor(name, sex)`, exaggeration 0.35 - calm).
+  No agent there: the old words from the gate at the passenger, logged.
+- 90 s after the last need they walk 15 m+ away and are gone once unseen. Crew screen: `APaxFlow::AgentStatus`.
+- `gate` stays b3D false (not a ramp-room role in `StaffPeople`), so face sharing counts in `ADPCrew` leave them out.
+- Not checked: the walking map behind the desks, the spots, the facing, no uniform (the face's own clothes).
 
 ## Part 2a as built (2026-11-23, compiled, not run): the pushback and the ground power
 `TugStaff.cpp` (new), the queue in `StaffPeople.cpp`, one-line hooks in `Tugs.cpp`, `TugCrew.cpp`,

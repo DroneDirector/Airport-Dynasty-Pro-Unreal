@@ -334,6 +334,9 @@ bool APaxFlow::Prepare()
 		G.Box = FBox2D(ForceInit); G.Box += FVector2D(A.X, A.Y); G.Box += FVector2D(B.X, B.Y);
 		G.Jw = FVector2f((Rm.X0 + Rm.X1) / 2, FMath::Min(Rm.Z1, 82.f));   // (the room reaches to z 85 in the curved window's bay; the old wall's line)
 		for (const FPlanDoor& D : Plan.Doors) if (D.A == Rm.Id && (D.B.StartsWith(TEXT("J-")) || D.B == TEXT("APRON"))) { G.Jw = FVector2f(D.X, D.Z); break; }
+		// (its agent's place: behind the gate desk, beside its chair - the desk as ATerminalFittings::Gate puts it)
+		if (Rm.Kind == TEXT("gate1") || Rm.Kind == TEXT("gate2")) G.Desk = FVector2f((Rm.Kind == TEXT("gate2") ? Rm.X0 + 17.f : Rm.X0 + 20.f) + 0.75f, Rm.Z1 - 0.75f);
+		G.Plan = FVector4f(Rm.X0, Rm.Z0, Rm.X1, Rm.Z1);
 		Gates.Add(G);
 	}
 	// where nobody leans: doorways, stair heads, the escalators' ends, the lifts (plan points, keep-out radius m)
@@ -2070,7 +2073,8 @@ void APaxFlow::Held(int32 i, float Dt)
 	if (P.PauseT > 0.f || P.bRideNow || P.bQueued || P.LooseT >= 0.f || FVector::Dist(P.StuckAt, L) > 30.f) { P.StuckAt = L; P.StuckT = 0.f; return; }
 	if ((P.StuckT += Dt) < 12.f) return;
 	P.StuckT = 0.f;
-	FRun& R = Runs[P.Run];
+	static FRun NoRun;   // (a gate agent has no run: never in a jetway)
+	FRun& R = Runs.IsValidIndex(P.Run) ? Runs[P.Run] : NoRun;
 	const bool bTunnel = P.TunB > P.TunA && P.Wi >= P.TunA && P.Wi < P.TunB && R.Walk.Num();
 	FVector Free = L; bool bOk = false;
 	if (bTunnel) { const FSlice& Sl = R.Walk[SliceAt(R, L)]; const float Off = FVector::DotProduct(FVector(L.X - Sl.C.X, L.Y - Sl.C.Y, 0.f), Sl.Rt); Free = Sl.C + Sl.Rt * FMath::Clamp(Off, -Sl.Lim * 0.5f, Sl.Lim * 0.5f); bOk = FVector::Dist2D(Free, L) < 60.f; }
@@ -2205,6 +2209,7 @@ void APaxFlow::StepPx(int32 i, float Dt)
 	FPx& P = Pax[i];
 	AActor* A = P.A.Get();
 	if (!A) { if (P.St != EPx::Gone) { P.St = EPx::Gone; FreePx.Add(i); } return; }
+	if (P.bAgent) { StepAgent(i, Dt); return; }   // (a gate agent of yours: no run - PaxGate.cpp)
 	FRun& R = Runs[P.Run];
 	if (P.St == EPx::Coach) { StepHub(i, Dt); return; }   // (to-do 373: the town hub and its coach have them - ATownHub, until FromCoach)
 	AADPPeople* People = AADPPeople::Get(GetWorld());
@@ -2448,6 +2453,7 @@ void APaxFlow::Tick(float Dt)
 	if ((PollIn -= Dt) <= 0.f) { PollIn = 5.f; Poll(); }
 	for (int32 r = 0; r < Runs.Num(); ++r) StepRun(r, Dt);
 	GateDoors(Dt);
+	AgentsTick(Dt);   // (your gate agents to and from the gate desks - PaxGate.cpp)
 	// the walkers: close ones every frame, far ones every fourth (they keep going at the same speed)
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
@@ -2498,7 +2504,7 @@ void APaxFlow::Tick(float Dt)
 			FPx& Q = Pax[i];
 			if (UPaxAnimInstance* Pa = Q.Body.IsValid() ? Cast<UPaxAnimInstance>(Q.Body->GetAnimInstance()) : nullptr)
 			{
-				const bool bStand = Q.St == EPx::DeskQ || Q.St == EPx::LaneQ || Q.St == EPx::Wait || Q.St == EPx::Call || Q.St == EPx::ClaimWait || (Q.St == EPx::Desk && Q.bBagDown && Q.T > 3.f);
+				const bool bStand = Q.St == EPx::DeskQ || Q.St == EPx::LaneQ || Q.St == EPx::Wait || Q.St == EPx::Call || Q.St == EPx::ClaimWait || (Q.St == EPx::Desk && Q.bBagDown && Q.T > 3.f) || (Q.bAgent && Q.bHubAt);
 				const bool bStill = bNear && bStand && !Q.bRideNow && Q.MoveSpd < 15.f && Q.YieldT <= 0.f;
 				Pa->IdleFidgets(Step, bStill, false, Q.bHasBag && !(!Q.bArr && Q.bBagDown));
 			}

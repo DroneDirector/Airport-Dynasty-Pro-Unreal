@@ -145,6 +145,7 @@ private:
 		//  4 too late - told at the gate, 5 at the airline desk downstairs. LateSpot: ELateSpot. Build: 0 slim .. 4 obese, roster)
 		uint8 Late = 0, LateSpot = 0, Build = 1, LateStep = 0; bool bFemale = false, bLateRan = false, bLateBreathed = false; int32 Age = 40;
 		float LateSpeed = 0.f, LateT = 0.f, LateReact = -1.f; FString Who;
+		bool bAgent = false;          // (a hired gate agent of yours (PaxGate.cpp): walked by StepAgent, no run (Run -1))
 		bool bHubBag = false;        // (came by the town coach with a suitcase: it becomes their check-in bag at FromCoach)
 		bool bHubWalk = false, bHubAt = false, bHubOut = false;   // (walking for the town hub / standing at its point / arrived, walking out of view)
 		int32 HubKind = 1; USceneComponent* HubBagC = nullptr;   // (the bag's model kind; its mesh in hand while PaxFlow walks them for the hub)
@@ -174,7 +175,8 @@ private:
 		float DockWait = 0.f;
 		int32 LateWant = -1, LateN = 0; bool bLatePaged = false; double LatePageT = 0.0;   // (PaxLate.cpp: how many late ones it has, chosen, paged)
 	};
-	struct FGate { int32 N = 0; FString Room; FBox2D Box; FVector2f Jw = FVector2f::ZeroVector; int32 Place = INDEX_NONE; bool bF2 = true; };
+	struct FGate { int32 N = 0; FString Room; FBox2D Box; FVector2f Jw = FVector2f::ZeroVector; int32 Place = INDEX_NONE; bool bF2 = true;
+		FVector2f Desk = FVector2f::ZeroVector; FVector4f Plan = FVector4f(0, 0, 0, 0); };   // (Desk: where its agent stands behind the gate desk, plan x z - TerminalFittings::Gate; Plan: the room x0 z0 x1 z1)
 	struct FLine { TArray<int32> Who; };
 
 	TArray<FPx> Pax; TArray<int32> FreePx;
@@ -312,6 +314,28 @@ private:
 	FString LateLine(const FString& Kind, const FVector& At, const FRun& R);
 	void LateSay(AActor* A, const FString& Words, const FString& Voice, float Ex);
 	bool LateClosed(const FRun& R, int32& Why) const;
+	/** Hired gate agents (PaxGate.cpp, to-do 206): one of your gate agents on shift walks to the desk of every gate that boards,
+	 *  stands behind it facing the queue and talks to the late ones; leaves once the flight is closed and they are seen to. */
+	struct FAgent
+	{
+		FString Id, Name, Face; bool bWoman = false;
+		int32 Gi = INDEX_NONE, Px = INDEX_NONE; uint8 Phase = 0;   // (0 the body loading, 1 walking to the desk, 2 at it, 3 walking away)
+		TSharedPtr<struct FStreamableHandle> Load; double NeedT = 0.0, LookUntil = 0.0, RetryT = 0.0; TWeakObjectPtr<const AActor> LookAt;
+	};
+	TArray<FAgent> Agents; float AgentsIn = 0.f; TSet<FString> AgentSaid;
+	void AgentsTick(float Dt);
+	void StepAgent(int32 i, float Dt);
+	bool AgentSpot(const FGate& G, const FVector& Away, float MinCm, FVector& Out) const;
+	/** The agent standing at a gate's desk now (null: none there). */
+	const FAgent* AgentAt(int32 Gate) const;
+	AActor* AgentActor(const FAgent* Ag) const { return Ag && Pax.IsValidIndex(Ag->Px) ? Pax[Ag->Px].A.Get() : nullptr; }
+	/** The agent at that gate turns to someone for a while (talking to them). */
+	void AgentLook(int32 Gate, const AActor* Who, float Seconds);
+	void AgentSay(const FAgent* Ag, AActor* Fallback, const FString& Words);
+public:
+	/** For the Crew screen: a gate agent's work now; false: not at a gate. */
+	static bool AgentStatus(const UWorld* W, const FString& StaffId, FString& Doing, FString& Where);
+private:
 	void Held(int32 i, float Dt);
 	void AddPlanWay(FPx& P, int32 FromPlace, const FVector& FromPlan, int32 ToPlace, const FVector& ToPlan, bool bJit = true);
 	void Crossing(FPx& P, bool bToTerminal, float NearX);

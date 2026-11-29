@@ -30,7 +30,7 @@ const TArray<ADPCrew::FArea>& ADPCrew::Areas()
 		{TEXT("ramp"), TEXT("Marshalling and cargo"), TEXT("Guide aircraft onto the remote stands with wands; load and unload freight")},
 		{TEXT("fire"), TEXT("Fire service"), TEXT("Stand ready at the fire station day and night for aircraft and airport fires; their number sets the airport's fire category")},
 		{TEXT("checkin"), TEXT("Check-in"), TEXT("Check passengers and their bags in at the desks, and board them at the gates")},
-		{TEXT("gate"), TEXT("Gates"), TEXT("Run the gate desks. Boarding is done by the check-in team today")},
+		{TEXT("gate"), TEXT("Gates"), TEXT("Run the gate desks: one of yours stands at each boarding gate and sees to the late passengers. Boarding is called by the check-in team")},
 		{TEXT("security"), TEXT("Security"), TEXT("Screen passengers and their hand luggage at the security lanes")},
 		{TEXT("bus"), TEXT("Bus drivers"), TEXT("Drive the coaches, apron buses and the taxi bus")},
 		{TEXT("airside"), TEXT("Airside operations"), TEXT("Drive the runway and taxiways to check for debris, damaged lights and the surface, and scare birds and animals away with bangers and distress calls")},
@@ -62,7 +62,7 @@ const TArray<ADPCrew::FRole>& ADPCrew::Roles()
 		{TEXT("cargo"), TEXT("Cargo loader"), TEXT("ramp"), false, false, true, true, nullptr},
 		{TEXT("fire"), TEXT("Firefighter"), TEXT("fire"), false, true, false, true, TEXT("the fire category of the airport")},
 		{TEXT("checkin"), TEXT("Passenger service agent"), TEXT("checkin"), false, true, true, true, TEXT("open the check-in and the boarding")},
-		{TEXT("gate"), TEXT("Gate agent"), TEXT("gate"), false, true, true, true, TEXT("open the door at the gate")},
+		{TEXT("gate"), TEXT("Gate agent"), TEXT("gate"), false, true, true, true, TEXT("stand at the gate desk, open the door at the gate, see to the late passengers")},
 		{TEXT("security"), TEXT("Security officer"), TEXT("security"), false, true, true, true, TEXT("open the security lanes")},
 		{TEXT("bus"), TEXT("Bus driver"), TEXT("bus"), true, false, true, true, TEXT("drive the apron buses")},
 		// (to-do 239b: the landside taxi bus's driver: comes along the pavement, not from a ramp room; the general wage, no ADPStaff line)

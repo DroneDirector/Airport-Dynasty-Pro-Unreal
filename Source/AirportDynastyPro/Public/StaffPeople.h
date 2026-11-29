@@ -90,6 +90,9 @@ public:
 	void CallOver(const FString& StaffId);
 	/** What they are doing and where, for the Crew screen; false: not in 3D now (off shift). */
 	bool Status(const FString& StaffId, FString& Doing, FString& Where) const;
+	/** Their face (one of the built people of their sex, kept in their record; given now if they have none) - for the people of yours
+	 *  that come in 3D outside the ramp: the gate agents, PaxGate.cpp. False when there is no such person or no face. */
+	bool FaceFor(const FString& StaffId, FString& Face);
 	/** Everyone hired: shift, face, place, job - into the log (adp.CrewList). */
 	void Dump() const;
 

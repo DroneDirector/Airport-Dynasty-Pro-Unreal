@@ -6,6 +6,7 @@
 #include "Sim/ADPStaff.h"
 #include "Sim/ADPCrew.h"
 #include "StaffPeople.h"
+#include "PaxFlow.h"
 #include "OfficeCall.h"
 #include "Sim/ADPEconomy.h"
 #include "Sim/ADPSchedule.h"
@@ -113,6 +114,7 @@ FString UADPBridge::Sim(const FString& Action, const FString& Arg)
 					else if (!Job->Work) Doing = TEXT("no job in this version yet");
 					else if (P.OffUntil > At) Doing = P.HiredAt != FDateTime() && (At - P.HiredAt).GetTotalHours() < 24.0 ? TEXT("starts tomorrow") : TEXT("days off");
 					else if (P.Base != ADPBoards::HereIcao()) Doing = TEXT("at another airport");
+					else if (FCString::Strcmp(Job->Id, TEXT("gate")) == 0 && APaxFlow::AgentStatus(H->GetWorld(), P.Id, Doing, Where)) {}   // (at a gate desk - PaxGate.cpp)
 					else if (const UStaffPeople* Sp = Job->b3D && UStaffPeople::On() ? UStaffPeople::Get(H->GetWorld()) : nullptr) { if (!Sp->Status(P.Id, Doing, Where)) Doing = TEXT("off shift"); }
 					else if (const ADPCrew::FShift* Sh = Job->bShift ? ADPCrew::Shift(P.Shift) : nullptr) { const FDateTime Lt = ADPBoards::Local(At); Doing = ADPCrew::InShift(*Sh, Lt.GetHour() + Lt.GetMinute() / 60.f) ? TEXT("on shift") : TEXT("off shift"); }
 					else Doing = TEXT("in the 24 hour watches");

@@ -609,6 +609,17 @@ void UStaffPeople::GiveShift(FADPWorld& W, const FString& Id) const
 	if (FADPPerson* P = SpRec(W, Id)) ADPCrew::GiveShift(W, *P);
 }
 
+bool UStaffPeople::FaceFor(const FString& Id, FString& Face)
+{
+	UADPSim* Sim = UADPSim::Get(GetWorld());
+	if (!Sim) return false;
+	GiveFace(Sim->World, Id);
+	const FADPPerson* P = SpRec(Sim->World, Id);
+	if (!P) return false;
+	Face = P->Face;
+	return !Face.IsEmpty();
+}
+
 void UStaffPeople::GiveFace(FADPWorld& W, const FString& Id)
 {
 	// one of the built people of their sex: nobody else's while one is left, the first tried by their id (the same for the

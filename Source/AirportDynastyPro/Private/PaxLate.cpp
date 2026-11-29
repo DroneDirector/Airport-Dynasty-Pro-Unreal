@@ -315,7 +315,10 @@ bool APaxFlow::StepLate(int32 i, float Dt)
 	case 2:
 	{
 		// at the gate: their breath first if they ran, then a word to the agent - or the gate is closed
-		Idle(P, A, Dt);
+		// (turned to your gate agent at the desk when one stands there - PaxGate.cpp)
+		const AActor* GateAg = AgentActor(AgentAt(R.Gate));
+		const FVector ToAg = GateAg ? (GateAg->GetActorLocation() - A->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
+		Idle(P, A, Dt, GateAg && !ToAg.IsNearlyZero() ? &ToAg : nullptr);
 		if (P.LateStep == 0)
 		{
 			P.LateStep = 1; P.LateT = 0.f;
@@ -337,6 +340,7 @@ bool APaxFlow::StepLate(int32 i, float Dt)
 			ADP_LOG(TEXT("PaxLate: %s at gate %d too late for %s - %s"), *P.Who, R.Gate, *R.Label, Why == 1 ? TEXT("it has pushed back") : Why == 2 ? TEXT("its doors are closed") : TEXT("boarding is closed"));
 			return true;
 		}
+		AgentLook(R.Gate, A, 6.f);   // (the agent looks at them while they say it)
 		if (Rng.FRand() < 0.85f) LateSay(A, LateLine(P.bLateRan ? TEXT("apologise_breathless") : TEXT("apologise"), A->GetActorLocation(), R), ADPCrewVoice::VoiceFor(P.Who, P.bFemale), 0.5f);
 		P.Late = 3; P.St = EPx::Wait;
 		if (P.BoardAt < 0.0 || P.BoardAt > Clock(R) + 3.0) P.BoardAt = Clock(R) + 3.0;
@@ -347,15 +351,26 @@ bool APaxFlow::StepLate(int32 i, float Dt)
 	case 4:
 	{
 		// too late: the agent at the gate says why and sends them to the desk; their answer; then they go
-		// (no gate agent stands there as a body yet: the agent's words come from the gate, at the passenger)
-		Idle(P, A, Dt);
+		// (your gate agent at the desk says it, in their own voice, and stays calm whatever comes back; the two face each
+		//  other. Nobody of yours there: the words come from the gate, at the passenger, as before - PaxGate.cpp)
+		const FAgent* Ag = AgentAt(R.Gate);
+		const AActor* GateAg = AgentActor(Ag);
+		const FVector ToAg = GateAg ? (GateAg->GetActorLocation() - A->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
+		Idle(P, A, Dt, GateAg && !ToAg.IsNearlyZero() ? &ToAg : nullptr);
+		if (GateAg) AgentLook(R.Gate, A, 4.f);
 		const int32 Why = int32(P.LateSpeed);
 		if (P.LateStep == 0)
 		{
 			P.LateStep = 1;
 			const FString Kind = Why == 1 ? TEXT("agent_pushback") : Why == 2 ? TEXT("agent_doors") : TEXT("agent_closed");
-			const bool bAgentF = (GetTypeHash(R.Label) & 1u) != 0;
-			LateSay(A, LateLine(Kind, A->GetActorLocation(), R), ADPCrewVoice::VoiceFor(FString::Printf(TEXT("GateAgent%d"), R.Gate), bAgentF), 0.45f);
+			const FString AgLine = LateLine(Kind, A->GetActorLocation(), R);
+			if (Ag && GateAg) AgentSay(Ag, A, AgLine);
+			else
+			{
+				const bool bAgentF = (GetTypeHash(R.Label) & 1u) != 0;
+				LateSay(A, AgLine, ADPCrewVoice::VoiceFor(FString::Printf(TEXT("GateAgent%d"), R.Gate), bAgentF), 0.45f);
+				ADP_LOG(TEXT("PaxLate: no gate agent of yours at gate %d - the gate's words come from where %s stands"), R.Gate, *P.Who);
+			}
 		}
 		else if (P.LateStep == 1 && P.LateT > 7.f)
 		{
