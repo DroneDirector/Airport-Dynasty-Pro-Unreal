@@ -1,0 +1,55 @@
+{
+ "name": "vctk_p335",
+ "gender": "F",
+ "age": "25",
+ "age_band": "young",
+ "accent": "NewZealand",
+ "accent_group": "Oceanian",
+ "region": "English",
+ "speaker": "p335",
+ "source": "CSTR VCTK Corpus 0.92",
+ "licence": "CC BY 4.0",
+ "credit": "CSTR VCTK Corpus 0.92, Yamagishi, Veaux, MacDonald, University of Edinburgh (CC BY 4.0)",
+ "qc": {
+  "clipping": 0.0,
+  "snr_db": 34.9,
+  "ok": true
+ },
+ "tensors": [
+  {
+   "name": "cond_emb",
+   "dtype": "float32",
+   "shape": [
+    1,
+    33,
+    1024
+   ]
+  },
+  {
+   "name": "prompt_token",
+   "dtype": "int64",
+   "shape": [
+    1,
+    245
+   ]
+  },
+  {
+   "name": "ref_x_vector",
+   "dtype": "float32",
+   "shape": [
+    1,
+    192
+   ]
+  },
+  {
+   "name": "prompt_feat",
+   "dtype": "float32",
+   "shape": [
+    1,
+    489,
+    80
+   ]
+  }
+ ],
+ "bytes": 294496
+}

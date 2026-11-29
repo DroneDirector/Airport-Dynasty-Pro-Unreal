@@ -1,0 +1,55 @@
+{
+ "name": "slr70_ngm_09697",
+ "gender": "M",
+ "age": "",
+ "age_band": "unknown",
+ "accent": "Nigerian",
+ "accent_group": "West African",
+ "region": "Nigeria",
+ "speaker": "09697",
+ "source": "OpenSLR SLR70 Nigerian English",
+ "licence": "CC BY-SA 4.0",
+ "credit": "Crowdsourced high-quality Nigerian English speech data set, Google, OpenSLR SLR70 (CC BY-SA 4.0)",
+ "qc": {
+  "clipping": 0.0,
+  "snr_db": 46.8,
+  "ok": true
+ },
+ "tensors": [
+  {
+   "name": "cond_emb",
+   "dtype": "float32",
+   "shape": [
+    1,
+    33,
+    1024
+   ]
+  },
+  {
+   "name": "prompt_token",
+   "dtype": "int64",
+   "shape": [
+    1,
+    240
+   ]
+  },
+  {
+   "name": "ref_x_vector",
+   "dtype": "float32",
+   "shape": [
+    1,
+    192
+   ]
+  },
+  {
+   "name": "prompt_feat",
+   "dtype": "float32",
+   "shape": [
+    1,
+    480,
+    80
+   ]
+  }
+ ],
+ "bytes": 291576
+}
