@@ -1471,12 +1471,15 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	P.bDoorWait = bLine;
 	// on the floor: straight down from knee height (stairs, escalator steps, the jetway's slope), never onto another person
 	bool bFloor = false;
-	for (int32 Tr = 0; Tr < 3 && !bFloor; ++Tr)
+	for (int32 Tr = 0; Tr < 5 && !bFloor; ++Tr)
 	{
 		if (!GetWorld()->LineTraceSingleByChannel(H, FVector(N.X, N.Y, Loc.Z + 45.f), FVector(N.X, N.Y, Loc.Z - 150.f), ECC_Visibility, Q)) break;
 		const AActor* Hit = H.GetActor();
 		bool bPerson = false; if (Hit) for (const FPx& O : Pax) if (O.A.Get() == Hit) { bPerson = true; break; }
 		if (bPerson) { Q.AddIgnoredActor(Hit); continue; }   // (the floor is under them)
+		// (owner 2026-11-29: nobody walks on a chair, bench or table - a stair step is under 20 cm, so more than 28 cm up in
+		//  one stride is furniture, not floor: looked through. Sitting is its own move and still goes onto the seat.)
+		if (H.ImpactPoint.Z > Loc.Z + 28.f && H.GetComponent()) { Q.AddIgnoredComponent(H.GetComponent()); continue; }
 		N.Z = H.ImpactPoint.Z; bFloor = true;
 	}
 	// (outside: a road, pavement or car park above their feet - they came from lower ground than a step: up onto it, to-do 287)
@@ -2801,7 +2804,7 @@ void APaxFlow::StepRevolve(int32 i, float Dt)
 		if (GetWorld()->LineTraceSingleByChannel(H, FVector(N.X, N.Y, Z0 + 45.f), FVector(N.X, N.Y, Z0 - 150.f), ECC_Visibility, Q))
 		{
 			bool bPerson = false; if (const AActor* Hit = H.GetActor()) for (const FPx& O : Pax) if (O.A.Get() == Hit) { bPerson = true; break; }
-			if (!bPerson) N.Z = H.ImpactPoint.Z;
+			if (!bPerson && H.ImpactPoint.Z <= Z0 + 28.f) N.Z = H.ImpactPoint.Z;   // (never up onto a seat: as Follow)
 		}
 		A->SetActorLocation(N);
 		if (!Face.IsNearlyZero()) A->SetActorRotation(FMath::RInterpTo(A->GetActorRotation(), FRotator(0.f, Face.Rotation().Yaw - 90.f, 0.f), Dt, Turn));

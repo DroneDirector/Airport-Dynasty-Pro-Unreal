@@ -479,15 +479,15 @@ namespace ADPPerfViewsInternal
 			}
 		}
 		{
-			static FVector LastStep = FVector::ZeroVector; static double ShakeSum = 0.0, FrSum = 0.0; static int32 ShakeN = 0; static double ShakeT = 0.0;
+			static FVector LastStep = FVector::ZeroVector; static double ShakeSum = 0.0, FrSum = 0.0; static int32 ShakeN = 0; static double ShakeT = 0.0; static double ShakeMax = 0.0, DtMax = 0.0; static int32 Hitches = 0;
 			const FVector Step = W - CutLastAt;
-			if (bCutPlaced && !bCutNow && !bJump) { ShakeSum += (Step - LastStep).Size(); FrSum += FApp::GetDeltaTime(); ++ShakeN; }
+			if (bCutPlaced && !bCutNow && !bJump) { const double Sk = (Step - LastStep).Size(), Df = FApp::GetDeltaTime(); ShakeSum += Sk; ShakeMax = FMath::Max(ShakeMax, Sk); FrSum += Df; DtMax = FMath::Max(DtMax, Df); if (ShakeN > 3 && Df > 1.7 * FrSum / (ShakeN + 1)) ++Hitches; ++ShakeN; }
 			LastStep = (bCutNow || bJump) ? FVector::ZeroVector : Step;
 			const double Nw = FPlatformTime::Seconds();
 			if (Nw - ShakeT > 5.0 && ShakeN > 10)
 			{
-				ADP_LOG(TEXT("Views: camera steadiness: %.1f cm of back-and-forth a frame, %.0f fps (%s)"), ShakeSum / ShakeN, ShakeN / FMath::Max(FrSum, 1e-3), bFaceCam ? TEXT("face") : bDriftCam ? TEXT("drift") : TEXT("follow, look, chase or orbit"));
-				ShakeT = Nw; ShakeSum = FrSum = 0.0; ShakeN = 0;
+				ADP_LOG(TEXT("Views: camera steadiness: %.1f cm of back-and-forth a frame (worst %.0f cm), %.0f fps, %d uneven frames (longest %.0f ms) (%s)"), ShakeSum / ShakeN, ShakeMax, ShakeN / FMath::Max(FrSum, 1e-3), Hitches, DtMax * 1000.0, bFaceCam ? TEXT("face") : bDriftCam ? TEXT("drift") : TEXT("follow, look, chase or orbit"));
+				ShakeT = Nw; ShakeSum = FrSum = ShakeMax = DtMax = 0.0; ShakeN = Hitches = 0;
 			}
 		}
 		if (bCutNow || bJump)

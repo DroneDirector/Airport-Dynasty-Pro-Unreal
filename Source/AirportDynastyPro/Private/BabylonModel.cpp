@@ -639,6 +639,20 @@ void ABabylonModel::ReplaceSeats(const TArray<TSharedPtr<FJsonValue>>& Nodes, co
 		}
 	};
 	Dress(Seats); Dress(Legs); Dress(Arms);
+	// (owner 2026-11-29: the way into each jetway kept clear - no seat in front of a gate's jetway door, from the doorway 7 m
+	//  into the room and half a metre past each side of it; the rows beside it stay)
+	struct FLane { FVector C, Al; float Half; };
+	TArray<FLane> Lanes;
+	for (const FDoor& D : Doors)
+	{
+		if (!D.JwGate || !D.Parts.Num()) continue;
+		float Sl = 0.f; for (const FPart& Pt : D.Parts) Sl = FMath::Max(Sl, FMath::Abs(Pt.Slide));
+		const FVector Al = (D.Parts[0].Base * D.Parts[0].Parent).GetRotation().RotateVector(FVector::ForwardVector).GetSafeNormal2D();
+		if (Al.IsNearlyZero()) continue;
+		Lanes.Add({D.At, Al, Sl + 8.f + 50.f});
+	}
+	auto InLane = [&](const FVector& P) { for (const FLane& Ln : Lanes) { const FVector V = P - Ln.C; const float A = FVector::DotProduct(V, Ln.Al); const FVector Pp = V - Ln.Al * A; if (FMath::Abs(A) < Ln.Half && Pp.Size2D() < 700.f && FMath::Abs(V.Z) < 300.f) return true; } return false; };
+	int32 Cleared = 0;
 	for (int32 R = 0; R < Nodes.Num(); ++R)
 	{
 		if (!NameOf(R).Contains(TEXT("/SEATS-")) || !NodeInTree.IsValidIndex(R) || !NodeInTree[R]) continue;
@@ -664,18 +678,29 @@ void ABabylonModel::ReplaceSeats(const TArray<TSharedPtr<FJsonValue>>& Nodes, co
 		const FTransform& Row = NodeWorld[R];
 		// (a curved row - the gates' curved windows, 2026-11-23 - stands on a circle of this radius, each seat facing straight out)
 		double Arc = 0.0; Nodes[R]->AsObject()->TryGetNumberField(TEXT("arc"), Arc);
-		auto Put = [&](UInstancedStaticMeshComponent* K, float BabylonX)
+		auto Where = [&](float BabylonX)
 		{
 			FTransform At(FVector(-BabylonX * 100.f, 0, 0));
 			if (Arc > 1.0) { const double A = BabylonX / Arc; At = FTransform(FRotator(0, FMath::RadiansToDegrees(A), 0), FVector(-Arc * FMath::Sin(A), Arc * (FMath::Cos(A) - 1.0), 0) * 100.0); }
-			K->AddInstance(At * Row, false);
+			return At * Row;
 		};
-		for (int32 i = 0; i < N; ++i) Put(Seats, -L / 2 + 0.62f * (i + 0.5f));
-		for (int32 k = 0; k <= N; ++k) Put(k == 0 || k == N || k % 3 == 0 ? Legs : Arms, -L / 2 + 0.62f * k);
-		++Rows; Places += N;
+		auto Put = [&](UInstancedStaticMeshComponent* K, float BabylonX) { K->AddInstance(Where(BabylonX), false); };
+		TArray<bool> Keep; Keep.Init(true, N);
+		for (int32 i = 0; i < N; ++i) if (InLane(Where(-L / 2 + 0.62f * (i + 0.5f)).GetLocation())) { Keep[i] = false; ++Cleared; LaneSeats.Add(Where(-L / 2 + 0.62f * (i + 0.5f)).GetLocation()); }
+		int32 Kept = 0;
+		for (int32 i = 0; i < N; ++i) if (Keep[i]) { Put(Seats, -L / 2 + 0.62f * (i + 0.5f)); ++Kept; }
+		// (a leg at each end of what is left of the row and every third seat, an arm between the others)
+		for (int32 k = 0; k <= N; ++k)
+		{
+			const bool bL = k > 0 && Keep[k - 1], bR = k < N && Keep[k];
+			if (!bL && !bR) continue;
+			Put(!bL || !bR || k % 3 == 0 ? Legs : Arms, -L / 2 + 0.62f * k);
+		}
+		if (Kept) ++Rows;
+		Places += Kept;
 	}
 	for (UInstancedStaticMeshComponent* K : {Seats, Legs, Arms}) K->MarkRenderStateDirty();
-	if (Rows) ADP_LOG(TEXT("Seats: %d rows, %d places in the new seating"), Rows, Places);
+	if (Rows) ADP_LOG(TEXT("Seats: %d rows, %d places in the new seating (%d left out of the way into %d jetway doors)"), Rows, Places, Cleared, Lanes.Num());
 }
 
 void ABabylonModel::FinishWalkways(const TArray<TSharedPtr<FJsonValue>>& Nodes, const TArray<FTransform>& NodeWorld, const TArray<TPair<UInstancedStaticMeshComponent*, int32>>& NodeInst)
@@ -1903,6 +1928,10 @@ void ABabylonModel::SeatSpots(TArray<FSeatSpot>& Out) const
 				{
 					int32 Near = INDEX_NONE; float ND = 80.f;
 					for (int32 k = 0; k < GateAt.Num(); ++k) { const float D = FVector::Dist2D(GateAt[k].GetLocation(), S.At); if (D < ND) { ND = D; Near = k; } }
+					// (a seat left out of a jetway door's way is nearer than any that stands: no place to sit there)
+					bool bGone = false;
+					for (const FVector& G : LaneSeats) if (FVector::Dist2D(RootW.TransformPosition(G), S.At) < ND) { bGone = true; break; }
+					if (bGone) continue;
 					if (Near != INDEX_NONE) S.Parts.Add(TPair<UInstancedStaticMeshComponent*, int32>(GateSeats, Near));
 					// the way it faces, from the seat as it stands (owner 2026-11-23: passengers sat the wrong way round): its reclined
 					// back reaches further out than its front edge, so its middle lies on the backrest's side of its own point

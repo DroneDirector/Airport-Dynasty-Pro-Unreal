@@ -130,6 +130,8 @@ private:
 	 *  height, seen from both sides, carried along as the leaf slides (/Game/Signs, Tools/set_no_smoking_sign.py). */
 	void AddSticker(FPart& Leaf);
 	TArray<FDoor> Doors;
+	/** The gate seats left out of the way into a jetway door (ReplaceSeats; model space): never a place to sit. */
+	TArray<FVector> LaneSeats;
 public:
 	/** A hinged door within reach of you that you face (world feet position, the way you look): its open state; false when none. */
 	static bool DoorNear(const FVector& Feet, const FVector& Facing, bool& bIsOpen);

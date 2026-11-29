@@ -57,7 +57,7 @@ namespace
 	double GQuietFrom = -1.0, GAllInFrom = -1.0;
 	constexpr uint32 NavMagic = 0x564E5041;   // "APNV"
 	TArray<FBox> GAreas;   // (the walkable areas of this run)
-	constexpr int32 NavRules = 4;             // raised when what is open and what is a barrier (below) changes: the map is made again
+	constexpr int32 NavRules = 5;             // raised when what is open and what is a barrier (below) changes: the map is made again
 
 	/** The actors whose things move (or open, or come and go): never part of the navmesh. By class name, so this file
 	 *  needs none of their headers. */
@@ -678,5 +678,34 @@ PaxNav::EPath PaxNav::Path(UWorld* W, const FVector& From, const FVector& To, TA
 	if (!R.IsSuccessful() || !R.Path.IsValid()) return NoWay;
 	for (const FNavPathPoint& Pt : R.Path->GetPathPoints()) Out.Add(Pt.Location);
 	if (Out.Num() < 2) return NoWay;
+	// (owner 2026-11-29: walking, nobody brushes a wall - every bend of the way kept 40 cm clear of walls (body middle), where
+	//  the room allows; the two ends stay where they are: going up to something by a wall, or leaning on it, still reaches it)
+	if (ARecastNavMesh* RM = Cast<ARecastNavMesh>(ND))
+	{
+		constexpr float Clear = 40.f;
+		FCollisionQueryParams Qw(SCENE_QUERY_STAT(PaxNavWallClear), false);
+		const FCollisionObjectQueryParams Ob(ECC_WorldStatic);
+		for (int32 k = 1; k < Out.Num() - 1; ++k)
+		{
+			FVector Pk = Out[k];
+			for (int32 Pass = 0; Pass < 2; ++Pass)
+			{
+				const FVector Knee = Pk + FVector(0, 0, 50.f);
+				FVector Push = FVector::ZeroVector;
+				for (int32 d = 0; d < 12; ++d)
+				{
+					const float Ang = d * UE_TWO_PI / 12.f; const FVector Dir(FMath::Cos(Ang), FMath::Sin(Ang), 0.f);
+					FHitResult H;
+					if (W->LineTraceSingleByObjectType(H, Knee, Knee + Dir * Clear, Ob, Qw) && !H.bStartPenetrating)
+						Push -= Dir * (Clear - H.Distance) / 3.f;   // (a flat wall is met by about three of the twelve rays)
+				}
+				if (Push.SizeSquared2D() < 4.f) break;
+				FNavLocation A0; if (!NS->ProjectPointToNavigation(Pk, A0, FVector(40.f, 40.f, 100.f), ND)) break;
+				FNavLocation R0; if (!RM->FindMoveAlongSurface(A0, Pk + Push.GetClampedToMaxSize2D(Clear), R0)) break;
+				Pk = FVector(R0.Location.X, R0.Location.Y, Pk.Z);
+			}
+			Out[k] = Pk;
+		}
+	}
 	return R.IsPartial() ? Partial : Full;
 }
