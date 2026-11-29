@@ -25,7 +25,7 @@ namespace ADPEffects
 		{TEXT("Adverts"), TEXT("Moving LED advert screens"), true, 1.f, true, true},
 		{TEXT("WeatherGround"), TEXT("Weather on the ground (wet paving, puddles, snow)"), true, 1.f, false, true},
 		{TEXT("TextureMemory"), TEXT("Texture memory (lower on cards with little video memory)"), true, 0.5f, true, false},
-		{TEXT("ShadowDetail"), TEXT("Shadow detail (lower saves video memory)"), true, 0.5f, true, false},
+		{TEXT("ShadowDetail"), TEXT("Shadow detail (lower saves video memory)"), true, 0.2f, true, false},   // (owner 11-29: LOW 256 MB by default, his choice in settings)
 		// (owner, 2026-11-20, to-do 149: frame savers, each on or off live - no restart; ON by default, owner: to save frames)
 		{TEXT("Upscaler"), TEXT("Upscaler at Quality (draws 67% of the pixels, sharpened to full size; overrides the resolution slider while on) - more frames per second; highly recommended if your system is struggling"), true, 1.f, false, true},
 		{TEXT("FastClouds"), TEXT("Faster clouds (fewer samples through the clouds) - more frames per second; highly recommended if your system is struggling"), true, 1.f, false, true},
@@ -70,7 +70,7 @@ namespace ADPEffects
 		case TaxiwayLights: return FString::Printf(TEXT("%.1f km"), TaxiM(Q) / 1000.f);
 		case Adverts: return FString::Printf(TEXT("%.0f / s"), AdHz(Q));
 		case TextureMemory: return FString::Printf(TEXT("%d MB"), PoolMB(Q));
-		case ShadowDetail: return Pages(Q) == 2048 ? TEXT("LOW") : Pages(Q) == 4096 ? TEXT("MEDIUM") : TEXT("HIGH");
+		case ShadowDetail: return Pages(Q) == 2048 ? TEXT("LOW - 256 MB") : Pages(Q) == 4096 ? TEXT("MEDIUM - 512 MB") : TEXT("HIGH - 1024 MB");
 		default: return FString();
 		}
 	}

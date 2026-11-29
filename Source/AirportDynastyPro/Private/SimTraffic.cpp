@@ -326,6 +326,16 @@ bool ASimTraffic::RunwayToX1() const
 	return Head >= -0.05f;   // (calm or a headwind on x0 -> x1: that way)
 }
 
+static TWeakObjectPtr<const UWorld> GFleetWorld;
+bool ASimTraffic::FleetPlaced(const UWorld* W)
+{
+	if (!W || GFleetWorld.Get() == W) return true;
+	const UADPSim* Sim = UADPSim::Get(W);
+	if (!Sim || !Sim->IsRunning()) return true;   // (no career running: no fleet to wait for)
+	for (TActorIterator<ASimTraffic> It(const_cast<UWorld*>(W)); It; ++It) return false;
+	return true;
+}
+
 void ASimTraffic::Sync()
 {
 	UADPSim* Sim = UADPSim::Get(this);
@@ -343,6 +353,7 @@ void ASimTraffic::Sync()
 		}
 		if (TNow >= FleetAt) AHangarTow::Get(GetWorld());   // (the hangar tows, to-do 311)
 		if (TNow >= FleetAt) ATugs::Get(GetWorld());   // (the ground crew, the tugs, the tractors and the ground power at their places from the start, not only once a flight calls for them)
+		if (TNow >= FleetAt && GFleetWorld.Get() != GetWorld()) { GFleetWorld = GetWorld(); ADP_LOG(TEXT("Traffic: the ground fleet is placed (%.1f s after the late world was in)"), TNow - FleetAt + (ADPLateWorld::Started() ? 5.0 : 0.0)); }
 	}
 	const FString Here = ADPBoards::HereIcao();
 	const FDateTime Now = Sim->Now();

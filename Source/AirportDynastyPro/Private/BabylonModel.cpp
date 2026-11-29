@@ -1511,6 +1511,7 @@ void ABabylonModel::Tick(float Dt)
 			continue;
 		}
 		bool bNear = FVector2D::Distance(FVector2D(Me), FVector2D(D.At)) < D.Reach * 100.f && FMath::Abs(Me.Z - D.At.Z) < 250.f;
+		const bool bMe = bNear;   // (you, the one you play: the jetway corridor doors below open for you alone)
 		if (D.bPax && !bNear)
 		{
 			// (the passengers' doors open for passengers too, as the old door objects did (TerminalDoors.cpp) - this terminal
@@ -1523,15 +1524,15 @@ void ABabylonModel::Tick(float Dt)
 			for (int32 k = 0; k < ATerminalDoors::Openers.Num() && !bNear; ++k)
 				bNear = FMath::Abs(ATerminalDoors::Openers[k].Z - D.AtW.Z) < 150.f && FVector::DistSquared2D(ATerminalDoors::Openers[k], D.AtW) < Rr;
 		}
-		// a gate's jetway corridor door (owner, to-do 234): never opens onto an undocked jetway - not for you, not for anyone;
-		// docked and a flight boarding or getting off there (APaxFlow::GateDoors), it stands open from before the first one
-		// reaches it until the last one, late ones too, is through; docked with nobody due, it opens as you come, like any
-		// sliding door. Once open it only shuts with nobody in the doorway (below). Not for the walking map: the jetways are off it.
+		// a gate's jetway corridor door (owner, to-do 234): docked and a flight boarding or getting off there
+		// (APaxFlow::GateDoors), it stands open from before the first one reaches it until the last one, late ones too, is
+		// through. Once open it only shuts with nobody in the doorway (below). Not for the walking map: the jetways are off it.
+		// (owner 11-29: shut at all other times - for you, and you only, it always opens by itself as you come, docked or not;
+		//  for passengers only while their flight boards or gets off there; nobody else opens it)
 		if (D.JwGate)
 		{
 			const bool bDocked = JetwayDocked(D);
-			if (!bDocked) { if (D.K <= 0.02f) bNear = false; }
-			else if (GateDoorsOn & (uint32(1) << (D.JwGate - 1))) bNear = true;
+			bNear = bMe || (bDocked && (GateDoorsOn & (uint32(1) << (D.JwGate - 1))));
 			// (open: a passenger still in its doorway keeps it open, whatever the jetway does)
 			for (int32 k = 0; k < ATerminalDoors::Openers.Num() && !bNear && D.K > 0.02f; ++k)
 				bNear = FMath::Abs(ATerminalDoors::Openers[k].Z - D.AtW.Z) < 150.f && FVector::DistSquared2D(ATerminalDoors::Openers[k], D.AtW) < FMath::Square(double(D.Reach) * 100.0);

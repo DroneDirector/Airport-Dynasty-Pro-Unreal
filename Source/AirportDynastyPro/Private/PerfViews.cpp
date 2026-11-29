@@ -837,6 +837,27 @@ namespace ADPPerfViewsInternal
 		const double Asp = Sz.Y > 1.0 ? Sz.X / Sz.Y : 16.0 / 9.0;
 		return float(FMath::Clamp(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(Vd * 0.5)) * Asp)), 20.0, 125.0));
 	}
+	/** Someone (not the one filmed) in the way: the camera inside them, or they stand between the lens and the face. Each
+	 *  person within 6 m is taken as an upright body from their feet to the top of their head (their mesh's bounds), with a
+	 *  hand's width spare - people let the camera's collision through, so a close-up once sat inside a passenger's
+	 *  head and beard (owner 11-29: "a camera is never able to sit inside of an NPC"). */
+	bool PersonInWay(UWorld* W, const FVector& Eye, const FVector& Cam, const AActor* Pa, const AActor* Me, FString* Who = nullptr)
+	{
+		const FVector Mid = (Eye + Cam) * 0.5; const double Reach = FVector::Dist(Eye, Cam) * 0.5 + 600.0;
+		for (TObjectIterator<UPaxAnimInstance> It; It; ++It)
+		{
+			const USkeletalMeshComponent* C = It->GetSkelMeshComponent(); if (!C || C->GetWorld() != W || !C->IsVisible()) continue;
+			const AActor* A = C->GetOwner(); if (!A || A == Pa || A == Me || A->IsHidden()) continue;
+			if (A->GetAttachParentActor() == Pa || (Pa && Pa->GetAttachParentActor() == A)) continue;
+			const FBox B = C->Bounds.GetBox(); const FVector Cn = B.GetCenter();
+			if (FVector::Dist2D(Cn, Mid) > Reach) continue;
+			const double R = FMath::Clamp(FMath::Min(B.GetExtent().X, B.GetExtent().Y), 18.0, 34.0) + 9.0 + 8.0;   // (body, the lens, a hand spare)
+			FVector P1, P2; FMath::SegmentDistToSegmentSafe(Eye, Cam, FVector(Cn.X, Cn.Y, B.Min.Z + R), FVector(Cn.X, Cn.Y, B.Max.Z), P1, P2);
+			// (the first 20 cm from the face are the speaker's own: a listener close before them is not in the way there)
+			if (FVector::Dist(P1, P2) < R && FVector::Dist(P1, Eye) > 20.0) { if (Who) *Who = A->GetName(); return true; }
+		}
+		return false;
+	}
 	/** The close-up: on the first frame a free place off the face is chosen (as the talk camera tries them), then it pushes in
 	 *  a little and swings a little towards the front over FaceCamSec, following the face smoothly; false if no free place. */
 	bool FaceCam(UWorld* W, const AActor* Me, const AActor* Pa, bool bFirst, float& Vdeg)
@@ -855,7 +876,7 @@ namespace ADPPerfViewsInternal
 		const FFaceShot& S = FaceCamShot;
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(ViewsCam), false, Me); Q.AddIgnoredActor(Pa); FHitResult H;
 		const auto Spot = [&S](double Sd, double Ds) { return S.Eye + FRotator(0.0, S.Yaw + Sd, 0.0).Vector() * Ds; };
-		const auto Clear = [&](const FVector& P) { return !W->SweepSingleByChannel(H, S.Eye, P, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(9.f), Q) && !Solid(W, P, Me); };
+		const auto Clear = [&](const FVector& P) { return !W->SweepSingleByChannel(H, S.Eye, P, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(9.f), Q) && !Solid(W, P, Me) && !PersonInWay(W, S.Eye, P, Pa, Me); };
 		if (bFirst)
 		{
 			bool bGot = false;
@@ -880,6 +901,22 @@ namespace ADPPerfViewsInternal
 		for (const double Tu : { 0.0, 14.0, -14.0, 28.0, -28.0 }) Sh.Alts.Add(Tu);
 		if (bFirst) Arm.Reset();
 		if (ADPSpringCam::Step(Arm, W, Pa, Me, Sh, float(Dt), Want, Rot)) bCutNow = true;
+		// (someone walks into the shot or stands in it: a clean cut to a side where nobody is, looked at 4 times a second)
+		static double PersonT = 0.0, PersonIn = 0.0; PersonT += Dt;
+		if (bFirst) { PersonT = 0.0; PersonIn = 0.0; }
+		else if (PersonT >= 0.25)
+		{
+			FString Wh;
+			if (PersonInWay(W, S.Eye, Want, Pa, Me, &Wh)) PersonIn += PersonT; else PersonIn = 0.0;
+			PersonT = 0.0;
+			static double PersonCutAt = 0.0;   // (a crowd on every side: one such cut in 2 s at most, never a flicker of cuts)
+			if (PersonIn >= 0.25 && FPlatformTime::Seconds() - PersonCutAt > 2.0)
+			{
+				PersonCutAt = FPlatformTime::Seconds();
+				ADP_LOG(TEXT("Views: %s is in the close-up of %s - cut to a side where nobody is"), *Wh, *Pa->GetName());
+				PersonIn = 0.0; FaceCamT0 = FPlatformTime::Seconds(); return FaceCam(W, Me, Pa, true, Vdeg) || true;
+			}
+		}
 		const bool bOk = Arm.Len >= Sh.Offset.Size() * 0.6;
 		// (owner 11-29: walking close to a wall, the close-up goes to the other side of the face - the same angle, mirrored, away
 		//  from the wall; a clean cut, never a swing across the face. Squeezed = the arm held under 80 % of its length for 0.3 s)

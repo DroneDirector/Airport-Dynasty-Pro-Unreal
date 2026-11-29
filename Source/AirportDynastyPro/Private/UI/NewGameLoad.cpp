@@ -11,6 +11,8 @@
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "Sim/ADPSim.h"
+#include "SimTraffic.h"
+#include "UObject/UObjectGlobals.h"
 
 void AADPHUD::StartUnrealLoad()
 {
@@ -86,8 +88,25 @@ void AADPHUD::TickUnrealLoad(float Dt)
 	LoadStep = Doing.IsEmpty() ? FString(TEXT("Loading game assets")) : Doing;
 	static float LogT = 0.f; LogT += Dt; if (LogT >= 2.f || bAll) { LogT = 0.f; ADP_LOG(TEXT("New game loading: %s, your career %s (%.1f s)"), *All, bSim ? TEXT("in") : TEXT("coming"), StartLoadT); }
 	// (the longest it may take: after 3 minutes in with what there is, and the log says what was missing)
+	// (then the ground fleet is placed and what it loads is in, and two seconds run smoothly behind this screen - the
+	//  shaders of what just came into view are made here: placed after the screen had gone, that was a 6.5 s and a 9.5 s
+	//  freeze in front of the player, 1300 files loading, owner 11-29)
+	static float Smooth = 0.f;
+	if (bAll)
+	{
+		const UWorld* W = GetWorld();
+		const bool bFleet = ASimTraffic::FleetPlaced(W);
+		const int32 Files = GetNumAsyncPackages();
+		Smooth = bFleet && Files <= 5 && Dt < 0.1f ? Smooth + Dt : 0.f;
+		if (Smooth < 2.f)
+		{
+			bAll = false;
+			LoadStep = !bFleet ? FString(TEXT("Placing the ground crew and their vehicles…")) : Files > 5 ? FString::Printf(TEXT("Loading the vehicles… %d files"), Files) : FString(TEXT("Getting ready…"));
+		}
+	}
 	const bool bLate = StartLoadT > 180.f;
 	if (!bAll && !bLate) return;
+	Smooth = 0.f;
 	if (bLate && !bAll) ADP_WARN(TEXT("New game loading: 180 s - going on without the rest (%s)"), *All);
 	bPreLoading = false;
 	ADP_LOG(TEXT("New game loading: everything Unreal needs is in (%.1f s)"), StartLoadT);

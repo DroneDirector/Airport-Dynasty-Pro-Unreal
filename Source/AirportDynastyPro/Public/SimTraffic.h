@@ -29,6 +29,8 @@ public:
 	ASimTraffic();
 	virtual void Tick(float Dt) override;
 	static void Start(UWorld* W, const FAirfieldData& Field);
+	/** the ground fleet is placed in this world (the loading screen stays up until then: its one long frame was a 9 s freeze in view, 11-29); true where no traffic runs */
+	static bool FleetPlaced(const UWorld* W);
 	virtual void EndPlay(const EEndPlayReason::Type Why) override;
 	/** The jetway of a stand out to the aircraft's door / back to rest (nothing at a stand without one). */
 	static void DockAt(UWorld* W, const FString& Stand);
