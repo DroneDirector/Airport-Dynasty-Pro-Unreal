@@ -889,8 +889,11 @@ void ADepartureBelts::Sounds(FZone& Zn, float Dt)
 				const FVector Ear = PC->PlayerCameraManager->GetCameraLocation(), Src = W(Zn.Ear.X, Zn.Ear.Y + 0.4f, Zn.Ear.Z);
 				FHitResult H; FCollisionQueryParams Q(SCENE_QUERY_STAT(DepBeltEar), false, this);
 				if (const APawn* Me = PC->GetPawn()) Q.AddIgnoredActor(Me);
-				if (FVector::Dist(Ear, Src) < 6000.f && GetWorld()->LineTraceSingleByChannel(H, Ear, Src, ECC_Visibility, Q)) { Want = 0.4f; WantLp = 1400.f; }
+				if (FVector::Dist(Ear, Src) < 6000.f && GetWorld()->LineTraceSingleByChannel(H, Ear, Src, ECC_Visibility, Q)) { Want = 0.12f; WantLp = 900.f; }
+				// (owner 2026-11-29) machine hum barely heard at all: another floor = almost nothing, deeply muffled
+				if (FMath::Abs(Ear.Z - Src.Z) > 300.f) { Want = 0.03f; WantLp = 400.f; }
 			}
+		Want *= 0.35f;   // even in the same room only a soft hum
 		Zn.Env = Want; Zn.EnvLp = WantLp;
 	}
 	for (UAudioComponent* A : {Zn.SStart.Get(), Zn.SRun.Get(), Zn.SClack.Get()})
