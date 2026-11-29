@@ -118,6 +118,29 @@ void APaxFlow::AgentsTick(float Dt)
 		P.bHubWalk = true; P.bHubAt = false; P.StuckAt = A->GetActorLocation(); P.StuckT = 0.f;
 		return true;
 	};
+	// (owner 2026-11-29: the agent stands BEHIND the counter, on the staff side, facing the passengers - the desk as
+	//  ATerminalFittings::Gate puts it: 2.6 m wide round x DX, 0.7 deep, its front at z PN-1.95, its back at PN-1.25, the
+	//  chair at PN-0.7, the window wall at PN. A walking-map point that slid to the passengers' side is refused; the strip
+	//  between the desk's back and the wall is tried along its length, beside the chair)
+	auto BehindDesk = [&](const FGate& G, FVector& Out) -> bool
+	{
+		const float H = G.bF2 ? F2Y : 0.f, DX = G.Desk.X - 0.75f, PN = G.Plan.W, Back = PN - 1.25f;
+		for (const float Dz : {0.65f, 0.75f, 0.55f, 0.85f}) for (const float Dx : {0.75f, -0.75f, 0.95f, -0.95f, 0.55f, -0.55f, 1.1f, -1.1f})
+		{
+			FVector D; if (!PaxNav::Nearest(W, PW(DX + Dx, H, PN - Dz), 35.f, D)) continue;
+			const FVector Pl = PlanOf(D);
+			if (Pl.Z > Back + 0.1f && Pl.Z < PN && FMath::Abs(Pl.X - DX) < 1.45f) { Out = D; return true; }
+		}
+		FVector D;
+		if (PaxNav::Nearest(W, PW(G.Desk.X, H, G.Desk.Y), 80.f, D))
+		{
+			const FVector Pl = PlanOf(D);
+			ADP_ERROR(TEXT("PaxGate: the walking map has no place behind the desk of %s (its back at z %.2f; the nearest walkable is %.2f %.2f, %s) - the agent stands there"),
+				*G.Room, Back, Pl.X, Pl.Z, Pl.Z > Back ? TEXT("behind it") : TEXT("on the passengers' side"));
+			Out = D; return true;
+		}
+		return false;
+	};
 	// the gate rooms that want their agent: a departure boarding and not yet closed, or late ones on the way / being told
 	TMap<int32, int32> Want;
 	for (int32 Ri = 0; Ri < Runs.Num(); ++Ri)
@@ -139,7 +162,7 @@ void APaxFlow::AgentsTick(float Dt)
 		if (Ag.Phase == 3 && Pax.IsValidIndex(Ag.Px))   // (wanted again on the way out: back to the desk)
 		{
 			FPx& P = Pax[Ag.Px]; const FGate& G = Gates[Ag.Gi]; FVector D;
-			if (P.A.IsValid() && PaxNav::Nearest(W, PW(G.Desk.X, G.bF2 ? F2Y : 0.f, G.Desk.Y), 80.f, D) && WalkTo(P, D, true)) Ag.Phase = 1;
+			if (P.A.IsValid() && BehindDesk(G, D) && WalkTo(P, D, true)) Ag.Phase = 1;
 		}
 	}
 	// a person for each gate still without one: yours, here, on shift, not at another gate - the longest hired first
@@ -181,14 +204,13 @@ void APaxFlow::AgentsTick(float Dt)
 	{
 		FAgent& Ag = Agents[k];
 		const FGate& G = Gates[Ag.Gi];
-		const float H = G.bF2 ? F2Y : 0.f;
 		if (Ag.Phase > 0 && (!Pax.IsValidIndex(Ag.Px) || !Pax[Ag.Px].A.IsValid() || !Pax[Ag.Px].bAgent)) { ADP_WARN(TEXT("PaxGate: %s's body is gone - off the gate"), *Ag.Name); Agents.RemoveAt(k); continue; }
 		if (Ag.Phase == 0)
 		{
 			if (RealT - Ag.NeedT > PaxGateT::Linger) { ADP_LOG(TEXT("PaxGate: %s is no longer needed at %s before arriving"), *Ag.Name, *G.Room); Agents.RemoveAt(k); continue; }
 			if ((Ag.Load.IsValid() && !Ag.Load->HasLoadCompleted()) || RealT < Ag.RetryT) continue;
 			FVector Desk, At;
-			if (!PaxNav::Nearest(W, PW(G.Desk.X, H, G.Desk.Y), 80.f, Desk)) { Ag.RetryT = RealT + 10.0; ADP_WARN(TEXT("PaxGate: the walking map does not reach behind the desk of %s"), *G.Room); continue; }
+			if (!BehindDesk(G, Desk)) { Ag.RetryT = RealT + 10.0; ADP_WARN(TEXT("PaxGate: the walking map does not reach behind the desk of %s"), *G.Room); continue; }
 			if (!AgentSpot(G, Desk, PaxGateT::AppearAway, At)) { Ag.RetryT = RealT + 3.0; continue; }   // (everywhere seen or taken: a moment later)
 			AADPPeople* People = AADPPeople::Get(W); if (!People) continue;
 			const FVector Dir = (Desk - At).GetSafeNormal2D();
@@ -211,7 +233,12 @@ void APaxFlow::AgentsTick(float Dt)
 			continue;
 		}
 		FPx& P = Pax[Ag.Px];
-		if (Ag.Phase == 1 && P.bHubAt) { Ag.Phase = 2; ADP_LOG(TEXT("PaxGate: %s stands at the desk of %s"), *Ag.Name, *G.Room); }
+		if (Ag.Phase == 1 && P.bHubAt)
+		{
+			Ag.Phase = 2;
+			const FVector Pl = P.A.IsValid() ? PlanOf(P.A->GetActorLocation()) : FVector::ZeroVector;
+			ADP_LOG(TEXT("PaxGate: %s stands at the desk of %s, plan %.2f %.2f - %s"), *Ag.Name, *G.Room, Pl.X, Pl.Z, Pl.Z > G.Plan.W - 1.25f ? TEXT("behind the counter, facing the passengers") : TEXT("NOT behind the counter"));
+		}
 		else if (Ag.Phase == 2 && RealT - Ag.NeedT > PaxGateT::Linger && RealT > Ag.LookUntil && RealT >= Ag.RetryT)
 		{
 			FVector To;

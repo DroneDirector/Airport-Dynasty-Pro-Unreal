@@ -25,6 +25,53 @@ bool ADPKokoroSay(const TArray<TArray<int64>>& Sentences, const FString& VoiceNa
 namespace ADPCrewVoice
 {
 	struct FAsk { TWeakObjectPtr<AActor> Who; FString Voice, Person; EMood Mood = EMood::Calm; };
+#pragma region What is being said
+	struct FSpeechPend { TWeakObjectPtr<const AActor> Who; bool bPa = false; double T = 0.0; };
+	struct FSpeechAsk { TWeakObjectPtr<AActor> Who; bool bPa = false; int32 N = 0; };
+	static TArray<FSpeechPend> GSpeechPend;
+	static TArray<FSpeechAsk> GSpeechAsks;
+	static int32 GSpeechAskN = 0, GSpeechPlayN = 0;
+	static double GSpeechEnds = 0.0;
+	void SpeechAsked(const AActor* Who)
+	{
+		++GSpeechAskN;
+		FSpeechAsk Ak; Ak.Who = const_cast<AActor*>(Who); Ak.bPa = !Who; Ak.N = GSpeechAskN; GSpeechAsks.Add(Ak);
+		if (GSpeechAsks.Num() > 16) GSpeechAsks.RemoveAt(0);
+		FSpeechPend Pd; Pd.Who = Who; Pd.bPa = !Who; Pd.T = FPlatformTime::Seconds(); GSpeechPend.Add(Pd);
+	}
+	void SpeechMade(const AActor* Who)
+	{
+		const int32 Ix = GSpeechPend.IndexOfByPredicate([Who](const FSpeechPend& Pd) { return Who ? Pd.Who.Get() == Who : Pd.bPa; });
+		if (Ix != INDEX_NONE) GSpeechPend.RemoveAt(Ix);
+	}
+	static TMap<TWeakObjectPtr<const AActor>, double> GSpeechEndOf;
+	void SpeechPlays(float Seconds, const AActor* Who)
+	{
+		++GSpeechPlayN; const double End = FPlatformTime::Seconds() + Seconds; GSpeechEnds = FMath::Max(GSpeechEnds, End);
+		if (!Who) return;
+		if (GSpeechEndOf.Num() > 64) for (auto It = GSpeechEndOf.CreateIterator(); It; ++It) if (!It->Key.IsValid()) It.RemoveCurrent();
+		double& E = GSpeechEndOf.FindOrAdd(TWeakObjectPtr<const AActor>(Who), 0.0); E = FMath::Max(E, End);
+	}
+	void SpeechOf(const AActor* Who, bool& bWaiting, double& EndsAt)
+	{
+		const double Now = FPlatformTime::Seconds();
+		bWaiting = GSpeechPend.ContainsByPredicate([Who, Now](const FSpeechPend& Pd) { return Now - Pd.T <= 25.0 && (Who ? Pd.Who.Get() == Who : Pd.bPa); });
+		const double* E = Who ? GSpeechEndOf.Find(TWeakObjectPtr<const AActor>(Who)) : &GSpeechEnds; EndsAt = E ? *E : 0.0;
+	}
+	FSpeechNow SpeechNow()
+	{
+		const double Now = FPlatformTime::Seconds();
+		GSpeechPend.RemoveAll([Now](const FSpeechPend& Pd) { return Now - Pd.T > 25.0 || (!Pd.bPa && !Pd.Who.IsValid()); });
+		FSpeechNow Sn; Sn.Open = GSpeechPend.Num(); Sn.Asked = GSpeechAskN; Sn.Played = GSpeechPlayN; Sn.EndsAt = GSpeechEnds;
+		return Sn;
+	}
+	bool SpeakerAfter(int32 After, AActor*& Who, int32* N)
+	{
+		for (int32 k = 0; k < GSpeechAsks.Num(); ++k)   // (a speaker gone is passed over)
+			if (GSpeechAsks[k].N > After && (GSpeechAsks[k].bPa || GSpeechAsks[k].Who.IsValid())) { Who = GSpeechAsks[k].Who.Get(); if (N) *N = GSpeechAsks[k].N; return true; }
+		return false;
+	}
+#pragma endregion
 	static TMap<int32, FAsk> Asks;
 	static int32 NextId = 100000;
 	void Speak(const FAsk& Ask, TArray<TArray<int64>>&& Sentences);   // (on a worker thread)
@@ -300,6 +347,7 @@ namespace ADPCrewVoice
 		W->QueueAudio(reinterpret_cast<const uint8*>(Pcm.GetData()), Pcm.Num() * sizeof(int16));
 		const float Gain = FMath::Pow(10.f, MoodFx[uint8(M) & 3].Db / 20.f);
 		UGameplayStatics::SpawnSoundAttached(W, Who->GetRootComponent(), NAME_None, FVector(0, 0, 165.f), EAttachLocation::KeepRelativeOffset, false, Gain, 1.f, 0.f, Att(M), nullptr, true);
+		SpeechPlays(Pcm.Num() / 24000.f, Who);
 		ADP_LOG(TEXT("Voice: %s says %.1f s (%s, %s, %s)"), *Who->GetName(), Pcm.Num() / 24000.f, *Voice, Engine, MoodName(M));
 	}
 
@@ -388,6 +436,7 @@ namespace ADPCrewVoice
 	static void SayAs(AActor* Speaker, const FString& Words0, const FString& Voice0, float Exaggeration, EMood Mood)
 	{
 		if (!Speaker || !Speaker->GetWorld()) return;
+		SpeechAsked(Speaker);
 		const FString Words = Mood >= EMood::Angry ? Shouted(Words0) : Words0;
 		const FString Voice = Spread(Speaker, Voice0);
 		const FString Kv = ADPChatterbox::KokoroFallback(Voice);
@@ -419,6 +468,7 @@ namespace ADPCrewVoice
 		auto OnDone = [Who, Words, Kv, Voice, Mood](bool bOk, int32 Pieces)
 		{
 			if (!bOk && !Pieces && Who.IsValid()) SayKokoro(Who.Get(), Words, Kv, Voice, Mood);   // (Chatterbox failed or made way: Kokoro)
+			else AsyncTask(ENamedThreads::GameThread, [Who]() { if (Who.IsValid()) SpeechMade(Who.Get()); });   // (all its pieces made)
 		};
 		if (!ADPChatterbox::Enqueue(Words, Cb, Exaggeration, Dist, OnPiece, OnDone)) SayKokoro(Speaker, Words, Kv, Voice, Mood);
 	}
@@ -462,7 +512,8 @@ namespace ADPCrewVoice
 			if (bOk) Shape(Pcm, Ask.Person, Ask.Mood, false);   // (the person's own offset and the mood; Kokoro's voices have no voices.json pitch)
 			AsyncTask(ENamedThreads::GameThread, [Ask, bOk, Pcm = MoveTemp(Pcm)]()
 			{
-				AActor* Who = Ask.Who.Get(); if (!bOk || !Who || !Pcm.Num()) return;
+				AActor* Who = Ask.Who.Get(); if (Who) SpeechMade(Who);
+				if (!bOk || !Who || !Pcm.Num()) return;
 				Play(Who, Pcm, Ask.Person, TEXT("Kokoro"), Ask.Mood);
 			});
 		}

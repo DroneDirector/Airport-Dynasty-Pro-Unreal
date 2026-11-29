@@ -28,4 +28,17 @@ namespace ADPCrewVoice
 	FString VoiceFor(const FString& Key, bool bFemale, int32 Age = -1, const FString& Body = FString(), const FString& Country = FString());
 	/** The line's sound numbers back from the menus (UADPBridge::KokoroCrew). */
 	void OnIds(int32 Id, const FString& IdsJson);
+
+	/** What is being said (the test videos, PerfViews waitspeech / untilvoice - owner 2026-11-29: the next scene comes as
+	 *  soon as the line has played). A line asked (Who: the speaker; null: the announcer), made (its sound all there), each
+	 *  piece as it starts playing. Game thread only. A line asked but never made counts for 25 s at most. */
+	void SpeechAsked(const AActor* Who);
+	void SpeechMade(const AActor* Who);
+	void SpeechPlays(float Seconds, const AActor* Who = nullptr);
+	/** One speaker's state: a line asked and not yet made (bWaiting), and when what they play ends (0 none). */
+	void SpeechOf(const AActor* Who, bool& bWaiting, double& EndsAt);
+	struct FSpeechNow { int32 Open = 0, Asked = 0, Played = 0; double EndsAt = 0.0; };
+	FSpeechNow SpeechNow();
+	/** The speaker of the first line asked after line number After (FSpeechNow::Asked), and its number: false if none since; Who null = the announcer. */
+	bool SpeakerAfter(int32 After, AActor*& Who, int32* N = nullptr);
 }

@@ -19,6 +19,7 @@
 #include "UI/AirportCalls.h"
 #include "G2P.h"
 #include "Chatterbox.h"
+#include "CrewVoice.h"
 #include "ADPLog.h"
 #include "SWebBrowser.h"
 #include "Components/AudioComponent.h"
@@ -261,6 +262,7 @@ void AADPHUD::PlayAnnouncer(int32 Id, const TArray<int16>& Pcm)
 void AADPHUD::PlayPa(int32 Id, const TArray<int16>& Pa)
 {
 	if (Id != SpeechId || !Pa.Num()) { MakingFor = 0; return; }
+	ADPCrewVoice::SpeechMade(nullptr); ADPCrewVoice::SpeechPlays(Pa.Num() / 24000.f);
 	// -UICall: the call as heard in the main hall also written to Saved/Announcer.wav
 	if (FParse::Param(FCommandLine::Get(), TEXT("UICall")))
 	{
@@ -524,6 +526,7 @@ bool AADPHUD::CrewIds(int32 Id, const FString& Words)
 void AADPHUD::Speak(const FString& Words)
 {
 	++SpeechId;
+	ADPCrewVoice::SpeechAsked(nullptr);   // (the test videos wait for it - PerfViews waitspeech)
 	ADP_LOG(TEXT("Announcer: line %d asked for"), SpeechId);
 	// flight numbers as announcers say them: letter by letter, digit by digit (ATN201: "A T N 2 0 1")
 	FString Said = Words;

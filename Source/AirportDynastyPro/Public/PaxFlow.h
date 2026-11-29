@@ -111,6 +111,8 @@ public:
 	bool TestPage(int32 Gate, FString& Who);
 	/** The voice test: the late one made last by TestLate while still on their way (null once at the gate or gone). */
 	AActor* TestLateActor(FString& Who) const;
+	/** The voice test: your gate agent at that gate's desk (null: none there). */
+	AActor* TestAgentActor(int32 Gate) const { return AgentActor(AgentAt(Gate)); }
 	/** How many are walking now, and how many have gone aboard / out so far. */
 	int32 Walking() const;
 	/** One flight's passengers in numbers (the functional test, the tracking map): its label; false when nobody walks for it. */

@@ -1,9 +1,13 @@
 # THE VOICE TEST (owner 2026-11-29): a recording with the game's own sound to listen to afterwards - the announcer in the
 # hall, the same call from upstairs, a gate boarding with its agent, a late passenger near and a far runner, three missed
 # flights (calm, angry at themselves, shouting), four people calm to furious. bash Tools/voice_test.sh video|watch
-# Started from the career save point two hours before its flight (Saved/NewGameTest/chain/chaintest-3.json, -UIContinueGame),
+# Started from the career save point two hours before its flight (Saved/NewGameTest/chain/chaintest-3.json, -UINewGame -ChainTest=3),
 # so the terminal is busy with real passengers; gate agents of yours put on duty (agents), the boarding run's passengers at
 # gate 4 (board). The interface is hidden (hideui hides the captions too).
+# SHORT AND CINEMATIC (owner 11-29, about 4 minutes): every scene cuts straight to its place or speaker (a camera cut each
+# time: frame generation starts clean), the line follows the cut at once (untilvoice waits for a line to be asked, face
+# cuts to the speaker before its sound is made, waitspeech goes on a second after it is said); everyone who speaks (not
+# the announcer) is seen as close as the talk camera (E) shows a face; the announcer over the hall with a slow pan or crane.
 cmd r.VSync 0
 framegen on
 day 172
@@ -13,76 +17,100 @@ speed 1 1
 wait 15
 agents 4
 hideui
-# (the crowd comes in: ten times as fast a while, then as played)
+# (the crowd comes in: ten times as fast a good while, so the grand hall is full of passengers walking through it)
 speed 10 1
-people 40 150
+people 90 200 soft
 speed 1 1
-wait 5
+wait 3
 sound record voice-test
 
-# ===== a main hall: three calls, the camera still
+# ===== a the grand hall, busy: three calls, a slow pan, a crane, then down among the people walking
 view 79 1.6 2.9 -90 0
-people 20 60
-wait 4
+people 60 20 soft
+drift 0 0.4 -1.5 -14 -2 26
 pa boarding 4
-wait 26
+waitspeech 25 0.6 all
 pa gate 4
-wait 24
+waitspeech 25 0.6 all
+look 6 30 1.8 person:hall
+drift 0 1.2 0 8 -6 14
 pa delay 4
-wait 24
+waitspeech 25 0.8 all
 
-# ===== b the same call heard upstairs, on the other floor
+# ===== b the same call upstairs, on the other floor
 look 8 30 1.7 person:upstairs
-wait 3
+drift 0 0.3 0 -10 0 14
 pa boarding 4
-wait 28
+waitspeech 25 0.8 all
 
-# ===== c gate 4: boarding, the agent at the desk, a late passenger near who walks in and says sorry
+# ===== c gate 4: a late passenger near - paged, says so, walks in to the agent and says sorry
 board 4 14 30
-jetway 4 cam gate
-people 10 60
-wait 10
 late 4 near
-wait 15
+face 5 late
 pa late 4
-wait 2
-look 5 160 1.7 late
-wait 30
-jetway 4 cam gate
-wait 10
+waitspeech 25 0.3 all
+untilvoice 12 late
+waitspeech 15 0.6
+chase 4 1.8 late
+untilvoice 45 near:4
+face 3 speaker
+waitspeech 15 1
 
 # ===== d a far runner, frantic and out of breath, the camera behind them
 late 4 far
-wait 4
-chase 5 2 late
-wait 40
+face 5 late
 pa late 4
-wait 60
-jetway 4 cam gate
-wait 10
+waitspeech 25 0.3 all
+untilvoice 12 late
+waitspeech 15 0.6
+chase 5 2 late
+untilvoice 70 near:4
+face 3 speaker
+waitspeech 15 1
 
-# ===== e three missed flights at gate 4: understanding, angry at themselves, shouting at the agent
+# ===== e three missed flights at gate 4: understanding, angry at themselves, shouting - each the agent, then the answer
+jetway 4 cam gate
 missed 4 understanding
-wait 20
+wait 6
 missed 4 self
-wait 20
+wait 6
 missed 4 furious
-jetway 4 cam gate
-wait 110
+untilvoice 40 near:4
+face 3 speaker
+waitspeech 15 0.6
+untilvoice 20 near:4
+face 3 speaker
+waitspeech 15 0.6
+untilvoice 20 near:4
+face 3 speaker
+waitspeech 15 0.6
+untilvoice 20 near:4
+face 3 speaker
+waitspeech 15 0.6
+untilvoice 20 near:4
+face 3 speaker
+waitspeech 15 0.6
+untilvoice 20 near:4
+face 3 speaker
+waitspeech 15 1
 
-# ===== f four people, calm to furious
-look 3 20 1.6 person:hall
-wait 3
-say calm:0 Excuse me, could you tell me where the toilets are? Thank you so much.
-wait 7
-say frustrated:1 We have been standing here for twenty minutes and nobody tells us anything.
-wait 7
-say angry:2 This is the third time this month. I want to speak to someone in charge, right now.
-wait 7
-say furious:3 Unbelievable! You sold me a ticket for a flight that does not exist! Get me a manager!
-wait 9
+# ===== f four people in the hall, calm to furious, each in a close-up
+look 6 20 1.7 person:hall
+wait 2
+face 4 person:hall
+say calm:face Excuse me, could you tell me where the toilets are? Thank you so much.
+waitspeech 20 0.8
+face 4 person:hall
+say frustrated:face We have been standing here for twenty minutes and nobody tells us anything.
+waitspeech 20 0.8
+face 4 person:hall
+say angry:face This is the third time this month. I want to speak to someone in charge, right now.
+waitspeech 20 0.8
+face 4 person:hall
+say furious:face Unbelievable! You sold me a ticket for a flight that does not exist! Get me a manager!
+waitspeech 20 1.5
 
 # ===== end
 sound stop
-wait 3
+wait 2
 quit

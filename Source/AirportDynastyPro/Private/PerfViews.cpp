@@ -153,6 +153,7 @@
 #include "Misc/Parse.h"
 #include "Unseen.h"
 #include "Tickable.h"
+#include "Misc/App.h"
 #include "AudioMixerBlueprintLibrary.h"
 #include "HAL/FileManager.h"
 
@@ -434,6 +435,18 @@ namespace ADPPerfViewsInternal
 			}
 		return true;   // (no free place just now: the camera stays where it is)
 	}
+	// face (the voice test, 11-29): a close-up on a speaker's face, the talk camera's own picture (TalkCamera.cpp: 85 cm off the
+	//  eyes, up to 20 degrees off the face, the head's top to the collarbones 68 % of the height), pushed in slowly
+	struct FFaceShot { FVector Eye = FVector::ZeroVector; double Yaw = 0.0, Top = 0.0, Low = 0.0; };
+	bool bFaceCam = false; double FaceCamT0 = 0.0, FaceCamSec = 6.0, FaceCamSide = 20.0, FaceCamDist = 85.0, FaceCamFrom = 0.0; FFaceShot FaceCamShot;
+	TWeakObjectPtr<AActor> FaceCamWho; TArray<TWeakObjectPtr<AActor>> FacedSoFar; bool bFaceSkip = false;
+	// drift: a slow pan or crane from where the camera is (plan metres and degrees, over seconds)
+	bool bDriftCam = false; double DriftT0 = 0.0, DriftSec = 1.0; FVector DriftFrom = FVector::ZeroVector, DriftTo = FVector::ZeroVector; FRotator DriftRFrom = FRotator::ZeroRotator, DriftRTo = FRotator::ZeroRotator;
+	// waitspeech / untilvoice: the next step waits for the line said, or for somebody to start one
+	double SpeechWaitEnd = 0.0, SpeechWaitT = 0.0, SpeechWaitTail = 1.0; bool bSpeechWaitBusy = false; TWeakObjectPtr<AActor> SpeechWaitWho; bool bSpeechWaitAll = true;
+	bool bVoiceFresh = false; double VoiceWaitEnd = 0.0, VoiceWaitSec = 0.0; int32 VoiceWaitMark = 0; FString VoiceWaitFor; TWeakObjectPtr<AActor> VoiceWho;
+	// the camera cut (frame generation reads View.bCameraCut: no motion smeared across a jump)
+	FVector CutLastAt = FVector::ZeroVector; FRotator CutLastRot = FRotator::ZeroRotator; bool bCutPlaced = false, bCutNow = false; bool bPeopleSoft = false;
 	void Place(APlayerController* PC)
 	{
 		APawn* P = PC->GetPawn(); if (!P || !PC->PlayerCameraManager) return;
@@ -454,6 +467,13 @@ namespace ADPPerfViewsInternal
 		const FVector D = W - PC->PlayerCameraManager->GetCameraLocation();
 		P->SetActorLocation(P->GetActorLocation() + D, false, nullptr, ETeleportType::TeleportPhysics);
 		PC->SetControlRotation(R);
+		const bool bJump = bCutPlaced && (FVector::Dist(W, CutLastAt) > 250.0 || FMath::Abs(FRotator::NormalizeAxis(R.Yaw - CutLastRot.Yaw)) > 25.f || FMath::Abs(FRotator::NormalizeAxis(R.Pitch - CutLastRot.Pitch)) > 20.f);
+		if (bCutNow || bJump)
+		{
+			PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+			ADP_LOG(TEXT("Views: camera cut (%s) to %.1f %.1f %.1f"), bCutNow ? TEXT("a new view") : TEXT("a jump"), W.X / 100.0, W.Z / 100.0, -W.Y / 100.0);
+		}
+		bCutNow = false; CutLastAt = W; CutLastRot = R; bCutPlaced = true;
 	}
 	FString Stat(TArray<float> V)
 	{
@@ -531,15 +551,22 @@ namespace ADPPerfViewsInternal
 			return true;
 		}
 		double Best = 1e18; bool bFound = false;
-		const auto Offer = [&](AActor* Who, const FString& Nm, const FBox& Box, const FVector& Fw)
+		const auto Offer = [&](AActor* Who, const FString& Nm, const FBox& Box, const FVector& Fw, bool bBody = false)
 		{
 			if (!Box.IsValid || (Who && Who->IsHidden())) return;
+			if (bFaceSkip && Who)   // (face: a new face each time, one of the crowd who can be given a line - say mood:face)
+			{
+				if (FacedSoFar.ContainsByPredicate([Who](const TWeakObjectPtr<AActor>& Fd) { return Fd.Get() == Who; })) return;
+				AADPPeople* Cr = AADPPeople::Get(W);
+				if (!Cr || Cr->IsHeld(Who) || !Cr->Everyone().ContainsByPredicate([Who](const AADPPeople::FWho& Q) { return Q.A.Get() == Who; })) return;
+			}
+			if (!bBody)   // (people stand on floors: the roof over the hall is not their ground - 11-29, person:hall and person:upstairs were never found)
 			{ const double G = GroundTop(W, Box.GetCenter(), nullptr, nullptr, true); if (G > -1e29 && Box.Max.Z < G - 100.0) return; }   // (below the ground: nothing to see)
 			const double D = FVector::DistSquared(Box.GetCenter(), Close); if (D >= Best) return;
 			Best = D; bFound = true; Out = FSub(); Out.Who = Who; Out.Nm = Nm; Out.Box = Box; Out.Fw = Fw.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
 			Out.Stays = Who ? Who->GetActorLocation() : Box.GetCenter();
 		};
-		const auto Person = [&](AActor* Pa) { Offer(Pa, Pa->GetName(), PersonBox(Pa), Pa->GetActorRightVector()); };
+		const auto Person = [&](AActor* Pa) { Offer(Pa, Pa->GetName(), PersonBox(Pa), Pa->GetActorRightVector(), true); };
 		FString Kind, Of;
 		if (N.Split(TEXT("@"), &Kind, &Of))   // (somebody beside it, or on it)
 		{
@@ -714,11 +741,101 @@ namespace ADPPerfViewsInternal
 		}
 		Rot = (Sub.Box.GetCenter() - Want).Rotation();
 	}
+	/** A person's face as the talk camera finds it (TalkCamera.cpp MeasureFace): the eyes' middle, the face's way, the head's top, the collarbones. */
+	static void FaceOf(const AActor* Pa, FFaceShot& O)
+	{
+		TArray<USkeletalMeshComponent*> Sks; Pa->GetComponents(Sks);
+		for (const USkeletalMeshComponent* B : Sks)
+		{
+			if (!B || B->GetBoneIndex(TEXT("head")) == INDEX_NONE) continue;
+			const FVector Hd = B->GetSocketLocation(TEXT("head")); FVector Fwd = B->GetRightVector().GetSafeNormal2D();   // (the body's mesh looks along its own +Y)
+			O.Low = Hd.Z - 14.0;
+			if (B->GetBoneIndex(TEXT("clavicle_l")) != INDEX_NONE && B->GetBoneIndex(TEXT("clavicle_r")) != INDEX_NONE)
+			{
+				O.Low = (B->GetSocketLocation(TEXT("clavicle_l")).Z + B->GetSocketLocation(TEXT("clavicle_r")).Z) * 0.5 - 1.0;
+				if (B->GetBoneIndex(TEXT("upperarm_l")) != INDEX_NONE && B->GetBoneIndex(TEXT("upperarm_r")) != INDEX_NONE)
+				{
+					const FVector Left = (B->GetSocketLocation(TEXT("upperarm_l")) - B->GetSocketLocation(TEXT("upperarm_r"))).GetSafeNormal2D();
+					if (!Left.IsNearlyZero()) Fwd = (FVector::UpVector ^ Left).GetSafeNormal2D();
+				}
+			}
+			O.Eye = Hd + FVector(0, 0, 7.0) + Fwd * 9.0; O.Yaw = Fwd.Rotation().Yaw; O.Top = Hd.Z + 22.0;
+			return;
+		}
+		const FVector Ft = Pa->GetActorLocation(), Fwd = Pa->GetActorRightVector().GetSafeNormal2D();
+		O.Eye = Ft + FVector(0, 0, 160.0) + Fwd * 9.0; O.Yaw = Fwd.Rotation().Yaw; O.Top = Ft.Z + 178.0; O.Low = Ft.Z + 140.0;
+	}
+	/** The horizontal view angle that gives this vertical one on the window (the video is 32:9). */
+	static float HorizFov(float Vd)
+	{
+		FVector2D Sz(16.0, 9.0); if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(Sz);
+		const double Asp = Sz.Y > 1.0 ? Sz.X / Sz.Y : 16.0 / 9.0;
+		return float(FMath::Clamp(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(Vd * 0.5)) * Asp)), 20.0, 125.0));
+	}
+	/** The close-up: on the first frame a free place off the face is chosen (as the talk camera tries them), then it pushes in
+	 *  a little and swings a little towards the front over FaceCamSec, following the face smoothly; false if no free place. */
+	bool FaceCam(UWorld* W, const AActor* Me, const AActor* Pa, bool bFirst, float& Vdeg)
+	{
+		FFaceShot F; FaceOf(Pa, F);
+		const double Dt = FMath::Min(double(FApp::GetDeltaTime()), 0.1);
+		if (bFirst) FaceCamShot = F;
+		else
+		{
+			FaceCamShot.Eye = FMath::VInterpTo(FaceCamShot.Eye, F.Eye, float(Dt), 8.f);
+			FaceCamShot.Yaw += FRotator::NormalizeAxis(F.Yaw - FaceCamShot.Yaw) * FMath::Min(1.0, Dt * 1.5);
+			FaceCamShot.Top += (F.Top - FaceCamShot.Top) * FMath::Min(1.0, Dt * 4.0); FaceCamShot.Low += (F.Low - FaceCamShot.Low) * FMath::Min(1.0, Dt * 4.0);
+		}
+		const FFaceShot& S = FaceCamShot;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(ViewsCam), false, Me); Q.AddIgnoredActor(Pa); FHitResult H;
+		const auto Spot = [&S](double Sd, double Ds) { return S.Eye + FRotator(0.0, S.Yaw + Sd, 0.0).Vector() * Ds; };
+		const auto Clear = [&](const FVector& P) { return !W->SweepSingleByChannel(H, S.Eye, P, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(9.f), Q) && !Solid(W, P, Me); };
+		if (bFirst)
+		{
+			bool bGot = false;
+			for (const double Ds : {85.0, 74.0, 62.0})
+			{
+				for (const double Sd : {20.0, -20.0, 0.0, 34.0, -34.0, 48.0, -48.0}) if (Clear(Spot(Sd, Ds))) { FaceCamSide = Sd; FaceCamDist = Ds; bGot = true; break; }
+				if (bGot) break;
+			}
+			if (!bGot) { FaceCamSide = 20.0; FaceCamDist = 85.0; }
+			FaceCamFrom = bGot && Clear(Spot(FaceCamSide * 1.4, FaceCamDist + 22.0)) ? 1.0 : 0.0;   // (room for the push-in, or it holds still)
+		}
+		const double T0 = FMath::Clamp((FPlatformTime::Seconds() - FaceCamT0) / FMath::Max(FaceCamSec, 0.5), 0.0, 1.0), T = T0 * T0 * (3.0 - 2.0 * T0);
+		const FVector P = Spot(FaceCamSide * (1.0 + 0.4 * FaceCamFrom * (1.0 - T)), FaceCamDist + 22.0 * FaceCamFrom * (1.0 - T));
+		const bool bOk = Clear(P); if (bOk) Want = P;
+		// the middle of the picture: half-way from the head's top to the collarbones, a little behind the eyes, 17 % over the screen's middle
+		const FVector Mid = FVector(S.Eye.X, S.Eye.Y, (S.Top + S.Low) * 0.5) - FRotator(0.0, S.Yaw, 0.0).Vector() * 4.0;
+		const double Ds = FMath::Max(FVector::Dist(Want, Mid), 20.0), Hh = FMath::Max((S.Top - S.Low) / 0.68, 34.0);
+		Vdeg = float(FMath::Clamp(FMath::RadiansToDegrees(2.0 * FMath::Atan(Hh * 0.5 / Ds)), 22.0, 50.0));
+		Rot = (Mid - Want).Rotation(); Rot.Pitch -= FMath::RadiansToDegrees(FMath::Atan(0.17 * FMath::Tan(FMath::DegreesToRadians(Vdeg * 0.5)))); Rot.Roll = 0.0;
+		return bOk;
+	}
+	/** untilvoice's speaker: any (but the announcer), agent:<gate> (that gate's agent), near:<gate> (within 15 m of that gate's agent), pa. */
+	bool VoiceFits(UWorld* W, const AActor* Wh)
+	{
+		if (!Wh) return VoiceWaitFor == TEXT("pa");
+		if (VoiceWaitFor == TEXT("any")) return true;
+		if (VoiceWaitFor == TEXT("late")) { APaxFlow* Pl = APaxFlow::Get(W); FString Ln; return Pl && Pl->TestLateActor(Ln) == Wh; }
+		FString Kd, G; if (!VoiceWaitFor.Split(TEXT(":"), &Kd, &G)) return false;
+		APaxFlow* Pf = APaxFlow::Get(W); const AActor* Ag = Pf ? Pf->TestAgentActor(FCString::Atoi(*G)) : nullptr;
+		if (!Ag) return false;
+		return Kd == TEXT("agent") ? Wh == Ag : Kd == TEXT("near") && FVector::Dist(Wh->GetActorLocation(), Ag->GetActorLocation()) < 1500.0;
+	}
+	/** The drift: eased from where it was to where it goes; it stops before anything solid. */
+	void DriftCam(UWorld* W, const AActor* Me)
+	{
+		const double T0 = FMath::Clamp((FPlatformTime::Seconds() - DriftT0) / DriftSec, 0.0, 1.0), T = T0 * T0 * (3.0 - 2.0 * T0);
+		const FVector C = FMath::Lerp(DriftFrom, DriftTo, T);
+		if (Solid(W, C, Me)) { ADP_LOG(TEXT("Views: the drift stops before something solid")); bDriftCam = false; return; }
+		Want = C; Rot = DriftRFrom + (DriftRTo - DriftRFrom).GetNormalized() * T; Rot.Roll = 0.0;
+		if (T0 >= 1.0) bDriftCam = false;
+	}
 	void KeepSub(UWorld* W, const AActor* Me)
 	{
 		const AActor* Own = Sub.Who.Get(); if (!Own) return;
 		if (bOrbit) { OrbitCam(W, Me, Own); return; }
 		if (bChase) { ChaseCam(W, Me, Own, false); return; }
+		if (bFaceCam) { float Vd = 0.f; FaceCam(W, Me, Own, false, Vd); return; }
 		if (bRel)
 		{
 			const FTransform X(Own->GetActorRotation(), Own->GetActorLocation());
@@ -1033,6 +1150,7 @@ namespace ADPPerfViewsInternal
 	{
 		if (bFollow) FollowAt(W, PC->GetPawn(), Dt);
 		else if (bSub && bHeld) KeepSub(W, PC->GetPawn());
+		else if (bDriftCam && bHeld) DriftCam(W, PC->GetPawn());
 		if (bHeld) Place(PC);
 	}
 	struct FAfterPhysics : public FTickableGameObject
@@ -1059,6 +1177,7 @@ namespace ADPPerfViewsInternal
 		if (Need > 0)
 		{
 			if (Was.Num() >= Need) { ADP_LOG(TEXT("Views: %d people are about"), Was.Num()); Need = 0; Until = 0.0; }
+			else if (FPlatformTime::Seconds() >= Until && bPeopleSoft) { ADP_WARN(TEXT("Views: only %d people about instead of %d - going on"), Was.Num(), Need); Need = 0; Until = 0.0; }
 			else if (FPlatformTime::Seconds() >= Until) { ADP_ERROR(TEXT("Views: FAILED - %d people about instead of %d, the run ends here"), Was.Num(), Need); Finish(false); FPlatformMisc::RequestExit(false); return false; }
 		}
 		if (!FlightRunway.IsEmpty())   // (flight takeoff|land held until the runway is free)
@@ -1086,6 +1205,27 @@ namespace ADPPerfViewsInternal
 			else if (Now < FlightEnd) return true;
 			else ADP_WARN(TEXT("Views: %s did not reach %s in time - it is at %s"), *FlightReg, *FString::Join(FlightWords, TEXT("|")), *Ph);
 			FlightReg.Reset(); NextLook = 0.0;
+		}
+		if (SpeechWaitEnd > 0.0)   // (waitspeech: the line said, then a breath)
+		{
+			const double Now = FPlatformTime::Seconds(); const ADPCrewVoice::FSpeechNow Sn = ADPCrewVoice::SpeechNow();
+			bool bOpen = Sn.Open > 0; double Ends = Sn.EndsAt; const AActor* Wh = bSpeechWaitAll ? nullptr : SpeechWaitWho.Get();
+			if (Wh) ADPCrewVoice::SpeechOf(Wh, bOpen, Ends);
+			const bool bBegun = bSpeechWaitBusy || bOpen || Ends > SpeechWaitT;
+			if (bBegun && !bOpen && Now > Ends + SpeechWaitTail) ADP_LOG(TEXT("Views: said (%s), %.1f s after the step"), Wh ? *Wh->GetName() : TEXT("all"), Now - SpeechWaitT);
+			else if (Now < SpeechWaitEnd) return true;
+			else ADP_WARN(TEXT("Views: waitspeech - %s after %.0f s (%s)"), bBegun ? TEXT("still talking") : TEXT("nothing said"), Now - SpeechWaitT, Wh ? *Wh->GetName() : TEXT("all"));
+			SpeechWaitEnd = 0.0; Until = 0.0;
+		}
+		if (VoiceWaitEnd > 0.0)   // (untilvoice: somebody starts a line)
+		{
+			const double Now = FPlatformTime::Seconds(); AActor* Wh = nullptr; int32 Nn = 0; bool bGot = false;
+			while (!bGot && ADPCrewVoice::SpeakerAfter(VoiceWaitMark, Wh, &Nn)) { VoiceWaitMark = Nn; bGot = VoiceFits(W, Wh); }
+			if (bGot && Wh) { VoiceWho = Wh; bVoiceFresh = true; ADP_LOG(TEXT("Views: %s starts a line (%s), %.1f s after the step"), *Wh->GetName(), *VoiceWaitFor, Now - (VoiceWaitEnd - VoiceWaitSec)); }
+			else if (bGot) ADP_LOG(TEXT("Views: the announcer starts a line"));
+			else if (Now < VoiceWaitEnd) return true;
+			else { VoiceWho.Reset(); ADP_WARN(TEXT("Views: untilvoice - nobody (%s) started a line in time"), *VoiceWaitFor); }
+			VoiceWaitEnd = 0.0; Until = 0.0;
 		}
 		if (!Waits.IsEmpty())   // (until)
 		{
@@ -1149,7 +1289,7 @@ namespace ADPPerfViewsInternal
 		TArray<FString> V; A.ParseIntoArrayWS(V);
 		if (Cast<AFireTruck>(PC->GetPawn()) && (K == TEXT("view") || K == TEXT("fly") || K == TEXT("look") || K == TEXT("rel") || K == TEXT("shotcam") || (K == TEXT("jetway") && A.Contains(TEXT(" cam")))))
 		{ ADP_WARN(TEXT("Views: %s left out - the camera is in the fire truck (fire park first)"), *L); return true; }
-		if (K == TEXT("view") || K == TEXT("fly") || K == TEXT("look") || K == TEXT("rel") || K == TEXT("follow") || K == TEXT("talk") || K == TEXT("coachdoor") || K == TEXT("chase") || (K == TEXT("jetway") && A.Contains(TEXT(" cam")))) { bOrbit = false; bChase = false; }
+		if (K == TEXT("view") || K == TEXT("fly") || K == TEXT("look") || K == TEXT("rel") || K == TEXT("follow") || K == TEXT("talk") || K == TEXT("coachdoor") || K == TEXT("chase") || K == TEXT("face") || K == TEXT("drift") || (K == TEXT("jetway") && A.Contains(TEXT(" cam")))) { bOrbit = false; bChase = false; bFaceCam = false; bDriftCam = false; bCutNow = K != TEXT("fly") && K != TEXT("drift") && K != TEXT("follow"); }
 		if ((K == TEXT("view") && V.Num() >= 5) || (K == TEXT("fly") && V.Num() >= 6))
 		{
 			FVector To(FCString::Atof(*V[0]) * 100.f, -FCString::Atof(*V[2]) * 100.f, FCString::Atof(*V[1]) * 100.f);
@@ -1299,7 +1439,7 @@ namespace ADPPerfViewsInternal
 			}
 			ADP_LOG(TEXT("Views: part %s %d (%d parts)"), *Wh, bOn ? 1 : 0, N);
 		}
-		else if (K == TEXT("people") && V.Num() > 1) { Need = FCString::Atoi(*V[0]); Until = FPlatformTime::Seconds() + FCString::Atof(*V[1]); }
+		else if (K == TEXT("people") && V.Num() > 1) { Need = FCString::Atoi(*V[0]); Until = FPlatformTime::Seconds() + FCString::Atof(*V[1]); bPeopleSoft = V.Num() > 2 && V[2] == TEXT("soft"); }   // (soft: fewer only warns)
 		else if ((K == TEXT("follow") || K == TEXT("feet")) && V.Num() > (K == TEXT("feet") ? 1 : 0))
 		{
 			Where = K == TEXT("feet") ? FString(*V[1]) : FString();   // (feet <seconds> <landside, hall, apron, upstairs> <name>)
@@ -1455,6 +1595,48 @@ namespace ADPPerfViewsInternal
 				ADP_LOG(TEXT("Views: chasing %s, %.1f m behind, %.1f m up"), *S.Nm, ChaseDist / 100.0, ChaseHigh / 100.0);
 			}
 		}
+		else if (K == TEXT("face") && V.Num() > 1)   // face <seconds of the push-in> <speaker|agent:<gate>|late|person:<where>|...>: the talk camera's close-up
+		{
+			const FString Nm = FString::JoinBy(TArrayView<FString>(V).RightChop(1), TEXT(" "), [](const FString& Word) { return Word; });
+			bSub = bRel = bFollow = false; bMissing = true; FreeFov(PC); FSub S; AActor* Pa = nullptr;
+			if (!bHeld) Want = PC->PlayerCameraManager->GetCameraLocation();
+			if (Nm == TEXT("speaker")) Pa = VoiceWho.Get();
+			else if (Nm.StartsWith(TEXT("agent:"))) { APaxFlow* Pf = APaxFlow::Get(W); Pa = Pf ? Pf->TestAgentActor(FCString::Atoi(*Nm.Mid(6))) : nullptr; }
+			else { bFaceSkip = Nm.StartsWith(TEXT("person")); if (FindSub(W, Nm, Want, S)) Pa = S.Who.Get(); bFaceSkip = false; }
+			if (!Pa || Pa->IsHidden()) ADP_WARN(TEXT("Views: subject missing: %s is not there - no close-up"), *Nm);
+			else
+			{
+				S = FSub(); S.Who = Pa; S.Nm = Pa->GetName(); S.Box = PersonBox(Pa); S.Fw = Pa->GetActorRightVector().GetSafeNormal2D(); S.Stays = Pa->GetActorLocation();
+				SubLog(S); Sub = S; FaceCamWho = Pa; FacedSoFar.Add(Pa);
+				FaceCamSec = FCString::Atof(*V[0]) > 0.f ? FCString::Atof(*V[0]) : 6.0; FaceCamT0 = FPlatformTime::Seconds();
+				float Vd = 30.f; const bool bFree = FaceCam(W, PC->GetPawn(), Pa, true, Vd);
+				if (!bFree) ADP_WARN(TEXT("Views: face - no free place before the face of %s; the camera waits where it is"), *S.Nm);
+				bSub = bHeld = bFaceCam = true; bMissing = false; FlyLen = 0.0; LockFov(PC, HorizFov(Vd)); bCutNow = true;
+				ADP_LOG(TEXT("Views: close-up on %s (%s), %.0f cm off the eyes, %.0f degrees off the face, %.0f degrees high"), *S.Nm, *Nm, FaceCamDist, FaceCamSide, Vd);
+			}
+		}
+		else if (K == TEXT("drift") && V.Num() >= 6)   // drift <dx> <dh> <dz> <dyaw> <dpitch> <seconds>: a slow pan or crane (plan metres, degrees)
+		{
+			if (!bHeld) { Want = PC->PlayerCameraManager->GetCameraLocation(); Rot = PC->PlayerCameraManager->GetCameraRotation(); }
+			DriftFrom = Want; DriftRFrom = Rot;
+			DriftTo = Want + FVector(FCString::Atof(*V[0]) * 100.0, -FCString::Atof(*V[2]) * 100.0, FCString::Atof(*V[1]) * 100.0);
+			DriftRTo = Rot + FRotator(FCString::Atof(*V[4]), FCString::Atof(*V[3]), 0.0);
+			DriftSec = FMath::Max(0.1, double(FCString::Atof(*V[5]))); DriftT0 = FPlatformTime::Seconds();
+			bDriftCam = bHeld = true; bSub = bFollow = false; FlyLen = 0.0;
+			ADP_LOG(TEXT("Views: drift %s"), *A);
+		}
+		else if (K == TEXT("waitspeech"))   // waitspeech [max s=25] [tail s=1] [all]: until the faced speaker's line (or every line) is said, plus the tail
+		{
+			const ADPCrewVoice::FSpeechNow Sn = ADPCrewVoice::SpeechNow(); const double Now = FPlatformTime::Seconds();
+			bSpeechWaitAll = !bFaceCam || !FaceCamWho.IsValid() || (V.Num() > 2 && V[2] == TEXT("all")); SpeechWaitWho = FaceCamWho;
+			SpeechWaitT = Now; SpeechWaitEnd = Now + (V.Num() > 0 ? FCString::Atof(*V[0]) : 25.0); SpeechWaitTail = V.Num() > 1 ? FCString::Atof(*V[1]) : 1.0;
+			bool bOpen = Sn.Open > 0; double Ends = Sn.EndsAt; if (!bSpeechWaitAll) ADPCrewVoice::SpeechOf(FaceCamWho.Get(), bOpen, Ends);
+			bSpeechWaitBusy = bOpen || Ends > Now || (bVoiceFresh && !bSpeechWaitAll && VoiceWho.Get() == FaceCamWho.Get()); bVoiceFresh = false;   // (untilvoice found their line: it is theirs to finish)
+		}
+		else if (K == TEXT("untilvoice") && V.Num() > 1)   // untilvoice <max s> <any|agent:<gate>|near:<gate>|pa>: until such a speaker starts a line (face speaker then)
+		{
+			VoiceWaitFor = V[1]; VoiceWaitSec = FCString::Atof(*V[0]); VoiceWaitEnd = FPlatformTime::Seconds() + VoiceWaitSec; VoiceWho.Reset();
+		}
 		else if (K == TEXT("pa") && V.Num())   // pa boarding|final|gate|delay|bag|security|late [gate] [words]
 		{
 			const int32 G = V.Num() > 1 ? FCString::Atoi(*V[1]) : 0;
@@ -1478,7 +1660,7 @@ namespace ADPPerfViewsInternal
 			APaxFlow* Pf = APaxFlow::Get(W); FString Who, Why;
 			if (!Pf) ADP_WARN(TEXT("Views: %s: no passenger flow here"), *K);
 			else if (!Pf->TestLate(FCString::Atoi(*V[0]), bFar, Missed, Who, Why)) ADP_WARN(TEXT("Views: %s left out - %s"), *K, *Why);
-			else ADP_LOG(TEXT("Views: %s - %s of gate %s"), *K, *Who, *V[0]);
+			else { ADP_LOG(TEXT("Views: %s - %s of gate %s"), *K, *Who, *V[0]); VoiceWaitMark = ADPCrewVoice::SpeechNow().Asked; }
 		}
 		else if (K == TEXT("say") && V.Num() > 1)   // say <calm|frustrated|angry|furious>[:n] <words>: the n-th nearest shown person says it
 		{
@@ -1493,13 +1675,14 @@ namespace ADPPerfViewsInternal
 			{
 				const AADPPeople::FWho& Q = Pp->Everyone()[k]; AActor* Pa = Q.A.Get();
 				if (!Pa || Pa->IsHidden() || Pp->IsHeld(Pa)) continue;
-				Near.Add(TPair<double, int32>(FVector::DistSquared(Pa->GetActorLocation(), Cam), k));
+				Near.Add(TPair<double, int32>(Nth == TEXT("face") && Pa == FaceCamWho.Get() ? -1.0 : FVector::DistSquared(Pa->GetActorLocation(), Cam), k));   // (face: the one in the close-up)
 			}
 			Near.Sort([](const TPair<double, int32>& X, const TPair<double, int32>& Y) { return X.Key < Y.Key; });
 			if (!Near.IsValidIndex(Nn)) ADP_WARN(TEXT("Views: say left out - only %d people about"), Near.Num());
 			else
 			{
 				const AADPPeople::FWho& Q = Pp->Everyone()[Near[Nn].Value];
+				if (Nth == TEXT("face") && Near[Nn].Key >= 0.0) ADP_WARN(TEXT("Views: say - the face in the close-up is not one of the crowd; the nearest speaks"));
 				ADPCrewVoice::Say(Q.A.Get(), Words, ADPCrewVoice::VoiceFor(Q.Name, Q.bFemale, Q.Age), Mood);
 				ADP_LOG(TEXT("Views: say (%s) - %s, %.0f m away"), *MoodW, *Q.Name, FMath::Sqrt(Near[Nn].Key) / 100.0);
 			}
