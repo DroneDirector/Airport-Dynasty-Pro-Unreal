@@ -10,6 +10,10 @@
 #include "Misc/CommandLine.h"
 #include "Windows/IDXGISwapchainProvider.h"
 #include "FrameGenSwapChain.h"
+#include "Interfaces/IPluginManager.h"
+#include "ShaderCore.h"
+#include "Misc/CoreDelegates.h"
+#include "Misc/Paths.h"
 
 namespace ADPFrameGen { void SetEnabled(bool b); }   // (SetActive: ADPFrameGen.h)
 
@@ -35,6 +39,9 @@ class FADPFrameGenModule : public IModuleInterface
 public:
 	virtual void StartupModule() override
 	{
+		// the engine-motion shader (FrameGenMotion.usf) is found everywhere, the editor and cooking included
+		if (TSharedPtr<IPlugin> Plugin = IPluginManager::Get().FindPlugin(TEXT("ADPFrameGen")))
+			AddShaderSourceDirectoryMapping(TEXT("/Plugin/ADPFrameGen"), FPaths::Combine(Plugin->GetBaseDir(), TEXT("Shaders")));
 		if (GIsEditor && !IsRunningGame()) return;
 		// the Pixel Norma logo at the start (DefaultGame.ini StartupMovies, to-do 64b) is for players only: a test run
 		// (any -UI.. switch, -Stress.., -TrafficTest, or -NoLogo) starts without it. This module loads early enough
@@ -62,6 +69,8 @@ public:
 		for (IDXGISwapchainProvider* O : Others) M.UnregisterModularFeature(Name, O);
 		M.RegisterModularFeature(Name, &Provider);
 		bRegistered = true;
+		// the engine hands its own motion (velocity buffer + depth) to the in-between frames once it is up
+		FCoreDelegates::OnPostEngineInit.AddLambda([] { ADPFrameGen::StartMotion(); });
 		// any maker that comes later (AMD's plugin starts after us) steps aside while ours runs
 		M.OnModularFeatureRegistered().AddLambda([this, Name](const FName& Type, IModularFeature* F)
 		{
@@ -73,6 +82,7 @@ public:
 	}
 	virtual void ShutdownModule() override
 	{
+		ADPFrameGen::StopMotion();
 		if (bRegistered) IModularFeatures::Get().UnregisterModularFeature(IDXGISwapchainProvider::GetModularFeatureName(), &Provider);
 	}
 };

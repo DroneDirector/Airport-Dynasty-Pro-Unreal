@@ -78,7 +78,7 @@ namespace ADPFrameGen
 		// the pacing thread
 		HANDLE Thread = nullptr, JobEvent = nullptr, IdleEvent = nullptr;
 		volatile bool bQuit = false;
-		struct FJob { uint64 Fence; UINT Fake; double T; UINT Sync; UINT Flags; } Job{};
+		struct FJob { uint64 Fence; UINT Fake; double T; UINT Sync; UINT Flags; FMotion Mv; bool bMv; } Job{};
 		double LastT = 0, Interval = 1.0 / 60;
 		HRESULT LastHr = S_OK;
 		FCriticalSection Lock;
@@ -100,8 +100,8 @@ namespace ADPFrameGen
 		bool MakePipelines()
 		{
 			D3D12_DESCRIPTOR_RANGE Ranges[2] = {};
-			Ranges[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV; Ranges[0].NumDescriptors = 3; Ranges[0].OffsetInDescriptorsFromTableStart = 0;
-			Ranges[1].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_UAV; Ranges[1].NumDescriptors = 1; Ranges[1].OffsetInDescriptorsFromTableStart = 3;
+			Ranges[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV; Ranges[0].NumDescriptors = 4; Ranges[0].OffsetInDescriptorsFromTableStart = 0;
+			Ranges[1].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_UAV; Ranges[1].NumDescriptors = 1; Ranges[1].OffsetInDescriptorsFromTableStart = 4;
 			D3D12_ROOT_PARAMETER Params[2] = {};
 			Params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS; Params[0].Constants.Num32BitValues = 8; Params[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 			Params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; Params[1].DescriptorTable.NumDescriptorRanges = 2; Params[1].DescriptorTable.pDescriptorRanges = Ranges; Params[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
@@ -181,21 +181,23 @@ namespace ADPFrameGen
 		{
 			D3D12_SHADER_RESOURCE_VIEW_DESC D = {}; D.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D; D.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING; D.Texture2D.MipLevels = 1;
 			D.Format = R ? R->GetDesc().Format : DXGI_FORMAT_R8G8B8A8_UNORM;
+			if (D.Format == DXGI_FORMAT_R16G16B16A16_TYPELESS) D.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;   // (the engine's motion picture)
 			D3D12_CPU_DESCRIPTOR_HANDLE C = Heap->GetCPUDescriptorHandleForHeapStart(); C.ptr += SIZE_T(Slot) * Inc;
 			Dev->CreateShaderResourceView(R, &D, C);
 		}
-		/** One pass: up to three pictures read (made readable for it), one written. */
-		void Pass(EPass P, ID3D12Resource* T0, D3D12_RESOURCE_STATES S0, ID3D12Resource* T1, ID3D12Resource* T2, ID3D12Resource* Dst, UINT w, UINT h, UINT sw, UINT sh, float p0 = 0, float p1 = 0, float p3 = 0)
+		/** One pass: up to three pictures read (made readable for it), one written; a fourth read as it is (the engine's
+		 *  motion, already readable when the engine's frame is finished). */
+		void Pass(EPass P, ID3D12Resource* T0, D3D12_RESOURCE_STATES S0, ID3D12Resource* T1, ID3D12Resource* T2, ID3D12Resource* Dst, UINT w, UINT h, UINT sw, UINT sh, float p0 = 0, float p1 = 0, float p3 = 0, ID3D12Resource* T3 = nullptr, float p2 = 0)
 		{
 			const D3D12_RESOURCE_STATES Read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, Uav = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 			Barrier(T0, S0, Read); if (T1) Barrier(T1, Uav, Read); if (T2) Barrier(T2, Uav, Read);
-			const UINT Base = (Frame % 2) * 128 + HeapAt; HeapAt += 4;
-			Srv(Base, T0); Srv(Base + 1, T1); Srv(Base + 2, T2);
+			const UINT Base = (Frame % 2) * 128 + HeapAt; HeapAt += 5;
+			Srv(Base, T0); Srv(Base + 1, T1); Srv(Base + 2, T2); Srv(Base + 3, T3);
 			D3D12_UNORDERED_ACCESS_VIEW_DESC U = {}; U.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D; U.Format = Dst->GetDesc().Format;
-			D3D12_CPU_DESCRIPTOR_HANDLE C = Heap->GetCPUDescriptorHandleForHeapStart(); C.ptr += SIZE_T(Base + 3) * Inc;
+			D3D12_CPU_DESCRIPTOR_HANDLE C = Heap->GetCPUDescriptorHandleForHeapStart(); C.ptr += SIZE_T(Base + 4) * Inc;
 			Dev->CreateUnorderedAccessView(Dst, nullptr, &U, C);
 			List->SetPipelineState(Pso[P]);
-			const float K[8] = {0, 0, 0, 0, p0, p1, 0, p3};
+			const float K[8] = {0, 0, 0, 0, p0, p1, p2, p3};
 			uint32 Kc[8]; FMemory::Memcpy(Kc, K, sizeof(K));
 			Kc[0] = w; Kc[1] = h; Kc[2] = sw; Kc[3] = sh;
 			List->SetComputeRoot32BitConstants(0, 8, Kc, 0);
@@ -252,8 +254,12 @@ namespace ADPFrameGen
 				Pass(PFlow, L8[P], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, L8[O], F16, F8, W8, H8, W8, H8, 2, 0.02f, 1);
 				Pass(PFlow, L4[P], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, L4[O], F8, F4, W4, H4, W4, H4, 2, 0.02f, 1);
 				Pass(PSmooth, F4, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, nullptr, nullptr, F4s, W4, H4, W4, H4);
-				Pass(PInterp, Conv[O], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, Conv[P], F4s, Out, W, H, W, H);
-				CopyToScreen(Out);
+				// the engine's own motion for this frame (to-do 387): every moving thing gets its exact move; the motion
+				// found from the pictures stays for what the engine has no motion for (shadows, reflections, glints)
+				const bool bMv = J.bMv && J.Mv.Res && J.Mv.W == W && J.Mv.H == H;
+				Pass(PInterp, Conv[O], D3D12_RESOURCE_STATE_UNORDERED_ACCESS, Conv[P], F4s, Out, W, H, W, H, 0, 0, 0, bMv ? (ID3D12Resource*)J.Mv.Res : nullptr, bMv ? 1.f : 0.f);
+				// a camera cut: the in-between picture is the new view itself, never a blend of two different views
+				CopyToScreen(bMv && J.Mv.bCut ? Conv[P] : Out);
 				Submit(A);
 				const HRESULT Hr = Real->Present(J.Sync, J.Flags);
 				if (FAILED(Hr)) LastHr = Hr; else { ++GShown; ++GMade; }
@@ -364,7 +370,8 @@ namespace ADPFrameGen
 			const double T = FPlatformTime::Seconds();
 			if (LastT > 0) Interval = FMath::Clamp(Interval * 0.8 + (T - LastT) * 0.2, 1.0 / 400, 0.5);
 			LastT = T;
-			Job = {NE, FakeIdx, T, Sync, (Sync ? Flags & ~DXGI_PRESENT_ALLOW_TEARING : Flags)};
+			FMotion Mv; const bool bMv = TakeMotion(Mv);
+			Job = {NE, FakeIdx, T, Sync, (Sync ? Flags & ~DXGI_PRESENT_ALLOW_TEARING : Flags), Mv, bMv};
 			FakeIdx = (FakeIdx + 1) % FakeCount;
 			SetEvent(JobEvent);
 			return S_OK;

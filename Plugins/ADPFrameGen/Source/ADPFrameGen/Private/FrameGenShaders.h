@@ -8,7 +8,11 @@
 //  Smooth   the motion evened out (a 3x3 average weighted by how alike the neighbours are)
 //  Interp   the in-between frame: each point taken half-way back along its motion from the new frame and half-way
 //           forward from the old one, blended; what didn't change at all (the menus, the information boxes, still
-//           parts of the picture) stays exactly as it is
+//           parts of the picture) stays exactly as it is. The motion first of all comes from the engine itself (to-do
+//           387, the way NVIDIA's and AMD's frame generation work: the velocity buffer and the depth, exact for every
+//           pixel, T3); the motion found from the pictures stays for what the engine has none for (shadows,
+//           reflections, glints). Where old and new still disagree (a strobe flashing, a lamp switching) it is the
+//           new frame at its exact place, never two half-bright copies
 #pragma once
 
 static const char* GFrameGenHlsl = R"HLSL(
@@ -16,6 +20,7 @@ cbuffer C : register(b0) { uint2 Size; uint2 Src; float4 P; };
 Texture2D<float4> T0 : register(t0);
 Texture2D<float4> T1 : register(t1);
 Texture2D<float4> T2 : register(t2);
+Texture2D<float4> T3 : register(t3);   // the engine's motion (old place - new place, px; z = 1 where known), P.z = 1 when given
 RWTexture2D<float4> U0 : register(u0);
 SamplerState S : register(s0);
 
@@ -83,6 +88,11 @@ float At(Texture2D<float4> t, int2 p) { return t[clamp(p, int2(0, 0), int2(Size)
 	U0[id.xy] = float4(s / w, 0, 0);
 }
 
+// (owner 11-28 phone clip: wingtip lamps flickered - the in-between frame read between pixels, which turned a 1-2 px
+//  lamp or a thin window frame into a dimmer, wider blob; drawn frame sharp, in-between soft, 30 times a second. Whole
+//  pixels keep it as sharp and bright as in the drawn frames; the half-pixel place error does not show)
+float3 Pick(Texture2D<float4> T, float2 uv) { int2 p = clamp(int2(floor(uv * float2(Size))), int2(0, 0), int2(Size) - 1); return T.Load(int3(p, 0)).rgb; }
+
 [numthreads(8, 8, 1)] void Interp(uint3 id : SV_DispatchThreadID)
 {
 	if (any(id.xy >= Size)) return;
@@ -97,35 +107,52 @@ float At(Texture2D<float4> t, int2 p) { return t[clamp(p, int2(0, 0), int2(Size)
 	uint fw, fh; T2.GetDimensions(fw, fh);
 	int2 q = int2(id.xy / 4);
 	float2 f0 = T2.SampleLevel(S, uv, 0).xy * 4;
+	// (to-do 387: the engine's own motion - this point's, and the one of the point it lands on half-way back in the new
+	//  frame, so a moving edge takes the motion of what is really there at the in-between time)
+	const bool hasMv = P.z > 0.5 && T3[id.xy].z > 0.5;
+	float2 mv1 = 0, mv2 = 0;
+	if (hasMv)
+	{
+		mv1 = T3[id.xy].xy;
+		int2 p2 = clamp(int2(round(float2(id.xy) - 0.5 * mv1)), int2(0, 0), int2(Size) - 1);
+		float4 m2 = T3[p2];
+		mv2 = m2.z > 0.5 ? m2.xy : mv1;
+	}
+	const float2 ref = hasMv ? mv1 : f0;
 	// (11-28 run 2: a moving sun glint on the tail cone still shattered - each point chose alone, so next-door points
 	//  took different blocks' motions. Now each motion is judged on a small patch (the point and four round it, 2 px
 	//  out), so neighbours agree, and a near tie goes to the smooth motion)
 	float2 px = 1.0 / float2(Size);
 	float bestC = 1e9; float3 ba = n, bb = n; float3 sa = n, sb = n;
-	[unroll] for (int c = 0; c < 11; c++)
+	[unroll] for (int c = 0; c < 13; c++)
 	{
+		if (c < 2 && !hasMv) continue;
 		float2 f;
-		if (c == 0) f = f0;
-		else if (c == 10) f = float2(0, 0);
-		else { uint k = uint(c - 1); int2 off = int2(int(k % 3) - 1, int(k / 3) - 1); f = T2[clamp(q + off, int2(0, 0), int2(fw, fh) - 1)].xy * 4; }
+		if (c == 0) f = mv1;
+		else if (c == 1) f = mv2;
+		else if (c == 2) f = f0;
+		else if (c == 12) f = float2(0, 0);
+		else { uint k = uint(c - 3); int2 off = int2(int(k % 3) - 1, int(k / 3) - 1); f = T2[clamp(q + off, int2(0, 0), int2(fw, fh) - 1)].xy * 4; }
 		float2 h = 0.5 * f / float2(Size);
-		float3 a = T0.SampleLevel(S, uv + h, 0).rgb;    // the old frame, half-way forward
-		float3 b = T1.SampleLevel(S, uv - h, 0).rgb;    // the new frame, half-way back
+		float3 a = Pick(T0, uv + h);    // the old frame, half-way forward
+		float3 b = Pick(T1, uv - h);    // the new frame, half-way back
 		float3 d = abs(a - b);
 		float cost = (d.r + d.g + d.b) * 2;
 		[unroll] for (int t = 0; t < 4; t++)
 		{
 			float2 o2 = float2(t == 0 ? -2 : (t == 1 ? 2 : 0), t == 2 ? -2 : (t == 3 ? 2 : 0)) * px;
-			float3 e = abs(T0.SampleLevel(S, uv + o2 + h, 0).rgb - T1.SampleLevel(S, uv + o2 - h, 0).rgb);
+			float3 e = abs(Pick(T0, uv + o2 + h) - Pick(T1, uv + o2 - h));
 			cost += (e.r + e.g + e.b) * 0.5;
 		}
-		cost = cost * 0.25 + 0.004 * length(f - f0);
-		if (c == 0) { sa = a; sb = b; }
+		// the engine's motion wins a near tie: the picture search only takes over where it lines up clearly better
+		cost = cost * 0.25 + 0.004 * length(f - ref) + (hasMv && c >= 2 ? 0.01 : 0);
+		if (c == (hasMv ? 0 : 2)) { sa = a; sb = b; }
 		if (cost < bestC) { bestC = cost; ba = a; bb = b; }
 	}
-	// where even the best still disagrees (a glint or a lamp with its own movement, glass reflections) no raw blocks:
-	// the smooth motion's blend, which reads as a little motion blur, eased in from 0.1 to 0.3
+	// where even the best still disagrees (a strobe flashing, a glint or a lamp with its own movement, glass
+	// reflections) no raw blocks: one copy only (the new frame along the engine's motion, else the smooth one), never
+	// two half-bright ones, eased in from 0.1 to 0.3
 	float k = smoothstep(0.1, 0.3, bestC);
-	U0[id.xy] = float4(lerp((ba + bb) * 0.5, (sa + sb) * 0.5, k), 1);
+	U0[id.xy] = float4(lerp((ba + bb) * 0.5, sb, k), 1);
 }
 )HLSL";

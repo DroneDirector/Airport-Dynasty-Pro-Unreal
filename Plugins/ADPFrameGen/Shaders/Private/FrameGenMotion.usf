@@ -1,0 +1,61 @@
+// Airport Dynasty Pro's frame generation: the engine's own motion for every pixel of the screen (to-do 387, owner
+// 2026-11-28/29: "do it the way NVIDIA and AMD do it - the engine already knows how every pixel moved").
+// Written once a frame, just before post-processing, into a picture the size of the screen: per pixel, how far (in
+// screen pixels) the thing seen there was in the frame before (old place minus new place), taken from
+//  - the velocity buffer where the engine wrote one (everything that moves by itself: aircraft, vehicles, people, the
+//    gear and doors), and
+//  - the depth and the camera's move for everything else (ground, buildings, sky),
+// using the nearest thing of the 3x3 around each point (so the edge of a wing or a lamp moves with the wing, not with
+// the sky behind it).
+#include "/Engine/Public/Platform.ush"
+
+Texture2D DepthTex;
+Texture2D VelTex;
+RWTexture2D<float4> OutMV;
+float4x4 ClipToPrevClip;
+int2 RenderMin;
+int2 RenderSize;
+int2 OutMin;
+int2 OutSize;
+int2 OutExtent;
+
+float2 DecodeVel(float2 E)
+{
+	const float InvDiv = 1.0f / (0.499f * 0.5f);
+	return E * InvDiv - 32767.0f / 65535.0f * InvDiv;
+}
+
+[numthreads(8, 8, 1)]
+void MainCS(uint3 Id : SV_DispatchThreadID)
+{
+	int2 O = int2(Id.xy);
+	if (any(O >= OutExtent)) return;
+	int2 L = O - OutMin;
+	if (any(L < 0) || any(L >= OutSize)) { OutMV[O] = float4(0, 0, 0, 0); return; }
+	float2 UV = (float2(L) + 0.5f) / float2(OutSize);
+	int2 R = RenderMin + min(int2(UV * float2(RenderSize)), RenderSize - 1);
+	// the nearest thing round it (depth is reversed: larger = nearer)
+	float BestZ = -1.0f; int2 BP = R;
+	[unroll] for (int Y = -1; Y <= 1; Y++)
+		[unroll] for (int X = -1; X <= 1; X++)
+		{
+			int2 Q = clamp(R + int2(X, Y), RenderMin, RenderMin + RenderSize - 1);
+			float Z = DepthTex.Load(int3(Q, 0)).x;
+			if (Z > BestZ) { BestZ = Z; BP = Q; }
+		}
+	float2 Ndc = ((float2(BP - RenderMin) + 0.5f) / float2(RenderSize)) * float2(2, -2) + float2(-1, 1);
+	float4 Enc = VelTex.Load(int3(BP, 0));
+	float2 V;
+	if (Enc.x > 0)
+	{
+		V = DecodeVel(Enc.xy);
+	}
+	else
+	{
+		float4 PC = mul(float4(Ndc, BestZ, 1), ClipToPrevClip);
+		V = abs(PC.w) > 1e-8f ? Ndc - PC.xy / PC.w : float2(0, 0);
+	}
+	// (V = new place - old place, in -1..1 screen units, y up) -> old place - new place in screen pixels, y down
+	float2 D = -V * float2(0.5f, -0.5f) * float2(OutSize);
+	OutMV[O] = float4(D, 1, BestZ);
+}
