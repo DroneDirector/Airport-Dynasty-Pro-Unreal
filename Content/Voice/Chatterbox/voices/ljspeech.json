@@ -10,10 +10,31 @@
  "source": "LJ Speech 1.1",
  "licence": "Public domain",
  "credit": "The LJ Speech Dataset, Keith Ito and Linda Johnson, 2017",
+ "pitch": 1.22,
+ "pace": 0.983,
+ "shoutMax": 1.2,
  "qc": {
-  "clipping": 0.0,
-  "snr_db": 39.8,
-  "ok": true
+  "ref": {
+   "clipping": 0.0,
+   "snr_db": 36.6,
+   "dur_s": 10.0,
+   "bandwidth_hz": 10710,
+   "hum_db": 2.3,
+   "rt60_est_s": 0.126,
+   "ref_ok": true
+  },
+  "calm": {
+   "wer": 0.0,
+   "clip_pct": 0.0,
+   "spk": 0.948
+  },
+  "angry": {
+   "wer": 0.0,
+   "clip_pct": 0.004,
+   "spk": 0.91
+  },
+  "calm_vs_angry": 0.935,
+  "gate": "passed"
  },
  "tensors": [
   {

@@ -1,0 +1,76 @@
+{
+ "name": "globe_S_013115",
+ "gender": "M",
+ "age": "teens",
+ "age_band": "young",
+ "accent": "German",
+ "accent_group": "German-speaking",
+ "region": "German English,Non native speaker",
+ "speaker": "S_013115",
+ "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+ "licence": "CC0 1.0",
+ "credit": "GLOBE, Wang et al. 2024 (MushanW/GLOBE), from Mozilla Common Voice 14.0 (CC0 1.0)",
+ "pitch": 0.64,
+ "pace": 1.04,
+ "shoutMax": 0.9,
+ "qc": {
+  "ref": {
+   "clipping": 0.0,
+   "snr_db": 32.6,
+   "dur_s": 8.65,
+   "bandwidth_hz": 11976,
+   "hum_db": 1.5,
+   "rt60_est_s": 0.097,
+   "ref_ok": true
+  },
+  "calm": {
+   "wer": 0.0,
+   "clip_pct": 0.0,
+   "spk": 0.932
+  },
+  "angry": {
+   "wer": 0.0,
+   "clip_pct": 0.0,
+   "spk": 0.894
+  },
+  "calm_vs_angry": 0.943,
+  "gate": "passed"
+ },
+ "tensors": [
+  {
+   "name": "cond_emb",
+   "dtype": "float32",
+   "shape": [
+    1,
+    33,
+    1024
+   ]
+  },
+  {
+   "name": "prompt_token",
+   "dtype": "int64",
+   "shape": [
+    1,
+    217
+   ]
+  },
+  {
+   "name": "ref_x_vector",
+   "dtype": "float32",
+   "shape": [
+    1,
+    192
+   ]
+  },
+  {
+   "name": "prompt_feat",
+   "dtype": "float32",
+   "shape": [
+    1,
+    432,
+    80
+   ]
+  }
+ ],
+ "bytes": 276032
+}

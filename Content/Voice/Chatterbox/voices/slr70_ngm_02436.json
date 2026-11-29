@@ -10,10 +10,31 @@
  "source": "OpenSLR SLR70 Nigerian English",
  "licence": "CC BY-SA 4.0",
  "credit": "Crowdsourced high-quality Nigerian English speech data set, Google, OpenSLR SLR70 (CC BY-SA 4.0)",
+ "pitch": 0.62,
+ "pace": 0.941,
+ "shoutMax": 0.9,
  "qc": {
-  "clipping": 0.0,
-  "snr_db": 64.9,
-  "ok": true
+  "ref": {
+   "clipping": 0.0,
+   "snr_db": 39.2,
+   "dur_s": 10.0,
+   "bandwidth_hz": 11507,
+   "hum_db": 4.0,
+   "rt60_est_s": 0.081,
+   "ref_ok": true
+  },
+  "calm": {
+   "wer": 0.0,
+   "clip_pct": 0.008,
+   "spk": 0.908
+  },
+  "angry": {
+   "wer": 0.0,
+   "clip_pct": 0.047,
+   "spk": 0.887
+  },
+  "calm_vs_angry": 0.934,
+  "gate": "passed"
  },
  "tensors": [
   {

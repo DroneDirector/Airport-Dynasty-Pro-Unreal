@@ -10,10 +10,31 @@
  "source": "CSTR VCTK Corpus 0.92",
  "licence": "CC BY 4.0",
  "credit": "CSTR VCTK Corpus 0.92, Yamagishi, Veaux, MacDonald, University of Edinburgh (CC BY 4.0)",
+ "pitch": 0.43,
+ "pace": 0.992,
+ "shoutMax": 0.9,
  "qc": {
-  "clipping": 0.0,
-  "snr_db": 39.5,
-  "ok": true
+  "ref": {
+   "clipping": 0.0,
+   "snr_db": 35.3,
+   "dur_s": 10.0,
+   "bandwidth_hz": 11718,
+   "hum_db": 2.2,
+   "rt60_est_s": 0.161,
+   "ref_ok": true
+  },
+  "calm": {
+   "wer": 0.053,
+   "clip_pct": 0.001,
+   "spk": 0.898
+  },
+  "angry": {
+   "wer": 0.0,
+   "clip_pct": 0.016,
+   "spk": 0.876
+  },
+  "calm_vs_angry": 0.906,
+  "gate": "passed"
  },
  "tensors": [
   {

@@ -1,0 +1,76 @@
+{
+ "name": "globe_S_003705",
+ "gender": "M",
+ "age": "twenties",
+ "age_band": "young",
+ "accent": "NewZealand",
+ "accent_group": "Oceanian",
+ "region": "New Zealand English",
+ "speaker": "S_003705",
+ "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+ "licence": "CC0 1.0",
+ "credit": "GLOBE, Wang et al. 2024 (MushanW/GLOBE), from Mozilla Common Voice 14.0 (CC0 1.0)",
+ "pitch": 0.51,
+ "pace": 1.022,
+ "shoutMax": 0.9,
+ "qc": {
+  "ref": {
+   "clipping": 0.0,
+   "snr_db": 35.5,
+   "dur_s": 8.41,
+   "bandwidth_hz": 11132,
+   "hum_db": 2.7,
+   "rt60_est_s": 0.094,
+   "ref_ok": true
+  },
+  "calm": {
+   "wer": 0.0,
+   "clip_pct": 0.0,
+   "spk": 0.912
+  },
+  "angry": {
+   "wer": 0.0,
+   "clip_pct": 0.0,
+   "spk": 0.904
+  },
+  "calm_vs_angry": 0.941,
+  "gate": "passed"
+ },
+ "tensors": [
+  {
+   "name": "cond_emb",
+   "dtype": "float32",
+   "shape": [
+    1,
+    33,
+    1024
+   ]
+  },
+  {
+   "name": "prompt_token",
+   "dtype": "int64",
+   "shape": [
+    1,
+    210
+   ]
+  },
+  {
+   "name": "ref_x_vector",
+   "dtype": "float32",
+   "shape": [
+    1,
+    192
+   ]
+  },
+  {
+   "name": "prompt_feat",
+   "dtype": "float32",
+   "shape": [
+    1,
+    420,
+    80
+   ]
+  }
+ ],
+ "bytes": 272136
+}

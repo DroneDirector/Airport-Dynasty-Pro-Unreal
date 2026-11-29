@@ -1,0 +1,76 @@
+{
+ "name": "vctk_p336",
+ "gender": "F",
+ "age": "18",
+ "age_band": "young",
+ "accent": "SouthAfrican",
+ "accent_group": "Southern African",
+ "region": "Johannesburg",
+ "speaker": "p336",
+ "source": "CSTR VCTK Corpus 0.92",
+ "licence": "CC BY 4.0",
+ "credit": "CSTR VCTK Corpus 0.92, Yamagishi, Veaux, MacDonald, University of Edinburgh (CC BY 4.0)",
+ "pitch": 1.05,
+ "pace": 1.053,
+ "shoutMax": 0.9,
+ "qc": {
+  "ref": {
+   "clipping": 0.0,
+   "snr_db": 31.6,
+   "dur_s": 8.13,
+   "bandwidth_hz": 11460,
+   "hum_db": 4.2,
+   "rt60_est_s": 0.17,
+   "ref_ok": true
+  },
+  "calm": {
+   "wer": 0.053,
+   "clip_pct": 0.0,
+   "spk": 0.859
+  },
+  "angry": {
+   "wer": 0.0,
+   "clip_pct": 0.0,
+   "spk": 0.849
+  },
+  "calm_vs_angry": 0.906,
+  "gate": "passed"
+ },
+ "tensors": [
+  {
+   "name": "cond_emb",
+   "dtype": "float32",
+   "shape": [
+    1,
+    33,
+    1024
+   ]
+  },
+  {
+   "name": "prompt_token",
+   "dtype": "int64",
+   "shape": [
+    1,
+    203
+   ]
+  },
+  {
+   "name": "ref_x_vector",
+   "dtype": "float32",
+   "shape": [
+    1,
+    192
+   ]
+  },
+  {
+   "name": "prompt_feat",
+   "dtype": "float32",
+   "shape": [
+    1,
+    406,
+    80
+   ]
+  }
+ ],
+ "bytes": 267600
+}

@@ -1,0 +1,76 @@
+{
+ "name": "vctk_p299",
+ "gender": "F",
+ "age": "25",
+ "age_band": "young",
+ "accent": "American",
+ "accent_group": "North American",
+ "region": "California",
+ "speaker": "p299",
+ "source": "CSTR VCTK Corpus 0.92",
+ "licence": "CC BY 4.0",
+ "credit": "CSTR VCTK Corpus 0.92, Yamagishi, Veaux, MacDonald, University of Edinburgh (CC BY 4.0)",
+ "pitch": 0.11,
+ "pace": 1.058,
+ "shoutMax": 0.9,
+ "qc": {
+  "ref": {
+   "clipping": 0.0,
+   "snr_db": 37.1,
+   "dur_s": 10.0,
+   "bandwidth_hz": 11671,
+   "hum_db": 3.2,
+   "rt60_est_s": 0.132,
+   "ref_ok": true
+  },
+  "calm": {
+   "wer": 0.0,
+   "clip_pct": 0.0,
+   "spk": 0.906
+  },
+  "angry": {
+   "wer": 0.0,
+   "clip_pct": 0.0,
+   "spk": 0.862
+  },
+  "calm_vs_angry": 0.922,
+  "gate": "passed"
+ },
+ "tensors": [
+  {
+   "name": "cond_emb",
+   "dtype": "float32",
+   "shape": [
+    1,
+    33,
+    1024
+   ]
+  },
+  {
+   "name": "prompt_token",
+   "dtype": "int64",
+   "shape": [
+    1,
+    250
+   ]
+  },
+  {
+   "name": "ref_x_vector",
+   "dtype": "float32",
+   "shape": [
+    1,
+    192
+   ]
+  },
+  {
+   "name": "prompt_feat",
+   "dtype": "float32",
+   "shape": [
+    1,
+    500,
+    80
+   ]
+  }
+ ],
+ "bytes": 298056
+}

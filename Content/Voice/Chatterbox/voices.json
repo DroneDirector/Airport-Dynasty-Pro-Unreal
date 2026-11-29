@@ -1,4 +1,10 @@
 {
+ "gate": {
+  "wer": 0.083,
+  "clip_pct": 0.067,
+  "spk": 0.835,
+  "dup": 0.9
+ },
  "voices": [
   {
    "name": "ljspeech",
@@ -9,315 +15,33 @@
    "accent_group": "North American",
    "region": "",
    "source": "LJ Speech 1.1",
-   "licence": "Public domain"
-  },
-  {
-   "name": "slr70_ngf_01208",
-   "gender": "F",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngf_01523",
-   "gender": "F",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngf_02484",
-   "gender": "F",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngf_03349",
-   "gender": "F",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngf_05223",
-   "gender": "F",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngf_06136",
-   "gender": "F",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngf_07049",
-   "gender": "F",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngf_07508",
-   "gender": "F",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngf_08421",
-   "gender": "F",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngf_12484",
-   "gender": "F",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngf_13397",
-   "gender": "F",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngf_15223",
-   "gender": "F",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngm_01523",
-   "gender": "M",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngm_02436",
-   "gender": "M",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngm_02484",
-   "gender": "M",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngm_03349",
-   "gender": "M",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngm_03397",
-   "gender": "M",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngm_07049",
-   "gender": "M",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngm_07508",
-   "gender": "M",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngm_08784",
-   "gender": "M",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngm_09334",
-   "gender": "M",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngm_09697",
-   "gender": "M",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngm_12484",
-   "gender": "M",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "slr70_ngm_14310",
-   "gender": "M",
-   "age": "",
-   "age_band": "unknown",
-   "accent": "Nigerian",
-   "accent_group": "West African",
-   "region": "Nigeria",
-   "source": "OpenSLR SLR70 Nigerian English",
-   "licence": "CC BY-SA 4.0"
-  },
-  {
-   "name": "vctk_p225",
-   "gender": "F",
-   "age": "23",
-   "age_band": "young",
-   "accent": "English",
-   "accent_group": "British",
-   "region": "Southern England",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
-  },
-  {
-   "name": "vctk_p232",
-   "gender": "M",
-   "age": "23",
-   "age_band": "young",
-   "accent": "English",
-   "accent_group": "British",
-   "region": "Southern England",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
-  },
-  {
-   "name": "vctk_p243",
-   "gender": "M",
-   "age": "22",
-   "age_band": "young",
-   "accent": "English",
-   "accent_group": "British",
-   "region": "London",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
-  },
-  {
-   "name": "vctk_p245",
-   "gender": "M",
-   "age": "25",
-   "age_band": "young",
-   "accent": "Irish",
-   "accent_group": "Irish",
-   "region": "Dublin",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
+   "licence": "Public domain",
+   "pitch": 1.22,
+   "pace": 0.983,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 36.6,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10710,
+     "hum_db": 2.3,
+     "rt60_est_s": 0.126,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.948
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.004,
+     "spk": 0.91
+    },
+    "calm_vs_angry": 0.935,
+    "gate": "passed"
+   }
   },
   {
    "name": "vctk_p248",
@@ -328,73 +52,255 @@
    "accent_group": "South Asian",
    "region": "",
    "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
+   "licence": "CC BY 4.0",
+   "pitch": -1.19,
+   "pace": 0.973,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.2,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11601,
+     "hum_db": 3.4,
+     "rt60_est_s": 0.097,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.925
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.003,
+     "spk": 0.905
+    },
+    "calm_vs_angry": 0.931,
+    "gate": "passed"
+   }
   },
   {
-   "name": "vctk_p251",
+   "name": "slr70_ngf_07508",
+   "gender": "F",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": -1.5,
+   "pace": 0.995,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 28.3,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11976,
+     "hum_db": 1.8,
+     "rt60_est_s": 0.107,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.933
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.048,
+     "spk": 0.89
+    },
+    "calm_vs_angry": 0.896,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "slr70_ngm_02436",
    "gender": "M",
-   "age": "26",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": 0.62,
+   "pace": 0.941,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 39.2,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11507,
+     "hum_db": 4.0,
+     "rt60_est_s": 0.081,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.008,
+     "spk": 0.908
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.047,
+     "spk": 0.887
+    },
+    "calm_vs_angry": 0.934,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "slr70_ngm_08784",
+   "gender": "M",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": -1.39,
+   "pace": 0.99,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 50.2,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11531,
+     "hum_db": 1.5,
+     "rt60_est_s": 0.113,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.017,
+     "spk": 0.902
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.049,
+     "spk": 0.887
+    },
+    "calm_vs_angry": 0.957,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "slr70_ngm_12484",
+   "gender": "M",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": 0.57,
+   "pace": 0.962,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 27.8,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11976,
+     "hum_db": 1.4,
+     "rt60_est_s": 0.107,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.894
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.033,
+     "spk": 0.883
+    },
+    "calm_vs_angry": 0.896,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "slr70_ngf_05223",
+   "gender": "F",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": -1.45,
+   "pace": 0.944,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 41.1,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11460,
+     "hum_db": 3.0,
+     "rt60_est_s": 0.082,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.904
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.019,
+     "spk": 0.882
+    },
+    "calm_vs_angry": 0.9,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "vctk_s5",
+   "gender": "F",
+   "age": "22",
    "age_band": "young",
-   "accent": "Indian",
-   "accent_group": "South Asian",
+   "accent": "British",
+   "accent_group": "British",
    "region": "",
    "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
-  },
-  {
-   "name": "vctk_p253",
-   "gender": "F",
-   "age": "22",
-   "age_band": "young",
-   "accent": "Welsh",
-   "accent_group": "British",
-   "region": "Cardiff",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
-  },
-  {
-   "name": "vctk_p256",
-   "gender": "M",
-   "age": "24",
-   "age_band": "young",
-   "accent": "English",
-   "accent_group": "British",
-   "region": "Birmingham",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
-  },
-  {
-   "name": "vctk_p267",
-   "gender": "F",
-   "age": "23",
-   "age_band": "young",
-   "accent": "English",
-   "accent_group": "British",
-   "region": "Yorkshire",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
-  },
-  {
-   "name": "vctk_p270",
-   "gender": "M",
-   "age": "21",
-   "age_band": "young",
-   "accent": "English",
-   "accent_group": "British",
-   "region": "Yorkshire",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
-  },
-  {
-   "name": "vctk_p288",
-   "gender": "F",
-   "age": "22",
-   "age_band": "young",
-   "accent": "Irish",
-   "accent_group": "Irish",
-   "region": "Dublin",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
+   "licence": "CC BY 4.0",
+   "pitch": 1.06,
+   "pace": 0.987,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 34.9,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11625,
+     "hum_db": 3.6,
+     "rt60_est_s": 0.118,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.885
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.001,
+     "spk": 0.88
+    },
+    "calm_vs_angry": 0.918,
+    "gate": "passed"
+   }
   },
   {
    "name": "vctk_p294",
@@ -405,29 +311,699 @@
    "accent_group": "North American",
    "region": "San Francisco",
    "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
+   "licence": "CC BY 4.0",
+   "pitch": 0.43,
+   "pace": 0.992,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.3,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11718,
+     "hum_db": 2.2,
+     "rt60_est_s": 0.161,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.001,
+     "spk": 0.898
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.016,
+     "spk": 0.876
+    },
+    "calm_vs_angry": 0.906,
+    "gate": "passed"
+   }
   },
   {
-   "name": "vctk_p303",
+   "name": "slr70_ngf_06136",
    "gender": "F",
-   "age": "24",
-   "age_band": "young",
-   "accent": "Canadian",
-   "accent_group": "North American",
-   "region": "Toronto",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": 0.21,
+   "pace": 0.969,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 30.0,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11484,
+     "hum_db": 5.2,
+     "rt60_est_s": 0.119,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.915
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.011,
+     "spk": 0.873
+    },
+    "calm_vs_angry": 0.901,
+    "gate": "passed"
+   }
   },
   {
-   "name": "vctk_p311",
-   "gender": "M",
+   "name": "slr70_ngf_15223",
+   "gender": "F",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": 0.14,
+   "pace": 0.959,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.4,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11976,
+     "hum_db": 2.1,
+     "rt60_est_s": 0.095,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.898
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.01,
+     "spk": 0.871
+    },
+    "calm_vs_angry": 0.902,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "vctk_p339",
+   "gender": "F",
    "age": "21",
    "age_band": "young",
    "accent": "American",
    "accent_group": "North American",
-   "region": "Iowa",
+   "region": "Pennsylvania",
    "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
+   "licence": "CC BY 4.0",
+   "pitch": 0.43,
+   "pace": 0.948,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.2,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11695,
+     "hum_db": 1.1,
+     "rt60_est_s": 0.123,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.91
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.001,
+     "spk": 0.87
+    },
+    "calm_vs_angry": 0.914,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "vctk_p232",
+   "gender": "M",
+   "age": "23",
+   "age_band": "young",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "Southern England",
+   "source": "CSTR VCTK Corpus 0.92",
+   "licence": "CC BY 4.0",
+   "pitch": 0.28,
+   "pace": 1.029,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 32.1,
+     "dur_s": 9.94,
+     "bandwidth_hz": 11156,
+     "hum_db": 2.0,
+     "rt60_est_s": 0.116,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.004,
+     "spk": 0.922
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.024,
+     "spk": 0.868
+    },
+    "calm_vs_angry": 0.888,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "slr70_ngf_01523",
+   "gender": "F",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": -0.41,
+   "pace": 1.031,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 32.9,
+     "dur_s": 9.99,
+     "bandwidth_hz": 11460,
+     "hum_db": 1.6,
+     "rt60_est_s": 0.098,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.914
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.004,
+     "spk": 0.866
+    },
+    "calm_vs_angry": 0.924,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "vctk_p299",
+   "gender": "F",
+   "age": "25",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "California",
+   "source": "CSTR VCTK Corpus 0.92",
+   "licence": "CC BY 4.0",
+   "pitch": 0.11,
+   "pace": 1.058,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.1,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11671,
+     "hum_db": 3.2,
+     "rt60_est_s": 0.132,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.906
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.862
+    },
+    "calm_vs_angry": 0.922,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "vctk_p300",
+   "gender": "F",
+   "age": "23",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "California",
+   "source": "CSTR VCTK Corpus 0.92",
+   "licence": "CC BY 4.0",
+   "pitch": 0.9,
+   "pace": 1.02,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 40.9,
+     "dur_s": 9.54,
+     "bandwidth_hz": 11812,
+     "hum_db": 2.8,
+     "rt60_est_s": 0.131,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.909
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.861
+    },
+    "calm_vs_angry": 0.899,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "slr70_ngm_09697",
+   "gender": "M",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": 0.96,
+   "pace": 1.041,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.1,
+     "dur_s": 9.6,
+     "bandwidth_hz": 9398,
+     "hum_db": 1.7,
+     "rt60_est_s": 0.07,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.02,
+     "spk": 0.908
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.08,
+     "spk": 0.856
+    },
+    "calm_vs_angry": 0.882,
+    "gate": "approved by the owner; gate failed: angry line"
+   }
+  },
+  {
+   "name": "vctk_p231",
+   "gender": "F",
+   "age": "23",
+   "age_band": "young",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "Southern England",
+   "source": "CSTR VCTK Corpus 0.92",
+   "licence": "CC BY 4.0",
+   "pitch": -1.06,
+   "pace": 0.965,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 32.2,
+     "dur_s": 9.47,
+     "bandwidth_hz": 11437,
+     "hum_db": 3.8,
+     "rt60_est_s": 0.14,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.905
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.852
+    },
+    "calm_vs_angry": 0.879,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "vctk_p236",
+   "gender": "F",
+   "age": "23",
+   "age_band": "young",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "Manchester",
+   "source": "CSTR VCTK Corpus 0.92",
+   "licence": "CC BY 4.0",
+   "pitch": 0.89,
+   "pace": 1.0,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 30.5,
+     "dur_s": 9.65,
+     "bandwidth_hz": 11671,
+     "hum_db": 1.6,
+     "rt60_est_s": 0.141,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.884
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.001,
+     "spk": 0.852
+    },
+    "calm_vs_angry": 0.901,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "slr70_ngf_02484",
+   "gender": "F",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": 0.32,
+   "pace": 1.018,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 30.1,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11554,
+     "hum_db": 4.6,
+     "rt60_est_s": 0.104,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.913
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.029,
+     "spk": 0.851
+    },
+    "calm_vs_angry": 0.911,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "slr70_ngf_12484",
+   "gender": "F",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": -0.68,
+   "pace": 0.983,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 26.9,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11953,
+     "hum_db": 1.8,
+     "rt60_est_s": 0.107,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.928
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.003,
+     "spk": 0.85
+    },
+    "calm_vs_angry": 0.883,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "vctk_p336",
+   "gender": "F",
+   "age": "18",
+   "age_band": "young",
+   "accent": "SouthAfrican",
+   "accent_group": "Southern African",
+   "region": "Johannesburg",
+   "source": "CSTR VCTK Corpus 0.92",
+   "licence": "CC BY 4.0",
+   "pitch": 1.05,
+   "pace": 1.053,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.6,
+     "dur_s": 8.13,
+     "bandwidth_hz": 11460,
+     "hum_db": 4.2,
+     "rt60_est_s": 0.17,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.859
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.849
+    },
+    "calm_vs_angry": 0.906,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "vctk_p307",
+   "gender": "F",
+   "age": "23",
+   "age_band": "young",
+   "accent": "Canadian",
+   "accent_group": "North American",
+   "region": "Ontario",
+   "source": "CSTR VCTK Corpus 0.92",
+   "licence": "CC BY 4.0",
+   "pitch": -1.49,
+   "pace": 1.008,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.7,
+     "dur_s": 9.05,
+     "bandwidth_hz": 11554,
+     "hum_db": 2.7,
+     "rt60_est_s": 0.118,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.868
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.844
+    },
+    "calm_vs_angry": 0.911,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "slr70_ngf_01208",
+   "gender": "F",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": -0.36,
+   "pace": 0.958,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 45.3,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11507,
+     "hum_db": 5.4,
+     "rt60_est_s": 0.099,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.881
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.004,
+     "spk": 0.841
+    },
+    "calm_vs_angry": 0.926,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "vctk_p312",
+   "gender": "F",
+   "age": "19",
+   "age_band": "young",
+   "accent": "Canadian",
+   "accent_group": "North American",
+   "region": "Hamilton",
+   "source": "CSTR VCTK Corpus 0.92",
+   "licence": "CC BY 4.0",
+   "pitch": -0.41,
+   "pace": 0.958,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.7,
+     "dur_s": 9.11,
+     "bandwidth_hz": 11414,
+     "hum_db": 1.2,
+     "rt60_est_s": 0.13,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.87
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.841
+    },
+    "calm_vs_angry": 0.928,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "slr70_ngf_13397",
+   "gender": "F",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": -1.09,
+   "pace": 1.056,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 43.0,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11601,
+     "hum_db": 1.6,
+     "rt60_est_s": 0.086,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.005,
+     "spk": 0.919
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.058,
+     "spk": 0.84
+    },
+    "calm_vs_angry": 0.864,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "slr70_ngm_02484",
+   "gender": "M",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": 0.74,
+   "pace": 0.951,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.0,
+     "dur_s": 10.0,
+     "bandwidth_hz": 9703,
+     "hum_db": 1.5,
+     "rt60_est_s": 0.095,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.034,
+     "spk": 0.896
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.066,
+     "spk": 0.84
+    },
+    "calm_vs_angry": 0.941,
+    "gate": "passed"
+   }
   },
   {
    "name": "vctk_p318",
@@ -438,40 +1014,5485 @@
    "accent_group": "North American",
    "region": "Napa",
    "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
+   "licence": "CC BY 4.0",
+   "pitch": 0.46,
+   "pace": 1.027,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 30.2,
+     "dur_s": 9.52,
+     "bandwidth_hz": 11226,
+     "hum_db": 1.4,
+     "rt60_est_s": 0.134,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.87
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.005,
+     "spk": 0.84
+    },
+    "calm_vs_angry": 0.907,
+    "gate": "passed"
+   }
   },
   {
-   "name": "vctk_p326",
+   "name": "slr70_ngm_01523",
    "gender": "M",
-   "age": "26",
-   "age_band": "young",
-   "accent": "Australian",
-   "accent_group": "Oceanian",
-   "region": "English Sydney",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": 0.71,
+   "pace": 0.987,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 52.8,
+     "dur_s": 10.0,
+     "bandwidth_hz": 9515,
+     "hum_db": 4.5,
+     "rt60_est_s": 0.084,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.877
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.012,
+     "spk": 0.837
+    },
+    "calm_vs_angry": 0.838,
+    "gate": "passed"
+   }
   },
   {
-   "name": "vctk_p335",
+   "name": "slr70_ngf_08421",
    "gender": "F",
-   "age": "25",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": 1.14,
+   "pace": 0.994,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 46.1,
+     "dur_s": 9.81,
+     "bandwidth_hz": 11742,
+     "hum_db": 5.3,
+     "rt60_est_s": 0.08,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.908
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.028,
+     "spk": 0.831
+    },
+    "calm_vs_angry": 0.879,
+    "gate": "approved by the owner; gate failed: angry line"
+   }
+  },
+  {
+   "name": "slr70_ngf_07049",
+   "gender": "F",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": 0.32,
+   "pace": 0.987,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 30.4,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11507,
+     "hum_db": 3.0,
+     "rt60_est_s": 0.099,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.828
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.006,
+     "spk": 0.849
+    },
+    "calm_vs_angry": 0.879,
+    "gate": "approved by the owner; gate failed: calm line"
+   }
+  },
+  {
+   "name": "slr70_ngm_03349",
+   "gender": "M",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": 0.98,
+   "pace": 1.044,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.3,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11671,
+     "hum_db": 4.5,
+     "rt60_est_s": 0.103,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.882
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.007,
+     "spk": 0.827
+    },
+    "calm_vs_angry": 0.894,
+    "gate": "approved by the owner; gate failed: angry line"
+   }
+  },
+  {
+   "name": "slr70_ngm_14310",
+   "gender": "M",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": 0.62,
+   "pace": 1.03,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 32.4,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11531,
+     "hum_db": 2.0,
+     "rt60_est_s": 0.102,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.022,
+     "spk": 0.915
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.077,
+     "spk": 0.82
+    },
+    "calm_vs_angry": 0.884,
+    "gate": "approved by the owner; gate failed: angry line"
+   }
+  },
+  {
+   "name": "slr70_ngf_03349",
+   "gender": "F",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": -0.77,
+   "pace": 0.985,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 45.5,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11414,
+     "hum_db": 3.5,
+     "rt60_est_s": 0.079,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.916
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.047,
+     "spk": 0.801
+    },
+    "calm_vs_angry": 0.86,
+    "gate": "approved by the owner; gate failed: angry line"
+   }
+  },
+  {
+   "name": "slr70_ngm_09334",
+   "gender": "M",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": 0.15,
+   "pace": 1.037,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.0,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11296,
+     "hum_db": 3.2,
+     "rt60_est_s": 0.105,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.004,
+     "spk": 0.869
+    },
+    "angry": {
+     "wer": 0.062,
+     "clip_pct": 0.044,
+     "spk": 0.759
+    },
+    "calm_vs_angry": 0.897,
+    "gate": "approved by the owner; gate failed: angry line"
+   }
+  },
+  {
+   "name": "slr70_ngm_03397",
+   "gender": "M",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": -0.59,
+   "pace": 1.004,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 40.1,
+     "dur_s": 10.0,
+     "bandwidth_hz": 8250,
+     "hum_db": 4.4,
+     "rt60_est_s": 0.123,
+     "ref_ok": false
+    },
+    "calm": null,
+    "angry": null,
+    "calm_vs_angry": null,
+    "gate": "approved by the owner; gate failed: reference clip"
+   }
+  },
+  {
+   "name": "slr70_ngm_07049",
+   "gender": "M",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": -0.66,
+   "pace": 1.049,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.1,
+     "dur_s": 9.47,
+     "bandwidth_hz": 6914,
+     "hum_db": 2.1,
+     "rt60_est_s": 0.104,
+     "ref_ok": false
+    },
+    "calm": null,
+    "angry": null,
+    "calm_vs_angry": null,
+    "gate": "approved by the owner; gate failed: reference clip"
+   }
+  },
+  {
+   "name": "slr70_ngm_07508",
+   "gender": "M",
+   "age": "",
+   "age_band": "unknown",
+   "accent": "Nigerian",
+   "accent_group": "West African",
+   "region": "Nigeria",
+   "source": "OpenSLR SLR70 Nigerian English",
+   "licence": "CC BY-SA 4.0",
+   "pitch": -0.02,
+   "pace": 1.0,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 28.2,
+     "dur_s": 10.0,
+     "bandwidth_hz": 8953,
+     "hum_db": 4.1,
+     "rt60_est_s": 0.098,
+     "ref_ok": false
+    },
+    "calm": null,
+    "angry": null,
+    "calm_vs_angry": null,
+    "gate": "approved by the owner; gate failed: reference clip"
+   }
+  },
+  {
+   "name": "globe_S_012725",
+   "gender": "F",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "Middle Eastern",
+   "accent_group": "Middle Eastern",
+   "region": "Australian English,Sydney - middle eastern seaboard Australian",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.85,
+   "pace": 0.955,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 38.2,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10664,
+     "hum_db": -0.4,
+     "rt60_est_s": 0.081,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.92
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.919
+    },
+    "calm_vs_angry": 0.927,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_022541",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.02,
+   "pace": 1.056,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 29.9,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10875,
+     "hum_db": 2.5,
+     "rt60_est_s": 0.092,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.93
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.919
+    },
+    "calm_vs_angry": 0.937,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_012680",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Japanese",
+   "accent_group": "East Asian",
+   "region": "Australian English,England English,Japanese",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.75,
+   "pace": 1.054,
+   "shoutMax": 1.5,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 39.6,
+     "dur_s": 9.74,
+     "bandwidth_hz": 10382,
+     "hum_db": 1.4,
+     "rt60_est_s": 0.085,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.938
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.008,
+     "spk": 0.912
+    },
+    "calm_vs_angry": 0.93,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_014199",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.14,
+   "pace": 1.048,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.8,
+     "dur_s": 9.95,
+     "bandwidth_hz": 11226,
+     "hum_db": 0.5,
+     "rt60_est_s": 0.084,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.922
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.912
+    },
+    "calm_vs_angry": 0.936,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_021501",
+   "gender": "M",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.25,
+   "pace": 0.943,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 30.6,
+     "dur_s": 8.86,
+     "bandwidth_hz": 10078,
+     "hum_db": 0.5,
+     "rt60_est_s": 0.098,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.932
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.908
+    },
+    "calm_vs_angry": 0.927,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_021507",
+   "gender": "F",
+   "age": "sixties",
+   "age_band": "older",
+   "accent": "Canadian",
+   "accent_group": "North American",
+   "region": "Canadian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.89,
+   "pace": 1.042,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 41.4,
+     "dur_s": 10.0,
+     "bandwidth_hz": 9726,
+     "hum_db": 2.3,
+     "rt60_est_s": 0.082,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.935
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.907
+    },
+    "calm_vs_angry": 0.945,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_011576",
+   "gender": "M",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "Filipino",
+   "accent_group": "Southeast Asian",
+   "region": "Filipino",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.35,
+   "pace": 1.033,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 32.6,
+     "dur_s": 10.0,
+     "bandwidth_hz": 9843,
+     "hum_db": 2.0,
+     "rt60_est_s": 0.111,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.922
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.906
+    },
+    "calm_vs_angry": 0.929,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_005420",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Indian",
+   "accent_group": "South Asian",
+   "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.02,
+   "pace": 0.987,
+   "shoutMax": 1.5,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 39.8,
+     "dur_s": 9.41,
+     "bandwidth_hz": 11648,
+     "hum_db": 1.2,
+     "rt60_est_s": 0.081,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.91
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.905
+    },
+    "calm_vs_angry": 0.921,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_003705",
+   "gender": "M",
+   "age": "twenties",
    "age_band": "young",
    "accent": "NewZealand",
    "accent_group": "Oceanian",
-   "region": "English",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
+   "region": "New Zealand English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.51,
+   "pace": 1.022,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.5,
+     "dur_s": 8.41,
+     "bandwidth_hz": 11132,
+     "hum_db": 2.7,
+     "rt60_est_s": 0.094,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.912
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.904
+    },
+    "calm_vs_angry": 0.941,
+    "gate": "passed"
+   }
   },
   {
-   "name": "vctk_p347",
+   "name": "globe_S_001429",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.28,
+   "pace": 0.962,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 29.0,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10851,
+     "hum_db": 1.4,
+     "rt60_est_s": 0.102,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.943
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.903
+    },
+    "calm_vs_angry": 0.935,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_013109",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Hong Kong",
+   "accent_group": "East Asian",
+   "region": "Hong Kong English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.89,
+   "pace": 0.989,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 39.9,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10851,
+     "hum_db": 1.5,
+     "rt60_est_s": 0.082,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.903
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.918
+    },
+    "calm_vs_angry": 0.89,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_013408",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.29,
+   "pace": 1.033,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.2,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10476,
+     "hum_db": 1.8,
+     "rt60_est_s": 0.087,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.913
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.902
+    },
+    "calm_vs_angry": 0.917,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_018863",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.14,
+   "pace": 0.964,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.6,
+     "dur_s": 9.39,
+     "bandwidth_hz": 11414,
+     "hum_db": 1.3,
+     "rt60_est_s": 0.093,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.905
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.901
+    },
+    "calm_vs_angry": 0.909,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_004474",
    "gender": "M",
-   "age": "26",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "SouthAfrican",
+   "accent_group": "Southern African",
+   "region": "Southern African (South Africa, Zimbabwe, Namibia)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.1,
+   "pace": 0.956,
+   "shoutMax": 1.5,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 25.8,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10570,
+     "hum_db": 2.9,
+     "rt60_est_s": 0.113,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.917
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.9
+    },
+    "calm_vs_angry": 0.93,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_020236",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Canadian",
+   "accent_group": "North American",
+   "region": "Canadian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.54,
+   "pace": 0.984,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 26.4,
+     "dur_s": 9.63,
+     "bandwidth_hz": 9632,
+     "hum_db": 1.8,
+     "rt60_est_s": 0.12,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.926
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.003,
+     "spk": 0.9
+    },
+    "calm_vs_angry": 0.937,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_003836",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "NewZealand",
+   "accent_group": "Oceanian",
+   "region": "New Zealand English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.28,
+   "pace": 1.038,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 32.8,
+     "dur_s": 8.87,
+     "bandwidth_hz": 11601,
+     "hum_db": 1.4,
+     "rt60_est_s": 0.111,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.898
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.899
+    },
+    "calm_vs_angry": 0.951,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_008379",
+   "gender": "M",
+   "age": "fourties",
+   "age_band": "middle",
+   "accent": "Indian",
+   "accent_group": "South Asian",
+   "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.46,
+   "pace": 0.947,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 39.9,
+     "dur_s": 9.17,
+     "bandwidth_hz": 9984,
+     "hum_db": 2.9,
+     "rt60_est_s": 0.092,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.93
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.898
+    },
+    "calm_vs_angry": 0.934,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_022483",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "England English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.12,
+   "pace": 1.031,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 36.1,
+     "dur_s": 7.25,
+     "bandwidth_hz": 11296,
+     "hum_db": 3.5,
+     "rt60_est_s": 0.092,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.898
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.002,
+     "spk": 0.907
+    },
+    "calm_vs_angry": 0.917,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_022623",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.42,
+   "pace": 0.941,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 42.0,
+     "dur_s": 9.15,
+     "bandwidth_hz": 10804,
+     "hum_db": 1.8,
+     "rt60_est_s": 0.078,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.914
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.002,
+     "spk": 0.897
+    },
+    "calm_vs_angry": 0.947,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_002036",
+   "gender": "F",
+   "age": "fourties",
+   "age_band": "middle",
+   "accent": "Indian",
+   "accent_group": "South Asian",
+   "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.38,
+   "pace": 0.999,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 32.0,
+     "dur_s": 9.1,
+     "bandwidth_hz": 10968,
+     "hum_db": 3.2,
+     "rt60_est_s": 0.108,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.933
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.896
+    },
+    "calm_vs_angry": 0.898,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_013132",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.97,
+   "pace": 0.97,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.0,
+     "dur_s": 9.52,
+     "bandwidth_hz": 9140,
+     "hum_db": 1.3,
+     "rt60_est_s": 0.103,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.923
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.895
+    },
+    "calm_vs_angry": 0.921,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_000093",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Australian",
+   "accent_group": "Oceanian",
+   "region": "Australian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.23,
+   "pace": 1.05,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 39.3,
+     "dur_s": 7.33,
+     "bandwidth_hz": 10757,
+     "hum_db": 2.0,
+     "rt60_est_s": 0.09,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.894
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.899
+    },
+    "calm_vs_angry": 0.925,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_013115",
+   "gender": "M",
+   "age": "teens",
+   "age_band": "young",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.64,
+   "pace": 1.04,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 32.6,
+     "dur_s": 8.65,
+     "bandwidth_hz": 11976,
+     "hum_db": 1.5,
+     "rt60_est_s": 0.097,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.932
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.894
+    },
+    "calm_vs_angry": 0.943,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_015948",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.86,
+   "pace": 1.014,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 32.9,
+     "dur_s": 8.38,
+     "bandwidth_hz": 9632,
+     "hum_db": 2.2,
+     "rt60_est_s": 0.088,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.919
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.001,
+     "spk": 0.894
+    },
+    "calm_vs_angry": 0.925,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_009559",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Indian",
+   "accent_group": "South Asian",
+   "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.06,
+   "pace": 1.012,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 26.9,
+     "dur_s": 8.2,
+     "bandwidth_hz": 9468,
+     "hum_db": 1.9,
+     "rt60_est_s": 0.117,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.939
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.893
+    },
+    "calm_vs_angry": 0.931,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_018660",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "England English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.38,
+   "pace": 0.94,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 38.0,
+     "dur_s": 9.24,
+     "bandwidth_hz": 9843,
+     "hum_db": 2.0,
+     "rt60_est_s": 0.091,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.912
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.893
+    },
+    "calm_vs_angry": 0.927,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_009107",
+   "gender": "F",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "Filipino",
+   "accent_group": "Southeast Asian",
+   "region": "Filipino",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.37,
+   "pace": 1.049,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.3,
+     "dur_s": 9.03,
+     "bandwidth_hz": 10101,
+     "hum_db": 1.7,
+     "rt60_est_s": 0.102,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.908
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.892
+    },
+    "calm_vs_angry": 0.902,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_017239",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Australian",
+   "accent_group": "Oceanian",
+   "region": "Australian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.12,
+   "pace": 0.978,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 32.6,
+     "dur_s": 9.44,
+     "bandwidth_hz": 10804,
+     "hum_db": 2.6,
+     "rt60_est_s": 0.096,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.905
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.892
+    },
+    "calm_vs_angry": 0.926,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_007725",
+   "gender": "F",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.16,
+   "pace": 1.022,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 38.8,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10992,
+     "hum_db": 1.9,
+     "rt60_est_s": 0.094,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.929
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.891
+    },
+    "calm_vs_angry": 0.936,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_011410",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Ghanaian/West African",
+   "accent_group": "West African",
+   "region": "nigeria english",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.36,
+   "pace": 0.985,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 36.9,
+     "dur_s": 8.31,
+     "bandwidth_hz": 9187,
+     "hum_db": 0.7,
+     "rt60_est_s": 0.093,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.925
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.891
+    },
+    "calm_vs_angry": 0.939,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_020384",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Indian",
+   "accent_group": "South Asian",
+   "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.02,
+   "pace": 1.027,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.2,
+     "dur_s": 8.34,
+     "bandwidth_hz": 10007,
+     "hum_db": 1.3,
+     "rt60_est_s": 0.102,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.904
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.891
+    },
+    "calm_vs_angry": 0.923,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_022525",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Indian",
+   "accent_group": "South Asian",
+   "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.55,
+   "pace": 0.958,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 34.8,
+     "dur_s": 8.8,
+     "bandwidth_hz": 10898,
+     "hum_db": 2.9,
+     "rt60_est_s": 0.11,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.919
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.89
+    },
+    "calm_vs_angry": 0.949,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_005280",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Canadian",
+   "accent_group": "North American",
+   "region": "Canadian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.15,
+   "pace": 0.998,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 29.7,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11976,
+     "hum_db": 3.7,
+     "rt60_est_s": 0.105,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.909
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.888
+    },
+    "calm_vs_angry": 0.893,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_012470",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.26,
+   "pace": 0.979,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.8,
+     "dur_s": 8.74,
+     "bandwidth_hz": 10148,
+     "hum_db": 4.4,
+     "rt60_est_s": 0.092,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.91
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.888
+    },
+    "calm_vs_angry": 0.909,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_017687",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "French",
+   "accent_group": "French-speaking",
+   "region": "I was born in England and have lived in Australia, Canada and France.",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.45,
+   "pace": 0.967,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.8,
+     "dur_s": 7.43,
+     "bandwidth_hz": 11976,
+     "hum_db": 2.0,
+     "rt60_est_s": 0.11,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.91
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.888
+    },
+    "calm_vs_angry": 0.893,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_019378",
+   "gender": "F",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "Canadian",
+   "accent_group": "North American",
+   "region": "Canadian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.76,
+   "pace": 0.956,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.4,
+     "dur_s": 9.78,
+     "bandwidth_hz": 10710,
+     "hum_db": 1.4,
+     "rt60_est_s": 0.097,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.909
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.888
+    },
+    "calm_vs_angry": 0.929,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_009101",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Hong Kong",
+   "accent_group": "East Asian",
+   "region": "Hong Kong English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.36,
+   "pace": 0.949,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 27.5,
+     "dur_s": 7.62,
+     "bandwidth_hz": 11414,
+     "hum_db": 2.6,
+     "rt60_est_s": 0.105,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.934
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.002,
+     "spk": 0.887
+    },
+    "calm_vs_angry": 0.926,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_011984",
+   "gender": "F",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.37,
+   "pace": 0.978,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.2,
+     "dur_s": 9.98,
+     "bandwidth_hz": 10101,
+     "hum_db": 1.5,
+     "rt60_est_s": 0.098,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.887
+    },
+    "angry": {
+     "wer": 0.062,
+     "clip_pct": 0.002,
+     "spk": 0.909
+    },
+    "calm_vs_angry": 0.92,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_015129",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "England English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.31,
+   "pace": 0.977,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 32.3,
+     "dur_s": 8.9,
+     "bandwidth_hz": 11976,
+     "hum_db": 2.3,
+     "rt60_est_s": 0.085,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.887
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.891
+    },
+    "calm_vs_angry": 0.949,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_001791",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Canadian",
+   "accent_group": "North American",
+   "region": "Canadian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.42,
+   "pace": 0.964,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 30.8,
+     "dur_s": 7.16,
+     "bandwidth_hz": 9984,
+     "hum_db": 1.8,
+     "rt60_est_s": 0.097,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.902
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.885
+    },
+    "calm_vs_angry": 0.904,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_007693",
+   "gender": "M",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "England English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.46,
+   "pace": 0.986,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 26.7,
+     "dur_s": 9.34,
+     "bandwidth_hz": 10125,
+     "hum_db": 1.1,
+     "rt60_est_s": 0.118,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.91
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.885
+    },
+    "calm_vs_angry": 0.928,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_002904",
+   "gender": "F",
+   "age": "fourties",
+   "age_band": "middle",
+   "accent": "Australian",
+   "accent_group": "Oceanian",
+   "region": "Australian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.76,
+   "pace": 0.949,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.2,
+     "dur_s": 8.98,
+     "bandwidth_hz": 11484,
+     "hum_db": 3.0,
+     "rt60_est_s": 0.086,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.923
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.884
+    },
+    "calm_vs_angry": 0.92,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_007638",
+   "gender": "M",
+   "age": "fourties",
+   "age_band": "middle",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,I am German and speak English as learned at school",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.25,
+   "pace": 1.039,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.5,
+     "dur_s": 9.82,
+     "bandwidth_hz": 10242,
+     "hum_db": 1.5,
+     "rt60_est_s": 0.087,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.94
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.884
+    },
+    "calm_vs_angry": 0.918,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_011904",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Australian",
+   "accent_group": "Oceanian",
+   "region": "Australian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.63,
+   "pace": 0.977,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.8,
+     "dur_s": 9.38,
+     "bandwidth_hz": 11789,
+     "hum_db": 1.6,
+     "rt60_est_s": 0.087,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.884
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.911
+    },
+    "calm_vs_angry": 0.912,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_018102",
+   "gender": "F",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.22,
+   "pace": 0.978,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 40.1,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11976,
+     "hum_db": 0.4,
+     "rt60_est_s": 0.082,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.904
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.002,
+     "spk": 0.884
+    },
+    "calm_vs_angry": 0.892,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_003774",
+   "gender": "F",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.35,
+   "pace": 1.031,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 41.6,
+     "dur_s": 7.96,
+     "bandwidth_hz": 11132,
+     "hum_db": 2.2,
+     "rt60_est_s": 0.075,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.882
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.89
+    },
+    "calm_vs_angry": 0.906,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_010067",
+   "gender": "F",
+   "age": "sixties",
+   "age_band": "older",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "England English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.92,
+   "pace": 0.964,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.9,
+     "dur_s": 7.67,
+     "bandwidth_hz": 11835,
+     "hum_db": 1.8,
+     "rt60_est_s": 0.094,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.908
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.882
+    },
+    "calm_vs_angry": 0.918,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_021317",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.86,
+   "pace": 0.985,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 32.0,
+     "dur_s": 9.78,
+     "bandwidth_hz": 9281,
+     "hum_db": 1.0,
+     "rt60_est_s": 0.104,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.915
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.001,
+     "spk": 0.882
+    },
+    "calm_vs_angry": 0.902,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_004993",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.42,
+   "pace": 1.051,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 38.4,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10148,
+     "hum_db": 2.9,
+     "rt60_est_s": 0.092,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.929
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.881
+    },
+    "calm_vs_angry": 0.936,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_012286",
+   "gender": "F",
+   "age": "sixties",
+   "age_band": "older",
+   "accent": "Australian",
+   "accent_group": "Oceanian",
+   "region": "Australian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.48,
+   "pace": 0.949,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.8,
+     "dur_s": 8.31,
+     "bandwidth_hz": 11460,
+     "hum_db": 1.7,
+     "rt60_est_s": 0.086,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.91
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.002,
+     "spk": 0.881
+    },
+    "calm_vs_angry": 0.922,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_019373",
+   "gender": "F",
+   "age": "twenties",
    "age_band": "young",
    "accent": "SouthAfrican",
    "accent_group": "Southern African",
-   "region": "Johannesburg",
-   "source": "CSTR VCTK Corpus 0.92",
-   "licence": "CC BY 4.0"
+   "region": "Southern African (South Africa, Zimbabwe, Namibia)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.99,
+   "pace": 0.969,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 36.3,
+     "dur_s": 7.58,
+     "bandwidth_hz": 9046,
+     "hum_db": 0.9,
+     "rt60_est_s": 0.094,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.888
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.001,
+     "spk": 0.881
+    },
+    "calm_vs_angry": 0.924,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_001174",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Indian",
+   "accent_group": "South Asian",
+   "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.66,
+   "pace": 1.018,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 29.6,
+     "dur_s": 9.85,
+     "bandwidth_hz": 10429,
+     "hum_db": 1.8,
+     "rt60_est_s": 0.099,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.889
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.88
+    },
+    "calm_vs_angry": 0.922,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_012020",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Filipino",
+   "accent_group": "Southeast Asian",
+   "region": "Filipino",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.01,
+   "pace": 1.031,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 38.5,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11718,
+     "hum_db": 1.7,
+     "rt60_est_s": 0.086,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.923
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.88
+    },
+    "calm_vs_angry": 0.93,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_013253",
+   "gender": "M",
+   "age": "fourties",
+   "age_band": "middle",
+   "accent": "SouthAfrican",
+   "accent_group": "Southern African",
+   "region": "Southern African (South Africa, Zimbabwe, Namibia)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.12,
+   "pace": 0.952,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.2,
+     "dur_s": 9.85,
+     "bandwidth_hz": 10781,
+     "hum_db": 2.3,
+     "rt60_est_s": 0.091,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.905
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.88
+    },
+    "calm_vs_angry": 0.926,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_020849",
+   "gender": "M",
+   "age": "fourties",
+   "age_band": "middle",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.43,
+   "pace": 0.987,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.5,
+     "dur_s": 7.3,
+     "bandwidth_hz": 9585,
+     "hum_db": 2.5,
+     "rt60_est_s": 0.084,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.901
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.88
+    },
+    "calm_vs_angry": 0.892,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_005335",
+   "gender": "F",
+   "age": "teens",
+   "age_band": "young",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.11,
+   "pace": 1.012,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.7,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10664,
+     "hum_db": 2.1,
+     "rt60_est_s": 0.095,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.894
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.879
+    },
+    "calm_vs_angry": 0.913,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_008558",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.92,
+   "pace": 1.018,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.5,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10828,
+     "hum_db": 0.9,
+     "rt60_est_s": 0.089,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.895
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.002,
+     "spk": 0.879
+    },
+    "calm_vs_angry": 0.94,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_022907",
+   "gender": "F",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "Hong Kong",
+   "accent_group": "East Asian",
+   "region": "Hong Kong English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.59,
+   "pace": 1.053,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 36.7,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10125,
+     "hum_db": 1.0,
+     "rt60_est_s": 0.082,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.907
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.879
+    },
+    "calm_vs_angry": 0.89,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_022062",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.64,
+   "pace": 1.002,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 29.5,
+     "dur_s": 9.01,
+     "bandwidth_hz": 10125,
+     "hum_db": 1.5,
+     "rt60_est_s": 0.108,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.92
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.878
+    },
+    "calm_vs_angry": 0.913,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_000328",
+   "gender": "M",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "NewZealand",
+   "accent_group": "Oceanian",
+   "region": "New Zealand English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.76,
+   "pace": 1.015,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.9,
+     "dur_s": 8.83,
+     "bandwidth_hz": 11343,
+     "hum_db": 2.1,
+     "rt60_est_s": 0.086,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.908
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.875
+    },
+    "calm_vs_angry": 0.94,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_001206",
+   "gender": "M",
+   "age": "fourties",
+   "age_band": "middle",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.41,
+   "pace": 1.046,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.1,
+     "dur_s": 7.57,
+     "bandwidth_hz": 10593,
+     "hum_db": 1.9,
+     "rt60_est_s": 0.077,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.922
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.875
+    },
+    "calm_vs_angry": 0.915,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_013150",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.45,
+   "pace": 1.014,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 43.2,
+     "dur_s": 10.0,
+     "bandwidth_hz": 9960,
+     "hum_db": 1.7,
+     "rt60_est_s": 0.087,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.901
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.875
+    },
+    "calm_vs_angry": 0.921,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_000253",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "England English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.98,
+   "pace": 0.972,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.7,
+     "dur_s": 8.19,
+     "bandwidth_hz": 10453,
+     "hum_db": 1.7,
+     "rt60_est_s": 0.101,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.883
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.873
+    },
+    "calm_vs_angry": 0.882,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_012907",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Filipino",
+   "accent_group": "Southeast Asian",
+   "region": "Filipino",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.17,
+   "pace": 0.94,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.3,
+     "dur_s": 10.0,
+     "bandwidth_hz": 9984,
+     "hum_db": 1.4,
+     "rt60_est_s": 0.097,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.873
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.891
+    },
+    "calm_vs_angry": 0.892,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_013311",
+   "gender": "M",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.51,
+   "pace": 1.052,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.3,
+     "dur_s": 8.45,
+     "bandwidth_hz": 9468,
+     "hum_db": 2.0,
+     "rt60_est_s": 0.094,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.897
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.873
+    },
+    "calm_vs_angry": 0.895,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_014402",
+   "gender": "M",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "Kenyan",
+   "accent_group": "East African",
+   "region": "East African Khoja",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.54,
+   "pace": 1.054,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.6,
+     "dur_s": 10.0,
+     "bandwidth_hz": 9351,
+     "hum_db": 0.1,
+     "rt60_est_s": 0.097,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.929
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.873
+    },
+    "calm_vs_angry": 0.929,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_016308",
+   "gender": "F",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "Indian",
+   "accent_group": "South Asian",
+   "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.74,
+   "pace": 1.004,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 36.6,
+     "dur_s": 8.46,
+     "bandwidth_hz": 11179,
+     "hum_db": 2.9,
+     "rt60_est_s": 0.095,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.873
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.886
+    },
+    "calm_vs_angry": 0.911,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_020756",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "England English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.55,
+   "pace": 1.003,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 28.7,
+     "dur_s": 9.65,
+     "bandwidth_hz": 10734,
+     "hum_db": 1.5,
+     "rt60_est_s": 0.102,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.889
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.001,
+     "spk": 0.873
+    },
+    "calm_vs_angry": 0.907,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_005055",
+   "gender": "M",
+   "age": "teens",
+   "age_band": "young",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.89,
+   "pace": 0.964,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 28.9,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11765,
+     "hum_db": 1.8,
+     "rt60_est_s": 0.111,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.933
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.872
+    },
+    "calm_vs_angry": 0.924,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_012372",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Indian",
+   "accent_group": "South Asian",
+   "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.57,
+   "pace": 1.013,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 40.4,
+     "dur_s": 8.0,
+     "bandwidth_hz": 10382,
+     "hum_db": 2.6,
+     "rt60_est_s": 0.076,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.908
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.872
+    },
+    "calm_vs_angry": 0.871,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_016385",
+   "gender": "M",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "Canadian",
+   "accent_group": "North American",
+   "region": "Canadian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.28,
+   "pace": 0.987,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 30.3,
+     "dur_s": 8.63,
+     "bandwidth_hz": 9984,
+     "hum_db": 2.8,
+     "rt60_est_s": 0.093,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.935
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.872
+    },
+    "calm_vs_angry": 0.909,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_018579",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Hong Kong",
+   "accent_group": "East Asian",
+   "region": "Hong Kong English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.5,
+   "pace": 0.976,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 39.4,
+     "dur_s": 10.0,
+     "bandwidth_hz": 9937,
+     "hum_db": 0.5,
+     "rt60_est_s": 0.079,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.906
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.872
+    },
+    "calm_vs_angry": 0.896,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_016639",
+   "gender": "F",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.1,
+   "pace": 0.962,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 30.0,
+     "dur_s": 8.76,
+     "bandwidth_hz": 11953,
+     "hum_db": 1.3,
+     "rt60_est_s": 0.095,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.915
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.008,
+     "spk": 0.871
+    },
+    "calm_vs_angry": 0.904,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_014984",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Hong Kong",
+   "accent_group": "East Asian",
+   "region": "Hong Kong English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.11,
+   "pace": 0.94,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 28.8,
+     "dur_s": 10.0,
+     "bandwidth_hz": 9609,
+     "hum_db": 2.5,
+     "rt60_est_s": 0.097,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.904
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.87
+    },
+    "calm_vs_angry": 0.914,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_015863",
+   "gender": "F",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.35,
+   "pace": 1.02,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 30.3,
+     "dur_s": 8.8,
+     "bandwidth_hz": 9703,
+     "hum_db": 3.0,
+     "rt60_est_s": 0.101,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.907
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.869
+    },
+    "calm_vs_angry": 0.931,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_005611",
+   "gender": "M",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.42,
+   "pace": 0.943,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.7,
+     "dur_s": 10.0,
+     "bandwidth_hz": 9023,
+     "hum_db": 1.6,
+     "rt60_est_s": 0.082,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.922
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.868
+    },
+    "calm_vs_angry": 0.89,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_008652",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Australian",
+   "accent_group": "Oceanian",
+   "region": "Australian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.42,
+   "pace": 0.941,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 30.5,
+     "dur_s": 9.64,
+     "bandwidth_hz": 9703,
+     "hum_db": 0.3,
+     "rt60_est_s": 0.109,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.902
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.867
+    },
+    "calm_vs_angry": 0.916,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_017707",
+   "gender": "M",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.81,
+   "pace": 1.017,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 29.1,
+     "dur_s": 9.46,
+     "bandwidth_hz": 9421,
+     "hum_db": 2.0,
+     "rt60_est_s": 0.12,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.927
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.01,
+     "spk": 0.867
+    },
+    "calm_vs_angry": 0.897,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_015915",
+   "gender": "F",
+   "age": "fourties",
+   "age_band": "middle",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "England English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.15,
+   "pace": 1.001,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 27.9,
+     "dur_s": 8.19,
+     "bandwidth_hz": 10921,
+     "hum_db": 2.6,
+     "rt60_est_s": 0.102,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.893
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.866
+    },
+    "calm_vs_angry": 0.918,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_021398",
+   "gender": "F",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.44,
+   "pace": 0.966,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 30.4,
+     "dur_s": 8.55,
+     "bandwidth_hz": 11976,
+     "hum_db": 2.0,
+     "rt60_est_s": 0.108,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.912
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.866
+    },
+    "calm_vs_angry": 0.926,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_002817",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Malaysian",
+   "accent_group": "Southeast Asian",
+   "region": "Malaysian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.25,
+   "pace": 1.054,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.4,
+     "dur_s": 8.59,
+     "bandwidth_hz": 10148,
+     "hum_db": 3.4,
+     "rt60_est_s": 0.094,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.904
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.004,
+     "spk": 0.865
+    },
+    "calm_vs_angry": 0.916,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_006791",
+   "gender": "F",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.24,
+   "pace": 1.011,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.4,
+     "dur_s": 8.54,
+     "bandwidth_hz": 10710,
+     "hum_db": 1.1,
+     "rt60_est_s": 0.099,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.91
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.865
+    },
+    "calm_vs_angry": 0.944,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_011341",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Hong Kong",
+   "accent_group": "East Asian",
+   "region": "Hong Kong English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.11,
+   "pace": 0.965,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.2,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10476,
+     "hum_db": 2.1,
+     "rt60_est_s": 0.09,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.866
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.865
+    },
+    "calm_vs_angry": 0.898,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_001283",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.01,
+   "pace": 0.991,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 25.5,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10921,
+     "hum_db": 1.7,
+     "rt60_est_s": 0.117,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.917
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.864
+    },
+    "calm_vs_angry": 0.904,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_011860",
+   "gender": "M",
+   "age": "fourties",
+   "age_band": "middle",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.74,
+   "pace": 1.021,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.9,
+     "dur_s": 9.55,
+     "bandwidth_hz": 11343,
+     "hum_db": 0.9,
+     "rt60_est_s": 0.111,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.919
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.864
+    },
+    "calm_vs_angry": 0.91,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_000611",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.62,
+   "pace": 1.047,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.2,
+     "dur_s": 10.0,
+     "bandwidth_hz": 9609,
+     "hum_db": 1.2,
+     "rt60_est_s": 0.12,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.913
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.004,
+     "spk": 0.863
+    },
+    "calm_vs_angry": 0.932,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_003341",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Australian",
+   "accent_group": "Oceanian",
+   "region": "Australian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.37,
+   "pace": 0.98,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.1,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11976,
+     "hum_db": 0.7,
+     "rt60_est_s": 0.106,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.937
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.863
+    },
+    "calm_vs_angry": 0.912,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_007990",
+   "gender": "F",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.84,
+   "pace": 0.972,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.2,
+     "dur_s": 10.0,
+     "bandwidth_hz": 9820,
+     "hum_db": 0.9,
+     "rt60_est_s": 0.088,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.886
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.001,
+     "spk": 0.863
+    },
+    "calm_vs_angry": 0.898,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_022651",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Indian",
+   "accent_group": "South Asian",
+   "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.1,
+   "pace": 1.041,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 26.0,
+     "dur_s": 8.65,
+     "bandwidth_hz": 10710,
+     "hum_db": 1.6,
+     "rt60_est_s": 0.121,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.863
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.863
+    },
+    "calm_vs_angry": 0.902,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_020536",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "SouthAfrican",
+   "accent_group": "Southern African",
+   "region": "Southern African (South Africa, Zimbabwe, Namibia)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.54,
+   "pace": 0.975,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.2,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11484,
+     "hum_db": 1.5,
+     "rt60_est_s": 0.094,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.931
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.862
+    },
+    "calm_vs_angry": 0.913,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_000233",
+   "gender": "M",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.25,
+   "pace": 0.994,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 28.2,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10757,
+     "hum_db": 2.4,
+     "rt60_est_s": 0.105,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.925
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.861
+    },
+    "calm_vs_angry": 0.927,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_011326",
+   "gender": "F",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "Australian",
+   "accent_group": "Oceanian",
+   "region": "Australian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.94,
+   "pace": 1.011,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.8,
+     "dur_s": 8.83,
+     "bandwidth_hz": 11484,
+     "hum_db": 2.3,
+     "rt60_est_s": 0.099,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.907
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.861
+    },
+    "calm_vs_angry": 0.908,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_016440",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Japanese",
+   "accent_group": "East Asian",
+   "region": "Australian English,England English,Japanese",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.1,
+   "pace": 0.963,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 39.5,
+     "dur_s": 9.21,
+     "bandwidth_hz": 10171,
+     "hum_db": 2.0,
+     "rt60_est_s": 0.084,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.914
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.861
+    },
+    "calm_vs_angry": 0.906,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_021105",
+   "gender": "M",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "Australian",
+   "accent_group": "Oceanian",
+   "region": "Australian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.32,
+   "pace": 1.05,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.8,
+     "dur_s": 9.51,
+     "bandwidth_hz": 11976,
+     "hum_db": 1.5,
+     "rt60_est_s": 0.095,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.914
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.004,
+     "spk": 0.861
+    },
+    "calm_vs_angry": 0.924,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_005729",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "French",
+   "accent_group": "French-speaking",
+   "region": "I was born in England and have lived in Australia, Canada and France.",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.11,
+   "pace": 1.049,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 34.6,
+     "dur_s": 8.12,
+     "bandwidth_hz": 11976,
+     "hum_db": 2.8,
+     "rt60_est_s": 0.082,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.908
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.86
+    },
+    "calm_vs_angry": 0.922,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_017923",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Indian",
+   "accent_group": "South Asian",
+   "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.79,
+   "pace": 1.041,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 28.3,
+     "dur_s": 7.87,
+     "bandwidth_hz": 10875,
+     "hum_db": 3.8,
+     "rt60_est_s": 0.114,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.916
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.86
+    },
+    "calm_vs_angry": 0.929,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_000575",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Hong Kong",
+   "accent_group": "East Asian",
+   "region": "Hong Kong English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.21,
+   "pace": 0.955,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 29.2,
+     "dur_s": 9.53,
+     "bandwidth_hz": 10500,
+     "hum_db": 2.2,
+     "rt60_est_s": 0.122,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.892
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.859
+    },
+    "calm_vs_angry": 0.925,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_002948",
+   "gender": "F",
+   "age": "fourties",
+   "age_band": "middle",
+   "accent": "Canadian",
+   "accent_group": "North American",
+   "region": "Canadian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.72,
+   "pace": 0.985,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 38.6,
+     "dur_s": 9.76,
+     "bandwidth_hz": 11929,
+     "hum_db": 1.4,
+     "rt60_est_s": 0.087,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.931
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.859
+    },
+    "calm_vs_angry": 0.889,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_003513",
+   "gender": "M",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "Latin American",
+   "accent_group": "Latin American",
+   "region": "Latin America,United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.5,
+   "pace": 1.025,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 32.7,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10804,
+     "hum_db": 3.2,
+     "rt60_est_s": 0.097,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.914
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.859
+    },
+    "calm_vs_angry": 0.894,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_020983",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "England English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.9,
+   "pace": 0.953,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.9,
+     "dur_s": 9.4,
+     "bandwidth_hz": 11695,
+     "hum_db": 1.8,
+     "rt60_est_s": 0.086,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.889
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.001,
+     "spk": 0.859
+    },
+    "calm_vs_angry": 0.898,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_008077",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Indian",
+   "accent_group": "South Asian",
+   "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.08,
+   "pace": 0.977,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.5,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10125,
+     "hum_db": 2.3,
+     "rt60_est_s": 0.124,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.858
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.001,
+     "spk": 0.866
+    },
+    "calm_vs_angry": 0.92,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_020100",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "French",
+   "accent_group": "French-speaking",
+   "region": "I was born in England and have lived in Australia, Canada and France.",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.12,
+   "pace": 1.001,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.4,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10640,
+     "hum_db": 2.2,
+     "rt60_est_s": 0.08,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.928
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.002,
+     "spk": 0.858
+    },
+    "calm_vs_angry": 0.912,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_019585",
+   "gender": "M",
+   "age": "teens",
+   "age_band": "young",
+   "accent": "Indian",
+   "accent_group": "South Asian",
+   "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.05,
+   "pace": 1.001,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 40.2,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10757,
+     "hum_db": 1.4,
+     "rt60_est_s": 0.08,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.871
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.857
+    },
+    "calm_vs_angry": 0.908,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_001000",
+   "gender": "F",
+   "age": "teens",
+   "age_band": "young",
+   "accent": "Latin American",
+   "accent_group": "Latin American",
+   "region": "little latino,United States English,second language",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.61,
+   "pace": 0.999,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 38.9,
+     "dur_s": 7.91,
+     "bandwidth_hz": 11203,
+     "hum_db": 2.9,
+     "rt60_est_s": 0.092,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.883
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.856
+    },
+    "calm_vs_angry": 0.916,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_002088",
+   "gender": "M",
+   "age": "teens",
+   "age_band": "young",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.99,
+   "pace": 0.968,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 28.8,
+     "dur_s": 8.8,
+     "bandwidth_hz": 9656,
+     "hum_db": 1.5,
+     "rt60_est_s": 0.112,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.903
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.856
+    },
+    "calm_vs_angry": 0.901,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_022155",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Hong Kong",
+   "accent_group": "East Asian",
+   "region": "Hong Kong English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.97,
+   "pace": 1.02,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 32.6,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10968,
+     "hum_db": 1.8,
+     "rt60_est_s": 0.111,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.914
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.856
+    },
+    "calm_vs_angry": 0.893,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_008445",
+   "gender": "M",
+   "age": "fourties",
+   "age_band": "middle",
+   "accent": "Swiss German",
+   "accent_group": "German-speaking",
+   "region": "England English,south German / Swiss accent",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.23,
+   "pace": 1.055,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 26.3,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11976,
+     "hum_db": 3.9,
+     "rt60_est_s": 0.103,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.917
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.855
+    },
+    "calm_vs_angry": 0.898,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_013803",
+   "gender": "M",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "Canadian",
+   "accent_group": "North American",
+   "region": "Canadian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.38,
+   "pace": 1.036,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 27.4,
+     "dur_s": 10.0,
+     "bandwidth_hz": 9679,
+     "hum_db": 2.1,
+     "rt60_est_s": 0.103,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.899
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.855
+    },
+    "calm_vs_angry": 0.912,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_000702",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Hong Kong",
+   "accent_group": "East Asian",
+   "region": "Hong Kong English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.44,
+   "pace": 1.024,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 36.4,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10242,
+     "hum_db": 2.5,
+     "rt60_est_s": 0.088,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.857
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.854
+    },
+    "calm_vs_angry": 0.853,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_002020",
+   "gender": "M",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "Latin American",
+   "accent_group": "Latin American",
+   "region": "little latino,United States English,second language",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.5,
+   "pace": 0.944,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 29.8,
+     "dur_s": 7.68,
+     "bandwidth_hz": 10968,
+     "hum_db": 0.8,
+     "rt60_est_s": 0.089,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.854
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.876
+    },
+    "calm_vs_angry": 0.907,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_004168",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "England English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.02,
+   "pace": 0.958,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.6,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10359,
+     "hum_db": 2.6,
+     "rt60_est_s": 0.109,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.916
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.854
+    },
+    "calm_vs_angry": 0.897,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_021772",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Latin American",
+   "accent_group": "Latin American",
+   "region": "mexican accent",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.32,
+   "pace": 0.996,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 36.5,
+     "dur_s": 8.93,
+     "bandwidth_hz": 9750,
+     "hum_db": 1.7,
+     "rt60_est_s": 0.091,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.915
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.854
+    },
+    "calm_vs_angry": 0.898,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_022368",
+   "gender": "M",
+   "age": "teens",
+   "age_band": "young",
+   "accent": "French",
+   "accent_group": "French-speaking",
+   "region": "minor french accent",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.1,
+   "pace": 0.982,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.0,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11203,
+     "hum_db": 2.2,
+     "rt60_est_s": 0.121,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.89
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.003,
+     "spk": 0.854
+    },
+    "calm_vs_angry": 0.895,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_001672",
+   "gender": "M",
+   "age": "teens",
+   "age_band": "young",
+   "accent": "Canadian",
+   "accent_group": "North American",
+   "region": "Canadian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.01,
+   "pace": 0.992,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 26.6,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11976,
+     "hum_db": 2.0,
+     "rt60_est_s": 0.112,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.902
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.853
+    },
+    "calm_vs_angry": 0.898,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_005514",
+   "gender": "M",
+   "age": "teens",
+   "age_band": "young",
+   "accent": "NewZealand",
+   "accent_group": "Oceanian",
+   "region": "New Zealand English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.21,
+   "pace": 0.976,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 39.3,
+     "dur_s": 7.7,
+     "bandwidth_hz": 10781,
+     "hum_db": 3.6,
+     "rt60_est_s": 0.09,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.876
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.013,
+     "spk": 0.853
+    },
+    "calm_vs_angry": 0.884,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_023286",
+   "gender": "M",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "Middle Eastern",
+   "accent_group": "Middle Eastern",
+   "region": "Australian English,Sydney - middle eastern seaboard Australian",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.63,
+   "pace": 0.955,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 26.8,
+     "dur_s": 9.46,
+     "bandwidth_hz": 11507,
+     "hum_db": 0.3,
+     "rt60_est_s": 0.124,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.001,
+     "spk": 0.935
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.003,
+     "spk": 0.853
+    },
+    "calm_vs_angry": 0.919,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_007550",
+   "gender": "M",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.34,
+   "pace": 1.025,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 27.8,
+     "dur_s": 8.13,
+     "bandwidth_hz": 11953,
+     "hum_db": 1.9,
+     "rt60_est_s": 0.107,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.927
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.851
+    },
+    "calm_vs_angry": 0.895,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_013051",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Australian",
+   "accent_group": "Oceanian",
+   "region": "Australian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.63,
+   "pace": 1.05,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.2,
+     "dur_s": 7.96,
+     "bandwidth_hz": 9187,
+     "hum_db": 2.1,
+     "rt60_est_s": 0.116,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.908
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.851
+    },
+    "calm_vs_angry": 0.908,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_003287",
+   "gender": "M",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "England English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.38,
+   "pace": 1.037,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 28.7,
+     "dur_s": 9.43,
+     "bandwidth_hz": 11343,
+     "hum_db": 0.5,
+     "rt60_est_s": 0.103,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.908
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.85
+    },
+    "calm_vs_angry": 0.895,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_005303",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Indian",
+   "accent_group": "South Asian",
+   "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.38,
+   "pace": 1.024,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 38.5,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10101,
+     "hum_db": 1.0,
+     "rt60_est_s": 0.074,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.903
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.85
+    },
+    "calm_vs_angry": 0.909,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_001636",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.42,
+   "pace": 1.003,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 29.3,
+     "dur_s": 8.5,
+     "bandwidth_hz": 9445,
+     "hum_db": 2.4,
+     "rt60_est_s": 0.112,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.869
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.849
+    },
+    "calm_vs_angry": 0.853,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_001179",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Canadian",
+   "accent_group": "North American",
+   "region": "Canadian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.02,
+   "pace": 0.988,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.9,
+     "dur_s": 9.91,
+     "bandwidth_hz": 9703,
+     "hum_db": 1.6,
+     "rt60_est_s": 0.09,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.916
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.001,
+     "spk": 0.847
+    },
+    "calm_vs_angry": 0.905,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_006534",
+   "gender": "M",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "Australian",
+   "accent_group": "Oceanian",
+   "region": "Australian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.46,
+   "pace": 0.961,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.0,
+     "dur_s": 8.54,
+     "bandwidth_hz": 10429,
+     "hum_db": 2.9,
+     "rt60_est_s": 0.113,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.903
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.001,
+     "spk": 0.846
+    },
+    "calm_vs_angry": 0.917,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_009431",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "England English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.15,
+   "pace": 0.996,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 35.1,
+     "dur_s": 10.0,
+     "bandwidth_hz": 9679,
+     "hum_db": 2.7,
+     "rt60_est_s": 0.097,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.913
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.846
+    },
+    "calm_vs_angry": 0.894,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_013175",
+   "gender": "M",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "Filipino",
+   "accent_group": "Southeast Asian",
+   "region": "Filipino",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.92,
+   "pace": 0.952,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 36.5,
+     "dur_s": 8.16,
+     "bandwidth_hz": 10617,
+     "hum_db": 1.2,
+     "rt60_est_s": 0.093,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.899
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.846
+    },
+    "calm_vs_angry": 0.906,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_014048",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "England English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.96,
+   "pace": 0.966,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 28.9,
+     "dur_s": 7.76,
+     "bandwidth_hz": 11015,
+     "hum_db": 1.5,
+     "rt60_est_s": 0.12,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.91
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.846
+    },
+    "calm_vs_angry": 0.862,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_021295",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Filipino",
+   "accent_group": "Southeast Asian",
+   "region": "Filipino",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.22,
+   "pace": 1.017,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.1,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11953,
+     "hum_db": 2.8,
+     "rt60_est_s": 0.098,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.9
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.844
+    },
+    "calm_vs_angry": 0.909,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_013140",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.01,
+   "pace": 1.054,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.0,
+     "dur_s": 7.39,
+     "bandwidth_hz": 10757,
+     "hum_db": 1.8,
+     "rt60_est_s": 0.097,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.89
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.842
+    },
+    "calm_vs_angry": 0.889,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_019819",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "English",
+   "accent_group": "British",
+   "region": "England English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.77,
+   "pace": 0.947,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 29.7,
+     "dur_s": 9.22,
+     "bandwidth_hz": 9492,
+     "hum_db": 1.8,
+     "rt60_est_s": 0.094,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.894
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.842
+    },
+    "calm_vs_angry": 0.896,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_016123",
+   "gender": "F",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -1.32,
+   "pace": 1.008,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.5,
+     "dur_s": 10.0,
+     "bandwidth_hz": 10945,
+     "hum_db": 1.7,
+     "rt60_est_s": 0.084,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.897
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.001,
+     "spk": 0.841
+    },
+    "calm_vs_angry": 0.913,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_023419",
+   "gender": "F",
+   "age": "fourties",
+   "age_band": "middle",
+   "accent": "NewZealand",
+   "accent_group": "Oceanian",
+   "region": "New Zealand English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.31,
+   "pace": 1.05,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 33.3,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11976,
+     "hum_db": 1.1,
+     "rt60_est_s": 0.104,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.925
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.841
+    },
+    "calm_vs_angry": 0.9,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_012866",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "American",
+   "accent_group": "North American",
+   "region": "United States English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.34,
+   "pace": 0.962,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.4,
+     "dur_s": 7.8,
+     "bandwidth_hz": 11015,
+     "hum_db": 2.3,
+     "rt60_est_s": 0.091,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.895
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.84
+    },
+    "calm_vs_angry": 0.928,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_003503",
+   "gender": "M",
+   "age": "fifties",
+   "age_band": "older",
+   "accent": "NewZealand",
+   "accent_group": "Oceanian",
+   "region": "New Zealand English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.43,
+   "pace": 0.996,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 29.0,
+     "dur_s": 8.09,
+     "bandwidth_hz": 11554,
+     "hum_db": 3.1,
+     "rt60_est_s": 0.11,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.908
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.002,
+     "spk": 0.839
+    },
+    "calm_vs_angry": 0.913,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_013035",
+   "gender": "M",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": -0.31,
+   "pace": 0.964,
+   "shoutMax": 1.2,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 38.2,
+     "dur_s": 8.51,
+     "bandwidth_hz": 9867,
+     "hum_db": 3.5,
+     "rt60_est_s": 0.089,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.053,
+     "clip_pct": 0.0,
+     "spk": 0.907
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.838
+    },
+    "calm_vs_angry": 0.888,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_016330",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "Indian",
+   "accent_group": "South Asian",
+   "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.99,
+   "pace": 0.985,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 30.4,
+     "dur_s": 9.63,
+     "bandwidth_hz": 9632,
+     "hum_db": 2.3,
+     "rt60_est_s": 0.101,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.897
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.837
+    },
+    "calm_vs_angry": 0.904,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_012410",
+   "gender": "F",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.58,
+   "pace": 1.003,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 31.4,
+     "dur_s": 10.0,
+     "bandwidth_hz": 11812,
+     "hum_db": 1.8,
+     "rt60_est_s": 0.102,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.884
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.836
+    },
+    "calm_vs_angry": 0.929,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_012856",
+   "gender": "M",
+   "age": "twenties",
+   "age_band": "young",
+   "accent": "German",
+   "accent_group": "German-speaking",
+   "region": "German English,Non native speaker",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 1.02,
+   "pace": 1.011,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 37.1,
+     "dur_s": 8.72,
+     "bandwidth_hz": 11882,
+     "hum_db": 3.2,
+     "rt60_est_s": 0.094,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.902
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.836
+    },
+    "calm_vs_angry": 0.919,
+    "gate": "passed"
+   }
+  },
+  {
+   "name": "globe_S_009933",
+   "gender": "M",
+   "age": "thirties",
+   "age_band": "middle",
+   "accent": "Canadian",
+   "accent_group": "North American",
+   "region": "Canadian English",
+   "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+   "licence": "CC0 1.0",
+   "pitch": 0.29,
+   "pace": 1.019,
+   "shoutMax": 0.9,
+   "qc": {
+    "ref": {
+     "clipping": 0.0,
+     "snr_db": 34.0,
+     "dur_s": 7.5,
+     "bandwidth_hz": 10968,
+     "hum_db": 1.8,
+     "rt60_est_s": 0.09,
+     "ref_ok": true
+    },
+    "calm": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.92
+    },
+    "angry": {
+     "wer": 0.0,
+     "clip_pct": 0.0,
+     "spk": 0.835
+    },
+    "calm_vs_angry": 0.858,
+    "gate": "passed"
+   }
   }
  ]
 }

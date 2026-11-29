@@ -1,0 +1,76 @@
+{
+ "name": "globe_S_016330",
+ "gender": "M",
+ "age": "twenties",
+ "age_band": "young",
+ "accent": "Indian",
+ "accent_group": "South Asian",
+ "region": "India and South Asia (India, Pakistan, Sri Lanka)",
+ "speaker": "S_016330",
+ "source": "GLOBE (Mozilla Common Voice 14 English, re-processed)",
+ "licence": "CC0 1.0",
+ "credit": "GLOBE, Wang et al. 2024 (MushanW/GLOBE), from Mozilla Common Voice 14.0 (CC0 1.0)",
+ "pitch": 0.99,
+ "pace": 0.985,
+ "shoutMax": 0.9,
+ "qc": {
+  "ref": {
+   "clipping": 0.0,
+   "snr_db": 30.4,
+   "dur_s": 9.63,
+   "bandwidth_hz": 9632,
+   "hum_db": 2.3,
+   "rt60_est_s": 0.101,
+   "ref_ok": true
+  },
+  "calm": {
+   "wer": 0.0,
+   "clip_pct": 0.0,
+   "spk": 0.897
+  },
+  "angry": {
+   "wer": 0.0,
+   "clip_pct": 0.0,
+   "spk": 0.837
+  },
+  "calm_vs_angry": 0.904,
+  "gate": "passed"
+ },
+ "tensors": [
+  {
+   "name": "cond_emb",
+   "dtype": "float32",
+   "shape": [
+    1,
+    33,
+    1024
+   ]
+  },
+  {
+   "name": "prompt_token",
+   "dtype": "int64",
+   "shape": [
+    1,
+    241
+   ]
+  },
+  {
+   "name": "ref_x_vector",
+   "dtype": "float32",
+   "shape": [
+    1,
+    192
+   ]
+  },
+  {
+   "name": "prompt_feat",
+   "dtype": "float32",
+   "shape": [
+    1,
+    481,
+    80
+   ]
+  }
+ ],
+ "bytes": 291904
+}
