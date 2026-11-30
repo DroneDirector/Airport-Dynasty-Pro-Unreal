@@ -584,6 +584,7 @@ void APaxFlow::CallBoarding(int32 Ri)
 		*Who, *R.Label, Place.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" to %s"), *Place), R.Gate, *ADPCalls::Bus(this, R.PlanId)), 1);
 	ADP_LOG(TEXT("PaxFlow: BOARDING CALLED - %s at gate %d (%d passengers, %.1f min at the real rate; %d of the walkers here, the jetway %s)"), *R.Label, R.Gate, R.Pax, BoardMin + 2.0, Mine.Num(),
 		R.Jet == INDEX_NONE ? TEXT("- none: walk-out") : AJetwayRigs::Get(GetWorld()) && AJetwayRigs::Get(GetWorld())->State(R.Jet) == AJetwayRigs::EState::Docked ? TEXT("docked") : TEXT("not docked yet"));
+	CrewStart(Ri);   // (the flight crew walk aboard first, PaxCrew.cpp)
 }
 
 void APaxFlow::StepRun(int32 Ri, float Dt)
@@ -632,6 +633,7 @@ void APaxFlow::StepRun(int32 Ri, float Dt)
 		}
 		else
 		{
+			StepCrew(Ri);   // (the flight crew first: captain, first officer, cabin crew - PaxCrew.cpp)
 			LatePage(Ri);   // (its late ones by name, PaxLate.cpp)
 			if (!R.bFinal && Now >= R.CallT + 45.0 + R.BoardSpanS * 0.8)
 			{
@@ -2196,7 +2198,7 @@ void APaxFlow::StepDoorLine(int32 i, float Dt)
 		int32 Moved = 0;
 		for (int32 Pass = 0; Pass < 3; ++Pass)
 			for (int32 j = 1; j < R.Line.Num(); ++j)
-				if (Qn[j] + 1.5f < Qn[j - 1]) { R.Line.Swap(j, j - 1); Qn.Swap(j, j - 1); ++Moved; }
+				if (Qn[j] + 1.5f < Qn[j - 1] && !Pax[R.Line[j]].Crew && !Pax[R.Line[j - 1]].Crew) { R.Line.Swap(j, j - 1); Qn.Swap(j, j - 1); ++Moved; }
 		if (Moved) { static int32 NSortLog = 0; if (NSortLog++ < 30) ADP_LOG(TEXT("PaxFlow: %s - the line at gate %d put in the order they stand (%d moved up)"), *R.Label, R.Gate, Moved); }
 	}
 	int32 k = R.Line.Find(i); if (k == INDEX_NONE) k = R.Line.Add(i);
@@ -2484,6 +2486,7 @@ void APaxFlow::Arrive(int32 i)
 	case EDo::AtWall: P.St = EPx::Lean; P.T = 0.f; P.Fidget = Rng.FRandRange(6.f, 14.f); P.Stage = TEXT("leaning on a wall, waiting for the boarding call"); break;
 	case EDo::AtGateSpot: P.St = EPx::Wait; P.Stage = R.bCalled ? TEXT("at the gate, waiting their turn to board") : TEXT("standing at the gate"); break;
 	case EDo::Aboard:
+		if (P.Crew) { CrewArrived(i, R.Way ? TEXT("up the stairs") : P.CabPh == 3 ? TEXT("faded in the cabin") : TEXT("through the aircraft door, no cabin to walk"), false); break; }   // (not a passenger: PaxCrew.cpp)
 		++R.Aboard; ++TotalAboard;
 		ADP_LOG(TEXT("PaxFlow: %s aboard %s (%d of %d walkers; about %d of %d passengers aboard)"), *P.Id, *R.Label, R.Aboard, R.Visible, FMath::Min(R.Pax, FMath::RoundToInt(float(R.Aboard) / FMath::Max(1, R.Visible) * R.Pax)), R.Pax);
 		Finish(i, R.Way ? TEXT("is aboard (gone at the top of the passenger stairs)") : TEXT("is aboard (through the cab and into the aircraft's door)"));
@@ -2707,7 +2710,7 @@ void APaxFlow::StepPx(int32 i, float Dt)
 	}
 	// the boarding call heard: their turn comes (a free walker gets up and goes when it is due)
 	if (!P.bArr && R.bCalled && P.BoardAt < 0.0) P.BoardAt = Clock(R) + 20.0;   // (came after the call)
-	const bool bDue = !P.bArr && R.bCalled && Clock(R) >= P.BoardAt;
+	const bool bDue = !P.bArr && R.bCalled && Clock(R) >= P.BoardAt && (P.Crew || CrewBoarded(R));   // (the flight crew aboard first)
 	switch (P.St)
 	{
 	case EPx::Walk:
@@ -2801,6 +2804,7 @@ void APaxFlow::StepPx(int32 i, float Dt)
 		if (R.bNoShowGo) { GoHome(i, TEXT("missed the flight")); break; }   // (the doors are being closed)
 		if (!bDocked) R.DockWait += Dt / FMath::Max(1, R.Spawned);
 		if (!bDocked) { if (R.DockWait > 60.f && !R.bDockNoted) { R.bDockNoted = true; ADP_LOG(TEXT("PaxFlow: %s's boarding waits at gate %d for the jetway to dock"), *R.Label, R.Gate); } Idle(P, A, Dt); break; }
+		if (!P.Crew && !CrewBoarded(R)) { Idle(P, A, Dt); P.Stage = TEXT("waiting - the flight crew board first"); break; }   // (PaxCrew.cpp says it once)
 		if (R.Way) { if (!ApronCall(i)) Idle(P, A, Dt); break; }   // (a ground gate: by foot or by bus, PaxApron.cpp)
 		P.Seat = INDEX_NONE;
 		// (owner 11-30: they knotted in front of the door, all going for the one point. Now a line: a place in it, else they
@@ -2831,8 +2835,8 @@ void APaxFlow::StepPx(int32 i, float Dt)
 			ADP_LOG(TEXT("PaxFlow: %s turns back in %s's jetway - the doors are closed without them"), *P.Id, *R.Label);
 		}
 		// (into the A320's cabin, PaxCabin.cpp: walked there by StepCabin; 3 - stuck there, fading)
-		if (P.CabPh >= 0) { if (P.CabPh < 3) StepCabin(i, Dt); if (P.CabPh == 3 && P.FadeT >= 0.f && StepFade(P, A, Dt)) Arrive(i); break; }
-		ABabylonModel* Cp = P.CabSeat.IsEmpty() || P.bHome || R.bNoShowGo ? nullptr : CabinPlane(R);
+		if (P.CabPh >= 0) { if (P.CabPh < 3) { if (P.Crew) StepCrewCabin(i, Dt); else StepCabin(i, Dt); } if (P.CabPh == 3 && P.FadeT >= 0.f && StepFade(P, A, Dt)) Arrive(i); break; }
+		ABabylonModel* Cp = (P.CabSeat.IsEmpty() && !P.Crew) || P.bHome || R.bNoShowGo ? nullptr : CabinPlane(R);
 		const bool bIntoDoor = P.FadeFrom != INDEX_NONE && P.Wi > P.FadeFrom;
 		if (Cp && P.FadeT < 0.f && bIntoDoor)
 		{
@@ -2852,7 +2856,7 @@ void APaxFlow::StepPx(int32 i, float Dt)
 		const bool bEnd = Follow(P, A, Dt);
 		Held(i, Dt);
 		if (P.bHome && P.FadeT < 0.f) { if (bEnd) GoHome(i, TEXT("missed the flight")); break; }
-		if (Cp && P.FadeT < 0.f && bEnd && EnterCabin(i)) break;   // (no fade: on into the aircraft, to their seat)
+		if (Cp && P.FadeT < 0.f && bEnd && (P.Crew ? CrewCabin(i) : EnterCabin(i))) break;   // (no fade: on into the aircraft, to their seat)
 		if (P.FadeT < 0.f && (bEnd || (!Cp && bIntoDoor))) StartFade(P, A);
 		if (P.FadeT >= 0.f && StepFade(P, A, Dt)) Arrive(i);
 		break;

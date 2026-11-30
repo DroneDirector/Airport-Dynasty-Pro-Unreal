@@ -10,6 +10,13 @@ everything). All compiled, NOTHING run yet. Part 3: the hiring UI, built 2026-11
 - Door -> aisle -> one queue -> 2.5-5 s stow at the row -> step in -> SitInCabin (the gate sitting IK on the seat's points). Counted aboard when sat.
 - Seated ones stay attached; at pushback onto the moving model; removed once 150 m away. Turnaround: boarding now always waits for the bridge task.
 
+## Flight crew board first (2026-11-30, compiled, NOT run) - `PaxCrew.cpp`
+- At the boarding call of a jetway departure: captain, first officer, then cabin crew (A320 4, A319 3) are made one by one unseen in the gate room (AgentSpot), roster roles `pilot` / `cabin`, and walk the passengers' own Call -> door line -> jetway -> L1 (CabinGate) path; the door line never re-sorts them.
+- Passengers are held (bDue and the Call step) until the last crew member is aboard; logged once. Two minutes with nobody made: the rest are counted aboard, with a warning.
+- Cabin: the purser at L1 by the forward jump seat; the others at the aft doors and galley. Aboard they ride with the aircraft (CabSat).
+- Pilots: the A320 model has NO cockpit seats (no seat part in A320.glb / a320cabin.glb). They stand just aft of the cockpit door (logged). Add `CPT` / `FO` seat points (Hips, Back, Head, FootL, FootR, Step) to Data/a320-cabin-ik.json once a cockpit with seats is modelled, and they sit with the sitting IK - no code change.
+- Not yet: crew at remote stands (bus / walk-out), the A321's fifth cabin crew member, deboarding.
+
 ## Part 1 as built
 - **Who:** the simulation's people (`FADPPerson`) of your airline, role `ground`, base = this airport, status `on`, no days
   off. Shift: `FADPPerson.Shift` (never set before) - early 06-14, late 14-22, night 22-06 given 2 : 2 : 1; the sim's head

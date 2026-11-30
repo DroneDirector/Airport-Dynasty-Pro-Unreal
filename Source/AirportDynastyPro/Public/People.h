@@ -71,6 +71,8 @@ public:
 
 	/** Places a built MetaHuman (Content/People/Built/<Name>) standing at a spot, facing Yaw. */
 	AActor* Spawn(const FString& Name, const FVector& At, float Yaw);
+	/** One of the built people of a roster role ("pilot", "cabin" - in their uniform), drawn by lot; empty: none. */
+	FString PickRole(const TCHAR* Role, bool* bFemale = nullptr) { return PickBuilt(Role, bFemale); }
 	/** The person this actor is, if one. */
 	FWho* Find(AActor* A);
 	/** Everyone there is (the tests' camera). */

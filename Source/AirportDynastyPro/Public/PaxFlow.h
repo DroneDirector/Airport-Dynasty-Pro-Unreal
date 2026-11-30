@@ -180,6 +180,7 @@ private:
 		//  at their row, 2 stepping into it; its points in the aircraft's root space; their place in the one aisle queue)
 		FString CabSeat; int8 CabPh = -1; int32 CabWi = 0, CabOrd = 0; TArray<FVector> CabWay; TWeakObjectPtr<class ABabylonModel> CabPlane;
 		float CabT = 0.f, CabStow = 3.f, CabS = 0.f, CabHold = 0.f, CabSaid = 30.f, GateWait = 0.f, GateSaid = 0.f;
+		uint8 Crew = 0; int32 CrewK = -1;   // (the flight crew, PaxCrew.cpp: 0 a passenger, 1 the captain, 2 the first officer, 3 cabin crew; CrewK their boarding order 0..)
 	};
 	/** The inside of a docked jetway as it stands now, cut every 40 cm from the aircraft's door to the gate: its middle on the floor,
 	 *  the way across, and how far to each side a body's middle may be (the walls and whatever stands in, less a body). */
@@ -206,6 +207,7 @@ private:
 		float DockWait = 0.f;
 		TArray<FString> CabSeats; TWeakObjectPtr<class ABabylonModel> CabPlane; double CabLookT = -1.0;   // (departures: each walker's seat, by spawn; the aircraft with a cabin at its jetway - PaxCabin.cpp)
 		int32 LateWant = -1, LateN = 0; bool bLatePaged = false; double LatePageT = 0.0;   // (PaxLate.cpp: how many late ones it has, chosen, paged)
+		int32 CrewWant = -1, CrewMade = 0, CrewAboard = 0; double CrewNextT = 0.0, CrewSince = -1.0; bool bCrewHeldSaid = false; TArray<FString> CrewFace; TSharedPtr<struct FStreamableHandle> CrewLoad;   // (PaxCrew.cpp: the flight crew board first - how many, made, aboard; -1 not decided: passengers held)
 	};
 	struct FGate { int32 N = 0; FString Room; FBox2D Box; FVector2f Jw = FVector2f::ZeroVector; int32 Place = INDEX_NONE; bool bF2 = true;
 		FVector2f Desk = FVector2f::ZeroVector; FVector4f Plan = FVector4f(0, 0, 0, 0); };   // (Desk: where its agent stands behind the gate desk, plan x z - TerminalFittings::Gate; Plan: the room x0 z0 x1 z1)
@@ -345,6 +347,14 @@ private:
 	bool EnterCabin(int32 i);
 	void StepCabin(int32 i, float Dt);
 	void CabinKeep(float Dt);
+	// The flight crew board first (PaxCrew.cpp, owner 2026-11-30): captain, first officer, then the cabin crew, through the same
+	// door line and jetway as the passengers; the passengers are held until the last of them is aboard.
+	void CrewStart(int32 Ri);                     // (at the boarding call: how many crew walk)
+	void StepCrew(int32 Ri);                      // (made one after another at an unseen place in the gate room)
+	bool CrewBoarded(const FRun& R) const { return R.CrewWant == 0 || (R.CrewWant > 0 && R.CrewAboard >= R.CrewWant); }
+	bool CrewCabin(int32 i);                      // (into the cabin: the way to their place)
+	void StepCrewCabin(int32 i, float Dt);
+	void CrewArrived(int32 i, const TCHAR* How, bool bKeepBody);
 	#pragma endregion
 	void GateDoors(float Dt);                     // (which gates' jetway doors stand open for passengers now - to-do 234)
 	bool PlaneAtJetway(const class AJetwayRigs* J, int32 Jet, const FString& Reg) const;   // (the flight's aircraft at that jetway's stand)

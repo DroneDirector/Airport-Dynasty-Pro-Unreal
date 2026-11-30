@@ -1,0 +1,257 @@
+// The flight crew board first (owner 2026-11-30): at the boarding call of a departure through a jetway, the flight crew -
+// the captain first, then the first officer, then the cabin crew (4 for an A320, 3 for an A319) - are made one after
+// another at a place in the gate's room no camera sees (AgentSpot, as the gate agents), in their uniforms (the roster's
+// "pilot" and "cabin" people), and walk the passengers' own way: the door line (BuildLine/StepDoorLine, one through the
+// door at a time, never past the one ahead), the jetway (WayToJetway, Follow), the L1 door (CabinGate). No passenger is
+// let off their seat for the door line until the last of the crew is aboard (APaxFlow::StepPx: bDue; the Call step).
+// In the A320's cabin they walk the aisle to their place (never into the one ahead of them): the pilots to the cockpit
+// seats, sitting with the sitting IK on the seats' own points ("CPT" / "FO" in Data/a320-cabin-ik.json) - the A320
+// model has NO cockpit seats yet (2026-11-30: no seat part in A320.glb or a320cabin.glb, only CockpitWall / CockpitDoor),
+// so until those points exist they stand just aft of the cockpit door, facing it, and that is logged; the purser at the
+// L1 door (in front of the forward jump seat, facing the door), the others at the aft doors and galley. Aboard, they stay
+// with the aircraft like the seated passengers (CabSat, CabinKeep). Aircraft without the cabin: they fade in its door.
+
+#include "PaxFlow.h"
+#include "ADPLog.h"
+#include "People.h"
+#include "PeopleLayers.h"
+#include "PaxNav.h"
+#include "PaxAnimInstance.h"
+#include "BabylonModel.h"
+#include "A320Cabin.h"
+#include "Sim/ADPSim.h"
+#include "Sim/ADPSimData.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/PrimitiveComponent.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
+#include "Engine/World.h"
+
+namespace PaxCrewT
+{
+	// (their places, in metres of the cabin layout (Data/a320-cabin.json): S aft of its reference, X to the right; facing:
+	//  0 the nose, 1 the L1 door (left). The cockpit wall is at s 3.55 with its door between the galley G1 (left) and LAV A
+	//  (right), x -0.42..0.42; door 1 s 4.51-5.52; LAV D/E aft walls s 29.12, galley G5 from s 30.22, the aft doors s 29.17-30.13)
+	struct FPlace { float S, X; uint8 Face; const TCHAR* What; };
+	static const FPlace Places[] = {
+		{3.85f, 0.f, 0, TEXT("just aft of the cockpit door")},            // captain (fallback: no cockpit seat points)
+		{4.40f, 0.f, 0, TEXT("just aft of the cockpit door, behind the captain")},   // first officer (fallback)
+		{4.85f, 0.90f, 1, TEXT("at door L1, in front of the forward jump seat")},   // the purser
+		{29.60f, -0.80f, 0, TEXT("at the aft left door (L4)")},
+		{29.60f, 0.80f, 0, TEXT("at the aft right door (R4)")},
+		{29.95f, 0.f, 0, TEXT("in the aft galley")},
+	};
+	constexpr float S0 = 5.18f;          // (root Y = (S - S0) * 100: row 1's seat back s 6.76 is IK y -1.58, Blender y = S0 - s)
+	const TCHAR* RoleWord(uint8 Crew) { return Crew == 1 ? TEXT("captain") : Crew == 2 ? TEXT("first officer") : TEXT("cabin crew"); }
+}
+
+#pragma region Start
+void APaxFlow::CrewStart(int32 Ri)
+{
+	FRun& R = Runs[Ri];
+	if (R.bArr || R.CrewWant >= 0) return;
+	// (only through a jetway for now: by foot or by bus the crew are not walked yet - PaxApron.cpp)
+	if (R.Jet == INDEX_NONE || R.Way) { R.CrewWant = 0; ADP_LOG(TEXT("PaxFlow: flight crew of %s - not walked (%s): the passengers board at once"), *R.Label, R.Way ? TEXT("a remote stand") : TEXT("no jetway")); return; }
+	int32 Cabin = 4;   // (Airbus: one per 50 seats - A320 4, A319 3; the A321 would need a fifth place: 4 for now)
+	if (const UADPSim* Sim = UADPSim::Get(this))
+		if (const FADPAircraft* Ac = Sim->World.Aircraft.FindByPredicate([&](const FADPAircraft& X) { return X.Reg == R.Reg; }))
+			if (Ac->TypeId.Contains(TEXT("319"))) Cabin = 3;
+	R.CrewWant = 2 + Cabin; R.CrewMade = R.CrewAboard = 0; R.CrewSince = RealT; R.CrewNextT = RealT;
+	ADP_LOG(TEXT("PaxFlow: flight crew of %s - %d walk first at gate %d (captain, first officer, %d cabin crew); the passengers wait until they are aboard"), *R.Label, R.CrewWant, R.Gate, Cabin);
+}
+
+void APaxFlow::StepCrew(int32 Ri)
+{
+	FRun& R = Runs[Ri];
+	if (R.CrewWant < 0) CrewStart(Ri);
+	if (!R.bCrewHeldSaid && !CrewBoarded(R))
+		for (const FPx& X : Pax) if (X.St != EPx::Gone && X.Run == Ri && !X.Crew && !X.bArr && Clock(R) >= X.BoardAt)
+		{
+			R.bCrewHeldSaid = true;
+			ADP_LOG(TEXT("PaxFlow: %s's passengers held at gate %d - the flight crew board first (%d of %d aboard)"), *R.Label, R.Gate, R.CrewAboard, R.CrewWant);
+			break;
+		}
+	if (R.CrewWant <= 0 || R.CrewMade >= R.CrewWant || RealT < R.CrewNextT || R.bOff || R.bGone || R.bNoShowGo) return;
+	AADPPeople* People = AADPPeople::Get(GetWorld());
+	const int32 Gi = GateRoom(R.Gate);
+	if (!People || !Gates.IsValidIndex(Gi)) return;
+	const FGate& G = Gates[Gi];
+	// (never held for ever: nobody can be made in two minutes - the rest are counted aboard, and said so)
+	auto GiveUp = [&](const TCHAR* Why)
+	{
+		ADP_WARN(TEXT("PaxFlow: flight crew of %s - %s for %.0f s: %d of %d made, the rest not walked (the passengers may board)"), *R.Label, Why, RealT - R.CrewSince, R.CrewMade, R.CrewWant);
+		R.CrewWant = R.CrewMade;
+	};
+	// their bodies: the roster's people in uniform, loaded in the background first
+	if (R.CrewFace.Num() < R.CrewWant)
+	{
+		R.CrewFace.Reset(); TArray<FSoftObjectPath> Load;
+		for (int32 k = 0; k < R.CrewWant; ++k)
+		{
+			FString F;
+			for (int32 t = 0; t < 10; ++t) { F = People->PickRole(k < 2 ? TEXT("pilot") : TEXT("cabin")); if (!R.CrewFace.Contains(F)) break; }
+			if (F.IsEmpty()) { GiveUp(k < 2 ? TEXT("no pilot in the people roster") : TEXT("no cabin crew in the people roster")); return; }
+			R.CrewFace.Add(F); Load.Append(ADPLayers::Paths(F));
+		}
+		if (Load.Num()) R.CrewLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(Load);
+	}
+	if (R.CrewLoad.IsValid() && !R.CrewLoad->HasLoadCompleted()) { if (RealT - R.CrewSince > 120.0) GiveUp(TEXT("their bodies still loading")); return; }
+	const float Fy = G.bF2 ? F2Y : 0.f;
+	const FVector Near = PW(G.Jw.X, Fy, G.Jw.Y - 4.f);   // (the room's side of the jetway door, on the walking map)
+	FVector At;
+	if (!AgentSpot(G, Near, RealT - R.CrewSince < 30.0 ? 900.f : 400.f, At))
+	{
+		if (RealT - R.CrewSince > 120.0) GiveUp(TEXT("no unseen place in the gate's room"));
+		else R.CrewNextT = RealT + 2.0;
+		return;
+	}
+	const int32 k = R.CrewMade;
+	const FVector Dir = (Near - At).GetSafeNormal2D();
+	AActor* A = People->Spawn(R.CrewFace[k], At, Dir.Rotation().Yaw - 90.f);
+	if (!A) { R.CrewNextT = RealT + 5.0; if (RealT - R.CrewSince > 120.0) GiveUp(TEXT("their body could not be made")); else ADP_WARN(TEXT("PaxFlow: flight crew of %s - %s's body could not be made"), *R.Label, *R.CrewFace[k]); return; }
+	A->SetActorLocation(At);
+	const int32 i = NewPx(); FPx& P = Pax[i];
+	P.Run = Ri; P.Crew = k == 0 ? 1 : k == 1 ? 2 : 3; P.CrewK = k;
+	P.Id = k == 0 ? FString::Printf(TEXT("%s-CPT"), *R.Label) : k == 1 ? FString::Printf(TEXT("%s-FO"), *R.Label) : FString::Printf(TEXT("%s-CC%d"), *R.Label, k - 1);
+	P.Name = R.CrewFace[k]; P.A = A;
+	if (AADPPeople::FWho* Wh = People->Find(A)) { P.Body = Wh->Body; P.bFemale = Wh->bFemale; }
+	UPaxAnimInstance::Install(P.Body.Get());
+	TArray<USkeletalMeshComponent*> Sk; A->GetComponents<USkeletalMeshComponent>(Sk);
+	for (USkeletalMeshComponent* S : Sk) { S->bEnableUpdateRateOptimizations = true; S->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered; }
+	PaxNav::NoNav(A);
+	P.Holder = NewObject<USceneComponent>(this); P.Holder->RegisterComponent(); Holders.Add(P.Holder);
+	P.Pace = 132.f; P.Jit = FVector2D::ZeroVector; P.Order = Frame; P.BoardAt = Clock(R);
+	P.St = EPx::Call; P.Do = EDo::None; P.Stage = FString::Printf(TEXT("flight crew (%s) - to the jetway door before the passengers"), PaxCrewT::RoleWord(P.Crew));
+	++R.CrewMade; R.CrewNextT = RealT + 2.5;
+	ADP_LOG(TEXT("PaxFlow: flight crew of %s: %s %s (%s) appears unseen %.0f m from gate %d's jetway door (%d of %d)"), *R.Label, PaxCrewT::RoleWord(P.Crew), *P.Id, *P.Name,
+		FVector::Dist2D(At, Near) / 100.f, R.Gate, R.CrewMade, R.CrewWant);
+}
+#pragma endregion
+
+#pragma region Cabin
+bool APaxFlow::CrewCabin(int32 i)
+{
+	FPx& P = Pax[i]; FRun& R = Runs[P.Run]; AActor* A = P.A.Get();
+	ABabylonModel* Pl = CabinPlane(R);
+	FVector A1, A29, A1R;
+	if (!A || !Pl || !Pl->GetModelRoot() || !ADPA320Cabin::SeatPoint(TEXT("1C"), TEXT("AisleStand"), A1) || !ADPA320Cabin::SeatPoint(TEXT("1D"), TEXT("AisleStand"), A1R)
+		|| !ADPA320Cabin::SeatPoint(TEXT("29C"), TEXT("AisleStand"), A29)) return false;
+	const int32 Pi = FMath::Clamp(P.CrewK, 0, int32(UE_ARRAY_COUNT(PaxCrewT::Places)) - 1);
+	const PaxCrewT::FPlace& Pc = PaxCrewT::Places[Pi];
+	const FTransform Rt = Pl->GetModelRoot()->GetComponentTransform();
+	const FVector Here = Rt.InverseTransformPosition(A->GetActorLocation());
+	// (the aisle's middle and its floor, from the seats' own aisle points: the floor rises 0.24 deg aft)
+	const float Ax = (A1.X + A1R.X) * 0.5f;
+	auto FloorZ = [&](float Y) { return FMath::Lerp(A1.Z, A29.Z, (Y - A1.Y) / FMath::Max(1.f, A29.Y - A1.Y)); };
+	auto Pt = [&](float X, float Y) { return FVector(X, Y, FloorZ(Y)); };
+	const float Py = (Pc.S - PaxCrewT::S0) * 100.f, Px = Pc.X * 100.f;
+	P.CabWay.Reset(); P.CabSeat.Reset();
+	P.CabWay.Add(Pt(Ax, Here.Y));
+	// (the pilots: their own seat in the cockpit when its IK points exist - through the cockpit door, a step in front of it)
+	FVector Hp, Sp;
+	const TCHAR* Seat = P.Crew == 1 ? TEXT("CPT") : P.Crew == 2 ? TEXT("FO") : nullptr;
+	if (Seat && ADPA320Cabin::SeatPoint(Seat, TEXT("Hips"), Hp) && ADPA320Cabin::SeatPoint(Seat, TEXT("Step"), Sp))
+	{
+		P.CabSeat = Seat;
+		P.CabWay.Add(Pt(Ax, (3.30f - PaxCrewT::S0) * 100.f));   // (just inside the cockpit door)
+		P.CabWay.Add(Sp);
+		ADP_LOG(TEXT("PaxFlow: %s (%s) to the cockpit seat %s, its IK points from Data/a320-cabin-ik.json"), *P.Id, PaxCrewT::RoleWord(P.Crew), Seat);
+	}
+	else
+	{
+		P.CabWay.Add(Pt(Ax, Py));
+		if (FMath::Abs(Px - Ax) > 5.f) P.CabWay.Add(Pt(Px, Py));
+		static bool bSaidNoCockpit = false;
+		if (Seat && !bSaidNoCockpit) { bSaidNoCockpit = true; ADP_WARN(TEXT("PaxFlow: the A320 has no cockpit seat points (no \"CPT\" / \"FO\" in Data/a320-cabin-ik.json; no cockpit seat part in the model) - the pilots stand just aft of the cockpit door")); }
+	}
+	P.CabWi = 0; P.CabPh = 0; P.CabT = 0.f; P.CabHold = 0.f; P.CabSaid = 30.f; P.CabOrd = ++CabOrdN; P.CabPlane = Pl; P.CabS = Here.Y;
+	P.Stage = FString::Printf(TEXT("flight crew (%s) - in the aircraft, to their place"), PaxCrewT::RoleWord(P.Crew));
+	return true;
+}
+
+void APaxFlow::StepCrewCabin(int32 i, float Dt)
+{
+	FPx& P = Pax[i]; FRun& R = Runs[P.Run]; AActor* A = P.A.Get();
+	if (!A) return;
+	ABabylonModel* Pl = P.CabPlane.Get();
+	auto Fade = [&](const TCHAR* Why)
+	{
+		ADP_WARN(TEXT("PaxFlow: %s (%s) STUCK in the cabin of %s (%s) - faded and counted aboard"), *P.Id, PaxCrewT::RoleWord(P.Crew), *R.Reg, Why);
+		P.CabPh = 3; StartFade(P, A);   // (the Jetway step runs the fade to Arrive -> CrewArrived)
+	};
+	if (!Pl || !Pl->GetModelRoot() || !P.CabWay.Num()) { Fade(TEXT("the aircraft is gone")); return; }
+	const FTransform Rt = Pl->GetModelRoot()->GetComponentTransform();
+	const FVector L = A->GetActorLocation(), Lr = Rt.InverseTransformPosition(L);
+	P.CabS = Lr.Y; P.CabT += Dt;
+	auto Turn = [&](const FVector& Dir, float Rate) { if (!Dir.IsNearlyZero()) A->SetActorRotation(FMath::RInterpTo(A->GetActorRotation(), FRotator(0.f, Dir.Rotation().Yaw - 90.f, 0.f), Dt, Rate)); };
+	const int32 Pi = FMath::Clamp(P.CrewK, 0, int32(UE_ARRAY_COUNT(PaxCrewT::Places)) - 1);
+	// the aisle: never into another of the crew still walking ahead of them, in the way they go (forward or aft)
+	const float Sgn = P.CabWay.Last().Y < Lr.Y ? -1.f : 1.f;
+	float Want = 95.f; const FPx* By = nullptr;
+	for (const FPx& O : Pax)
+		if (&O != &P && O.Crew && O.St == EPx::Jetway && O.CabPh == 0 && O.FadeT < 0.f && O.CabPlane == P.CabPlane && O.CabOrd < P.CabOrd)
+			if (const AActor* Oa = O.A.Get())
+			{
+				const FVector Or = Rt.InverseTransformPosition(Oa->GetActorLocation());
+				const float Gap = (Or.Y - Lr.Y) * Sgn;
+				if (Gap < -40.f || FMath::Abs(Or.X - Lr.X) > 70.f) continue;
+				if (Gap < 80.f) { By = &O; break; }
+				Want = FMath::Min(Want, FMath::Max(0.f, O.Speed + (Gap - 100.f) * 1.2f));
+			}
+	if (By)
+	{
+		P.Speed = FMath::FInterpTo(P.Speed, 0.f, Dt, 6.f); Anim(P);
+		P.CabHold += Dt;
+		if (P.CabHold >= P.CabSaid) { P.CabSaid += 30.f; ADP_LOG(TEXT("PaxFlow: %s waits %.0f s in the aisle of %s behind %s"), *P.Id, P.CabHold, *R.Reg, *By->Id); }
+		if (P.CabHold > 120.f) Fade(*FString::Printf(TEXT("held 120 s behind %s"), *By->Id));
+		return;
+	}
+	P.CabHold = 0.f; P.CabSaid = 30.f;
+	const FVector To = Rt.TransformPosition(P.CabWay[P.CabWi]);
+	const FVector D = To - L; const float Dist = D.Size();
+	P.Speed = FMath::Min(FMath::FInterpTo(P.Speed, Want, Dt, 4.f), Want);
+	const float Stride = FMath::Min(FMath::Max(P.Speed, 20.f), Want) * Dt;
+	if (Dist > 0.5f) { A->SetActorLocation(Dist > Stride ? L + D / Dist * Stride : To); Turn(D.GetSafeNormal2D(), 3.f); }
+	Anim(P);
+	if (P.CabT > 120.f) { Fade(TEXT("could not reach their place in 120 s")); return; }
+	if (Dist > Stride + 0.5f) return;
+	if (P.CabWi < P.CabWay.Num() - 1) { ++P.CabWi; return; }
+	// there: the pilots into their seat (sitting IK on its own points), the others turned to their side and standing
+	if (!P.CabSeat.IsEmpty())
+	{
+		FVector Hp, Bk, Hd, Fl, Fr;
+		ADPA320Cabin::SeatPointWorld(Pl, P.CabSeat, TEXT("Hips"), Hp); ADPA320Cabin::SeatPointWorld(Pl, P.CabSeat, TEXT("Back"), Bk);
+		const FVector Sf = FVector(Hp - Bk).GetSafeNormal2D();
+		if (FMath::Abs(FRotator::NormalizeAxis(A->GetActorRotation().Yaw - (Sf.Rotation().Yaw - 90.f))) > 8.f) { Turn(Sf, 5.f); return; }
+		AADPPeople* Pe = AADPPeople::Get(GetWorld());
+		if (!Pe || !ADPA320Cabin::SeatPointWorld(Pl, P.CabSeat, TEXT("Head"), Hd) || !ADPA320Cabin::SeatPointWorld(Pl, P.CabSeat, TEXT("FootL"), Fl)
+			|| !ADPA320Cabin::SeatPointWorld(Pl, P.CabSeat, TEXT("FootR"), Fr) || !Pe->SitInCabin(A, Hp, Bk, Hd, Fl, Fr, To.Z)) { Fade(TEXT("the sitting step would not take them")); return; }
+		P.Speed = 0.f; Anim(P);
+		CrewArrived(i, *FString::Printf(TEXT("in the cockpit seat %s"), *P.CabSeat), true);
+		return;
+	}
+	const FVector Face = Rt.TransformVector(PaxCrewT::Places[Pi].Face == 1 ? FVector(-1.f, 0.f, 0.f) : FVector(0.f, -1.f, 0.f)).GetSafeNormal2D();
+	if (FMath::Abs(FRotator::NormalizeAxis(A->GetActorRotation().Yaw - (Face.Rotation().Yaw - 90.f))) > 8.f) { P.Speed = 0.f; Anim(P); Turn(Face, 4.f); return; }
+	P.Speed = 0.f; Anim(P);
+	CrewArrived(i, *FString::Printf(TEXT("standing %s%s"), PaxCrewT::Places[Pi].What, P.Crew <= 2 ? TEXT(" - no cockpit seat points") : TEXT("")), true);
+}
+
+void APaxFlow::CrewArrived(int32 i, const TCHAR* How, bool bKeepBody)
+{
+	FPx& P = Pax[i]; FRun& R = Runs[P.Run]; AActor* A = P.A.Get();
+	ABabylonModel* Pl = P.CabPlane.Get();
+	if (bKeepBody && A && Pl && Pl->GetModelRoot())
+	{
+		// (aboard: with the aircraft at the gate and onto the moving one at pushback, as the seated passengers - CabinKeep)
+		A->AttachToComponent(Pl->GetModelRoot(), FAttachmentTransformRules::KeepWorldTransform);
+		FCabSat& C = CabSat.AddDefaulted_GetRef(); C.A = A; C.Plane = Pl; C.Reg = R.Reg; C.Seat = TEXT("crew-") + P.Id; C.At = Pl->GetActorLocation();
+		C.Rel = A->GetActorTransform().GetRelativeTransform(Pl->GetModelRoot()->GetComponentTransform());
+	}
+	else bKeepBody = false;
+	++R.CrewAboard;
+	ADP_LOG(TEXT("PaxFlow: flight crew of %s: %s aboard %s (%s; %d of %d)"), *R.Label, PaxCrewT::RoleWord(P.Crew), *R.Reg, How, R.CrewAboard, FMath::Max(R.CrewWant, R.CrewAboard));
+	if (CrewBoarded(R)) ADP_LOG(TEXT("PaxFlow: flight crew of %s all aboard - the passengers may come to the jetway door"), *R.Label);
+	P.CabPh = -1;
+	Finish(i, TEXT("(flight crew) is aboard"), bKeepBody);
+}
+#pragma endregion
