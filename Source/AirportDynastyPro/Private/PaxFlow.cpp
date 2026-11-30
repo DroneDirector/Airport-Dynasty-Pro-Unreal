@@ -3071,7 +3071,7 @@ void APaxFlow::Counts(TArray<FCount>& Out) const
 		C.Label = R.Label; C.bArr = R.bArr; C.Pax = R.Pax; C.Walkers = R.Visible; C.Spawned = R.Spawned; C.Bags = R.NBags; C.Desk = R.NDesk; C.Lane = R.NLane; C.F2 = R.NF2; C.Aboard = R.Aboard; C.Bag = R.NBag; C.Out = R.Out; C.Late = R.Late; C.Home = R.Home; C.bCalled = R.bCalled; C.bOff = R.bOff; C.CallBefore = R.CallBefore;
 		TMap<FString, int32> St;
 		for (const FPx& P : Pax) if (P.St != EPx::Gone && P.Run == r) { ++C.About; ++St.FindOrAdd(P.Stage); if (P.TunB > P.TunA && P.Wi >= P.TunA && P.Wi < P.TunB) ++C.Jetway; }
-		C.Jet = R.Jet;
+		C.Jet = R.Jet; C.Gate = R.Gate; C.bCrewIn = CrewBoarded(R);
 		for (const auto& K : St) C.Stages += FString::Printf(TEXT("%s%d %s"), C.Stages.IsEmpty() ? TEXT("") : TEXT("; "), K.Value, *K.Key);
 		Out.Add(C);
 	}

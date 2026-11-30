@@ -242,6 +242,30 @@ namespace
 			}
 			if (C.Sub == 1)
 			{
+				// (-ChainGate, owner 11-30: the test runs only until what it watches is over - here the boarding at the watched gate:
+				//  crew and every walker of its departure aboard, 30 s more for the cabin pictures, then it ends; nobody new aboard
+				//  for 10 real minutes = stuck, it ends too. Never on through the rest of the day's flights.)
+				if (FParse::Param(FCommandLine::Get(), TEXT("ChainGate")))
+				{
+					static int32 GGate = [] { int32 F = 9; FParse::Value(FCommandLine::Get(), TEXT("ChainFocus="), F); return F; }();
+					static int32 LastAboard = -1; static double ChangeT = 0.0, DoneT = 0.0;
+					const APaxFlow* PF = APaxFlow::Find(W); TArray<APaxFlow::FCount> L; if (PF) PF->Counts(L);
+					const APaxFlow::FCount* K = L.FindByPredicate([](const APaxFlow::FCount& X) { return !X.bArr && X.Gate == GGate && X.Walkers > 0; });
+					const double RealT = FPlatformTime::Seconds();
+					if (K && K->bCalled)
+					{
+						if (K->Aboard != LastAboard) { LastAboard = K->Aboard; ChangeT = RealT; }
+						const bool bAll = K->bCrewIn && K->Aboard >= K->Walkers;
+						if (bAll && DoneT <= 0.0) { DoneT = RealT; ADP_LOG(TEXT("CHAIN TEST: gate %d boarding over - crew and %d of %d walkers of %s aboard; 30 s for the cabin, then the test ends"), GGate, K->Aboard, K->Walkers, *K->Label); }
+						if (bAll && RealT - DoneT > 30.0) { ADP_LOG(TEXT("CHAIN TEST: RESULT gate %d boarding: %d of %d aboard, crew aboard"), GGate, K->Aboard, K->Walkers); ChEnd(FString::Printf(TEXT("gate %d boarding over"), GGate)); return false; }
+						if (!bAll && ChangeT > 0.0 && RealT - ChangeT > 600.0)
+						{
+							ChProblem(FString::Printf(TEXT("gate %d boarding stuck: %d of %d aboard, crew %s, nobody new for 10 min; still about: %s"), GGate, K->Aboard, K->Walkers, K->bCrewIn ? TEXT("aboard") : TEXT("not aboard"), *K->Stages));
+							ChEnd(FString::Printf(TEXT("gate %d boarding stuck"), GGate)); return false;
+						}
+					}
+					// (deboarding, when it is the watched subject: the same - ends once the arrival's walkers are all off the aircraft)
+				}
 				const bool bGone = Pa->State == TEXT("gone") && Pb->State == TEXT("gone");
 				if (!bGone) { if ((Sn - Pb->Sched).GetTotalMinutes() > 150.0) { ChProblem(FString::Printf(TEXT("not gone 2.5 h after its time: %s (%s), %s (%s)"), *Pa->FlightNo, *Pa->Why, *Pb->FlightNo, *Pb->Why)); ChEnd(TEXT("stuck")); return false; } return true; }
 				ChCheckDeparture(Pa->FlightNo); ChCheckDeparture(Pb->FlightNo);

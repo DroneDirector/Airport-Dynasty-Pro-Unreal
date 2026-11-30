@@ -125,7 +125,7 @@ public:
 	/** How many are walking now, and how many have gone aboard / out so far. */
 	int32 Walking() const;
 	/** One flight's passengers in numbers (the functional test, the tracking map): its label; false when nobody walks for it. */
-	struct FCount { FString Label; bool bArr = false; int32 Pax = 0, Walkers = 0, Spawned = 0, Bags = 0, Desk = 0, Lane = 0, F2 = 0, Aboard = 0, Bag = 0, Out = 0, Late = 0, Home = 0, About = 0; bool bCalled = false, bOff = false; float CallBefore = -1.f; int32 Jetway = 0, Jet = -1; FString Stages; };   // (CallBefore: the boarding call, minutes before its departure as expected then)
+	struct FCount { FString Label; bool bArr = false; int32 Pax = 0, Walkers = 0, Spawned = 0, Bags = 0, Desk = 0, Lane = 0, F2 = 0, Aboard = 0, Bag = 0, Out = 0, Late = 0, Home = 0, About = 0; bool bCalled = false, bOff = false; float CallBefore = -1.f; int32 Jetway = 0, Jet = -1, Gate = 0; bool bCrewIn = false; FString Stages; };   // (CallBefore: the boarding call, minutes before its departure as expected then)
 	void Counts(TArray<FCount>& Out) const;
 	float Floor2Z() const { return F2Z; }
 	int32 StuckInJetways() const { return StuckJet; }

@@ -40,7 +40,8 @@ putback() { local OK=1 p i
 trap putback EXIT
 # a crash window of this test's own game copy (owner 2026-11-23: read, then closed at once - never left on his screen): its
 # crash kept in Saved/NewGameTest/crashes, the window watching that PID closed; never any other window
-gamepid() { powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"Name='UnrealEditor.exe'\" | Where-Object { \$_.CommandLine -match '$1' } | Select-Object -First 1).ProcessId" | tr -d ''; }
+gamepid() { powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"Name='UnrealEditor.exe'\" | Where-Object { \$_.CommandLine -match '$1' } | Select-Object -First 1).ProcessId" | tr -d '
+'; }
 closecrash() { [ -z "$1" ] && return; powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='CrashReportClientEditor.exe'\" | Where-Object { \$_.CommandLine -match '-MONITOR=$1(\D|\$)' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" > /dev/null 2>&1
   for c in $(find "$S/Crashes" -maxdepth 1 -type d -newer "$OUT/stamp" -name "UECC*" 2>/dev/null); do mkdir -p "$OUT/crashes"; cp -rp "$c" "$OUT/crashes/"; done; }
 if [ $CAREER = 1 ]; then
@@ -53,7 +54,10 @@ if [ $CAREER = 1 ]; then
   #  screen hid half the game; the chain's pictures are rendered at 3840x2160 apart from the window)
   EX="/c/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe"
   # (an own time limit and a kill of this copy only: the game ends by itself when the chain is through or stuck)
-  ADP_LOG=1 timeout ${NG_LIMIT:-10800} "$EX" "$(cygpath -w $PWD/AirportDynastyPro.uproject)" -game $SW1 -ChainTest=$FROM -windowed -ResX=$SW -ResY=$SH -ForceRes -Site=chablais -LocalTerrain -nosplash -log=ChainTest.log "$@" > /dev/null 2>&1 &
+  # (owner 11-30: a test runs only until its subject is over - a -ChainGate run (one gate's boarding / deboarding) ends
+  #  itself in the game; its hard cap is 45 min, never the 3 h of the whole chain)
+  LIM=10800; case " $* " in *" -ChainGate "*) LIM=2700;; esac
+  ADP_LOG=1 timeout ${NG_LIMIT:-$LIM} "$EX" "$(cygpath -w $PWD/AirportDynastyPro.uproject)" -game $SW1 -ChainTest=$FROM -windowed -ResX=$SW -ResY=$SH -ForceRes -Site=chablais -LocalTerrain -nosplash -log=ChainTest.log "$@" > /dev/null 2>&1 &
   RUN=$!; touch "$OUT/stamp"; GP=""; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 5; GP=$(gamepid 'log=ChainTest'); [ -n "$GP" ] && break; done
   wait $RUN; sleep 3; closecrash "$GP"
   cp "$S/Logs/ChainTest.log" "$CH/log-from-$FROM.txt" 2>/dev/null
