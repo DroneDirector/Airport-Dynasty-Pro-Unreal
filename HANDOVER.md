@@ -2,6 +2,28 @@
 
 Read CLAUDE.md (rules and the agreed plan), TODO.md (open items) and CODE-MAP.md (where everything is) first.
 
+## FOR THE PC CHAT - from the phone chat (2026-11-30): the A320 cabin is built - import it
+Built in Blender on the phone chat, copied to the PC (C:/Users/Simon/Documents/Airport-Dynasty-Pro-Unreal/...):
+- Art/A320/A320.glb - the FlightGear A320 with all 78 cabin windows cut through both skins exactly on the painted
+  windows (Data/a320-window-cuts.json, traced from the texture), dark seals and outer panes (WindowSeals,
+  WindowPanesOuter), and FlightGear's own plain cabin lining moved into one part, CabinShellFG (hide it when the new
+  cabin is shown; nothing was deleted). Made by Tools/cut_a320_windows.py from the backup.
+  BACKUP of the untouched model: Art/A320/Backup/A320-before-cabin-2026-11-30.glb and A320-fg-before-cabin-2026-11-30.blend.
+- Art/A320/Cabin/a320cabin.glb - the whole cabin in the A320's own frame (drops in at the aircraft's origin): sidewall
+  bays with reveals/panes/shades, door surrounds, exit liners, bins, seat-number placards, PSUs, ceiling, mood/cove
+  lights, carpet, seat tracks, path lights, 174 seats (29 rows, 29 in), galleys G1/G5, lavs A/D/E, cockpit wall + door,
+  partitions, jump seats, exit signs. Same modules share one mesh (seats, PSUs, jump seats). Made by
+  Tools/make_a320_cabin.py from Data/a320-cabin.json (the one layout file: change a number, rebuild).
+- Art/A320/Cabin/a320seat.glb - the seat triple alone (Tools/make_a320_seat.py), left and mirrored right.
+- IK: every seat's points by seat number (A-C left window to aisle, D-F aisle to right window) in
+  Data/a320-cabin-ik.json and as empties IK_<seat>_<point> in a320cabin.glb: AisleStand, Step, Hips, Back, Head,
+  HandL, HandR, FootL, FootR, Buckle, TrayLatch. Passengers walk in sideways along Step (0.21 m between rows at
+  cushion height); knees clear the seat ahead by a hair at 29 in, as on a real A320.
+To do on the PC: re-import A320.glb (import_model.py; new parts WindowSeals, WindowPanesOuter, CabinShellFG), import
+a320cabin.glb as instanced Nanite meshes attached to the aircraft, hide CabinShellFG while the cabin shows, read the
+IK empties into sockets/data for boarding (AircraftDoors/PaxFlow), cabin lights from the emissive strips. Renders the
+owner saw: Blueprints/Aircraft/A320-Cabin/Renders/Step1-3*.png. Blueprints: Blueprints/Aircraft/A320-Cabin/A320-Cabin-1..5.
+
 ## FOR THE PC CHAT - from the phone chat (2026-11-26 22:15): protective covers on parked aircraft
 The owner wants engine inlet/exhaust covers, pitot covers and the other "REMOVE BEFORE FLIGHT" covers put on aircraft
 that stand for a long time, taken off at the walkaround before departure. Full rules and sources in TODO.md section 6:

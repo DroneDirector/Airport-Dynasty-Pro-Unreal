@@ -776,6 +776,14 @@ details behind each item. Marks: [ ] open, [~] started or partly done, [?] built
 - [ ] **362. Rival airports** (owner, 2026-11-27): Nearby NPC airports (for Chablais: Geneva, Sion) compete with the player for airlines and passengers; fees, service and punctuality decide who wins. Uses the shared world's airlines and demand.
 - [ ] **363. Follow anything** (owner, 2026-11-27): Click any passenger, bag, vehicle or aircraft and the camera follows it through its whole journey (check-in, security, gate, bus, aircraft; a bag through the sorting to the hold), with a small card of what it is doing and why.
 
+## A320 cabin (owner, 2026-11-30)
+- [x] Windows cut through the FlightGear skin on the painted windows, seals, outer panes; backup kept (phone chat).
+- [x] Cabin built from Data/a320-cabin.json: 174 seats at 29 in, bins with seat-number placards, PSUs, galleys, lavs,
+      cockpit wall, jump seats, sidewalls with reveals/panes/shades, mood lights; IK points per seat number.
+- [ ] PC: import A320.glb again and Art/A320/Cabin/a320cabin.glb (instanced Nanite), hide CabinShellFG with the cabin,
+      IK empties -> boarding (walk in sideways along Step, sit on Hips, hands/feet, buckle), cabin lights in Unreal.
+- [ ] Later: door inner liners with slide bustles, galley curtains, safety cards in the pockets, magazines, lav interiors.
+
 ## Reminders for the owner (mention now and then; not to be built until he says)
 - [ ] **CCTV camera arms and poles** (owner, 2026-11-29: "remind me later ... so it looks very good"). Today the 96 domes
       (TerminalCctv.cpp) hang on stand-in boxes and cylinders. Recommended look, from real installations:
