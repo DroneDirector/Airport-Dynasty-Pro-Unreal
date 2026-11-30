@@ -2,19 +2,8 @@
 
 Read CLAUDE.md (rules and the agreed plan), TODO.md (open items) and CODE-MAP.md (where everything is) first.
 
-## FOR THE PC CHAT - from the phone chat (2026-11-30 10:05): cargo terminal windows cut through
-The owner saw window frames on the cargo terminal but no openings: the glazing was a glass panel stuck 5 cm proud of a
-solid wall. Now (Art/CargoTerminal/make_cargo_terminal.py) the openings are cut right through the outer walls at the
-same places and sizes (office block: 3 floors on airside, landside and west faces; the high-bay ribbon on both long
-faces), and the glass sits in them with an aluminium frame, mullions every 1.5 m and an outer sill. Windows stop 0.5 m
-short of a door (the airside escape door at x 15) and of the CARGO TERMINAL lettering (on solid wall now); the downpipe
-in front of a landside office window moved 3 m to the corner. Nothing else changed: same 311 parts and names, same
-materials and textures, same dimensions, inside untouched. The new CargoTerminal.glb and .blend are already in your
-folder (LFS, not committed yet): commit them and re-import the cargo terminal; the office interior is now seen through
-the windows. (Built in Blender 5 here: the sign letters now load DejaVu Sans, the font Blender 3.x used, so they look
-the same; the old file's vertex colours were all plain white, so leaving them out changes nothing.)
-
 ## FOR THE PC CHAT - from the phone chat (2026-11-30 09:50): the A320 cabin is finished - make it part of the game
+ORDER (owner, 10:12): the A320 cabin FIRST, then the cargo terminal windows (the next section).
 The owner: "do a handover of this to the other chat, so the cabin can become a part of the game now". FINISH WHAT YOU ARE
 ON FIRST (the protective covers are also for today), then take this in. Built in Blender on the phone chat; the newest
 files are already copied into your folder (C:/Users/Simon/Documents/Airport-Dynasty-Pro-Unreal/...), not committed (LFS):
@@ -64,6 +53,19 @@ translucent two-sided material; the mood/cove strips and path lights as emissive
 aisle, between rows and in the galleys; read the IK empties into sockets/data for boarding (AircraftDoors/PaxFlow) so
 passengers walk to their seat number and sit; the cockpit door interaction above; chapters and a CODE-MAP.md line for
 every new Unreal file. Then the owner looks at it himself in the editor (no renders needed).
+
+## FOR THE PC CHAT - from the phone chat (2026-11-30 10:05): cargo terminal windows cut through - AFTER the A320 cabin
+The owner saw window frames on the cargo terminal but no openings: the glazing was a glass panel stuck 5 cm proud of a
+solid wall. Now (Art/CargoTerminal/make_cargo_terminal.py) the openings are cut right through the outer walls at the
+same places and sizes (office block: 3 floors on airside, landside and west faces; the high-bay ribbon on both long
+faces), and the glass sits in them with an aluminium frame, mullions every 1.5 m and an outer sill. Windows stop 0.5 m
+short of a door (the airside escape door at x 15) and of the CARGO TERMINAL lettering (on solid wall now); the downpipe
+in front of a landside office window moved 3 m to the corner. Nothing else changed: same 311 parts and names, same
+materials and textures, same dimensions, inside untouched. The new CargoTerminal.glb and .blend are already in your
+folder (LFS, not committed yet): commit them and re-import the cargo terminal; the office interior is now seen through
+the windows. Pictures the owner saw (before/after): docs/Blueprints/Cargo/Cargo-Windows-*.png (in your folder).
+(Built in Blender 5 here: the sign letters now load DejaVu Sans, the font Blender 3.x used, so they look
+the same; the old file's vertex colours were all plain white, so leaving them out changes nothing.)
 
 ## FOR THE PC CHAT - from the phone chat (2026-11-26 22:15): protective covers on parked aircraft
 The owner wants engine inlet/exhaust covers, pitot covers and the other "REMOVE BEFORE FLIGHT" covers put on aircraft
