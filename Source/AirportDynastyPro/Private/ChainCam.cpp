@@ -40,7 +40,7 @@
 
 // (owner 11-30: the test window is the screen's own size - 3840x1080, all of it seen - and the pictures are rendered apart at
 //  3840x2160, whatever the window is)
-static struct { TSet<FString> Done; double At = 0.0; FString Id; } GPics;
+static struct { TSet<FString> Done; double At = 0.0, LastAc = 0.0; FString Id; int32 N = 0, Ac = 0; } GPics;
 static void Shot4K(const FString& Name)
 {
 	FHighResScreenshotConfig& C = GetHighResScreenshotConfig();
@@ -57,6 +57,7 @@ namespace
 		FString Id, Line; int32 Kind = -1; double Since = 0.0, LostAt = 0.0; FVector Eye = FVector::ZeroVector, Look = FVector::ZeroVector, Drift = FVector::ZeroVector; FRotator Rot = FRotator::ZeroRotator;
 		TMap<int32, double> Shown;      // when each kind was last shown
 		bool bCut = true; float Fov = 60.f;
+		float AcYaw = 0.f, AcSide = 40.f;   // (an aircraft: the eye's bearing from it, eased round with its heading, and its side of the nose)
 		ADPSpringCam::FState Arm; FVector ArmOff = FVector::ZeroVector;   // (a moving subject: the spring-arm camera, its offset as chosen)
 		int32 Shot = 0; double ShotAt = 0.0; FString ShotName; float SpeedWas = 1.f, DilWas = 1.f;
 		FVector ShotEye = FVector::ZeroVector, ShotLook = FVector::ZeroVector; int32 Shots = 0;
@@ -260,7 +261,7 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 			if (V == 1 && CabShots == 0 && PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
 			if ((CabShots == 0 && T > 3.0) || (CabShots == 1 && T > 7.0))
 			{
-				if (bShots && CabRound == 0) { Shot4K(CabShots == 0 ? TEXT("Chain_Cabin_FromBack") : TEXT("Chain_Cabin_FromFront")); ADP_LOG(TEXT("CHAIN TEST: cabin picture %d taken"), CabShots + 1); }
+				if (bShots) { Shot4K(FString::Printf(TEXT("Chain_Cabin_%d_%s"), CabRound, CabShots == 0 ? TEXT("FromBack") : TEXT("FromFront"))); ADP_LOG(TEXT("CHAIN TEST: cabin picture %d taken"), CabShots + 1); }
 				++CabShots;
 			}
 			if (CabShots < 2 || T < 8.0) return;
@@ -333,8 +334,8 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 			// (owner 11-30 "take some high quality PNG images": with -ChainShots one 3840x2160 picture of each step the first time
 			//  it is shown - each ground crew member and vehicle its own - 3 s after the cut, once the camera has settled)
 			{ const FString Key = S.Kind == 12 || S.Kind == 13 ? S.Id : FString::FromInt(S.Kind);
-			  if (bShots && GPics.Done.Num() < 24 && !GPics.Done.Contains(Key)) { GPics.Done.Add(Key); GPics.At = Now + 3.0; GPics.Id = S.Id; } }
-			GDir.ArmOff = Eye - Look; GDir.Arm.Reset();
+			  if (bShots && GPics.N < 400 && !GPics.Done.Contains(Key)) { GPics.Done.Add(Key); GPics.At = Now + 3.0; GPics.Id = S.Id; } }
+			GDir.ArmOff = Eye - Look; GDir.Arm.Reset(); GDir.AcSide = GDir.Shown.Num() % 2 ? 40.f : -40.f;
 			GDir.Drift = FVector::CrossProduct((Look - Eye).GetSafeNormal2D(), FVector::UpVector) * (S.Kind >= 20 ? 40.f : 9.f);
 			GDir.Fov = S.Jet != INDEX_NONE ? 70.f : S.Kind >= 20 ? 45.f : 58.f;
 			break;
@@ -342,11 +343,14 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 		Cur = All.FindByPredicate([](const APaxFlow::FScene& S) { return S.Id == GDir.Id; });
 	}
 	if (GDir.Id.IsEmpty()) return;
+	// (owner 11-30 "plenty ... and some of the airplane itself": while an aircraft is shown, one more picture every 20 s)
+	if (bShots && GPics.At == 0.0 && Cur && Cur->Kind >= 20 && GPics.N < 400 && GPics.Ac < 60 && Now - GDir.Since > 4.0 && Now - GPics.LastAc > 20.0)
+	{ GPics.At = Now; GPics.Id = GDir.Id; ++GPics.Ac; GPics.LastAc = Now; }
 	if (GPics.At > 0.0 && Now >= GPics.At)
 	{
 		if (GDir.Id == GPics.Id)
 		{
-			FString N = TEXT("Chain_") + FString::Printf(TEXT("%02d_"), GPics.Done.Num()) + GPics.Id; for (TCHAR& C : N) if (!FChar::IsAlnum(C) && C != TEXT('_') && C != TEXT('-')) C = TEXT('_');
+			FString N = TEXT("Chain_") + FString::Printf(TEXT("%02d_"), ++GPics.N) + GPics.Id; for (TCHAR& C : N) if (!FChar::IsAlnum(C) && C != TEXT('_') && C != TEXT('-')) C = TEXT('_');
 			Shot4K(N); ADP_LOG(TEXT("CHAIN TEST: picture %s taken (%s)"), *N, *GDir.Line);
 		}
 		GPics.At = 0.0;
@@ -354,7 +358,31 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 	// steady: the eye drifts slowly sideways, the look eases after the subject
 	if (Cur && !(Cur->Jet != INDEX_NONE && GDir.Fov == 70.f)) { const FVector To = Cur->At + FVector(0, 0, Cur->Kind >= 20 ? 250.f : 110.f); GDir.Look = GDir.bCut ? To : FMath::VInterpTo(GDir.Look, To, Dt, 2.f); GDir.Line = Cur->Line; }
 	const AActor* Mover = Cur && Cur->Jet == INDEX_NONE ? Cur->Who.Get() : nullptr;
-	if (Mover)
+	if (Mover && Cur->Kind >= 20)
+	{
+		// an aircraft (owner 11-30: "the camera following it perfectly ... the entire airplane in view all the time"): held at a
+		//  fixed 75 m off its middle, 40 deg off the nose, 9 m up, read from where it is THIS frame (the director runs after the
+		//  actors' tick) - only the bearing eases round as it turns, so it never jumps and the whole aircraft stays in the frame
+		const float Want = Cur->Face.GetSafeNormal2D().Rotation().Yaw + GDir.AcSide;
+		GDir.AcYaw = GDir.bCut ? Want : GDir.AcYaw + FMath::Clamp(FMath::FindDeltaAngleDegrees(GDir.AcYaw, Want), -1e3f, 1e3f) * FMath::Min(1.f, Dt * 1.5f);
+		// the distance from the aircraft's own shape (owner 11-30 "the entire aircraft's shape in frame all the time"): the 8
+		//  corners of its box, as turned now, each kept inside the frame of this window's shape with 10 % to spare
+		static TMap<TWeakObjectPtr<const AActor>, FBox> Boxes;
+		FBox Bx = Boxes.FindRef(Mover); if (!Bx.IsValid) { Bx = Mover->CalculateComponentsBoundingBoxInLocalSpace(true); Boxes.Add(Mover, Bx); }
+		const FTransform Tf = Mover->GetActorTransform(); const FVector Mid = Tf.TransformPosition(Bx.GetCenter());
+		const FRotator Dir(-7.f, GDir.AcYaw + 180.f, 0.f); const FVector F = Dir.Vector(), Rt = FRotationMatrix(Dir).GetUnitAxis(EAxis::Y), Up = FRotationMatrix(Dir).GetUnitAxis(EAxis::Z);
+		FIntPoint Vs(16, 9); if (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport) Vs = GEngine->GameViewport->Viewport->GetSizeXY();
+		GDir.Fov = 45.f; const float Th = FMath::Tan(FMath::DegreesToRadians(GDir.Fov * 0.5f)), Tv = Th * float(FMath::Max(Vs.Y, 1)) / float(FMath::Max(Vs.X, 1));
+		float D = 2000.f;
+		for (int32 c = 0; c < 8; ++c)
+		{
+			const FVector L((c & 1) ? Bx.Max.X : Bx.Min.X, (c & 2) ? Bx.Max.Y : Bx.Min.Y, (c & 4) ? Bx.Max.Z : Bx.Min.Z);
+			const FVector Pc = Tf.TransformPosition(L) - Mid; const float X = FVector::DotProduct(Pc, F);
+			D = FMath::Max(D, FMath::Max(1.1f * FMath::Abs(FVector::DotProduct(Pc, Rt)) / Th, 1.1f * FMath::Abs(FVector::DotProduct(Pc, Up)) / Tv) - X);
+		}
+		GDir.Eye = Mid - F * D; GDir.Look = Mid; GDir.Rot = Dir;
+	}
+	else if (Mover)
 	{
 		// (owner's golden rule 11-29: anything moving that a camera tracks goes through the spring-arm camera - the eye keeps
 		//  its chosen offset from the subject, gliding, pulled in before walls, its slow sideways drift on that offset)

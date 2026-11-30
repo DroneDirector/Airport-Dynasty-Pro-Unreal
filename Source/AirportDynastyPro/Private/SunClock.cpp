@@ -8,6 +8,7 @@
 #include "Puddles.h"
 #include "Sim/ADPWeather.h"
 #include "Site.h"
+#include "Sim/ADPSim.h"
 #include "PerfLog.h"
 #include "Engine/DirectionalLight.h"
 #include "Components/DirectionalLightComponent.h"
@@ -95,7 +96,10 @@ void ASunClock::SunAt(const FDateTime& Utc, double Lat, double Lon, double& Elev
 void ASunClock::Update()
 {
 	double El = 0, Az = 0;
-	FDateTime When = FDateTime::UtcNow();
+	// (owner 11-30: the sun follows the game's own clock, not the PC's - a 14:26 test run at 19:00 was in the dark; the game
+	//  clock starts from the PC's, so a game not set to another time sees the same sky as before)
+	const UADPSim* Sim = UADPSim::Get(this);
+	FDateTime When = Sim ? Sim->Now() : FDateTime::UtcNow();
 	if (DayOverride > 0) When = FDateTime(When.GetYear(), 1, 1) + FTimespan::FromDays(DayOverride - 1) + When.GetTimeOfDay();
 	if (HourOverride >= 0) { const FDateTime D = When.GetDate(); When = D + FTimespan::FromHours(FMath::Clamp(HourOverride, 0.f, 23.999f) - ADPSite::UtcOffsetHours(When)); }   // (the hour shown is the site's local time: Site.h)
 	SunAt(When, Lat, Lon, El, Az);

@@ -409,5 +409,11 @@ void ADPChainTest::Begin(UWorld* W)
 	ADP_LOG(TEXT("CHAIN TEST: started at stage %d"), GChain->Stage);
 	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&Tick), 0.5f);
 	TWeakObjectPtr<UWorld> Ww(W);
-	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Ww](float Dt) { if (!Ww.IsValid() || !GChain) return false; ADPChainTest::Camera(Ww.Get(), FMath::Min(Dt, 0.1f)); return true; }), 0.f);   // (the camera director: ChainCam.cpp)
+	// (the camera director: ChainCam.cpp - each frame AFTER every actor has moved, with the real time passed; owner 11-30: run
+	//  before the world's tick it placed the camera on where the aircraft had been a frame earlier, and the aircraft jumped in view)
+	FWorldDelegates::OnWorldPostActorTick.AddLambda([Ww](UWorld* Wd, ELevelTick, float)
+	{
+		static double Last = 0.0; const double T = FPlatformTime::Seconds(); const float Dt = Last > 0.0 ? float(FMath::Min(T - Last, 0.1)) : 0.016f; Last = T;
+		if (Ww.IsValid() && GChain && Wd == Ww.Get()) ADPChainTest::Camera(Wd, Dt);
+	});
 }
