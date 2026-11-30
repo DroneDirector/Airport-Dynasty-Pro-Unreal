@@ -1188,7 +1188,37 @@ void APaxFlow::Idle(FPx& P, AActor* A, float Dt, const FVector* Face)
 		const FVector Goal = P.YieldT > 0.f ? P.YieldWant : FVector::ZeroVector;
 		const FVector NewOff = FMath::VInterpTo(P.YieldOff, Goal, Dt, 3.f);
 		const FVector Step = NewOff - P.YieldOff;
-		if (!Step.IsNearlyZero(0.01f)) { A->AddActorWorldOffset(FVector(Step.X, Step.Y, 0.f)); P.YieldOff = NewOff; }
+		// (owner 11-30, a picture by security: people stood inside each other. The step aside never into someone else's space)
+		bool bRoom = true;
+		if (!Step.IsNearlyZero(0.01f))
+		{
+			const FVector L0 = A->GetActorLocation(), L1 = L0 + FVector(Step.X, Step.Y, 0.f);
+			for (const FPx& O : Pax)
+			{
+				if (&O == &P || O.St == EPx::Gone || O.St == EPx::Seated) continue;
+				const AActor* OA = O.A.Get(); if (!OA) continue;
+				const FVector OL = OA->GetActorLocation(); if (FMath::Abs(OL.Z - L0.Z) > 120.f) continue;
+				const float D1 = FVector::Dist2D(L1, OL); if (D1 < 60.f && D1 < FVector::Dist2D(L0, OL)) { bRoom = false; break; }
+			}
+		}
+		if (!Step.IsNearlyZero(0.01f) && bRoom) { A->AddActorWorldOffset(FVector(Step.X, Step.Y, 0.f)); P.YieldOff = NewOff; }
+		// (standing: anyone nearer than 55 cm - squeezed in, eased out of the way - and both drift apart, slowly, on the floor)
+		{
+			const FVector L0 = A->GetActorLocation(); FVector Sep = FVector::ZeroVector;
+			for (const FPx& O : Pax)
+			{
+				if (&O == &P || O.St == EPx::Gone || O.St == EPx::Seated) continue;
+				const AActor* OA = O.A.Get(); if (!OA) continue;
+				FVector Rl = L0 - OA->GetActorLocation(); if (FMath::Abs(Rl.Z) > 120.f) continue; Rl.Z = 0.f;
+				const float R = Rl.Size(); if (R >= 55.f) continue;
+				Sep += (R < 1.f ? FVector(FMath::Sin(float(&P - Pax.GetData())), FMath::Cos(float(&P - Pax.GetData())), 0.f) : Rl / R) * (55.f - R) / 55.f;
+			}
+			if (!Sep.IsNearlyZero())
+			{
+				FVector N = L0 + Sep.GetClampedToMaxSize(1.f) * 35.f * Dt, On;
+				if (!PaxNav::Ready(GetWorld()) || !PaxNav::Covers(GetWorld(), L0) || PaxNav::Along(GetWorld(), L0, N, On)) { if (PaxNav::Ready(GetWorld()) && PaxNav::Covers(GetWorld(), L0)) N = FVector(On.X, On.Y, L0.Z); A->SetActorLocation(FVector(N.X, N.Y, L0.Z)); }
+			}
+		}
 	}
 	if (Face && !Face->IsNearlyZero()) A->SetActorRotation(FMath::RInterpTo(A->GetActorRotation(), FRotator(0.f, Face->Rotation().Yaw - 90.f, 0.f), Dt, 2.2f));   // (turning on the spot: gently)
 	Anim(P);
@@ -1276,7 +1306,17 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	{
 		// (held by geometry: eased back along the floor to the nearest free point - half a second)
 		P.LooseT += Dt; const float K = FMath::SmoothStep(0.f, 1.f, FMath::Min(P.LooseT / 0.6f, 1.f));
-		FVector N = FMath::Lerp(P.LooseFrom, P.LooseTo, K); N.Z = A->GetActorLocation().Z; A->SetActorLocation(N);
+		FVector N = FMath::Lerp(P.LooseFrom, P.LooseTo, K); N.Z = A->GetActorLocation().Z;
+		// (eased off what held them - never into another person: they stop short where someone stands)
+		const FVector L0 = A->GetActorLocation(); bool bFree = true;
+		for (const FPx& O : Pax)
+		{
+			if (&O == &P || O.St == EPx::Gone || O.St == EPx::Seated) continue;
+			const AActor* OA = O.A.Get(); if (!OA) continue;
+			const FVector OL = OA->GetActorLocation(); if (FMath::Abs(OL.Z - L0.Z) > 120.f) continue;
+			const float D1 = FVector::Dist2D(N, OL); if (D1 < 60.f && D1 < FVector::Dist2D(L0, OL)) { bFree = false; break; }
+		}
+		if (bFree) A->SetActorLocation(N); else P.LooseT = 0.6f;
 		if (P.LooseT >= 0.6f) P.LooseT = -1.f;
 		Anim(P); return false;
 	}
@@ -1292,7 +1332,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	//  walls and other objects and only walk along the floor". Every spot they walk or wait at inside the terminal is put on the
 	//  walking map once - a body's width off walls, belts and chairs - except the last steps up to the scale, their own bag or
 	//  their seat, which are meant to be right at it)
-	if (!P.Way[P.Wi].bSnap && P.Way[P.Wi].Mode == 0 && PaxNav::Ready(GetWorld()))
+	if (!P.Way[P.Wi].bSnap && P.Way[P.Wi].Mode == 0 && P.Do != EDo::Screened && PaxNav::Ready(GetWorld()))
 	{
 		FWp& Sp = P.Way[P.Wi]; Sp.bSnap = true;
 		const bool bLast = !P.Way.IsValidIndex(P.Wi + 1);
@@ -1350,6 +1390,9 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	}
 	const FWp& W = P.Way[P.Wi];
 	const bool bTunnel = P.TunB > P.TunA && P.Wi >= P.TunA && P.Wi < P.TunB;
+	// (the security lane's own hand-placed steps - beside the X-ray belt, through the arch: narrower than the wall gap and off the
+	//  walking map by design; 11-30 run: the 45 cm wall gap held the first one in the arch and the whole queue piled up behind)
+	const bool bLane = P.Do == EDo::Screened;   // (and the one-way door just after the arch: a one-way link in the map, never "along" it)
 	P.bQueued = false; P.bDoorWait = false;
 	const FVector Loc = A->GetActorLocation();
 	FVector D = W.P - Loc; D.Z = 0.f;
@@ -1503,13 +1546,13 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 		const bool bLastBit = !P.Way.IsValidIndex(P.Wi + 1) && Dist < 80.f;
 		if (!bLastBit)
 		{
-			FVector Push = FVector::ZeroVector; FHitResult Hk;
+			FVector Push = FVector::ZeroVector; FHitResult Hk; const float WallR = bLane ? 40.f : 60.f;
 			for (const float Ang : { 45.f, -45.f, 90.f, -90.f })
 			{
 				const FVector Rd = FRotator(0.f, Ang, 0.f).RotateVector(Dn);
 				for (const FVector& Hh : { Knee, Chest, Shin })
-					if (Hh == Shin ? ShinHit(Hk, Rd, 60.f) : (GetWorld()->LineTraceSingleByObjectType(Hk, Hh, Hh + Rd * 60.f, Ob, Qw) && FMath::Abs(Hk.ImpactNormal.Z) < 0.5f))
-					{ Push += FVector(Hk.ImpactNormal.X, Hk.ImpactNormal.Y, 0.f).GetSafeNormal() * (60.f - Hk.Distance) / 60.f; break; }
+					if (Hh == Shin ? ShinHit(Hk, Rd, WallR) : (GetWorld()->LineTraceSingleByObjectType(Hk, Hh, Hh + Rd * WallR, Ob, Qw) && FMath::Abs(Hk.ImpactNormal.Z) < 0.5f))
+					{ Push += FVector(Hk.ImpactNormal.X, Hk.ImpactNormal.Y, 0.f).GetSafeNormal() * (WallR - Hk.Distance) / WallR; break; }
 			}
 			if (!Push.IsNearlyZero())
 			{
@@ -1519,7 +1562,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 				if (!Nd.IsNearlyZero()) Dn = Nd;
 			}
 		}
-		const float Look = FMath::Min(Dist, Mv + (bLastBit ? 30.f : 45.f));
+		const float Look = FMath::Min(Dist, Mv + (bLastBit || bLane ? 30.f : 45.f));
 		FHitResult Wh; P.ReplanT -= Dt;
 		if ((GetWorld()->LineTraceSingleByObjectType(Wh, Knee, Knee + Dn * Look, Ob, Qw) || ShinHit(Wh, Dn, Look) || GetWorld()->LineTraceSingleByObjectType(Wh, Chest, Chest + Dn * Look, Ob, Qw)) && FMath::Abs(Wh.ImpactNormal.Z) < 0.5f)
 		{
@@ -1572,7 +1615,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	// (and only ever on the walking map inside the terminal: a step that would leave it goes along its edge - round the wall,
 	//  the belt, the chair - and someone off it (pushed, eased) steps back onto it. Not on the rides, the hand-placed slow steps
 	//  or in the jetway (its own slices), nor the last steps right up to the scale, their bag or their seat)
-	if (!bRide && !bTunnel && W.Mode == 0 && FVector::Dist2D(N, Loc) > 0.5f && PaxNav::Ready(GetWorld()) && PaxNav::Covers(GetWorld(), Loc))
+	if (!bRide && !bTunnel && !bLane && W.Mode == 0 && FVector::Dist2D(N, Loc) > 0.5f && PaxNav::Ready(GetWorld()) && PaxNav::Covers(GetWorld(), Loc))
 	{
 		const bool bAtIt = !P.Way.IsValidIndex(P.Wi + 1) && Dist < 140.f && (P.St == EPx::ToBag || P.St == EPx::Desk || P.St == EPx::DeskQ || P.Do == EDo::AtSeat || P.Do == EDo::AtWall);
 		FVector On;
@@ -1587,7 +1630,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	//  from their middle - a hand's width past the shoulder. After the step: a wall, belt or chair nearer than 45 cm to their
 	//  middle to the sides or ahead-sides eases them off it (in a doorway both sides push alike and cancel - they keep the
 	//  middle). Not the last steps up to the scale, their bag, their seat or the wall they lean on)
-	if (!bRide && !bTunnel && W.Mode == 0 && FVector::Dist2D(N, Loc) > 0.5f && !(!P.Way.IsValidIndex(P.Wi + 1) && Dist < 140.f && (P.St == EPx::ToBag || P.St == EPx::Desk || P.St == EPx::DeskQ || P.Do == EDo::AtSeat || P.Do == EDo::AtWall)))
+	if (!bRide && !bTunnel && !bLane && W.Mode == 0 && FVector::Dist2D(N, Loc) > 0.5f && !(!P.Way.IsValidIndex(P.Wi + 1) && Dist < 140.f && (P.St == EPx::ToBag || P.St == EPx::Desk || P.St == EPx::DeskQ || P.Do == EDo::AtSeat || P.Do == EDo::AtWall)))
 	{
 		FCollisionQueryParams Qc2(SCENE_QUERY_STAT(PaxClear), false, A);
 		if (AActor* Dr = DoorsActor.Get()) Qc2.AddIgnoredActor(Dr);
