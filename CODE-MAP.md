@@ -375,8 +375,9 @@ Other folders: `www/` (pictures, sounds and the built game), `release-notes/` (o
 - `Tools/sample_a320_window_patches.py`: pictures of the painted skin round a few windows for the cut blueprint.
 - `Tools/make_a320_seat.py`: the A320 economy seat triple in Blender (`Art/A320/Cabin/a320seat.glb`), with the check that every part is joined to the floor.
 - `Tools/make_a320_cabin.py`: the whole A320 cabin from `Data/a320-cabin.json` (`Art/A320/Cabin/a320cabin.glb`) and the seats' IK points (`Data/a320-cabin-ik.json`).
-- `Tools/render_a320_cabin.py`: progress pictures of the cabin work (Cycles).
-- `Tools/check_a320_cabin_gaps.py`: finds holes in the A320 cabin (rays from inside that reach the aircraft before a cabin part) and stray parts outside the skin; the door's own frame seen in its opening counts as closed.
+- `Tools/render_a320_cabin.py`: progress pictures of the cabin work (Cycles); `--cull` draws one side of a face as the game does, `--hide` leaves parts out (a name, or `Name*` for all starting so).
+- `Tools/check_a320_cabin_gaps.py`: finds holes in the A320 cabin (rays from inside that reach the aircraft before a cabin part, or leave straight out to the sky) and stray parts outside the skin; the door's own frame and opening count as closed.
+- `docs/Aircraft-Windows-Cabin-Method.md`: how windows are cut and a cabin fitted on any aircraft, with every fix from the A320 (each aircraft keeps its own window sizes and layout).
 - `Tools/blueprint_a320_cabin.py`: the A320 cabin blueprint sheets 1-5 (plan, section, crew areas, window cuts, seat), from the same layout file.
 - `Data/a320-cabin.json`: the A320 cabin layout (rows, doors, exits, galleys, lavs, bins, jump seats) - the one file the cabin is built from.
 - `Data/a320-cabin-ik.json`: IK points of every A320 seat by seat number.

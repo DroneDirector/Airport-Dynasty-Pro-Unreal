@@ -2,33 +2,56 @@
 
 Read CLAUDE.md (rules and the agreed plan), TODO.md (open items) and CODE-MAP.md (where everything is) first.
 
-## FOR THE PC CHAT - from the phone chat (2026-11-30): the A320 cabin is built - import it
-Built in Blender on the phone chat, copied to the PC (C:/Users/Simon/Documents/Airport-Dynasty-Pro-Unreal/...):
-- Art/A320/A320.glb - the FlightGear A320 with all 78 cabin windows cut through both skins exactly on the painted
-  windows (Data/a320-window-cuts.json, traced from the texture), dark seals and outer panes (WindowSeals,
-  WindowPanesOuter), and FlightGear's own plain cabin lining moved into one part, CabinShellFG (hide it when the new
-  cabin is shown; nothing was deleted). Made by Tools/cut_a320_windows.py from the backup.
-  BACKUP of the untouched model: Art/A320/Backup/A320-before-cabin-2026-11-30.glb and A320-fg-before-cabin-2026-11-30.blend.
-- Art/A320/Cabin/a320cabin.glb - the whole cabin in the A320's own frame (drops in at the aircraft's origin): sidewall
-  bays with reveals/panes/shades, door surrounds, exit liners, bins, seat-number placards, PSUs, ceiling, mood/cove
-  lights, carpet, seat tracks, path lights, 174 seats (29 rows, 29 in), galleys G1/G5, lavs A/D/E, cockpit wall + door,
-  partitions, jump seats, exit signs. Same modules share one mesh (seats, PSUs, jump seats). Made by
-  Tools/make_a320_cabin.py from Data/a320-cabin.json (the one layout file: change a number, rebuild).
-- Art/A320/Cabin/a320seat.glb - the seat triple alone (Tools/make_a320_seat.py), left and mirrored right.
-- Cockpit door (2026-11-30, owner's wish): CockpitDoor is its own part in a320cabin.glb, closed by default, its origin
-  on the hinge line (left edge seen from the cabin, at the floor). Make it something the player can interact with
-  (look at it + use key): it swings about its up axis forward into the cockpit (toward the nose), up to about 100°,
-  and closes again the same way. The keypad stays on the wall beside it. The overwing exits stay as they are (owner).
-- IK: every seat's points by seat number (A-C left window to aisle, D-F aisle to right window) in
-  Data/a320-cabin-ik.json and as empties IK_<seat>_<point> in a320cabin.glb: AisleStand, Step, Hips, Back, Head,
-  HandL, HandR, FootL, FootR, Buckle, TrayLatch. Passengers walk in sideways along Step (0.21 m between rows at
-  cushion height); knees clear the seat ahead by a hair at 29 in, as on a real A320.
-Checked closed (2026-11-30 07:50): Tools/check_a320_cabin_gaps.py - 2.4 million rays from inside, 86 grazing hairline rays
-left (0.004 %), no stray parts; window reveals meet the seals; galleys and lavs follow the curved wall.
-To do on the PC: re-import A320.glb (import_model.py; new parts WindowSeals, WindowPanesOuter, CabinShellFG), import
-a320cabin.glb as instanced Nanite meshes attached to the aircraft, hide CabinShellFG while the cabin shows, read the
-IK empties into sockets/data for boarding (AircraftDoors/PaxFlow), cabin lights from the emissive strips. Renders the
-owner saw: Blueprints/Aircraft/A320-Cabin/Renders/Step1-3*.png. Blueprints: Blueprints/Aircraft/A320-Cabin/A320-Cabin-1..5.
+## FOR THE PC CHAT - from the phone chat (2026-11-30 09:50): the A320 cabin is finished - make it part of the game
+The owner: "do a handover of this to the other chat, so the cabin can become a part of the game now". FINISH WHAT YOU ARE
+ON FIRST (the protective covers are also for today), then take this in. Built in Blender on the phone chat; the newest
+files are already copied into your folder (C:/Users/Simon/Documents/Airport-Dynasty-Pro-Unreal/...), not committed (LFS):
+- **Art/A320/A320.glb** (14.4 MB) - the FlightGear A320 with all 78 cabin windows cut through the skin exactly on the
+  painted windows (Data/a320-window-cuts.json, traced from the texture). New parts: WindowSeals (solid dark rubber ring
+  on every cut, double-sided), WindowPanesOuter (outer pane, both faces), CabinShellFG (FlightGear's plain cabin lining
+  and inner skin, moved out of Static-Elements/Fuselage - HIDE it whenever the new cabin shows; nothing was deleted).
+  Every other part (all doors, cargo doors, gear doors, flaps...) is unchanged, same names and pivots, still openable.
+  Made by Tools/cut_a320_windows.py from the BACKUP of the untouched model: Art/A320/Backup/A320-before-cabin-2026-11-30.glb
+  (+ A320-fg-before-cabin-2026-11-30.blend).
+- **Art/A320/Cabin/a320cabin.glb** (26.4 MB) - the whole cabin in the A320's own frame: it drops in at the aircraft's
+  origin, no offset. Sidewall bays per window (lining, shroud, reveal to the seal, inner + scratch panes, shades at
+  random heights), door surrounds and sills, exit liners, bins with seat-number placards (as on a real Airbus), PSUs,
+  one continuous ceiling and soffits, mood/cove light strips, carpet and vinyl, seat tracks, path lights, 174 seats
+  (29 rows at 29 in, rows 12-13 the overwing exit rows), galleys G1 (front left) and G5 (aft), lavs A (front right),
+  D and E (aft), cockpit wall, aft bulkhead wall, partitions, 4 jump seats, exit signs. Same modules share one mesh
+  (seats, PSUs, jump seats) - import as instanced Nanite meshes. Made by Tools/make_a320_cabin.py from
+  Data/a320-cabin.json, the ONE layout file: change a number there and rebuild (modular, nothing else is touched).
+- **Art/A320/Cabin/a320seat.glb** - the seat triple alone, left and mirrored right (Tools/make_a320_seat.py).
+- **Cockpit door - make it interactive (owner's wish):** CockpitDoor is its own part, closed by default, origin on the
+  hinge line (left edge seen from the cabin, at the floor). The player looks at it and presses the use key: it swings
+  about its up axis forward into the cockpit (toward the nose), up to about 100°, and closes the same way. Handles on
+  both sides; the keypad stays on the wall. The overwing exits stay as they are (owner: fine).
+- **IK for boarding:** every seat's points by seat number (A-C left window to aisle, D-F aisle to right window) in
+  Data/a320-cabin-ik.json and as empties IK_<seat>_<point> in a320cabin.glb: AisleStand, Step, Hips, Back, Head, HandL,
+  HandR, FootL, FootR, Buckle, TrayLatch (none for row 1). Passengers walk in sideways along Step (0.21 m between rows
+  at cushion height); knees clear the seat ahead by a hair at 29 in, as on a real A320.
+- **Windows and cabins on other aircraft - the method and all the fixes:** docs/Aircraft-Windows-Cabin-Method.md (also
+  the standing rule at the end of CLAUDE.md). Every aircraft keeps its own window sizes, spacing, heights and cabin
+  layout; only the method and the fixes carry over. The fixes of today, in short: (1) cutter leftovers removed only when
+  EVERY corner is on a window outline (testing the middle took a strip of skin above all windows); (2) the model's inner
+  skin told from the outer skin by the real outer skin at each spot (a fixed distance took outer skin where the fuselage
+  narrows aft); (3) the cabin is built from the finished cut aircraft and reports, never guesses, a window surround that
+  finds no skin (that guess left a slot at the top of every window inside); (4) the surround ends 30 mm in on the
+  outline, overlapping the seal's 35 mm wall; (5) seal solid and panes two-faced, as the game draws one side only;
+  (6) no cabin part pokes out where the roof comes lower towards nose and tail (pulled 15 mm inside the skin; end walls
+  cut from the fuselage section); (7) the gap check counts views straight out to the sky; (8) check renders with --cull.
+Checked (2026-11-30 09:40): skin outside the windows complete (only the door openings, as on the untouched model), all
+78 windows open, "reveal points without skin: 0", gap check: no stray parts, the rest thin slits round FlightGear's own
+doors. Render the owner saw: Blueprints/Aircraft/A320-Cabin/Renders/Fix2-window-seat.png. Blueprints:
+Blueprints/Aircraft/A320-Cabin/A320-Cabin-1..5.
+**To do on the PC:** commit the binaries (LFS); re-import A320.glb (import_model.py; new parts WindowSeals,
+WindowPanesOuter, CabinShellFG) keeping single-sided/double-sided as in the glTF (seals and panes double-sided); import
+a320cabin.glb as instanced Nanite meshes attached to the aircraft actor; hide CabinShellFG while the cabin shows (e.g.
+from the cabin's distance/LOD zone, so the plain shell still stands in when the cabin is unloaded); window glass as a
+translucent two-sided material; the mood/cove strips and path lights as emissive (Lumen); collision for walking in the
+aisle, between rows and in the galleys; read the IK empties into sockets/data for boarding (AircraftDoors/PaxFlow) so
+passengers walk to their seat number and sit; the cockpit door interaction above; chapters and a CODE-MAP.md line for
+every new Unreal file. Then the owner looks at it himself in the editor (no renders needed).
 
 ## FOR THE PC CHAT - from the phone chat (2026-11-26 22:15): protective covers on parked aircraft
 The owner wants engine inlet/exhaust covers, pitot covers and the other "REMOVE BEFORE FLIGHT" covers put on aircraft
