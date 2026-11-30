@@ -320,7 +320,15 @@ namespace
 						if (OffN != DLast) { DLast = OffN; DChangeT = NowR; }
 						const bool bAllOff = Kd->Off >= Kd->Walkers && Kd->bCrewOff;
 						if (bAllOff && DDoneT <= 0.0) { DDoneT = NowR; ADP_LOG(TEXT("CHAIN TEST: gate %d deboarding over - %d of %d walkers and %d of %d crew of %s off%s; 30 s more, then the test ends"), DGate, Kd->Off, Kd->Walkers, Kd->CrewOff, Kd->CrewWant, *Kd->Label, Kd->bCabinOff ? TEXT(" (from the cabin)") : TEXT(" (out of the cab, no cabin)")); }
-						if (bAllOff && NowR - DDoneT > 30.0) { ADP_LOG(TEXT("CHAIN TEST: RESULT gate %d deboarding: %d of %d off, crew %d of %d off"), DGate, Kd->Off, Kd->Walkers, Kd->CrewOff, Kd->CrewWant); ChEnd(FString::Printf(TEXT("gate %d deboarding over"), DGate)); return false; }
+						// (the subject goes on to the cabin cleaning, in the real order after everyone is off: the test ends once the
+						//  cleaners are done, at most 20 min more)
+						bool bCleanOn = false;
+						for (const ADPTurnaround::FTurn& Tn : ADPTurnaround::All())
+							if (Tn.bArrival && Tn.ArrFlight == Kd->Label)
+								for (const ADPTurnaround::FTask& K : Tn.Tasks) if (K.Id == TEXT("clean") && !K.bDone) bCleanOn = true;
+						static double DCleanSaid = 0.0;
+						if (bAllOff && bCleanOn && NowR - DDoneT <= 1200.0) { if (NowR - DCleanSaid > 60.0) { DCleanSaid = NowR; ADP_LOG(TEXT("CHAIN TEST: gate %d - %s off, the test goes on until the cabin cleaning is done"), DGate, *Kd->Label); } }
+						else if (bAllOff && NowR - DDoneT > 30.0) { if (bCleanOn) ChProblem(FString::Printf(TEXT("gate %d cabin cleaning not done 20 min after everyone was off"), DGate)); ADP_LOG(TEXT("CHAIN TEST: RESULT gate %d deboarding: %d of %d off, crew %d of %d off"), DGate, Kd->Off, Kd->Walkers, Kd->CrewOff, Kd->CrewWant); ChEnd(FString::Printf(TEXT("gate %d deboarding over"), DGate)); return false; }
 						if (!bAllOff && DChangeT > 0.0 && NowR - DChangeT > 600.0)
 						{
 							ChProblem(FString::Printf(TEXT("gate %d deboarding stuck: %d of %d off, crew %d of %d, nobody new off for 10 min; still about: %s"), DGate, Kd->Off, Kd->Walkers, Kd->CrewOff, Kd->CrewWant, *Kd->Stages));

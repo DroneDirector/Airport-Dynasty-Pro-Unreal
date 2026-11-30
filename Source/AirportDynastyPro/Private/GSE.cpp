@@ -620,6 +620,17 @@ void AGSE::Drive(FTractor& T, float Dt)
 	// (a waypoint gone past - beside it, not through it - counts as reached; and never round and round one: after a full turn on
 	//  the spot it goes for the next)
 	while (T.Path.Num() > 1 && FVector::Dist2D(T.At, T.Path[0]) < 400.f && FVector::DotProduct((T.Path[1] - T.Path[0]).GetSafeNormal2D(), (T.At - T.Path[0]).GetSafeNormal2D()) > 0.2f) T.Path.RemoveAt(0);
+	// (a point of the way inside either of its turning circles can't be reached without going round and round it - a real
+	//  driver takes the next one; the cleaning van circled ten times at the stand, test 11-30)
+	{
+		const FVector Side = FRotator(0.f, T.Yaw + 90.f, 0.f).Vector() * (T.KTurnR * 0.95f);
+		while (T.Path.Num() > 1)
+		{
+			const FVector P(T.Path[0].X, T.Path[0].Y, T.At.Z);
+			if (FVector::Dist2D(P, T.At + Side) >= T.KTurnR * 0.95f && FVector::Dist2D(P, T.At - Side) >= T.KTurnR * 0.95f) break;
+			ADP_LOG(TEXT("GSE: %s leaves out a point of its way inside its turning circle"), *T.Name); T.Path.RemoveAt(0);
+		}
+	}
 	if (T.OrbitN != T.Path.Num()) { T.OrbitN = T.Path.Num(); T.Orbit = 0.f; T.OrbitYaw = T.Yaw; }
 	T.Orbit += FMath::FindDeltaAngleDegrees(T.OrbitYaw, T.Yaw); T.OrbitYaw = T.Yaw;
 	if (FMath::Abs(T.Orbit) > 330.f && T.Path.Num() > 1) { ADP_LOG(TEXT("GSE: %s missed a bend - on to the next point of its way"), *T.Name); T.Path.RemoveAt(0); T.OrbitN = T.Path.Num(); T.Orbit = 0.f; }
