@@ -375,8 +375,7 @@ bool ABabylonModel::Place(const FString& Name)
 		FTimerHandle Th; TWeakObjectPtr<ABabylonModel> Wk(this); const FString Mn = Name;
 		GetWorldTimerManager().SetTimer(Th, FTimerDelegate::CreateLambda([Wk, Mn]() { if (ABabylonModel* B = Wk.Get()) ADPSiteNames::Apply(B, Mn); }), 8.f, false);
 	}
-	// every A320 gets its cabin here, the one spot all its callers share (parked, traffic, hangar tow ...): A320Cabin.h
-	if (Name == TEXT("A320") && Placed > 0) ADPA320Cabin::Fit(this);
+	// (the A320 cabin: fitted by the callers, only to aircraft whose real type is the A320 - ADPA320Cabin::FitIf)
 	return Placed > 0;
 }
 

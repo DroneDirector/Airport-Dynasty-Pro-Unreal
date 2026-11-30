@@ -5,6 +5,7 @@
 #include "HangarTow.h"
 #include "Turnaround.h"
 #include "A320Parts.h"
+#include "A320Cabin.h"
 #include "A320Sound.h"
 #include "GSE.h"
 #include "ParkedAircraft.h"
@@ -435,7 +436,7 @@ void ASimTraffic::ModelFor(FMove& M)
 	ADP_PERF_SCOPE("traffic: an aircraft model made", 5.f);
 	FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	ABabylonModel* B = GetWorld()->SpawnActor<ABabylonModel>(FVector::ZeroVector, FRotator::ZeroRotator, P);
-	if (B && B->Place(TEXT("A320"))) { B->Tags.Add(FName(*(TEXT("MOVE/") + M.Reg))); M.Model = B; AddLights(M); Pose(M); ADP_LOG(TEXT("Traffic: %s %s in 3D (%s)"), *M.Reg, M.bDeparture ? TEXT("departing") : TEXT("arriving"), *M.Stand); }
+	if (B && B->Place(TEXT("A320"))) { ADPA320Cabin::FitIf(B, M.TypeId); B->Tags.Add(FName(*(TEXT("MOVE/") + M.Reg))); M.Model = B; AddLights(M); Pose(M); ADP_LOG(TEXT("Traffic: %s %s in 3D (%s)"), *M.Reg, M.bDeparture ? TEXT("departing") : TEXT("arriving"), *M.Stand); }
 	else { ADP_WARN(TEXT("Traffic: %s - no A320 model could be placed"), *M.Reg); if (B) B->Destroy(); }
 }
 

@@ -5,6 +5,7 @@
 // the cockpit before the brakes come off; he switches the lights on. Not yet: your own tow (step C). In the hall the hangar's own chocks go under the nose and right main gear (Chock); the tow holds short of
 // the runway until nothing lands, rolls or takes off there (SimTraffic::RunwayBusy) and waits for the wing walkers.
 #include "HangarTow.h"
+#include "A320Cabin.h"
 #include "Tugs.h"
 #include "PerfLog.h"
 #include "Hangar.h"
@@ -370,6 +371,7 @@ void AHangarTow::Restore()
 		J.Nose = FVector2f(Hs->X, Yn); J.Main = FVector2f(Hs->X, Yn + GearL);   // (on its stop mark, tail in: where the tow in ends)
 		ABabylonModel* B = W->SpawnActor<ABabylonModel>(FVector::ZeroVector, FRotator::ZeroRotator);
 		if (!B || !B->Place(TEXT("A320"))) { if (B) B->Destroy(); ADP_WARN(TEXT("HangarTow: %s - its model could not be placed in hangar %s"), *A.Reg, *J.Hangar); continue; }
+		ADPA320Cabin::FitIf(B, A.TypeId);
 		ADPParked::Towed.Add(A.Reg); ADPParked::Release(A.Reg);
 		J.Model = B; J.Lamps = UADPAircraftLights::Fit(B, TEXT("A320")); if (J.Lamps.IsValid()) J.Lamps->SetParked(false);   // (cold and dark)
 		for (TActorIterator<AHangar> It(W); It; ++It) if (FMath::Abs(It->GetActorLocation().X - J.Hx * 100.f) < 200.f) J.Hall = *It;
@@ -422,6 +424,7 @@ void AHangarTow::Look()
 		// its own model from here (the parked one gives way in the same frame)
 		ABabylonModel* B = W->SpawnActor<ABabylonModel>(FVector::ZeroVector, FRotator::ZeroRotator);
 		if (!B || !B->Place(TEXT("A320"))) { if (B) B->Destroy(); continue; }
+		ADPA320Cabin::FitIf(B, A.TypeId);
 		ADPParked::Towed.Add(A.Reg); ADPParked::Release(A.Reg);
 		J.Model = B; J.Lamps = UADPAircraftLights::Fit(B, TEXT("A320")); if (J.Lamps.IsValid()) J.Lamps->SetParked(true);
 		B->Tags.AddUnique(FName(*(StandId + TEXT("/A320"))));   // (on its stand until the tow begins: its jetway docks for the brake rider)

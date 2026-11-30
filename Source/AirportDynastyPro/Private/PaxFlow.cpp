@@ -219,7 +219,7 @@ void APaxFlow::GateDoors(float Dt)
 	for (const FPx& X : Pax)
 	{
 		if (X.St == EPx::Gone || !X.A.IsValid() || !Runs.IsValidIndex(X.Run)) continue;
-		if (X.bArr ? X.Do != EDo::ArrIn : X.St != EPx::Jetway || X.FadeT >= 0.f) continue;
+		if (X.bArr ? X.Do != EDo::ArrIn : X.St != EPx::Jetway || X.FadeT >= 0.f || X.CabPh >= 0) continue;   // (CabPh: inside the aircraft already)
 		++Runs[X.Run].InTunnel; if (X.bDoorWait) ++Runs[X.Run].AtDoor;
 	}
 	uint32 On = 0; AJetwayRigs* J = AJetwayRigs::Get(GetWorld());
@@ -465,6 +465,7 @@ void APaxFlow::MakeTestRuns()
 		FRun R; R.Key = TEXT("T:DEP"); R.Label = TEXT("TEST PX1"); R.bTest = true; R.bPlayer = true; R.AirlineId = PlayerId; R.Reg = DepReg;
 		R.Gate = DepGate; R.Pax = 20; R.Visible = 20; R.DepT = RealT + 15.0 * 60.0;
 		for (int32 i = 0; i < R.Visible; ++i) R.SpawnAt.Add(RealT + 2.0 + i * 3.5);
+		CabinSeats(R);
 		ChooseDesks(R); R.Jet = JetwayFor(GateRoom(R.Gate));
 		Runs.Add(R);
 		ADP_LOG(TEXT("PaxFlow: test departure %s at gate %d (jetway %d%s) - %d passengers from the car park over 70 s, boarding called 7.5 min in"), *R.Label, R.Gate, R.Jet, DepReg.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(", the turnaround of %s"), *DepReg), R.Visible);
@@ -539,6 +540,7 @@ void APaxFlow::Poll()
 		if (ByCoach) ADP_LOG(TEXT("PaxFlow: %d passengers of %s come from town by coach"), ByCoach, *R.Label);
 		R.Visible = R.SpawnAt.Num();
 		if (!R.Visible) continue;
+		CabinSeats(R);   // (each walker's own A320 seat, PaxCabin.cpp)
 		SetStand(R, P.Stand); ChooseDesks(R); R.Jet = R.Way ? INDEX_NONE : JetwayFor(GateRoom(R.Gate));
 		ADP_LOG(TEXT("PaxFlow: departure %s (%s) to %s, gate %d, in %.0f min - %d passengers booked, %d of them walk (the rest simulated)%s"), *R.Label, *R.Reg, *P.To, R.Gate, MinTo, R.Pax, R.Visible, Missed ? *FString::Printf(TEXT(", %d already past the car park when the game came to them"), Missed) : TEXT(""));
 		Runs.Add(R);
@@ -822,7 +824,7 @@ int32 APaxFlow::SpawnHub(int32 Ri, const FVector& At, int32 Trip, bool bBag)
 	FRun& R = Runs[Ri];
 	++R.Spawned;
 	const int32 i = NewPx(); FPx& P = Pax[i];
-	P.Run = Ri; P.Id = FString::Printf(TEXT("%s-%02d"), *R.Label, R.Spawned);
+	P.Run = Ri; P.Id = FString::Printf(TEXT("%s-%02d"), *R.Label, R.Spawned); if (R.CabSeats.IsValidIndex(R.Spawned - 1)) P.CabSeat = R.CabSeats[R.Spawned - 1];
 	ATownHub* Hub = ATownHub::Get(GetWorld());
 	AActor* A = Hub ? Body(At, -90.f, P) : nullptr;
 	if (!A) { P.St = EPx::Gone; FreePx.Add(i); if (Hub) Hub->Unbook(Trip, bBag, TEXT("no body could be made at the shelter")); return INDEX_NONE; }
@@ -1016,7 +1018,7 @@ int32 APaxFlow::SpawnDep(int32 Ri, const FVector& At, bool bTerminalSide)
 	FRun& R = Runs[Ri];
 	++R.Spawned;
 	const int32 i = NewPx(); FPx& P = Pax[i];
-	P.Run = Ri; P.Id = FString::Printf(TEXT("%s-%02d"), *R.Label, R.Spawned);
+	P.Run = Ri; P.Id = FString::Printf(TEXT("%s-%02d"), *R.Label, R.Spawned); if (R.CabSeats.IsValidIndex(R.Spawned - 1)) P.CabSeat = R.CabSeats[R.Spawned - 1];   // (their A320 seat, PaxCabin.cpp)
 	AActor* A = Body(At, -90.f, P);
 	if (!A) { P.St = EPx::Gone; FreePx.Add(i); return INDEX_NONE; }
 	// their bag (three in four check one; in the test all): carried by its handle until it is set on the desk's belt
@@ -2407,10 +2409,30 @@ void APaxFlow::StepPx(int32 i, float Dt)
 			P.Stage = TEXT("missed the flight - walking back out of the jetway");
 			ADP_LOG(TEXT("PaxFlow: %s turns back in %s's jetway - the doors are closed without them"), *P.Id, *R.Label);
 		}
+		// (into the A320's cabin, PaxCabin.cpp: walked there by StepCabin; 3 - stuck there, fading)
+		if (P.CabPh >= 0) { if (P.CabPh < 3) StepCabin(i, Dt); if (P.CabPh == 3 && P.FadeT >= 0.f && StepFade(P, A, Dt)) Arrive(i); break; }
+		ABabylonModel* Cp = P.CabSeat.IsEmpty() || P.bHome || R.bNoShowGo ? nullptr : CabinPlane(R);
+		const bool bIntoDoor = P.FadeFrom != INDEX_NONE && P.Wi > P.FadeFrom;
+		if (Cp && P.FadeT < 0.f && bIntoDoor)
+		{
+			// (owner 2026-11-30: on into the cabin only with the jetway docked at it and L1 open - else they wait in the cab, said why)
+			FString Why;
+			if (!CabinGate(R, Cp, Why))
+			{
+				P.Speed = FMath::FInterpTo(P.Speed, 0.f, Dt, 6.f); Anim(P); P.bQueued = true;
+				P.GateWait += Dt;
+				if (P.GateWait >= P.GateSaid) { P.GateSaid = P.GateWait + 30.f; ADP_LOG(TEXT("PaxFlow: %s waits in the jetway of %s for %.0f s - %s"), *P.Id, *R.Reg, P.GateWait, *Why); }
+				if (P.GateWait < 300.f) break;
+				ADP_WARN(TEXT("PaxFlow: %s STUCK in the jetway of %s for 300 s (%s) - faded and counted aboard"), *P.Id, *R.Reg, *Why);
+				StartFade(P, A); break;
+			}
+			P.GateWait = 0.f; P.GateSaid = 0.f;
+		}
 		const bool bEnd = Follow(P, A, Dt);
 		Held(i, Dt);
 		if (P.bHome && P.FadeT < 0.f) { if (bEnd) GoHome(i, TEXT("missed the flight")); break; }
-		if (P.FadeT < 0.f && (bEnd || (P.FadeFrom != INDEX_NONE && P.Wi > P.FadeFrom))) StartFade(P, A);
+		if (Cp && P.FadeT < 0.f && bEnd && EnterCabin(i)) break;   // (no fade: on into the aircraft, to their seat)
+		if (P.FadeT < 0.f && (bEnd || (!Cp && bIntoDoor))) StartFade(P, A);
 		if (P.FadeT >= 0.f && StepFade(P, A, Dt)) Arrive(i);
 		break;
 	}
@@ -2507,6 +2529,7 @@ void APaxFlow::Tick(float Dt)
 	if ((PollIn -= Dt) <= 0.f) { PollIn = 5.f; Poll(); }
 	for (int32 r = 0; r < Runs.Num(); ++r) StepRun(r, Dt);
 	GateDoors(Dt);
+	CabinKeep(Dt);   // (the seated ones in the aircraft at the gate: PaxCabin.cpp)
 	AgentsTick(Dt);   // (your gate agents to and from the gate desks - PaxGate.cpp)
 	// the walkers: close ones every frame, far ones every fourth (they keep going at the same speed)
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();

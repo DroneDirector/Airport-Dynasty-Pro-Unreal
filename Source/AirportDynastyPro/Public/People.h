@@ -37,6 +37,10 @@ public:
 	 *  last steps to the seat and sits down with the sitting IK step (SitPose), and stays sat until StandFrom. Area: the
 	 *  room it is in (world boxes); FloorZ its floor (world cm). */
 	bool SitOn(AActor* Who, int32 Seat, const TArray<FBox2D>& Area, float FloorZ, const FVector* Step = nullptr);   // (Step: where to stand to sit, else 60 cm in front)
+	/** A boarding passenger in an A320 cabin seat (2026-11-30, A320Cabin.h): stood at the seat's Step point, it sits down
+	 *  with the same sitting IK step (SitPose), its hips, back, head and feet at the seat's IK points (world cm; FloorZ the
+	 *  cabin floor), and stays sat, cheaply (no idle movements), until the actor goes (PaxFlow removes or carries it). */
+	bool SitInCabin(AActor* Who, const FVector& Hips, const FVector& Back, const FVector& Head, const FVector& FootL, const FVector& FootR, float FloorZ);
 	/** A person walked by someone else (OfficeCall): one step towards To (world, its floor) - true once within Stop cm. */
 	bool Walk(AActor* Who, const FVector& To, float Dt, float Stop);
 	AActor* MenuPerson() const { return MenuWho.Get(); }
@@ -131,6 +135,7 @@ private:
 		int32 KeptSeat = INDEX_NONE; FVector KeptAt = FVector::ZeroVector, KeptF = FVector::ForwardVector; float KeptH = 46.f;   // (the seat itself: the list of seats is made again as models come and go, its numbers move)
 		int32 FidK = -1, FidLast = -1; float FidT = 0.f, FidDur = 0.f, FidNext = 0.f, FidSide = 1.f;   // (a seated idle movement: SeatFidget)
 		int32 Device = 0, DevKind = 0, DevPosed = -1; float DevW = 0.f;   // (a phone / tablet held sat: SeatDevice)
+		bool bCabin = false; float CabHipsH = 0.f, CabLean = 0.f; FVector CabFoot[2] = {FVector::ZeroVector, FVector::ZeroVector};   // (SitInCabin: an aircraft seat's own IK points)
 	};
 	TArray<FStroll> Strollers;
 	bool SeatFor(FStroll& S, FVector& At, FVector& Facing, float& SeatH);

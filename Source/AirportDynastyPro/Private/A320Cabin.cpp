@@ -77,6 +77,16 @@ ABabylonModel* ADPA320Cabin::Fit(ABabylonModel* Plane)
 	return C;
 }
 
+bool ADPA320Cabin::IsA320(const FString& TypeId)
+{
+	return TypeId.Equals(TEXT("A320"), ESearchCase::IgnoreCase) || TypeId.Equals(TEXT("A20N"), ESearchCase::IgnoreCase);
+}
+
+ABabylonModel* ADPA320Cabin::FitIf(ABabylonModel* Plane, const FString& TypeId)
+{
+	return IsA320(TypeId) ? Fit(Plane) : nullptr;
+}
+
 bool ADPA320Cabin::SeatPoint(const FString& Seat, const FString& Point, FVector& OutRoot)
 {
 	ReadCabinIK();

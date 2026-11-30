@@ -4,6 +4,12 @@ Part 1 (2026-11-23): the people and the pool - `StaffPeople.h/.cpp`; `adp.CrewLi
 ground power. Part 2b: bags, loader, claim safety; the switch `adp.HiredCrew` is now 1 by default (0 = the stand-ins for
 everything). All compiled, NOTHING run yet. Part 3: the hiring UI, built 2026-11-23 (compiled, type-checked, not run).
 
+## Boarding into the A320 cabin (2026-11-30, compiled, NOT run) - `PaxCabin.cpp`
+- The cabin only in real A320s (FitIf by type). Each departing walker has a seat (one walker per row side, so nobody climbs over anyone; the rest fade).
+- Into the cabin only with the jetway Docked and L1 open (else they wait in the cab, logged; 300 s then faded, logged STUCK).
+- Door -> aisle -> one queue -> 2.5-5 s stow at the row -> step in -> SitInCabin (the gate sitting IK on the seat's points). Counted aboard when sat.
+- Seated ones stay attached; at pushback onto the moving model; removed once 150 m away. Turnaround: boarding now always waits for the bridge task.
+
 ## Part 1 as built
 - **Who:** the simulation's people (`FADPPerson`) of your airline, role `ground`, base = this airport, status `on`, no days
   off. Shift: `FADPPerson.Shift` (never set before) - early 06-14, late 14-22, night 22-06 given 2 : 2 : 1; the sim's head

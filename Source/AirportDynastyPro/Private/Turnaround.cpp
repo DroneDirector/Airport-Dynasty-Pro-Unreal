@@ -57,7 +57,7 @@ namespace ADPTurnaround
 		// before, the ground power off after it; the tug crew 8 min before
 		// (with time for it, boarding is called half an hour before, as airlines do: the walk to the gate and through the jetway)
 		const float BoardEnd = G - 1.5f, BoardStart = G >= 60.f ? FMath::Min(BoardEnd - Board, G - 30.f) : BoardEnd - Board;
-		Add(TEXT("board"),    TEXT("boarding"),                          TEXT(""), BoardStart, Board, {TEXT("clean"), TEXT("cat2")});
+		Add(TEXT("board"),    TEXT("boarding"),                          TEXT(""), BoardStart, Board, {TEXT("clean"), TEXT("cat2"), TEXT("bridge")});   // (never before the jetway is on and L1 open)
 		Add(TEXT("doors"),    TEXT("doors closed, jetway off"),          TEXT("jetway"), BoardEnd, 1.5f, {TEXT("board")});
 		Add(TEXT("apu"),      TEXT("APU started"),                       TEXT(""), G - 10.f, 1.f);
 		Add(TEXT("gpuoff"),   TEXT("ground power off and stowed"),       TEXT("gpu"), G - 8.f, 4.f, {TEXT("apu")});
@@ -140,6 +140,7 @@ namespace ADPTurnaround
 				// (a task waits for the ones before it, however late they run)
 				bool bReady = true;
 				for (const FString& Af : K.After) for (const FTask& P : Tr->Tasks) if (P.Id == Af) { if (!P.bDone) bReady = false; }
+				if (K.Id == TEXT("board") && !Done(*Tr, TEXT("bridge"))) bReady = false;   // (2026-11-30: the jetway docked and L1 open first - an aircraft standing here skips deplaning, so nothing else waited for it; older saves too)
 			// (to-do 212: no vehicle comes to the aircraft before its chocks are in - at most four minutes over its own time)
 			if (!K.bStarted && Tm < K.Start + 4.f && (K.Id == TEXT("bulk") || K.Id == TEXT("fwd") || K.Id == TEXT("aft") || K.Id == TEXT("water") || K.Id == TEXT("toilet") || K.Id == TEXT("fuel") || K.Id == TEXT("cat1")) && !Done(*Tr, TEXT("chocks"))) bReady = false;
 			if (K.Id == TEXT("chocks") && bReady && !K.bStarted && Tm >= K.Start)

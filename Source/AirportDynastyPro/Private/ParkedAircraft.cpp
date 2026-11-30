@@ -8,6 +8,7 @@
 #include "AircraftLights.h"
 #include "Turnaround.h"
 #include "A320Parts.h"
+#include "A320Cabin.h"
 #include "A320Sound.h"
 #include "TerminalPlan.h"
 #include "Engine/World.h"
@@ -28,7 +29,7 @@ namespace ADPParked
 	}
 
 	// one A320 on a stand, its nose tyre on the stop bar; nullptr when the model is missing
-	static ABabylonModel* ParkOne(UWorld* W, const FAirfieldData::FStand& St)
+	static ABabylonModel* ParkOne(UWorld* W, const FAirfieldData::FStand& St, const FString& TypeId = TEXT("A320"))
 	{
 		FActorSpawnParameters S; S.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		{
@@ -52,6 +53,7 @@ namespace ADPParked
 			const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(-Nose.X, Nose.Y));
 			ABabylonModel* M = W->SpawnActor<ABabylonModel>(FTerminalPlan::ToWorld(Gx, 0.f, Gy) + FVector(0, 0, Z * 100.0), FRotator(0, Yaw, 0), S);
 			if (!M || !M->Place(TEXT("A320"))) { if (M) M->Destroy(); ADP_ERROR(TEXT("Parked aircraft: the A320 is missing (Tools/import_model.py)")); return nullptr; }
+			ADPA320Cabin::FitIf(M, TypeId);   // (the cabin only in a real A320)
 			M->Tags.Add(FName(*(St.Id + TEXT("/A320"))));
 			// its lamps (to-do 243, AircraftLights.h): parked - beacon off, nav and logo at night while powered (the APU runs:
 			// the haze below); a career's own follow its turnaround (StartLive)
@@ -171,6 +173,7 @@ namespace ADPParked
 			FActorSpawnParameters S; S.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 			ABabylonModel* M = W->SpawnActor<ABabylonModel>(Mv.Path[0], FRotator::ZeroRotator, S);
 			if (!M || !M->Place(TEXT("A320"))) { if (M) M->Destroy(); break; }
+			ADPA320Cabin::Fit(M);   // (the traffic test's movers are A320s)
 			M->Tags.Add(TEXT("TrafficTest")); ADPA320::Rest(M);
 			Mv.M = M; Pose(Mv);
 			GMovers.Add(MoveTemp(Mv));
@@ -274,7 +277,8 @@ namespace ADPParked
 				if (GLive.Contains(Wn.Key) || Coming.Contains(Wn.Value)) continue;
 				const FAirfieldData::FStand* St = Stands.FindByPredicate([&](const FAirfieldData::FStand& X) { return X.Id == Wn.Key; });
 				if (!St) continue;
-				if (ABabylonModel* M = ParkOne(Wd, *St)) { M->Tags.Add(FName(*(TEXT("SIM/") + Wn.Value))); GLive.Add(Wn.Key, TPair<FString, TWeakObjectPtr<ABabylonModel>>(Wn.Value, M)); ADP_LOG(TEXT("Parked aircraft: %s at %s (the simulation's)"), *Wn.Value, *Wn.Key); }
+				const FADPAircraft* Ty = Sim->World.Aircraft.FindByPredicate([&](const FADPAircraft& X) { return X.Reg == Wn.Value; });
+				if (ABabylonModel* M = ParkOne(Wd, *St, Ty ? Ty->TypeId : FString())) { M->Tags.Add(FName(*(TEXT("SIM/") + Wn.Value))); GLive.Add(Wn.Key, TPair<FString, TWeakObjectPtr<ABabylonModel>>(Wn.Value, M)); ADP_LOG(TEXT("Parked aircraft: %s at %s (the simulation's)"), *Wn.Value, *Wn.Key); }
 			}
 			// powered or shut down (to-do 243): powered while it is being worked on - just in (the first 45 min), its departure's
 			// work (from 75 min before off-blocks) and the whole of a short turnaround (under 2.5 h: the APU stays on); otherwise

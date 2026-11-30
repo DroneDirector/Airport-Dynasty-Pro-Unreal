@@ -852,6 +852,24 @@ bool AADPPeople::SitOn(AActor* Who, int32 Seat, const TArray<FBox2D>& Area, floa
 	return true;
 }
 
+bool AADPPeople::SitInCabin(AActor* Who, const FVector& Hips, const FVector& Back, const FVector& Head, const FVector& FootL, const FVector& FootR, float FloorZ)
+{
+	if (!Who || !Find(Who)) return false;
+	FStroll S; S.A = Who; S.FloorZ = FloorZ; S.Habit = EHabit::Bench; S.bHeld = true; S.bCabin = true; S.Seat = INDEX_NONE;
+	const FVector SF = FVector(Hips - Back).GetSafeNormal2D();
+	if (SF.IsNearlyZero()) return false;
+	S.CabHipsH = Hips.Z - FloorZ;
+	S.KeptH = FMath::Max(20.f, S.CabHipsH - 9.f); S.KeptF = SF;
+	S.KeptAt = FVector(Hips.X, Hips.Y, FloorZ + S.KeptH) + SF * 24.f;   // (SitPose's frame: 20 cm behind it, the pelvis 4 more)
+	S.CabFoot[0] = FootR; S.CabFoot[1] = FootL;   // (SitPose puts each on the side of the frame it is on)
+	const FVector Up = Head - Hips; const float Tilt = FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Up, -SF), FMath::Max(1.f, Up.Z)));
+	S.CabLean = -FMath::Clamp(0.5f * Tilt, 0.f, 12.f);   // (back against the seat back: leaned as the head point is)
+	S.bSurf = true; S.SurfZ = S.KeptH; S.bCushionOk = true;   // (the seat's own points: no trace, no cushion search)
+	S.To = Who->GetActorLocation(); S.Doing = EDoing::SitDown; S.T = 0.f; S.SitPose = 3;
+	Strollers.Add(S);
+	return true;
+}
+
 void AADPPeople::StandFrom(AActor* Who)
 {
 	for (FStroll& S : Strollers)
@@ -997,6 +1015,7 @@ void AADPPeople::NextThing(FStroll& S)
 
 bool AADPPeople::SeatFor(FStroll& S, FVector& At, FVector& Facing, float& SeatH)
 {
+	if (S.bCabin) { At = S.KeptAt; Facing = S.KeptF; SeatH = S.KeptH; return true; }   // (an aircraft seat: SitInCabin's)
 	// (the seat taken, not whatever has its number now: the list of seats is gathered again as models come and go)
 	if (S.KeptSeat == S.Seat && S.Seat != INDEX_NONE)
 	{
@@ -1081,7 +1100,15 @@ void AADPPeople::SitPose(FStroll& S, float K)
 		const FVector Mid = SAt - SF.GetSafeNormal2D() * 20.f;
 		if (GetWorld()->LineTraceSingleByChannel(Hs, Mid + FVector(0, 0, 80.f), Mid - FVector(0, 0, 60.f), ECC_Visibility, Qs)) S.SurfZ = Hs.ImpactPoint.Z - S.Frame->GetComponentLocation().Z;
 	}
-	Si.Pelvis.Z = S.SurfZ + ThighR + S.Lift;
+	Si.Pelvis.Z = S.bCabin ? S.CabHipsH + S.Lift : S.SurfZ + ThighR + S.Lift;
+	if (S.bCabin)
+	{
+		// (an aircraft seat: the feet on its foot points, the lean of its back)
+		const FTransform Fr = S.Frame->GetComponentTransform();
+		for (int32 s = 0; s < 2; ++s) { const FVector L = Fr.InverseTransformPosition(S.CabFoot[s]); Si.Foot[s] = FVector(L.X, L.Y, 0.f); }
+		if (Si.Foot[1].X > Si.Foot[0].X) Swap(Si.Foot[0], Si.Foot[1]);
+		Si.Lean = S.CabLean;
+	}
 	FDriverPose P = Si;
 	P.Pelvis = FMath::Lerp(St.Pelvis, Si.Pelvis, E); P.Lean = FMath::Lerp(0.f, Si.Lean, E) + 22.f * FMath::Sin(PI * E);
 	for (int32 s = 0; s < 2; ++s) { P.Foot[s] = FMath::Lerp(St.Foot[s], Si.Foot[s], E); P.bHand[s] = E > 0.35f; }
@@ -1168,7 +1195,7 @@ void AADPPeople::SitPose(FStroll& S, float K)
 		A->SetActorLocationAndRotation(Base.GetLocation() - FVector(0, 0, S.Lower * E), Base.GetRotation());
 	}
 	// (the facing proved in the log, once per kind of seat: the way the thighs really point against the measured backrest)
-	if (K >= 1.f) ASeats::LogFacing(TEXT("AI"), S.Seat, SAt, SF, SH, W->Body->GetComponentTransform().TransformVector(S.Rig->KneeAt(0) + S.Rig->KneeAt(1) - S.Rig->HipAt(0) - S.Rig->HipAt(1)), A);
+	if (K >= 1.f && !S.bCabin) ASeats::LogFacing(TEXT("AI"), S.Seat, SAt, SF, SH, W->Body->GetComponentTransform().TransformVector(S.Rig->KneeAt(0) + S.Rig->KneeAt(1) - S.Rig->HipAt(0) - S.Rig->HipAt(1)), A);
 	if (K >= 1.f) { static int32 Said = 0; if (Said++ < 4) { const FVector Pv = W->Body->GetBoneLocation(TEXT("pelvis")); const FVector Rel = FRotationMatrix(SF.Rotation()).InverseTransformVector(Pv - SAt); ADP_LOG(TEXT("People: sat - the hips %.0f cm ahead of the seat's middle, %.0f to its side, %.0f over it (seat %.0f high)"), Rel.X, Rel.Y, Rel.Z, SH); } }
 }
 
@@ -1292,7 +1319,7 @@ void AADPPeople::StepStrollers(float Dt)
 				if (S.DevW != Was || S.DevPosed != S.Device) { SitPose(S, 1.f); if (S.DevW == Was) S.DevPosed = S.Device; else S.DevPosed = -1; }
 				if (S.DevW <= 0.f) { S.FidNext = Rng.FRandRange(6.f, 20.f); S.DevPosed = -1; }
 			}
-			else SeatFidget(S, Dt);
+			else if (!S.bCabin) SeatFidget(S, Dt);   // (in an aircraft seat: still, cheap)
 			if (S.T >= S.For) { if (S.FidK >= 0) { S.FidK = -1; SitPose(S, 1.f); } S.Doing = EDoing::StandUp; S.T = 0.f; }
 			break;
 		case EDoing::StandUp:

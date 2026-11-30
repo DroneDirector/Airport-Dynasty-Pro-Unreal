@@ -174,6 +174,10 @@ private:
 		bool bHubWalk = false, bHubAt = false, bHubOut = false;   // (walking for the town hub / standing at its point / arrived, walking out of view)
 		int32 HubKind = 1; USceneComponent* HubBagC = nullptr;   // (the bag's model kind; its mesh in hand while PaxFlow walks them for the hub)
 		float FadeT = -1.f; int32 FadeFrom = INDEX_NONE; bool bFadeSwap = false; TWeakObjectPtr<class UMaterialInstanceDynamic> FadeMid;   // (boarding: faded away halfway along the jetway)
+		// (boarding into an A320's cabin, PaxCabin.cpp: their seat ("12A"); the walk inside - -1 not in it, 0 the aisle, 1 stowing
+		//  at their row, 2 stepping into it; its points in the aircraft's root space; their place in the one aisle queue)
+		FString CabSeat; int8 CabPh = -1; int32 CabWi = 0, CabOrd = 0; TArray<FVector> CabWay; TWeakObjectPtr<class ABabylonModel> CabPlane;
+		float CabT = 0.f, CabStow = 3.f, CabS = 0.f, CabHold = 0.f, CabSaid = 30.f, GateWait = 0.f, GateSaid = 0.f;
 	};
 	/** The inside of a docked jetway as it stands now, cut every 40 cm from the aircraft's door to the gate: its middle on the floor,
 	 *  the way across, and how far to each side a body's middle may be (the walls and whatever stands in, less a body). */
@@ -197,6 +201,7 @@ private:
 		double CallT = 0.0, BoardSpanS = 0.0, ArrStart = -1.0, NextArr = 0.0, HoldSince = -1.0, SaidAt = -1.0e9; bool bNoShowGo = false, bLateTun = false;   // (arrivals: HoldSince, bNoShowGo - the wait for the last ones off, given up)
 		int32 InTunnel = 0, AtDoor = 0; float DoorT = 0.f, DoorSaid = 30.f;   // (counted four times a second: in the jetway or on their way through the gate's door; waiting at that door shut)
 		float DockWait = 0.f;
+		TArray<FString> CabSeats; TWeakObjectPtr<class ABabylonModel> CabPlane; double CabLookT = -1.0;   // (departures: each walker's seat, by spawn; the aircraft with a cabin at its jetway - PaxCabin.cpp)
 		int32 LateWant = -1, LateN = 0; bool bLatePaged = false; double LatePageT = 0.0;   // (PaxLate.cpp: how many late ones it has, chosen, paged)
 	};
 	struct FGate { int32 N = 0; FString Room; FBox2D Box; FVector2f Jw = FVector2f::ZeroVector; int32 Place = INDEX_NONE; bool bF2 = true;
@@ -318,6 +323,19 @@ private:
 	int32 SliceAt(const FRun& R, const FVector& At) const;
 	bool PastDoor(const FPx& P) const;            // (beyond the gate's jetway door)
 	int32 Inside(int32 Ri) const;                 // (an arrival's walkers not yet through the gate's door, the ones still aboard with them)
+	#pragma region Cabin
+	// Boarding into an A320 with its cabin (PaxCabin.cpp, 2026-11-30): through the door, along the one aisle queue to their
+	// row, a pause to stow, a step into the row and down into their own seat (AADPPeople::SitInCabin); sat, they stay with
+	// the aircraft at the gate. Only through a docked jetway and the open L1 door - else they wait in the jetway, logged.
+	struct FCabSat { TWeakObjectPtr<AActor> A; TWeakObjectPtr<class ABabylonModel> Plane; FString Reg, Seat; FVector At = FVector::ZeroVector; FTransform Rel; };
+	TArray<FCabSat> CabSat; int32 CabOrdN = 0; float CabKeepIn = 0.f;
+	void CabinSeats(FRun& R);
+	class ABabylonModel* CabinPlane(FRun& R);
+	bool CabinGate(const FRun& R, class ABabylonModel* Pl, FString& Why) const;
+	bool EnterCabin(int32 i);
+	void StepCabin(int32 i, float Dt);
+	void CabinKeep(float Dt);
+	#pragma endregion
 	void GateDoors(float Dt);                     // (which gates' jetway doors stand open for passengers now - to-do 234)
 	bool PlaneAtJetway(const class AJetwayRigs* J, int32 Jet, const FString& Reg) const;   // (the flight's aircraft at that jetway's stand)
 	float GateDoorsIn = 0.f;
