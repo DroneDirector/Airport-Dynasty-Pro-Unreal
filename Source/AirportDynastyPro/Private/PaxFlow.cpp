@@ -616,7 +616,19 @@ void APaxFlow::StepRun(int32 Ri, float Dt)
 					if (StaffDesk < 1) { bGo = false; ADPSchedule::Tell(Sim->World, Sim->Now(), TEXT("gate:") + R.Label, TEXT("Nobody at the gate"), FString::Printf(TEXT("%s can't board: no passenger service agent on shift. Hire them under Crew."), *R.Label)); }
 					else if (Ac && !Ac->Crew.Num()) { bGo = false; ADPSchedule::Tell(Sim->World, Sim->Now(), TEXT("crew:") + R.Label, TEXT("No crew aboard"), FString::Printf(TEXT("%s can't board: its crew isn't aboard yet."), *R.Label)); }
 				}
-			if (bGo) CallBoarding(Ri);
+			static const bool bGateRun = FParse::Param(FCommandLine::Get(), TEXT("ChainGate"));
+			const bool bGateGo = !bGo && bGateRun && R.Spawned > 0 && R.Spawned >= R.SpawnAt.Num() ;
+			bool bGateOk = bGateGo; if (bGateOk) for (int32 k = 0; k < Runs.Num(); ++k) if (Runs[k].bArr && Runs[k].Reg == R.Reg && Inside(k) > 0) { bGateOk = false; break; }
+			if (bGo || bGateOk)
+			{
+				CallBoarding(Ri);
+				if (bGateRun)   // (owner 11-30: the test straight to the boarding - a quarter of them first, the next quarter a minute later ...)
+				{
+					FRun& Rr = Runs[Ri]; int32 n = 0, k = 0; for (const FPx& X : Pax) if (X.St != EPx::Gone && X.Run == Ri && !X.bArr) ++n;
+					for (FPx& X : Pax) if (X.St != EPx::Gone && X.Run == Ri && !X.bArr) X.BoardAt = Rr.CallT + 5.0 + double((k++) * 4 / FMath::Max(1, n)) * 60.0 + Rng.FRandRange(0.f, 8.f);
+					ADP_LOG(TEXT("PaxFlow: -ChainGate - %s boarding at once, %d passengers in four groups a minute apart"), *Rr.Label, n);
+				}
+			}
 		}
 		else
 		{
@@ -844,13 +856,13 @@ int32 APaxFlow::SpawnGate(int32 Ri)
 		FHitResult H; if (!W->LineTraceSingleByChannel(H, At + FVector(0, 0, 60), At - FVector(0, 0, 60), ECC_Visibility, Q)) continue;
 		bool bNear = false; for (const FPx& O : Pax) if (O.St != EPx::Gone && O.A.IsValid() && FVector::Dist2D(O.A->GetActorLocation(), At) < 90.f) { bNear = true; break; }
 		if (bNear) continue;
+		if (const int32 Dg = GateRoom(R.Gate); Gates.IsValidIndex(Dg) && FVector::Dist2D(At, PW(Gates[Dg].Jw.X, 0.f, Gates[Dg].Jw.Y)) < 350.f) continue;   // (not on the door's line: that's where they will queue)
 		++R.Spawned;
 		const int32 i = NewPx(); FPx& P = Pax[i];
 		P.Run = Ri; P.Id = FString::Printf(TEXT("%s-%02d"), *R.Label, R.Spawned); if (R.CabSeats.IsValidIndex(R.Spawned - 1)) P.CabSeat = R.CabSeats[R.Spawned - 1];
 		if (!Body(H.ImpactPoint, Rng.FRandRange(-180.f, 180.f), P)) { P.St = EPx::Gone; FreePx.Add(i); --R.Spawned; return INDEX_NONE; }
 		++R.NLane; ++R.NF2;
-		P.Do = EDo::Upstairs;
-		if (!WayToWait(P)) P.St = EPx::Wait; else P.St = EPx::Walk;
+		P.Do = EDo::AtGateSpot; P.St = EPx::Wait; P.Stage = TEXT("standing at the gate");   // (owner 11-30: the test from the boarding - nobody sits first)
 		if (R.Spawned <= 3) ADP_LOG(TEXT("PaxFlow: %s (%s) appears in gate %d's room for %s (-ChainGate)"), *P.Id, *P.Name, R.Gate, *R.Label);
 		return i;
 	}
@@ -1489,7 +1501,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 		}
 	}
 	FVector Dn = D / Dist;
-	float TurnWant = 0.f; bool bHold = false, bLine = false;
+	float TurnWant = 0.f; bool bHold = false, bLine = false; const FPx* HoldWho = nullptr;
 	if (!bRide)
 	{
 		// (aware of the people round them - owner 2026-11-21: walk past the queues and away from the desk between people,
@@ -1520,7 +1532,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 			const float OAhead = FVector::DotProduct(-Rel, OFw), OOff = FMath::Abs(FVector::DotProduct(-Rel, FVector(-OFw.Y, OFw.X, 0.f)));
 			const bool bMutual = O.bQueued && OAhead > 0.f && OOff < 26.f;
 			const bool bFirst = bMutual && ((P.bArr && !O.bArr) || (P.bArr == O.bArr && &P < &O));
-			if (Ahead > 0.f && FMath::Abs(Off) < 30.f && R < (bTunnel ? 70.f : 85.f) && (Along > 0.3f || bTunnel) && !bFirst) { P.bQueued = true; bHold = true; }
+			if (Ahead > 0.f && FMath::Abs(Off) < 30.f && R < (bTunnel ? 70.f : 85.f) && (Along > 0.3f || bTunnel) && !bFirst) { P.bQueued = true; bHold = true; HoldWho = &O; }
 			if (bFirst) Lat += Side * Near;
 			// (someone waiting at the gate's shut door: behind them, in the same line)
 			if (O.bDoorWait && O.Run == P.Run && P.bArr == O.bArr && (P.St == EPx::Jetway || P.Do == EDo::ArrIn) && Ahead > 0.f && FMath::Abs(Off) < 45.f && R < 85.f) { P.bQueued = true; bHold = bLine = true; }
@@ -1541,7 +1553,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 		P.HoldT += Dt;
 		if (P.HoldT > 8.f)
 		{
-			if (P.HoldT - Dt <= 8.f) ADP_LOG(TEXT("PaxFlow: %s held 8 s behind someone in the jetway - eases on past, keeping right"), *P.Id);
+			if (P.HoldT - Dt <= 8.f) ADP_LOG(TEXT("PaxFlow: %s held 8 s behind %s (%s) in the jetway - eases on past, keeping right"), *P.Id, HoldWho ? *HoldWho->Id : TEXT("someone"), HoldWho ? *HoldWho->Stage : TEXT("-"));
 			bHold = false; P.Speed = FMath::Min(P.Speed, 60.f); Dn = (Dn + FVector(-Dn.Y, Dn.X, 0.f) * 0.5f).GetSafeNormal2D();
 			if (P.HoldT > 10.f) P.HoldT = 0.f;
 		}
@@ -2047,6 +2059,53 @@ bool APaxFlow::ReSeat(FPx& P)
 	P.Seat = INDEX_NONE;
 	if (!WayToWait(P)) return false;
 	P.St = EPx::Walk; return true;
+}
+
+FVector APaxFlow::LineSlot(const FRun& R, int32 k) const
+{
+	// (straight back from the jetway door into the gate room, 80 cm apart; a place on the walking map with nothing standing
+	//  there - else the line ends before it: ZeroVector)
+	const int32 Gi = GateRoom(R.Gate); if (!Gates.IsValidIndex(Gi)) return FVector::ZeroVector;
+	const FGate& G = Gates[Gi]; const float Fy = G.bF2 ? F2Y : 0.f;
+	for (int32 j = 0; j <= k; ++j)
+	{
+		const FVector S = PW(G.Jw.X, Fy, G.Jw.Y - 1.6f - 0.8f * j);
+		FVector On;
+		if (PaxNav::Ready(GetWorld()) && (!PaxNav::Nearest(GetWorld(), S, 25.f, On) || FVector::Dist2D(On, S) > 25.f)) return FVector::ZeroVector;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(PaxLine), false);
+		for (const FPx& O : Pax) if (AActor* OA = O.A.Get()) Q.AddIgnoredActor(OA);
+		if (GetWorld()->OverlapAnyTestByChannel(S + FVector(0, 0, 100.f), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(30.f, 70.f), Q)) return FVector::ZeroVector;
+		if (j == k) return S;
+	}
+	return FVector::ZeroVector;
+}
+
+void APaxFlow::StepDoorLine(int32 i, float Dt)
+{
+	FPx& P = Pax[i]; AActor* A = P.A.Get(); if (!A || !Runs.IsValidIndex(P.Run)) return;
+	FRun& R = Runs[P.Run];
+	R.Line.RemoveAll([&](const int32 j) { return !Pax.IsValidIndex(j) || Pax[j].St != EPx::DoorLine || Pax[j].Run != P.Run; });
+	int32 k = R.Line.Find(i); if (k == INDEX_NONE) k = R.Line.Add(i);
+	const int32 Gi = GateRoom(R.Gate);
+	const FVector Slot = R.Slots.Num() ? R.Slots[FMath::Min(k, R.Slots.Num() - 1)] : FVector::ZeroVector;
+	if (!Gates.IsValidIndex(Gi) || Slot.IsZero()) { R.Line.Remove(i); WayToJetway(P); P.St = EPx::Jetway; P.Stage = TEXT("boarding - through the jetway to the aircraft"); return; }
+	const FGate& G = Gates[Gi]; const float Fy = G.bF2 ? F2Y : 0.f;
+	if (k != P.LineK)   // (moved up: to their new place)
+	{
+		P.LineK = k; const FVector Here = PlanOf(A->GetActorLocation()), Sp = PlanOf(Slot);
+		P.Way.Reset(); P.Wi = 0; AddPlanWay(P, INDEX_NONE, FVector(Here.X, Fy, Here.Z), G.Place, FVector(Sp.X, Fy, Sp.Z), false);
+	}
+	const bool bThere = FVector::Dist2D(A->GetActorLocation(), Slot) < 45.f || (P.Way.Num() && P.Wi >= P.Way.Num());
+	if (!bThere) { if (Follow(P, A, Dt)) P.Wi = P.Way.Num(); else Held(i, Dt); return; }
+	const FVector Door = PW(G.Jw.X, Fy, G.Jw.Y);
+	Idle(P, A, Dt, &Door);
+	if (k != 0 || FPlatformTime::Seconds() < R.DoorNext) return;
+	// (the door and the first metres of the jetway free of anyone of theirs still standing there)
+	const FVector In = PW(G.Jw.X, Fy, G.Jw.Y + 1.2f);
+	for (const FPx& O : Pax) if (&O != &P && O.St == EPx::Jetway) if (const AActor* OA = O.A.Get()) if (FVector::Dist2D(OA->GetActorLocation(), Door) < 90.f || (FVector::Dist2D(OA->GetActorLocation(), In) < 90.f && O.Speed < 20.f)) return;
+	R.Line.RemoveAt(0); P.LineK = -1;
+	WayToJetway(P); P.St = EPx::Jetway; P.Stage = TEXT("boarding - through the jetway to the aircraft");
+	R.DoorNext = FPlatformTime::Seconds() + 4.5;   // (owner 11-30: one at a time, 4-5 s apart as seen - real seconds, whatever the game speed)
 }
 
 void APaxFlow::BlockedSeat(FPx& P, const TCHAR* Why)
@@ -2617,9 +2676,16 @@ void APaxFlow::StepPx(int32 i, float Dt)
 		if (!bDocked) { if (R.DockWait > 60.f && !R.bDockNoted) { R.bDockNoted = true; ADP_LOG(TEXT("PaxFlow: %s's boarding waits at gate %d for the jetway to dock"), *R.Label, R.Gate); } Idle(P, A, Dt); break; }
 		if (R.Way) { if (!ApronCall(i)) Idle(P, A, Dt); break; }   // (a ground gate: by foot or by bus, PaxApron.cpp)
 		P.Seat = INDEX_NONE;
-		WayToJetway(P); P.St = EPx::Jetway;
+		// (owner 11-30: they knotted in front of the door, all going for the one point. Now a line: a place in it, else they
+		//  wait where they are until there is one; one through the door at a time)
+		R.Line.RemoveAll([&](const int32 j) { return !Pax.IsValidIndex(j) || Pax[j].St != EPx::DoorLine || Pax[j].Run != P.Run; });
+		if (R.LineMax < 0) { R.LineMax = 0; R.Slots.Reset(); for (int32 k = 0; k < 12; ++k) { const FVector S = LineSlot(R, k); if (S.IsZero()) break; R.Slots.Add(S); R.LineMax = k + 1; } ADP_LOG(TEXT("PaxFlow: %s - the line at gate %d's jetway door has room for %d"), *R.Label, R.Gate, R.LineMax); }
+		if (R.LineMax == 0) { WayToJetway(P); P.St = EPx::Jetway; break; }
+		if (R.Line.Num() >= R.LineMax) { Idle(P, A, Dt); P.Stage = TEXT("waiting for the line to the jetway door to move up"); break; }
+		R.Line.Add(i); P.LineK = -1; P.St = EPx::DoorLine; P.Stage = TEXT("in the line at the jetway door");
 		break;
 	}
+	case EPx::DoorLine: StepDoorLine(i, Dt); break;
 	case EPx::Apron: StepApron(i, Dt); break;
 	case EPx::Jetway:
 	{

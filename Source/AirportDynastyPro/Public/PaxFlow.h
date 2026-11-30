@@ -143,7 +143,7 @@ public:
 	enum : int32 { VisibleDep = 36, VisibleArr = 30 };
 
 private:
-	enum class EPx : uint8 { Walk, DeskQ, Desk, LaneQ, Wait, Seated, Lean, Call, Jetway, Apron, ClaimWait, ToBag, Revolve, Gone, Coach };   // (Coach stays LAST: the 30 s count in APaxFlow::Tick is sized from it) (Coach: at the town hub / on its coach - ATownHub has them until FromCoach)   // (Revolve: at / in a revolving door - waiting, stepping in, riding round, stepping out)
+	enum class EPx : uint8 { Walk, DeskQ, Desk, LaneQ, Wait, Seated, Lean, Call, Jetway, Apron, DoorLine, ClaimWait, ToBag, Revolve, Gone, Coach };   // (Coach stays LAST: the 30 s count in APaxFlow::Tick is sized from it) (Coach: at the town hub / on its coach - ATownHub has them until FromCoach)   // (Revolve: at / in a revolving door - waiting, stepping in, riding round, stepping out)
 	enum class EDo : uint8 { None, JoinDesk, JoinLane, Screened, Upstairs, AtSeat, AtWall, AtGateSpot, Aboard, AtClaim, OutCarPark, ArrIn, ToTaxi, ApronOut, LateSpot, LateDesk };
 	struct FWp { FVector P = FVector::ZeroVector; float Pause = 0.f; FVector Face = FVector::ZeroVector; uint8 Mode = 0; bool bGround = false; bool bNav = false; bool bSnap = false; int8 Rev = -1, RevSide = 0; };   // Mode 0 walk, 1 slow, 2 ride, 3 a revolving door (Rev: ATerminalDoors' revolving door, RevSide: the side they come from, +-1 along its axis; P: the queue's head spot); bNav: the leg to it already walked out on the navmesh
 	struct FPx
@@ -162,7 +162,7 @@ private:
 		float DevIn = -1.f, DevFor = 0.f; uint8 Dev = 0;   // (waiting at the gate: the phone / tablet out - APaxProps; in how long, for how long, which)
 		int32 Rev = INDEX_NONE, RevComp = INDEX_NONE, RevPhase = 0, RevSide = 0; float RevT = 0.f; FVector RevFrom = FVector::ZeroVector; TArray<FWp> RevAfter;   // (a revolving door: which, the compartment, 0 waiting 1 stepping in 2 riding 3 stepping out; the way on after it)
 		int32 TunA = 0, TunB = 0;    // (the way points inside the jetway: [TunA, TunB) - held within its walls, APaxFlow::FSlice)
-		FVector StuckAt = FVector::ZeroVector; float StuckT = 0.f, ReplanT = 0.f, CornerT = 0.f; bool bQueued = false, bDoorWait = false; FString HeldBy; FVector HeldAt = FVector::ZeroVector; int32 HeldN = 0; float HoldT = 0.f; TArray<int32> NoSeat; float SeatBlockT = 0.f; FVector SeatBlockAt = FVector::ZeroVector;   // (HoldT: held behind someone in a jetway, how long) (not getting on: where, how long; behind someone - a queue, not stuck; what held them)
+		FVector StuckAt = FVector::ZeroVector; float StuckT = 0.f, ReplanT = 0.f, CornerT = 0.f; bool bQueued = false, bDoorWait = false; FString HeldBy; FVector HeldAt = FVector::ZeroVector; int32 HeldN = 0; float HoldT = 0.f; TArray<int32> NoSeat; float SeatBlockT = 0.f; FVector SeatBlockAt = FVector::ZeroVector; int32 LineK = -1;   // (LineK: their place in the line at the jetway door)   // (HoldT: held behind someone in a jetway, how long) (not getting on: where, how long; behind someone - a queue, not stuck; what held them)
 		FVector LooseFrom = FVector::ZeroVector, LooseTo = FVector::ZeroVector; float LooseT = -1.f;       // (truly held by geometry: eased back to the nearest free point)
 		int32 Hide = INDEX_NONE, HideTries = 0; float HideIn = 0.f;   // (leaving, to-do 294: the unseen place they walk to - ADPUnseen; how many were seen when they got there)
 		bool bHome = false;          // (on the way home: too late, or their flight is off)
@@ -200,6 +200,7 @@ private:
 		TArray<int32> HubRun; TArray<uint8> HubBag;   // (departures, beside SpawnAt: the town coach run each is booked on (INDEX_NONE: the airport, as before), a suitcase)
 		bool bCalled = false, bFinal = false, bClosed = false, bAllLogged = false, bDeplaning = false, bBagsTagged = false;
 		float CallBefore = -1.f;
+		TArray<int32> Line; TArray<FVector> Slots; double DoorNext = 0.0; int32 LineMax = -1;   // (the line at the gate's jetway door: who, in order; the next one through not before DoorNext; how many places fit)
 		double CallT = 0.0, BoardSpanS = 0.0, ArrStart = -1.0, NextArr = 0.0, HoldSince = -1.0, SaidAt = -1.0e9; bool bNoShowGo = false, bLateTun = false;   // (arrivals: HoldSince, bNoShowGo - the wait for the last ones off, given up)
 		int32 InTunnel = 0, AtDoor = 0; float DoorT = 0.f, DoorSaid = 30.f;   // (counted four times a second: in the jetway or on their way through the gate's door; waiting at that door shut)
 		float DockWait = 0.f;
@@ -319,7 +320,9 @@ private:
 	void WayUpstairs(FPx& P);
 	bool WayToWait(FPx& P);
 	bool ReSeat(FPx& P);
-	void BlockedSeat(FPx& P, const TCHAR* Why);   // (the way to their chair blocked: another chair, else they stand where they are)
+	void BlockedSeat(FPx& P, const TCHAR* Why);
+	void StepDoorLine(int32 i, float Dt);   // (boarding: the line at the gate's jetway door, one through at a time)
+	FVector LineSlot(const FRun& R, int32 k) const;   // (the way to their chair blocked: another chair, else they stand where they are)
 	bool bSeatOnly = false;   // (WayToWait: chairs only)
 	void WayToJetway(FPx& P);
 	void WayArrivals(FPx& P);
