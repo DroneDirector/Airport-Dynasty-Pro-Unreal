@@ -143,11 +143,17 @@ void APaxFlow::StepCabin(int32 i, float Dt)
 		return;
 	}
 	// the one aisle queue: never past nor into whoever went in before them while that one is still in the aisle
-	const AActor* By = nullptr; FString ById;
+	const AActor* By = nullptr; FString ById; float Want = P.CabPh == 2 ? 45.f : 95.f;
 	if (P.CabPh == 0)
 		for (const FPx& O : Pax)
 			if (&O != &P && O.St == EPx::Jetway && O.CabPh >= 0 && O.FadeT < 0.f && O.CabPlane == P.CabPlane && O.CabOrd < P.CabOrd
-				&& (O.CabPh < 2 || O.CabT < 0.8f) && O.CabS - P.CabS < 80.f && O.CabS - P.CabS > -40.f) { By = O.A.Get(); ById = O.Id; break; }
+				&& (O.CabPh < 2 || O.CabT < 0.8f) && O.CabS - P.CabS > -40.f)
+			{
+				const float Gap = O.CabS - P.CabS;
+				if (Gap < 80.f) { By = O.A.Get(); ById = O.Id; break; }
+				// (owner 11-30: about a metre behind the one in front at their pace, never faster - slower as it closes)
+				Want = FMath::Min(Want, FMath::Max(0.f, (O.CabPh == 0 ? O.Speed : 0.f) + (Gap - 100.f) * 1.2f));
+			}
 	if (By)
 	{
 		P.Speed = FMath::FInterpTo(P.Speed, 0.f, Dt, 6.f); Anim(P);
@@ -160,8 +166,8 @@ void APaxFlow::StepCabin(int32 i, float Dt)
 	// a step along the way (a slow walk in the aisle, slower still sideways into the row)
 	const FVector To = Rt.TransformPosition(P.CabWay[P.CabWi]);
 	const FVector D = To - L; const float Dist = D.Size();
-	P.Speed = FMath::FInterpTo(P.Speed, P.CabPh == 2 ? 45.f : 95.f, Dt, 4.f);
-	const float Stride = FMath::Max(P.Speed, 20.f) * Dt;
+	P.Speed = FMath::Min(FMath::FInterpTo(P.Speed, Want, Dt, 4.f), Want);
+	const float Stride = FMath::Min(FMath::Max(P.Speed, 20.f), Want) * Dt;
 	A->SetActorLocation(Dist > Stride ? L + D / Dist * Stride : To);
 	Turn(P.CabWi == 3 ? Sf : D.GetSafeNormal2D(), P.CabPh == 2 ? 5.f : 3.f);
 	Anim(P);

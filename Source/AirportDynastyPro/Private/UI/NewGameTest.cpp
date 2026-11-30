@@ -74,6 +74,15 @@ void AADPHUD::TestNewGame(float Dt)
 		if (!bMenusReady || !bGame) { if (T > 240.f) Fail(TEXT("the title never came up")); Sub = 0; return; }
 		if (Sub == 0) { Sub = 1; StepT0 = Now; if (CrashPanel.IsValid()) CrashPanel->SetVisibility(EVisibility::Collapsed); return; }   // (an earlier run's crash note: not part of this)
 		if (At(1, 8.f)) Shot(bWentBack ? TEXT("01_TitleAgain") : TEXT("01_Title"));
+		// (owner 11-30: every career test goes straight into the career - the creator is walked only by the new-game test
+		//  itself; -ChainTest=N without -UIWithCreator: the save point's career, or a new one at stage 1, loaded at once)
+		if (ADPChainTest::StartStage() && !FParse::Param(FCommandLine::Get(), TEXT("UIWithCreator")) && Sub >= 1 && T >= 2.f)
+		{
+			Js(TEXT("window.__ueNewGameDone && window.__ueNewGameDone('normal', 'm')"));
+			bNewCareer = true; SimDifficulty = TEXT("normal"); StartUnrealLoad();
+			ADP_LOG(TEXT("NEWGAME TEST: the creator skipped - straight into the career (stage %d)"), ADPChainTest::StartStage());
+			Next(); Step = 8; return;
+		}
 		if (At(2, 9.f)) Js(bContinue ? TEXT("(function(){var b=document.querySelector('[data-id=\"game:continue\"]');if(b)b.click();})()") : TEXT("(function(){var b=document.querySelector('[data-id=\"game:new\"]');if(b)b.click();})()"));
 		if (Sub == 3) { if (bContinue) { Next(); Step = 8; } else Next(); }
 		return;

@@ -625,8 +625,8 @@ void APaxFlow::StepRun(int32 Ri, float Dt)
 				if (bGateRun)   // (owner 11-30: the test straight to the boarding - a quarter of them first, the next quarter a minute later ...)
 				{
 					FRun& Rr = Runs[Ri]; int32 n = 0, k = 0; for (const FPx& X : Pax) if (X.St != EPx::Gone && X.Run == Ri && !X.bArr) ++n;
-					for (FPx& X : Pax) if (X.St != EPx::Gone && X.Run == Ri && !X.bArr) X.BoardAt = Rr.CallT + 5.0 + double((k++) * 4 / FMath::Max(1, n)) * 60.0 + Rng.FRandRange(0.f, 8.f);
-					ADP_LOG(TEXT("PaxFlow: -ChainGate - %s boarding at once, %d passengers in four groups a minute apart"), *Rr.Label, n);
+					for (FPx& X : Pax) if (X.St != EPx::Gone && X.Run == Ri && !X.bArr) X.BoardAt = Rr.CallT + 2.0 + double((k++) * 4 / FMath::Max(1, n)) * 15.0 + Rng.FRandRange(0.f, 4.f);   // (owner 11-30 later: right away at the jetway - groups 15 s apart, was a minute)
+					ADP_LOG(TEXT("PaxFlow: -ChainGate - %s boarding at once, %d passengers in four groups 15 s apart"), *Rr.Label, n);
 				}
 			}
 		}
@@ -1465,7 +1465,10 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 		if (bNotThere && Rn.bFinal) Want = FMath::Max(Want, 330.f + float(FMath::Fmod(FMath::Abs(P.Jit.Y) * 97.0, 40.0)));        // (a run)
 		else if (bNotThere && Rn.bCalled) Want = FMath::Max(Want, 175.f + float(FMath::Fmod(FMath::Abs(P.Jit.Y) * 97.0, 25.0)));  // (a brisk, fast walk)
 	}
-	if (W.Mode == 0 && P.Late == 2) Want = FMath::Max(Want, P.LateSpeed);   // (paged: a brisk walk, or a real run - PaxLate.cpp)
+	if (W.Mode == 0 && P.Late == 2) Want = FMath::Max(Want, P.LateSpeed);
+	// (owner 11-30: boarding they are in a bit of a hurry - a brisk walk to the door, through the jetway and into the cabin,
+	//  never faster than the one in front of them though: SpeedCap below)
+	if (W.Mode == 0 && !P.bArr && (P.St == EPx::DoorLine || (P.St == EPx::Jetway && !P.bHome))) Want = FMath::Max(Want, 150.f + float(FMath::Fmod(FMath::Abs(P.Jit.Y) * 97.0, 20.0)));   // (paged: a brisk walk, or a real run - PaxLate.cpp)
 	if (bLast && !bRide) Want *= FMath::Clamp(Dist / 90.f, 0.3f, 1.f);
 	if (bRide) P.Speed = FMath::FInterpTo(P.Speed, 0.f, Dt, 6.f); else P.Speed = FMath::FInterpTo(P.Speed, Want, Dt, 4.f);
 	// (a revolving door: there at the end of its queue - each one waiting stands 90 cm further out)
@@ -1502,6 +1505,9 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	}
 	FVector Dn = D / Dist;
 	float TurnWant = 0.f; bool bHold = false, bLine = false; const FPx* HoldWho = nullptr;
+	// (owner 11-30: in the jetway's corridor, the jetway and the cabin everyone keeps their distance to the one in front,
+	//  never walks faster than them and never passes them - the one in front gets where they are going first)
+	float SpeedCap = 1e9f; bool bHoldSame = false;
 	if (!bRide)
 	{
 		// (aware of the people round them - owner 2026-11-21: walk past the queues and away from the desk between people,
@@ -1532,7 +1538,14 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 			const float OAhead = FVector::DotProduct(-Rel, OFw), OOff = FMath::Abs(FVector::DotProduct(-Rel, FVector(-OFw.Y, OFw.X, 0.f)));
 			const bool bMutual = O.bQueued && OAhead > 0.f && OOff < 26.f;
 			const bool bFirst = bMutual && ((P.bArr && !O.bArr) || (P.bArr == O.bArr && &P < &O));
-			if (Ahead > 0.f && FMath::Abs(Off) < 30.f && R < (bTunnel ? 70.f : 85.f) && (Along > 0.3f || bTunnel) && !bFirst) { P.bQueued = true; bHold = true; HoldWho = &O; }
+			if (Ahead > 0.f && FMath::Abs(Off) < 30.f && R < (bTunnel ? 70.f : 85.f) && (Along > 0.3f || bTunnel) && !bFirst) { P.bQueued = true; bHold = true; HoldWho = &O; if (O.bArr == P.bArr && Along >= 0.f) bHoldSame = true; }
+			// (going on board behind someone going the same way, or standing: about 90 cm behind them at their pace -
+			//  nearer, slower, down to a stop at 70 cm; never past them)
+			if (P.St == EPx::Jetway && !P.bArr && Ahead > 0.f && FMath::Abs(Off) < 40.f && (Along > 0.3f || O.Speed < 15.f))
+			{
+				SpeedCap = FMath::Min(SpeedCap, FMath::Max(0.f, O.Speed * FMath::Max(Along, 0.f) + (R - 90.f) * 1.2f));
+				if (R < 75.f) bHoldSame = true;
+			}
 			if (bFirst) Lat += Side * Near;
 			// (someone waiting at the gate's shut door: behind them, in the same line)
 			if (O.bDoorWait && O.Run == P.Run && P.bArr == O.bArr && (P.St == EPx::Jetway || P.Do == EDo::ArrIn) && Ahead > 0.f && FMath::Abs(Off) < 45.f && R < 85.f) { P.bQueued = true; bHold = bLine = true; }
@@ -1545,10 +1558,11 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 		if (!Lat.IsNearlyZero()) Dn = (Dn + Lat * 0.8f).GetSafeNormal2D();
 		P.Speed *= FMath::Lerp(1.f, Slow, FMath::Min(1.f, Dt * 6.f));
 		if (Slow < 1.f) P.bQueued = true;
+		if (SpeedCap < P.Speed) { P.Speed = SpeedCap; P.bQueued = true; }
 	}
 	// (in a jetway three can hold each other in a ring, none of them two-way: held 8 s there, they ease on slowly for 2 s,
 	//  keeping right, then wait again if they must - logged once a walk)
-	if (bTunnel && bHold)
+	if (bTunnel && bHold && !bHoldSame)
 	{
 		P.HoldT += Dt;
 		if (P.HoldT > 8.f)
@@ -1560,7 +1574,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	}
 	else if (!bHold) P.HoldT = 0.f;
 	P.TurnYaw = FMath::FInterpTo(P.TurnYaw, TurnWant, Dt, 3.f);
-	float Mv = bHold ? 0.f : FMath::Min(Dist, (bRide ? 50.f : FMath::Max(P.Speed, 25.f)) * Dt);
+	float Mv = bHold ? 0.f : FMath::Min(Dist, (bRide ? 50.f : FMath::Min(FMath::Max(P.Speed, 25.f), SpeedCap)) * Dt);
 	FHitResult H; FCollisionQueryParams Q(SCENE_QUERY_STAT(PaxFloor), false, A);
 	// (never onto a bag or a belt either: the bags go their own way through the desks, hatches and belts - owner 2026-11-21)
 	if (AActor* Db = ADepartureBelts::Get(GetWorld())) Q.AddIgnoredActor(Db);
@@ -2075,6 +2089,14 @@ FVector APaxFlow::LineSlot(const FRun& R, int32 k) const
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(PaxLine), false);
 		for (const FPx& O : Pax) if (AActor* OA = O.A.Get()) Q.AddIgnoredActor(OA);
 		if (GetWorld()->OverlapAnyTestByChannel(S + FVector(0, 0, 100.f), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(30.f, 70.f), Q)) return FVector::ZeroVector;
+		// (11-30 run: gate 9's line went through something between two places - everyone stuck on the way to it. Nothing between
+		//  this place and the one in front of it, or the door: else the line ends here)
+		{
+			const FVector Prev = j == 0 ? PW(G.Jw.X, Fy, G.Jw.Y - 0.6f) : PW(G.Jw.X, Fy, G.Jw.Y - 1.6f - 0.8f * (j - 1));
+			FHitResult Hl; bool bHit = false;
+			for (const float Zh : {25.f, 50.f, 110.f}) if (!bHit) bHit = GetWorld()->SweepSingleByChannel(Hl, S + FVector(0, 0, Zh), Prev + FVector(0, 0, Zh), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(22.f), Q);
+			if (bHit) { ADP_LOG(TEXT("PaxFlow: gate %d's line ends after %d places - %s between place %d and the one in front"), R.Gate, j, Hl.GetActor() ? *Hl.GetActor()->GetName() : TEXT("something"), j); return FVector::ZeroVector; }
+		}
 		if (j == k) return S;
 	}
 	return FVector::ZeroVector;
@@ -2102,10 +2124,12 @@ void APaxFlow::StepDoorLine(int32 i, float Dt)
 	if (k != 0 || FPlatformTime::Seconds() < R.DoorNext) return;
 	// (the door and the first metres of the jetway free of anyone of theirs still standing there)
 	const FVector In = PW(G.Jw.X, Fy, G.Jw.Y + 1.2f);
-	for (const FPx& O : Pax) if (&O != &P && O.St == EPx::Jetway) if (const AActor* OA = O.A.Get()) if (FVector::Dist2D(OA->GetActorLocation(), Door) < 90.f || (FVector::Dist2D(OA->GetActorLocation(), In) < 90.f && O.Speed < 20.f)) return;
+	for (const FPx& O : Pax) if (&O != &P && O.St == EPx::Jetway) if (const AActor* OA = O.A.Get()) if (FVector::Dist2D(OA->GetActorLocation(), Door) < 70.f || (FVector::Dist2D(OA->GetActorLocation(), In) < 80.f && O.Speed < 20.f)) return;
 	R.Line.RemoveAt(0); P.LineK = -1;
 	WayToJetway(P); P.St = EPx::Jetway; P.Stage = TEXT("boarding - through the jetway to the aircraft");
-	R.DoorNext = FPlatformTime::Seconds() + 4.5;   // (owner 11-30: one at a time, 4-5 s apart as seen - real seconds, whatever the game speed)
+	R.DoorNext = FPlatformTime::Seconds() + 1.6;   // (owner 11-30 later: more and more of them, none waiting long - the spacing inside is
+	                                               //  everyone's own: never faster than, nor past, the one in front. Was 4.5 s)
+	//   // (owner 11-30: one at a time, 4-5 s apart as seen - real seconds, whatever the game speed)
 }
 
 void APaxFlow::BlockedSeat(FPx& P, const TCHAR* Why)
