@@ -65,7 +65,9 @@ Jonathan Redpath, merspieler, Matthew Maring, Thorsten Herrmann, Semir Gebran (3
 licensed under version 2 of the GNU General Public License (full text: LICENSE in that repository). Changed for the game:
 turned and moved into the game's frame, parts renamed, hinge points set, parts moved a hair apart; livery, airline marks,
 registration and engine/maker texts painted out (plain white fuselage, grey tail). The changed model and the two scripts
-are available under the same licence. The game's own earlier A320 is kept as Art/A320/A320-own.glb.
+are available under the same licence. Changed again 2026-11-30: the cabin windows cut through the skins on their
+painted outlines (Tools/cut_a320_windows.py, also available under the same licence) and FlightGear's plain cabin lining
+moved into its own part. The new cabin (Art/A320/Cabin/) is our own work, not part of the FlightGear model. The game's own earlier A320 is kept as Art/A320/A320-own.glb.
 The A320's sounds, Art/Sounds/A320/*.wav (engines, gear, flaps, APU, packs, touchdown, wheels, pushback, cabin chime and
 cabin announcements), are from the same FlightGear A320-family package's Sounds/ folder (SASA CFM56B, SASA, Effects,
 Cockpit, Announce), same copyright holders, GNU General Public License version 2; only renamed (list:
@@ -104,3 +106,8 @@ Not drawn yet: the Baltic Pine trees are skeletal saplings (1-4 m), which the in
 Copied from the owner's Fab downloads (UE project MyProject) to Content/Pine_Imposter_Pack, same /Game paths; the ten
 SM_Imposter meshes have Nanite switched on (Tools/enable_tree_nanite.py). Licensed under the Fab Standard License
 (https://www.fab.com/eula); used for the conifers round the airport (Source/.../SiteTrees.cpp), not redistributed on its own.
+
+## Inter (Blender's built-in text font) - SIL Open Font License 1.1
+The seat-row placards in the A320 cabin (Art/A320/Cabin/a320cabin.glb) carry row numbers and seat letters made from
+Blender's built-in text font, Inter (https://rsms.me/inter/), Copyright (c) 2016 The Inter Project Authors, licensed
+under the SIL Open Font License 1.1 (embedding and commercial use allowed); the letters are geometry in the model.

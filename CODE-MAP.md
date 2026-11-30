@@ -369,6 +369,18 @@ Other folders: `www/` (pictures, sounds and the built game), `release-notes/` (o
 - `Art/CargoTerminal/`: the cargo terminal (freight only, 465 x 70 m, on the far side of the runway). `cargo_layout.py` holds its whole layout in one place, sized to the rules at the Swiss site (escape routes VKF 16-15, forklift aisles per Suva, staff rooms ArGV 3, air cargo security EU 2015/1998, the border control post EU 2019/1014, dangerous goods per class, radioactive per IAEA SSR-6): zones, about 75 rooms and areas, every door (personnel, sectional, ULD, dock, escape, fire shutter), the security line, equipment, the office block's three floors and stairs, and the partition and door builders. `make_cargo_terminal.py` builds the model in Blender from it (doors amber, personnel and escape doors green with exit signs, fire shutters red) into `CargoTerminal.blend` and `CargoTerminal.glb`; `make_cargo_blueprints.py` draws the floor plan, room schedule, office floors, special cargo and BCP detail and the site plan; `render_cargo_views.py` renders the top, elevation, angled and cutaway views; `finish_cargo_sheets.py` adds titles, room numbers and dimensions. The 15 sheets are in `Blueprints/CargoTerminal/`.
 - `Art/Hangar/`, `Tools/make_hangar_textures.py`, `Tools/set_hangar.py`: the hangars' textures cut from the owner's hangar photos (`Blueprints/Hangars/Reference`), made seamless with their normal maps, and the Unreal materials that lay them on by world position (`Content/Materials/Hangar/M_Hangar<Name>`; run headless in the editor).
 
+### `Tools/` (A320 cabin)
+- `Tools/cut_a320_windows.py`: cuts the A320's 78 cabin windows through both skins on the traced outlines, adds seals and outer panes, moves FlightGear's plain cabin lining into CabinShellFG (chapters: outlines, cutters, seals and panes, shell, save).
+- `Tools/trace_a320_windows.py`: traces every window outline from the fuselage texture into `Data/a320-window-cuts.json`.
+- `Tools/sample_a320_window_patches.py`: pictures of the painted skin round a few windows for the cut blueprint.
+- `Tools/make_a320_seat.py`: the A320 economy seat triple in Blender (`Art/A320/Cabin/a320seat.glb`), with the check that every part is joined to the floor.
+- `Tools/make_a320_cabin.py`: the whole A320 cabin from `Data/a320-cabin.json` (`Art/A320/Cabin/a320cabin.glb`) and the seats' IK points (`Data/a320-cabin-ik.json`).
+- `Tools/render_a320_cabin.py`: progress pictures of the cabin work (Cycles).
+- `Tools/blueprint_a320_cabin.py`: the A320 cabin blueprint sheets 1-5 (plan, section, crew areas, window cuts, seat), from the same layout file.
+- `Data/a320-cabin.json`: the A320 cabin layout (rows, doors, exits, galleys, lavs, bins, jump seats) - the one file the cabin is built from.
+- `Data/a320-cabin-ik.json`: IK points of every A320 seat by seat number.
+- `Data/a320-window-cuts.json`: the 78 window cut outlines.
+
 ### `Source/`: the game's C++ code
 - `AirportDynastyPro.Target.cs`, `AirportDynastyProEditor.Target.cs`: build targets for the game and for the editor.
 - `AirportDynastyPro/AirportDynastyPro.Build.cs`: the code module and the engine parts it uses.
