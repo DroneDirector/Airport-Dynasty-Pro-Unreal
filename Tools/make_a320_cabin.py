@@ -219,7 +219,7 @@ def rect_hit(sc, hc, t, s0, s1, h0, h1):
 def bay(name, side, s0, s1, win=None, exit_=None, shade=0.0):
     bm = bmesh.new(); K = 48
     # dado (floor to DADO_H) with an air-return grille band
-    grid_surface(bm, lambda u, v: W(s0 + (s1 - s0) * u, DADO_H * v, side), 4, 4, mi=1, flip=side > 0)
+    grid_surface(bm, lambda u, v: W(s0 + (s1 - s0) * u, DADO_H * v, side), 12, 8, mi=1, flip=side > 0)
     rbox(bm, W((s0 + s1) / 2, 0.20, side, -0.004), (0.006, (s1 - s0) - 0.06, 0.06), 0.002, mi=2,
          rot=Matrix.Rotation(ang_at((s0 + s1) / 2, 0.2, side) - math.pi / 2, 4, 'Y') if False else None)
     if win is None:
@@ -369,7 +369,7 @@ def bin_module(name, side, s0, s1):
     sg = -1 if side < 0 else 1
     for sh in (0.33, 0.67):                                         # the latch handles near the door's top
         s = s0 + (s1 - s0) * sh; rbox(bm, M(sg * 1.09, s, 2.0), (0.03, 0.14, 0.035), 0.01, mi=2)
-    rbox(bm, M(sg * 1.06, (s0 + s1) / 2, 2.112), (0.05, s1 - s0 - 0.01, 0.012), 0.004, mi=3)   # cove light on top
+    rbox(bm, M(sg * 1.06, (s0 + s1) / 2, 2.118), (0.05, s1 - s0 - 0.01, 0.008), 0.003, mi=3)   # cove light on top, clear above the ceiling's edge
     return obj(name, bm, [M_BIN, M_LIN, M_DARK, M_MOOD])
 B0, B1 = LAY['bins']['s']; BL = LAY['bins']['length']; nb = round((B1 - B0) / BL)
 for side in (-1, 1):
@@ -413,16 +413,16 @@ def soffit(name, side, s0, s1):
     rbox(bm, M(sg * (ceil_edge((s0 + s1) / 2) - 0.03), (s0 + s1) / 2, 2.105), (0.05, s1 - s0 - 0.02, 0.012), 0.004, mi=1)   # cove light
     return obj(name, bm, [M_LIN, M_MOOD])
 # where there are no bins, the lining runs up behind the soffit; behind the galleys and lavatories it runs from the floor
-def lining_band(name, side, s0, s1, h0, h1):
-    bm = bmesh.new(); grid_surface(bm, lambda u, v: W(s0 + (s1 - s0) * u, h0 + (h1 - h0) * v, side), max(2, int((s1 - s0) / 0.25)), max(2, int((h1 - h0) / 0.12)), flip=side > 0)
+def lining_band(name, side, s0, s1, h0, h1, out=0.0):
+    bm = bmesh.new(); grid_surface(bm, lambda u, v: W(s0 + (s1 - s0) * u, h0 + (h1 - h0) * v, side, out), max(2, int((s1 - s0) / 0.25)), max(2, int((h1 - h0) / (0.03 if out else 0.12))), flip=side > 0)
     return obj(name, bm, [M_LIN])
 for side in (-1, 1):
     sd = 'LR'[side > 0]
     soffit(f'SoffitFwd{sd}', side, CW, B0 + 0.01); soffit(f'SoffitAft{sd}', side, B1 - 0.01, AB)
     lining_band(f'LiningFwdGalley{sd}', side, CW, 4.45, 0.0, 2.02)
-    lining_band(f'LiningFwdBin{sd}', side, SIDE_SPAN[0], B0, BIN_H - 0.03, 2.02)
+    lining_band(f'LiningFwdBin{sd}', side, SIDE_SPAN[0], B0 + 0.02, BIN_H - 0.03, SOFF_H - 0.025, 0.004)   # behind the bay's top, the soffit's wall edge and the first bin (laps)   # behind the bay's top and the soffit's wall edge (5 mm laps)
     lining_band(f'LiningAftLav{sd}', side, SIDE_SPAN[1], 29.12, 0.0, 2.02)
-    lining_band(f'LiningAftBin{sd}', side, B1, SIDE_SPAN[1] + 0.001, BIN_H - 0.03, 2.02)
+    lining_band(f'LiningAftBin{sd}', side, B1, SIDE_SPAN[1] + 0.001, BIN_H - 0.03, SOFF_H - 0.025, 0.004)   # behind the bay's top and the soffit's wall edge (5 mm laps)
     lining_band(f'LiningAftGalley{sd}', side, 30.22, AB, 0.0, 2.02)
 # door sills: the floor carried out to the door frame
 for d_ in (LAY['doors']['1']['s'], LAY['doors']['4']['s']):
@@ -432,12 +432,12 @@ for d_ in (LAY['doors']['1']['s'], LAY['doors']['4']['s']):
 # under-bin strip (the PSU rail) along each side and one PSU over every row
 def psu_rail(name, side):
     bm = bmesh.new(); sg = -1 if side < 0 else 1
-    grid_surface(bm, lambda u, v: M(sg * 1.02 + (W(B0 + (B1 - B0) * v, BIN_H, side).x - sg * 1.02) * u, B0 + (B1 - B0) * v, BIN_H - 0.024), 2, 40, flip=side < 0)
+    grid_surface(bm, lambda u, v: M(sg * 1.02 + (W(B0 + (B1 - B0) * v, BIN_H, side).x - sg * 1.02) * u, B0 + (B1 - B0) * v, BIN_H - 0.026), 2, 40, flip=side < 0)   # 2 mm under the bins' floor: the rail's mounting gap
     return obj(name, bm, [M_PSU])
 for side in (-1, 1): psu_rail(f'PSURail{"LR"[side > 0]}', side)
 def psu_unit():
     bm = bmesh.new()
-    rbox(bm, (0, 0, 0), (0.42, 0.36, 0.016), 0.004, mi=0)
+    rbox(bm, (0, 0, -0.002), (0.42, 0.36, 0.012), 0.004, mi=0)                    # panel: underside -8 mm as before, top +4 mm
     for k, x in enumerate((-0.12, 0.0, 0.12)):
         cylz(bm, (x, 0.08, -0.010), 0.022, 0.008, 'z', mi=1, segs=20)                # reading lights
         cylz(bm, (x, -0.05, -0.014), 0.016, 0.018, 'z', mi=2, segs=16)               # air vents (gaspers)
@@ -455,7 +455,7 @@ TILT = Matrix.Rotation(-math.atan(SLOPE), 4, 'X')
 for r in LAY['rows']:
     for side in (-1, 1):
         sg = -1 if side < 0 else 1; x = sg * 1.24; s = r['s'] - 0.40
-        h = BIN_H - 0.024 - 0.006
+        h = BIN_H - 0.026 - 0.0015 - 0.004                                         # the panel's top 1.5 mm under the rail
         o = bpy.data.objects.new(f'PSU{"LR"[side > 0]}_{r["row"]:02d}', PSU_ME); bpy.context.scene.collection.objects.link(o)
         o.matrix_world = Matrix.Translation(M(x, s, h)) @ TILT; ALL[o.name] = o
 print('bins, ceiling, PSUs', flush=True)
@@ -547,23 +547,48 @@ for r in LAY['rows']:
             for k_, v in pts.items(): empty(f'IK_{seat}_{k_}', v)
     prev_s = s
 json.dump(IK, open(os.path.join(ROOT, 'Data', 'a320-cabin-ik.json'), 'w'), indent=1)
+# the dado stands 4 mm clear behind a seat's outer side where that side would lie on it (only behind the seat, unseen)
+def dado_clear_of_seats(gap=0.004, reach=0.012):
+    trees = {}
+    for side, me_ in ((-1, SEAT_L), (1, SEAT_R)):
+        trees[side] = BVHTree.FromPolygons([v.co.copy() for v in me_.vertices], [list(p.vertices) for p in me_.polygons])
+    seats = [o for n, o in ALL.items() if n.startswith('Seat') and o.type == 'MESH']
+    moved = 0
+    for o in BAYS:
+        side = -1 if o.name.startswith('SidewallL') else 1; Mw = o.matrix_world; Mi = Mw.inverted()
+        near = [(so, so.matrix_world.inverted()) for so in seats if so.name[4] == 'LR'[side > 0]]
+        for v in o.data.vertices:
+            p = Mw @ v.co; s_ = 5.16 - p.y; h_ = p.z - zfloor(s_)
+            if not (0.01 < h_ < DADO_H - 0.01): continue
+            if abs((p - W(s_, h_, side)).length) > 0.0005: continue                     # the grille and other fittings stay
+            for so, si in near:
+                if abs((5.16 - so.matrix_world.translation.y) - s_) > 1.2: continue
+                hit = trees[side].find_nearest(si @ p, reach)
+                if hit[0] is not None:
+                    v.co = Mi @ W(s_, h_, side, gap); moved += 1; break
+    return moved
+print('dado points moved clear of seats:', dado_clear_of_seats(), flush=True)
 print('seats + IK', len(IK['seats']), flush=True)
 # #endregion
 
 # #region ── Galleys: trolleys, ovens, coffee makers, standard units, worktop ──
 def trolley(bm, c, depth, face_dir):
     """A full-size galley trolley: aluminium box, handle bar, door latches, red/green brake pedals."""
-    w, h = 0.30, 1.03
+    w, h = 0.30, 1.03; bm_out = bm; bm = bmesh.new()
+    c = Vector((c.x, c.y, zfloor(5.16 - c.y) + 0.005))                     # 2 mm over the floor (at 3 mm) under its middle
     rbox(bm, c + Vector((0, 0, h / 2)), (w, depth, h), 0.010, mi=2)
     fy = c.y + face_dir * depth / 2
     rbox(bm, Vector((c.x, fy + face_dir * 0.004, c.z + 0.93)), (w - 0.04, 0.012, 0.022), 0.005, mi=3)      # handle
     for z_ in (0.25, 0.75): rbox(bm, Vector((c.x, fy + face_dir * 0.004, c.z + z_)), (0.06, 0.010, 0.03), 0.004, mi=3)
     rbox(bm, Vector((c.x - 0.07, fy + face_dir * 0.01, c.z + 0.03)), (0.06, 0.03, 0.02), 0.004, mi=4)       # brake (red)
     rbox(bm, Vector((c.x + 0.07, fy + face_dir * 0.01, c.z + 0.03)), (0.06, 0.03, 0.02), 0.004, mi=5)       # release (green)
+    bmesh.ops.transform(bm, matrix=Matrix.Rotation(-math.atan(SLOPE), 4, 'X'), space=Matrix.Translation(-c), verts=bm.verts)  # floor's slope
+    me_t = bpy.data.meshes.new('tmp'); bm.to_mesh(me_t); bm.free(); bm_out.from_mesh(me_t); bpy.data.meshes.remove(me_t)
 def monument_body(bm, s0, s1, x0, x1, h_top, mi=0):
     """A galley / lavatory body: its cross-section is the box x0..x1 x 0..h_top cut by the curved cabin wall, so its
     outer top follows the wall like a real monument (no corner through the lining); closed, extruded s0..s1."""
     from shapely.geometry import Polygon as SP, box as sbox
+    s0 = max(s0, LAY['cockpit_wall']['s'] + 0.003)                     # 3 mm clear of the cockpit wall
     secs = []
     for s_ in (s0, s1):
         wall = SP([(W(s_, h, -1).x + 0.006, h) for h in np.linspace(0, 2.25, 16)] + [(W(s_, h, 1).x - 0.006, h) for h in np.linspace(2.25, 0, 16)])
