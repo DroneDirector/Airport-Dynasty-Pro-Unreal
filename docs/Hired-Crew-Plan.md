@@ -1223,3 +1223,14 @@ Not built yet: reversing into the bays, the crew getting out again, hired fire p
   shared with TalkLook's eyes (Users bits 1 eyes, 2 mouth; given back when neither). No rig logic: jaw bone fallback; no
   face: ADP_WARN once per mesh. Only speakers tick (FTSTicker, gone when nobody speaks).
 - Needs a run: the shapes' strengths (LipSync.cpp LsShape table) and the jaw bone sign are unmeasured.
+
+## Deboarding from the A320 cabin (2026-11-30, compiled, NOT run)
+- PaxDeboard.cpp: an arrival at a jetway gate with an A320 cabin seats its walkers in random free seats (sitting IK) and
+  its crew at their places (pilots in CPT / FO, cabin crew at PaxCrew's Places) before door L1 opens.
+- Off once docked and L1 open (CabinGate): front rows first, aisle seat before middle before window, one stands only when
+  the aisle 1.1 m beside their row is free; in the aisle nobody passes the one in front (boarding's queue, reversed).
+- At the door each is handed to the old jetway way (ArrCab / ArrWay, EDo::ArrIn); the door spot one at a time.
+- Cabin crew after the last passenger, first officer next, captain last; then off duty to an unseen gate-room spot.
+- No cabin found when docked: SpawnArr as before. Walkers beyond the seats: SpawnArr after the cabin's passengers.
+- StandUp now puts a cabin sitter back where they sat down from (People.cpp CabStand), not 84 cm into the seat ahead.
+- ChainTest stage 3 with -ChainGate: ends 30 s after all walkers and crew are off at ChainFocus, "deboarding stuck" after 10 min.

@@ -137,7 +137,7 @@ private:
 		int32 KeptSeat = INDEX_NONE; FVector KeptAt = FVector::ZeroVector, KeptF = FVector::ForwardVector; float KeptH = 46.f;   // (the seat itself: the list of seats is made again as models come and go, its numbers move)
 		int32 FidK = -1, FidLast = -1; float FidT = 0.f, FidDur = 0.f, FidNext = 0.f, FidSide = 1.f;   // (a seated idle movement: SeatFidget)
 		int32 Device = 0, DevKind = 0, DevPosed = -1; float DevW = 0.f;   // (a phone / tablet held sat: SeatDevice)
-		bool bCabin = false; float CabHipsH = 0.f, CabLean = 0.f; FVector CabFoot[2] = {FVector::ZeroVector, FVector::ZeroVector};   // (SitInCabin: an aircraft seat's own IK points)
+		bool bCabin = false; float CabHipsH = 0.f, CabLean = 0.f; FVector CabFoot[2] = {FVector::ZeroVector, FVector::ZeroVector}; FVector CabStand = FVector::ZeroVector;   // (SitInCabin: an aircraft seat's own IK points)
 	};
 	TArray<FStroll> Strollers;
 	bool SeatFor(FStroll& S, FVector& At, FVector& Facing, float& SeatH);

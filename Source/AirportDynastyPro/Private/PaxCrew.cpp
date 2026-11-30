@@ -236,6 +236,20 @@ void APaxFlow::StepCrewCabin(int32 i, float Dt)
 	CrewArrived(i, *FString::Printf(TEXT("standing %s%s"), PaxCrewT::Places[Pi].What, P.Crew <= 2 ? TEXT(" - no cockpit seat points") : TEXT("")), true);
 }
 
+bool APaxFlow::CrewPlaceRoot(int32 K, FVector& At, FVector& Face) const
+{
+	// (deboarding, PaxDeboard.cpp: the place the crew member K (0 captain, 1 first officer, 2.. cabin crew) stands at in the
+	//  cabin, on the aisle's floor, in aircraft root space; Face the way they look there)
+	FVector A1, A29, A1R;
+	if (!ADPA320Cabin::SeatPoint(TEXT("1C"), TEXT("AisleStand"), A1) || !ADPA320Cabin::SeatPoint(TEXT("1D"), TEXT("AisleStand"), A1R) || !ADPA320Cabin::SeatPoint(TEXT("29C"), TEXT("AisleStand"), A29)) return false;
+	const PaxCrewT::FPlace& Pc = PaxCrewT::Places[FMath::Clamp(K, 0, int32(UE_ARRAY_COUNT(PaxCrewT::Places)) - 1)];
+	const float Py = (Pc.S - PaxCrewT::S0) * 100.f;
+	At = FVector(Pc.X * 100.f, Py, FMath::Lerp(A1.Z, A29.Z, (Py - A1.Y) / FMath::Max(1.f, A29.Y - A1.Y)));
+	if (FMath::Abs(Pc.X) < 0.05f) At.X = (A1.X + A1R.X) * 0.5f;
+	Face = Pc.Face == 1 ? FVector(-1.f, 0.f, 0.f) : FVector(0.f, -1.f, 0.f);
+	return true;
+}
+
 void APaxFlow::CrewArrived(int32 i, const TCHAR* How, bool bKeepBody)
 {
 	FPx& P = Pax[i]; FRun& R = Runs[P.Run]; AActor* A = P.A.Get();

@@ -60,7 +60,7 @@ ABabylonModel* APaxFlow::CabinBusiest(int32& Seated, int32 OnlyGate) const
 ABabylonModel* APaxFlow::CabinPlane(FRun& R)
 {
 	// (the flight's own aircraft with a cabin, within 40 m of its jetway's door point - looked for every 2 s, not each frame)
-	if (R.bArr || R.Reg.IsEmpty() || R.Jet == INDEX_NONE) return nullptr;
+	if (R.Reg.IsEmpty() || R.Jet == INDEX_NONE) return nullptr;   // (arrivals too: their walkers get off it - PaxDeboard.cpp)
 	if (RealT < R.CabLookT) return R.CabPlane.Get();
 	R.CabLookT = RealT + 2.0; R.CabPlane = nullptr;
 	const AJetwayRigs* J = AJetwayRigs::Get(GetWorld());

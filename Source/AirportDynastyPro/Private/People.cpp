@@ -865,7 +865,7 @@ bool AADPPeople::SitInCabin(AActor* Who, const FVector& Hips, const FVector& Bac
 	const FVector Up = Head - Hips; const float Tilt = FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Up, -SF), FMath::Max(1.f, Up.Z)));
 	S.CabLean = -FMath::Clamp(0.5f * Tilt, 0.f, 12.f);   // (back against the seat back: leaned as the head point is)
 	S.bSurf = true; S.SurfZ = S.KeptH; S.bCushionOk = true;   // (the seat's own points: no trace, no cushion search)
-	S.To = Who->GetActorLocation(); S.Doing = EDoing::SitDown; S.T = 0.f; S.SitPose = 3;
+	S.To = Who->GetActorLocation(); S.CabStand = S.To; S.Doing = EDoing::SitDown; S.T = 0.f; S.SitPose = 3;   // (CabStand: where they stood to sit - the seat's Step point - and stand up again, PaxDeboard.cpp)
 	Strollers.Add(S);
 	return true;
 }
@@ -1328,7 +1328,8 @@ void AADPPeople::StepStrollers(float Dt)
 			{
 				// back on its feet in front of the seat, walking again
 				FVector SAt, SF; float SH;
-				if (SeatFor(S, SAt, SF, SH))
+				if (S.bCabin) A->SetActorLocationAndRotation(S.CabStand, FRotator(0.f, S.KeptF.Rotation().Yaw - 90.f, 0.f));   // (an aircraft seat: up onto its Step point in the row, not 84 cm ahead into the seat in front)
+				else if (SeatFor(S, SAt, SF, SH))
 				{
 					// (its feet on the real floor in front of the seat, not the plan's height)
 					FVector P = FVector(SAt.X, SAt.Y, S.FloorZ) + SF * 60.f; FHitResult Fl; FCollisionQueryParams Qf(SCENE_QUERY_STAT(PeopleUp), false, A);

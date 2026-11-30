@@ -305,6 +305,29 @@ namespace
 				if (!C.Seen.Contains(TEXT("33")) && Fa && Fa->To == Here && (Fa->DepAt + FTimespan::FromMinutes(Fa->DurMin + Fa->HoldMin) - Sn).GetTotalMinutes() < 12.0) { C.Seen.Add(TEXT("33")); ChSave(33); }
 				const FADPAircraft* Ac = S->World.Aircraft.FindByPredicate([&](const FADPAircraft& X) { return X.Reg == C.A; });
 				if (!Ac || Ac->Location != Here || Ac->Status == TEXT("flying") || Ac->ArrAt < Sn - FTimespan::FromHours(3.0)) { if (T > 1500.0) { ChProblem(TEXT("not landed")); ChEnd(TEXT("stuck")); return false; } return true; }
+				// (-ChainGate: the deboarding at the watched gate is the subject - over 30 s after every walker and the crew are off the
+				//  aircraft; nobody new off for 10 real minutes = stuck. The arrival's own cabin: PaxDeboard.cpp)
+				if (FParse::Param(FCommandLine::Get(), TEXT("ChainGate")))
+				{
+					static int32 DGate = [] { int32 F = 9; FParse::Value(FCommandLine::Get(), TEXT("ChainFocus="), F); return F; }();
+					static int32 DLast = -1; static double DChangeT = 0.0, DDoneT = 0.0;
+					const APaxFlow* PFd = APaxFlow::Find(W); TArray<APaxFlow::FCount> Ld; if (PFd) PFd->Counts(Ld);
+					const APaxFlow::FCount* Kd = Ld.FindByPredicate([](const APaxFlow::FCount& X) { return X.bArr && X.Gate == DGate && X.Walkers > 0; });
+					const double NowR = FPlatformTime::Seconds();
+					if (Kd)
+					{
+						const int32 OffN = Kd->Off + Kd->CrewOff;
+						if (OffN != DLast) { DLast = OffN; DChangeT = NowR; }
+						const bool bAllOff = Kd->Off >= Kd->Walkers && Kd->bCrewOff;
+						if (bAllOff && DDoneT <= 0.0) { DDoneT = NowR; ADP_LOG(TEXT("CHAIN TEST: gate %d deboarding over - %d of %d walkers and %d of %d crew of %s off%s; 30 s more, then the test ends"), DGate, Kd->Off, Kd->Walkers, Kd->CrewOff, Kd->CrewWant, *Kd->Label, Kd->bCabinOff ? TEXT(" (from the cabin)") : TEXT(" (out of the cab, no cabin)")); }
+						if (bAllOff && NowR - DDoneT > 30.0) { ADP_LOG(TEXT("CHAIN TEST: RESULT gate %d deboarding: %d of %d off, crew %d of %d off"), DGate, Kd->Off, Kd->Walkers, Kd->CrewOff, Kd->CrewWant); ChEnd(FString::Printf(TEXT("gate %d deboarding over"), DGate)); return false; }
+						if (!bAllOff && DChangeT > 0.0 && NowR - DChangeT > 600.0)
+						{
+							ChProblem(FString::Printf(TEXT("gate %d deboarding stuck: %d of %d off, crew %d of %d, nobody new off for 10 min; still about: %s"), DGate, Kd->Off, Kd->Walkers, Kd->CrewOff, Kd->CrewWant, *Kd->Stages));
+							ChEnd(FString::Printf(TEXT("gate %d deboarding stuck"), DGate)); return false;
+						}
+					}
+				}
 				APaxFlow::FCount K;
 				const bool bHave = ChCount(Ac->ArrFlight, true, K);
 				const bool bOver = bHave && K.Spawned >= K.Walkers && K.Out >= K.Spawned;

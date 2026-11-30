@@ -167,7 +167,7 @@ int32 APaxFlow::Inside(int32 Ri) const
 {
 	const FRun& R = Runs[Ri]; if (!R.bArr) return 0;
 	int32 N = FMath::Max(0, R.Visible - R.Spawned);
-	for (const FPx& X : Pax) if (X.St != EPx::Gone && X.bArr && X.Run == Ri && X.Do == EDo::ArrIn && X.A.IsValid()) ++N;
+	for (const FPx& X : Pax) if (X.St != EPx::Gone && X.bArr && X.Run == Ri && (X.Do == EDo::ArrIn || X.CabPh >= 10) && X.A.IsValid()) ++N;   // (CabPh 10+: still in the cabin, PaxDeboard.cpp)
 	return N;
 }
 
@@ -653,7 +653,10 @@ void APaxFlow::StepRun(int32 Ri, float Dt)
 		return;
 	}
 	// ---- an arrival: off the aircraft one by one once the jetway is docked (about 20 a minute) ----
-	if (R.ArrStart < 0.0 || Now < R.ArrStart || R.Spawned >= R.Visible) return;
+	if (R.ArrStart < 0.0 || Now < R.ArrStart) return;
+	// (owner 11-30: an A320 with its cabin at a jetway - its walkers and crew sit in it, and get off by the aisle: PaxDeboard.cpp)
+	const bool bCab = !R.Way && DeboardCabin(Ri);
+	if (!bCab && R.Spawned >= R.Visible) return;
 	if (!R.bDeplaning)
 	{
 		AJetwayRigs* J = AJetwayRigs::Get(GetWorld());
@@ -673,6 +676,7 @@ void APaxFlow::StepRun(int32 Ri, float Dt)
 		ABaggageBelts::TagBags(GetWorld(), R.Label, Ids);
 		ADP_LOG(TEXT("PaxFlow: %s deplaning at gate %d%s - belt %d, %d bags tagged to their passengers"), *R.Label, R.Gate, bDocked ? TEXT("") : TEXT(" (the jetway docked)"), ABaggageBelts::BeltOf(GetWorld(), R.Label) + 1, Ids.Num());
 	}
+	if (bCab) { if (ABabylonModel* Pl = CabinPlane(R)) DeboardRelease(Ri, Pl); return; }
 	if (R.Way)
 	{
 		// (by the passenger stairs: PaxApron.cpp)
@@ -1128,25 +1132,41 @@ int32 APaxFlow::SpawnArr(int32 Ri)
 	const FGate& G = Gates[Gi];
 	// at the cab's end, where the aircraft's door is (the cab's floor found from inside it); a ground gate: in from the
 	// apron through its walk-out door
-	const float Fy = G.bF2 ? F2Y : 0.f;
-	FVector At = PW(G.Jw.X, Fy, G.Jw.Y + 1.5f), Ro = At, Mid = At, Front = FVector(0, -1, 0);
+	FVector At, Mid, Ro;
 	AJetwayRigs* J = AJetwayRigs::Get(GetWorld());
 	if (G.bF2 && (R.Jet == INDEX_NONE || !J))
 	{
 		ADP_WARN(TEXT("PaxFlow: %s at gate %d has no jetway to come off by - its passengers stay data"), *R.Label, R.Gate);
 		R.Spawned = R.Visible; P.St = EPx::Gone; FreePx.Add(i); return INDEX_NONE;
 	}
-	if (J && R.Jet != INDEX_NONE && J->CabView(R.Jet, Mid, Front))
-	{
-		FVector Dr; J->Frame(R.Jet, Ro, Dr);
-		FHitResult H; FCollisionQueryParams Q(SCENE_QUERY_STAT(PaxCab), false);
-		if (GetWorld()->LineTraceSingleByChannel(H, Mid, Mid - FVector(0, 0, 400.f), ECC_Visibility, Q)) Mid.Z = H.ImpactPoint.Z;
-		At = Mid + Front.GetSafeNormal2D() * 60.f;
-		Ro.Z = F2Z;
-	}
+	ArrCab(R, G, At, Mid, Ro);
 	AActor* A = Body(At, (Ro - At).GetSafeNormal2D().Rotation().Yaw, P);
 	if (!A) { P.St = EPx::Gone; FreePx.Add(i); return INDEX_NONE; }
 	P.Stage = TEXT("off the aircraft, along the jetway");
+	ArrWay(P, R, G, Mid, Ro);
+	if (R.Spawned <= 3 || R.bTest) ADP_LOG(TEXT("PaxFlow: %s (%s) off %s at gate %d%s"), *P.Id, *P.Name, *R.Label, R.Gate, P.bArrBag ? TEXT(", a bag in the hold") : TEXT(", hand luggage only"));
+	return i;
+}
+
+bool APaxFlow::ArrCab(const FRun& R, const FGate& G, FVector& At, FVector& Mid, FVector& Ro)
+{
+	// (the cab's end, where the aircraft's door is - its floor found from inside it; without a jetway: the gate's own door point)
+	const float Fy = G.bF2 ? F2Y : 0.f;
+	At = PW(G.Jw.X, Fy, G.Jw.Y + 1.5f); Ro = At; Mid = At; FVector Front(0, -1, 0);
+	AJetwayRigs* J = AJetwayRigs::Get(GetWorld());
+	if (!J || R.Jet == INDEX_NONE || !J->CabView(R.Jet, Mid, Front)) return false;
+	FVector Dr; J->Frame(R.Jet, Ro, Dr);
+	FHitResult H; FCollisionQueryParams Q(SCENE_QUERY_STAT(PaxCab), false);
+	if (GetWorld()->LineTraceSingleByChannel(H, Mid, Mid - FVector(0, 0, 400.f), ECC_Visibility, Q)) Mid.Z = H.ImpactPoint.Z;
+	At = Mid + Front.GetSafeNormal2D() * 60.f;
+	Ro.Z = F2Z;
+	return true;
+}
+
+void APaxFlow::ArrWay(FPx& P, FRun& R, const FGate& G, const FVector& Mid, const FVector& Ro)
+{
+	const float Fy = G.bF2 ? F2Y : 0.f;
+	P.Way.Reset(); P.Wi = 0; P.PauseT = 0.f;
 	auto Add = [&](const FVector& W, uint8 Mode = 0) { FWp Wp; Wp.P = W; Wp.Mode = Mode; P.Way.Add(Wp); };
 	// (along the jetway's inside as it is now: its slices' middles, each to the right of it as far as there is room - the walls known)
 	P.TunA = 0;
@@ -1161,8 +1181,6 @@ int32 APaxFlow::SpawnArr(int32 Ri)
 	Add(PW(G.Jw.X + Dx, Fy, G.Jw.Y + 1.2f)); Add(PW(G.Jw.X + Dx, Fy, G.Jw.Y));
 	Add(PW(G.Jw.X + Dx, Fy, G.Jw.Y - 1.5f));
 	P.Do = EDo::ArrIn;
-	if (R.Spawned <= 3 || R.bTest) ADP_LOG(TEXT("PaxFlow: %s (%s) off %s at gate %d%s"), *P.Id, *P.Name, *R.Label, R.Gate, P.bArrBag ? TEXT(", a bag in the hold") : TEXT(", hand luggage only"));
-	return i;
 }
 
 void APaxFlow::Finish(int32 i, const TCHAR* Why, bool bKeepBody)
@@ -2492,7 +2510,8 @@ void APaxFlow::Arrive(int32 i)
 		Finish(i, R.Way ? TEXT("is aboard (gone at the top of the passenger stairs)") : TEXT("is aboard (through the cab and into the aircraft's door)"));
 		break;
 	case EDo::ApronOut: ApronArrived(i); break;
-	case EDo::ArrIn: P.TunA = P.TunB = 0; WayArrivals(P); P.St = EPx::Walk; break;
+	case EDo::ArrIn: if (P.Crew) { CrewOffDuty(i); break; } P.TunA = P.TunB = 0; WayArrivals(P); P.St = EPx::Walk; break;   // (an arrival's crew: off duty, PaxDeboard.cpp)
+	case EDo::CrewOff: Finish(i, TEXT("(flight crew) off duty, out of sight")); break;
 	case EDo::AtClaim:
 		P.St = EPx::ClaimWait; P.T = 0.f; P.Stage = TEXT("waiting at the claim belt for their bag");
 		if (!P.bArrBag && OutToTaxi(P)) P.Stage = TEXT("hand luggage only - to the taxi bus at the kerb");
@@ -2684,6 +2703,7 @@ void APaxFlow::StepPx(int32 i, float Dt)
 	if (!A) { if (P.St != EPx::Gone) { P.St = EPx::Gone; FreePx.Add(i); } return; }
 	if (P.bAgent) { StepAgent(i, Dt); return; }   // (a gate agent of yours: no run - PaxGate.cpp)
 	FRun& R = Runs[P.Run];
+	if (P.bArr && P.CabPh >= 10) { StepDeboard(i, Dt); return; }   // (in the aircraft's cabin, getting off: PaxDeboard.cpp)
 	if (P.St == EPx::Coach) { StepHub(i, Dt); return; }   // (to-do 373: the town hub and its coach have them - ATownHub, until FromCoach)
 	AADPPeople* People = AADPPeople::Get(GetWorld());
 	// (you talk with them: they stop, turned to you, and go on after it - never on an escalator, in a revolving door, the jetway or on the apron)
@@ -3072,6 +3092,7 @@ void APaxFlow::Counts(TArray<FCount>& Out) const
 		TMap<FString, int32> St;
 		for (const FPx& P : Pax) if (P.St != EPx::Gone && P.Run == r) { ++C.About; ++St.FindOrAdd(P.Stage); if (P.TunB > P.TunA && P.Wi >= P.TunA && P.Wi < P.TunB) ++C.Jetway; }
 		C.Jet = R.Jet; C.Gate = R.Gate; C.bCrewIn = CrewBoarded(R);
+		if (R.bArr) { C.bCabinOff = R.bDeCab; C.Off = R.bDeCab ? R.DeOff : R.Spawned; C.CrewWant = R.bDeCab ? FMath::Max(0, R.CrewWant) : 0; C.CrewOff = R.bDeCab ? R.CrewAboard : 0; C.bCrewOff = C.CrewOff >= C.CrewWant; }   // (PaxDeboard.cpp: CrewAboard counts the arrival's crew off)
 		for (const auto& K : St) C.Stages += FString::Printf(TEXT("%s%d %s"), C.Stages.IsEmpty() ? TEXT("") : TEXT("; "), K.Value, *K.Key);
 		Out.Add(C);
 	}
