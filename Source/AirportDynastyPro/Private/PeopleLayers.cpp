@@ -1,4 +1,5 @@
 #include "PeopleLayers.h"
+#include "Materials/MaterialInstance.h"
 #include "ADPLog.h"
 #include "PerfLog.h"
 #include "GroomComponent.h"
@@ -65,6 +66,20 @@ namespace
 		if (O.Light.IsValid()) { P->bUseAttachParentBound = true; P->SetCachedMaxDrawDistance(O.Full); }
 		if (USkeletalMeshComponent* S = Cast<USkeletalMeshComponent>(P)) S->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 		P->RegisterComponent();
+		// (owner 11-30: the light one's clothes were another colour than the real ones - the light mesh keeps the materials
+		//  as baked, the clothes may wear their own made at run time. The light mesh's section takes the material the real
+		//  part wears whenever it comes from the same one, so far and near wear the same)
+		USkeletalMeshComponent* L = O.Light.Get(); USkeletalMeshComponent* S = Cast<USkeletalMeshComponent>(P);
+		if (L && S && !S->GetName().StartsWith(TEXT("Face")))
+			for (int32 k = 0; k < S->GetNumMaterials(); ++k)
+				if (UMaterialInterface* Cur = S->GetMaterial(k))
+					for (int32 j = 0; j < L->GetNumMaterials(); ++j)
+					{
+						const UMaterialInterface* Lm = L->GetMaterial(j); if (!Lm || Lm == Cur) continue;
+						for (const UMaterialInterface* Up = Cur; Up; Up = Cast<UMaterialInstance>(Up) ? Cast<UMaterialInstance>(Up)->Parent.Get() : nullptr)
+							if (Up != Cur && Up == Lm) { L->SetMaterial(j, Cur); break; }
+							else if (Up == Cur && Up->GetFName() == Lm->GetFName()) { L->SetMaterial(j, Cur); break; }
+					}
 	}
 	void SetFull(FOne& O, float Full)
 	{
