@@ -12,6 +12,7 @@
 #include "ServiceVehicles.h"
 #include "StaffPeople.h"
 #include "Tugs.h"
+#include "PaxAnimInstance.h"
 #include "ADPLog.h"
 #include "PerfLog.h"
 #include "Sim/ADPSim.h"
@@ -196,7 +197,8 @@ void AGSE::ChargeParts(FTractor& T, float Dt)
 		{
 			// its nose the way they look, in their right hand
 			const FVector F = G->Crew[C.Ci].A.IsValid() ? G->Crew[C.Ci].A->GetActorForwardVector().GetSafeNormal2D() : InX;
-			WantX = F; Want = B->GetBoneLocation(TEXT("hand_r")) + F * 18.; Want.Z -= 8.; Fast = 30.f;
+			WantX = F; Want = UPaxAnimInstance::HeldAt(B, true) + F * 10.; Fast = 30.f;
+			UPaxAnimInstance::HoldIn(const_cast<USkeletalMeshComponent*>(B), true, false);   // (the plug's body in the closed hand)
 			if (FVector::Dist(C.PlugAt, Hol) < 60. || FVector::Dist(C.PlugAt, In) < 60.) Fast = 10.f;
 		}
 	}

@@ -28,6 +28,7 @@
 #include "VehicleRiders.h"
 #include "CrewPose.h"
 #include "Site.h"
+#include "PaxAnimInstance.h"
 #include "ADPLog.h"
 #include "BabylonModel.h"
 #include "Dom/JsonObject.h"
@@ -340,7 +341,7 @@ void AGSE::SvcDress(FTractor& T)
 	{
 		if (!At || !T.Pt.Contains(At)) return;
 		UTextRenderComponent* X = NewObject<UTextRenderComponent>(M);
-		X->SetupAttachment(M->GetRootComponent()); X->SetText(FText::FromString(Name.ToUpper() + TEXT(" AIRPORT")));
+		X->SetupAttachment(M->GetRootComponent()); X->SetText(FText::FromString((Name.EndsWith(TEXT("Airport")) ? Name.LeftChop(7).TrimEnd() : Name).ToUpper() + TEXT(" AIRPORT")));
 		X->SetHorizontalAlignment(EHTA_Center); X->SetVerticalAlignment(EVRTA_TextCenter);
 		X->SetWorldSize(FMath::Min(Size, Size * 15.f / float(Name.Len() + 8))); X->SetTextRenderColor(FColor(16, 30, 64));   // (a long name smaller: it stays on its panel)
 		X->SetRelativeLocationAndRotation(SvcP(T, At) + FRotator(0.f, Yaw, 0.f).Vector() * 1.2f, FRotator(0.f, Yaw, 0.f));
@@ -481,8 +482,9 @@ void AGSE::SvcParts(FTractor& T, float Dt)
 			{
 				const AActor* A = G->Crew[I.Ci].A.Get(); const FQuat Q(FRotator(0.f, float(A->GetActorRotation().Yaw) + 90.f, 0.f));
 				const FVector At = I.Hold == 3 ? B->GetBoneLocation(TEXT("pelvis")) + A->GetActorRightVector() * 21.f - SvUp * 12.f   // (the roll on its hip clip)
-					: B->GetBoneLocation(I.Hold == 1 ? TEXT("hand_l") : TEXT("hand_r")) - SvUp * 6.f - Q.RotateVector(KitGrip(Part));
+					: UPaxAnimInstance::HeldAt(B, I.Hold != 1) - Q.RotateVector(KitGrip(Part));
 				X = FTransform(Van.GetRotation().Inverse() * Q, Van.InverseTransformPosition(At), I.Fill);
+				if (I.Hold == 0 || I.Hold == 1) UPaxAnimInstance::HoldIn(const_cast<USkeletalMeshComponent*>(B), I.Hold == 0, I.Hold == 1);   // (its handle in the closed hand)
 			}
 			else X.SetScale3D(FVector(0.001f));
 		}

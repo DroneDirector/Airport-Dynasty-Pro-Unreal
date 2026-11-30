@@ -130,7 +130,7 @@ void ACoaches::Setup(FCoach& C)
 	{
 		UTextRenderComponent* T = NewObject<UTextRenderComponent>(M);
 		T->SetupAttachment(M->GetModelRoot());
-		T->SetText(FText::FromString(AirportName.ToUpper() + TEXT(" AIRPORT")));
+		T->SetText(FText::FromString((AirportName.EndsWith(TEXT("Airport")) ? AirportName.LeftChop(7).TrimEnd() : AirportName).ToUpper() + TEXT(" AIRPORT")));
 		T->SetHorizontalAlignment(EHTA_Center); T->SetVerticalAlignment(EVRTA_TextCenter);
 		T->SetWorldSize(7.f); T->SetTextRenderColor(FColor(16, 30, 64));
 		T->SetRelativeLocationAndRotation(Root(-XF - 0.0115f, 0.f, 2.34f), FRotator(0.f, 180.f, 0.f));

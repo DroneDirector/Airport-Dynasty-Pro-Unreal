@@ -16,6 +16,7 @@
 #include "CrewPose.h"
 #include "VehicleControls.h"
 #include "VehicleRiders.h"
+#include "PaxAnimInstance.h"
 #include "ADPLog.h"
 #include "BabylonModel.h"
 #include "CableComponent.h"
@@ -110,7 +111,7 @@ void AGSE::FuelParts(FTractor& T, float Dt)
 	const ATugs* G = Tg(); const USkeletalMeshComponent* B = F.Ci != INDEX_NONE ? Body(F.Ci) : nullptr;
 	const bool bBody = B && G && G->Crew[F.Ci].A.IsValid() && !G->Crew[F.Ci].A->IsHidden();
 	const float Face = bBody ? float(G->Crew[F.Ci].A->GetActorRotation().Yaw) + 90.f - T.Yaw : 0.f;   // (which way they face, root frame)
-	auto HandL = [&](uint8 Mode) { return Root.InverseTransformPosition(B->GetBoneLocation(Mode == FSvcRefuel::RightHand ? TEXT("hand_r") : TEXT("hand_l"))); };
+	auto HandL = [&](uint8 Mode) { return Root.InverseTransformPosition(UPaxAnimInstance::HeldAt(B, Mode == FSvcRefuel::RightHand)); };
 	auto Held = [&](uint8 Mode) { return bBody && (Mode == FSvcRefuel::RightHand || Mode == FSvcRefuel::LeftHand); };
 	// the platform: straight up, its scissor, its gate, its lever (pressed while it moves)
 	const float WasLift = F.Lift; F.Lift = FMath::FInterpConstantTo(F.Lift, F.LiftWant, Dt, 9.f); F.Gate = FMath::FInterpConstantTo(F.Gate, F.GateWant, Dt, 1.2f);
@@ -179,6 +180,13 @@ void AGSE::FuelParts(FTractor& T, float Dt)
 	if (F.Ticket == FSvcRefuel::Put && T.SvcDoors.Num() && T.SvcDoors[0].Now < 0.01f) F.Ticket = FSvcRefuel::InPlace;
 	Put(F.GTicket, FTransform(FQuat::Identity, F.Ticket == FSvcRefuel::YourHand ? T.YouHand + FuUp * 3.5f : SvcP(T, TEXT("IK_Ticket")) + FVector(0.f, 1.15f, 5.f), F.Ticket == FSvcRefuel::InPlace ? FVector(0.001f) : FVector(1.f, 1.f, F.Ticket == FSvcRefuel::Put ? FMath::Max(0.02f, F.TicketT) : 1.f)));
 	const FVector DeadAt = F.Dead == FSvcRefuel::YourHand ? T.YouHand : Held(F.Dead) ? HandL(F.Dead) : SvcP(T, TEXT("IK_Deadman"));
+	// (owner 2026-11-30: the hands closed round the nozzle, the clamp, the chocks, the deadman - held, not glued to a wrist)
+	if (bBody)
+	{
+		bool bR = false, bL = false;
+		for (const uint8 Md : {F.Noz, F.Clamp, F.Chock[0], F.Chock[1], F.Dead}) { bR |= Md == FSvcRefuel::RightHand; bL |= Md == FSvcRefuel::LeftHand; }
+		UPaxAnimInstance::HoldIn(const_cast<USkeletalMeshComponent*>(B), bR, bL);
+	}
 	Put(F.GDead, FTransform(DeadAt)); Put(F.GDeadLead, Show(SvcP(T, TEXT("IK_DeadmanLead")), F.Dead == FSvcRefuel::InPlace));
 	Run(F.Lead, SvcP(T, TEXT("IK_DeadmanLead")), DeadAt, 30.f, F.Dead != FSvcRefuel::InPlace);
 	// the levers, the gauges, the meter

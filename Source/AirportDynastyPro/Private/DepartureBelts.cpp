@@ -1,4 +1,6 @@
 #include "DepartureBelts.h"
+#include "PaxAnimInstance.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "ADPLog.h"
 #include "ADPKeep.h"
 #include "ADPAnimations.h"
@@ -749,7 +751,20 @@ void ADepartureBelts::Tick(float Dt)
 		case EState::Gone: case EState::Waiting: continue;
 		case EState::Held: case EState::Slot:
 		{
-			if (USceneComponent* H = B.Holder.Get()) { B.World = B.Offset * H->GetSocketTransform(B.Socket); B.bMoved = true; }
+			if (USceneComponent* H = B.Holder.Get())
+			{
+				// (owner 2026-11-30: carried BY the hand - its handle inside the closed fingers, the bag hanging upright below)
+				USkeletalMeshComponent* Sk = Cast<USkeletalMeshComponent>(H);
+				const bool bR = B.Socket == FName(TEXT("hand_r")), bL = B.Socket == FName(TEXT("hand_l"));
+				if (Sk && B.State == EState::Held && (bR || bL) && Sk->GetBoneIndex(B.Socket) != INDEX_NONE)
+				{
+					UPaxAnimInstance::HoldIn(Sk, bR, bL);
+					const float Yaw = Sk->GetOwner() ? float(Sk->GetOwner()->GetActorRotation().Yaw) + 90.f : float(Sk->GetComponentRotation().Yaw);
+					B.World = B.Offset * FTransform(FRotator(0.f, Yaw, 0.f), UPaxAnimInstance::HeldAt(Sk, bR));
+				}
+				else B.World = B.Offset * H->GetSocketTransform(B.Socket);
+				B.bMoved = true;
+			}
 			else if (B.State == EState::Held && B.Wait < 0.f) continue;   // (carried off out of sight, or still)
 			if (B.State == EState::Held && B.Wait >= 0.f && (B.Wait -= Dt) < 0.f) SetDownOnDesk(B.Id);
 			break;

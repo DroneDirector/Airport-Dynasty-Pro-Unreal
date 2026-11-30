@@ -32,6 +32,7 @@
 #include "Misc/CommandLine.h"
 #include "UnrealClient.h"
 #include "HighResScreenshot.h"
+#include "HAL/IConsoleManager.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SBorder.h"
@@ -40,9 +41,24 @@
 
 // (owner 11-30: the test window is the screen's own size - 3840x1080, all of it seen - and the pictures are rendered apart at
 //  3840x2160, whatever the window is)
-static struct { TSet<FString> Done; double At = 0.0, LastAc = 0.0; FString Id; int32 N = 0, Ac = 0; } GPics;
+static struct { TSet<FString> Done; double At = 0.0, LastAc = 0.0, RestoreAt = 0.0, SpeedWas = 1.0; float DilWas = 1.f; bool bSlow = false; FString Id; int32 N = 0, Ac = 0; } GPics;
+// (owner 11-30 "for each screenshot ... time-lapse off, screenshot, time-lapse on again, so the image is absolutely sharp":
+//  the game's speed and the world's time dilation go to 1x a moment before each picture, and back the moment after)
+static void PicSlow(UWorld* W, bool bOn)
+{
+	if (bOn == GPics.bSlow) return;
+	UADPSim* S = UADPSim::Get(W);
+	if (bOn) { GPics.SpeedWas = S ? S->Speed() : 1.0; GPics.DilWas = UGameplayStatics::GetGlobalTimeDilation(W); if (S) S->SetSpeed(1.0); UGameplayStatics::SetGlobalTimeDilation(W, 1.f); }
+	else { if (S) S->SetSpeed(GPics.SpeedWas); UGameplayStatics::SetGlobalTimeDilation(W, GPics.DilWas); }
+	GPics.bSlow = bOn; ADP_LOG(TEXT("CHAIN TEST: time-lapse %s for a picture"), bOn ? TEXT("off") : TEXT("on again"));
+}
 static void Shot4K(const FString& Name)
 {
+	// (owner 11-30 "I could see centre lines on the runway, but the screenshots don't capture them": the 4K picture is a new view
+	//  at another size, and with the default 4 frames the temporal upscaler had no history yet - thin paint lines dropped out;
+	//  32 frames let it settle to what the screen shows. No motion blur in the pictures either: they are sharp.)
+	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.HighResScreenshotDelay"))) V->Set(32, ECVF_SetByCode);
+	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionBlurQuality"))) V->Set(0, ECVF_SetByCode);
 	FHighResScreenshotConfig& C = GetHighResScreenshotConfig();
 	C.SetResolution(3840, 2160); C.SetFilename(Name); C.bMaskEnabled = false; C.bCaptureHDR = false;
 	if (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport) GEngine->GameViewport->Viewport->TakeHighResScreenShot();
@@ -238,7 +254,7 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 		TArray<FString> Sn; ADPA320Cabin::SeatNumbers(Sn);
 		int32 Lo = 999, Hi = 0; for (const FString& S : Sn) { const int32 Rw = FCString::Atoi(*S); Lo = FMath::Min(Lo, Rw); Hi = FMath::Max(Hi, Rw); }
 		FVector A, B;
-		if (Pl && Hi > Lo && ADPA320Cabin::SeatPointWorld(Pl, FString::Printf(TEXT("%dC"), Hi), TEXT("AisleStand"), A) && ADPA320Cabin::SeatPointWorld(Pl, FString::Printf(TEXT("%dC"), Lo), TEXT("AisleStand"), B))
+		if (!GPics.bSlow && Pl && Hi > Lo && ADPA320Cabin::SeatPointWorld(Pl, FString::Printf(TEXT("%dC"), Hi), TEXT("AisleStand"), A) && ADPA320Cabin::SeatPointWorld(Pl, FString::Printf(TEXT("%dC"), Lo), TEXT("AisleStand"), B))
 		{
 			const FVector Up(0, 0, 160.f), Al = (B - A).GetSafeNormal();
 			CabEye[0] = A + Up + Al * 40.f; CabLook[0] = B + FVector(0, 0, 120.f);
@@ -348,13 +364,16 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 	{ GPics.At = Now; GPics.Id = GDir.Id; ++GPics.Ac; GPics.LastAc = Now; }
 	if (GPics.At > 0.0 && Now >= GPics.At)
 	{
-		if (GDir.Id == GPics.Id)
+		if (GDir.Id != GPics.Id) { GPics.At = 0.0; if (GPics.bSlow) GPics.RestoreAt = Now; }
+		else if (!GPics.bSlow) { PicSlow(W, true); GPics.At = Now + 1.5; }   // (1.5 s at 1x: motion and the image history settle)
+		else
 		{
 			FString N = TEXT("Chain_") + FString::Printf(TEXT("%02d_"), ++GPics.N) + GPics.Id; for (TCHAR& C : N) if (!FChar::IsAlnum(C) && C != TEXT('_') && C != TEXT('-')) C = TEXT('_');
 			Shot4K(N); ADP_LOG(TEXT("CHAIN TEST: picture %s taken (%s)"), *N, *GDir.Line);
+			GPics.At = 0.0; GPics.RestoreAt = Now + 2.0;   // (the 32 frames of the 4K picture are taken at 1x too)
 		}
-		GPics.At = 0.0;
 	}
+	if (GPics.RestoreAt > 0.0 && Now >= GPics.RestoreAt) { PicSlow(W, false); GPics.RestoreAt = 0.0; }
 	// steady: the eye drifts slowly sideways, the look eases after the subject
 	if (Cur && !(Cur->Jet != INDEX_NONE && GDir.Fov == 70.f)) { const FVector To = Cur->At + FVector(0, 0, Cur->Kind >= 20 ? 250.f : 110.f); GDir.Look = GDir.bCut ? To : FMath::VInterpTo(GDir.Look, To, Dt, 2.f); GDir.Line = Cur->Line; }
 	const AActor* Mover = Cur && Cur->Jet == INDEX_NONE ? Cur->Who.Get() : nullptr;
@@ -387,9 +406,38 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 		// (owner's golden rule 11-29: anything moving that a camera tracks goes through the spring-arm camera - the eye keeps
 		//  its chosen offset from the subject, gliding, pulled in before walls, its slow sideways drift on that offset)
 		GDir.ArmOff += GDir.Drift * Dt;
-		ADPSpringCam::FShot Sh; Sh.AimRaw = Cur->At + FVector(0, 0, Cur->Kind >= 20 ? 250.f : 110.f); Sh.Offset = GDir.ArmOff; Sh.RotSec = 0.3;
+		// a ground vehicle or the crew member in focus (owner 11-30 "the ground vehicle in frame at all times ... the ground crew
+		//  that is in focus in frame at all times"): aimed at the middle of its own box, and the arm held long enough that all 8
+		//  corners of that box, as turned now, sit inside this window's frame with 15 % to spare
+		const bool bWhole = Cur->Kind == 12 || Cur->Kind == 13;
+		static TMap<TWeakObjectPtr<const AActor>, FBox> SubBoxes;
+		FBox Bx(ForceInit); FTransform Tf = Mover->GetActorTransform(); FVector Mid = Cur->At + FVector(0, 0, 110.f);
+		if (bWhole)
+		{
+			Bx = SubBoxes.FindRef(Mover); if (!Bx.IsValid) { Bx = Mover->CalculateComponentsBoundingBoxInLocalSpace(true); SubBoxes.Add(Mover, Bx); }
+			if (Bx.IsValid) Mid = Tf.TransformPosition(Bx.GetCenter());
+		}
+		ADPSpringCam::FShot Sh; Sh.AimRaw = Cur->Kind >= 20 ? Cur->At + FVector(0, 0, 250.f) : Mid; Sh.Offset = GDir.ArmOff; Sh.RotSec = 0.3;
 		for (const double T : { 0.0, 30.0, -30.0, 60.0, -60.0 }) Sh.Alts.Add(T);
 		if (ADPSpringCam::Step(GDir.Arm, W, Mover, PC->GetPawn(), Sh, Dt, GDir.Eye, GDir.Rot)) GDir.bCut = true;
+		if (bWhole && Bx.IsValid)
+		{
+			const FVector F = (Mid - GDir.Eye).GetSafeNormal(); const FRotator Dir = F.Rotation();
+			const FVector Rt = FRotationMatrix(Dir).GetUnitAxis(EAxis::Y), Up = FRotationMatrix(Dir).GetUnitAxis(EAxis::Z);
+			FIntPoint Vs(16, 9); if (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport) Vs = GEngine->GameViewport->Viewport->GetSizeXY();
+			const float Th = FMath::Tan(FMath::DegreesToRadians(GDir.Fov * 0.5f)), Tv = Th * float(FMath::Max(Vs.Y, 1)) / float(FMath::Max(Vs.X, 1));
+			float D = Cur->Kind == 13 ? 900.f : 450.f;
+			for (int32 c = 0; c < 8; ++c)
+			{
+				const FVector L((c & 1) ? Bx.Max.X : Bx.Min.X, (c & 2) ? Bx.Max.Y : Bx.Min.Y, (c & 4) ? Bx.Max.Z : Bx.Min.Z);
+				const FVector Pc = Tf.TransformPosition(L) - Mid; const float X = FVector::DotProduct(Pc, F);
+				D = FMath::Max(D, FMath::Max(1.15f * FMath::Abs(FVector::DotProduct(Pc, Rt)) / Th, 1.15f * FMath::Abs(FVector::DotProduct(Pc, Up)) / Tv) - X);
+			}
+			// the arm itself lengthened to that, so the spring keeps it there; this frame's eye backed off along the same line
+			if (GDir.ArmOff.Size() < D) GDir.ArmOff = GDir.ArmOff.GetSafeNormal() * D;
+			if (FVector::Dist(GDir.Eye, Mid) < D) GDir.Eye = Mid - F * D;
+			GDir.Rot = Dir;
+		}
 	}
 	else
 	{

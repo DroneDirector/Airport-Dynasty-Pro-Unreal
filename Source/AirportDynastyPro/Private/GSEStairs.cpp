@@ -10,6 +10,7 @@
 #include "Tugs.h"
 #include "CrewPose.h"
 #include "VehicleControls.h"
+#include "PaxAnimInstance.h"
 #include "ADPLog.h"
 #include "BabylonModel.h"
 #include "Components/BoxComponent.h"
@@ -154,12 +155,19 @@ void AGSE::StairsParts(FTractor& T, float Dt)
 		{
 			const FVector Base = SvcP(T, Pv), Grip = SvcP(T, Ik) - Base;   // (the grip stands straight over the base)
 			if (bGearBody && (S == FSvcStairs::InRight || S == FSvcStairs::InLeft))
-				return FTransform(FRotator(0.f, GearFace, 0.f), GearRoot.InverseTransformPosition(GearB->GetBoneLocation(S == FSvcStairs::InRight ? TEXT("hand_r") : TEXT("hand_l"))) - Grip);
+				return FTransform(FRotator(0.f, GearFace, 0.f), GearRoot.InverseTransformPosition(UPaxAnimInstance::HeldAt(GearB, S == FSvcStairs::InRight)) - Grip);
 			if (S == FSvcStairs::InYours) return FTransform(T.YouHand - Grip);
 			return FTransform(S == FSvcStairs::AtPlace ? SvcP(T, Place) : Base);
 		};
 		Put(F.GChock[0], GearAt(F.Chock[0], TEXT("IK_Chock_0"), TEXT("PIV_Chock_0"), TEXT("IK_ChockPlace_0"))); Put(F.GChock[1], GearAt(F.Chock[1], TEXT("IK_Chock_1"), TEXT("PIV_Chock_1"), TEXT("IK_ChockPlace_1")));
 		Put(F.GCone[0], GearAt(F.Cone[0], TEXT("IK_Cone_0"), TEXT("PIV_Cone_0"), TEXT("IK_ConePlace_0"))); Put(F.GCone[1], GearAt(F.Cone[1], TEXT("IK_Cone_1"), TEXT("PIV_Cone_1"), TEXT("IK_ConePlace_1")));
+		// (owner 2026-11-30: held BY the hand - its fingers closed round what it carries, nothing glued to a wrist)
+		if (bGearBody)
+		{
+			bool bR = false, bL = false;
+			for (const uint8 W : {F.Chock[0], F.Chock[1], F.Cone[0], F.Cone[1]}) { bR |= W == FSvcStairs::InRight; bL |= W == FSvcStairs::InLeft; }
+			UPaxAnimInstance::HoldIn(const_cast<USkeletalMeshComponent*>(GearB), bR, bL);
+		}
 		for (int32 i = 0; i < 2; ++i) if (UBoxComponent* B = F.ConeBox[i].Get()) B->SetCollisionEnabled(F.Cone[i] == FSvcStairs::AtPlace ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
 	}
 	F.bLive = false;

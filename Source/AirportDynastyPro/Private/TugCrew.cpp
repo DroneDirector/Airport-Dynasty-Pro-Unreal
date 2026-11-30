@@ -1146,7 +1146,8 @@ void ATugs::GpuTick(FTug& T, float Dt)
 	if (G.bInHand && Crew.IsValidIndex(G.Holder))
 	{
 		AADPPeople* Pp = AADPPeople::Get(GetWorld()); const AADPPeople::FWho* W = Pp ? Pp->Find(Crew[G.Holder].A.Get()) : nullptr;
-		PlugAt = W && W->Body ? W->Body->GetBoneLocation(TEXT("hand_r")) : Crew[G.Holder].A->GetActorLocation() + FVector(0, 0, 100.f);
+		PlugAt = W && W->Body ? UPaxAnimInstance::HeldAt(W->Body, true) : Crew[G.Holder].A->GetActorLocation() + FVector(0, 0, 100.f);
+		if (W && W->Body) UPaxAnimInstance::HoldIn(W->Body, true, false);   // (the plug's handle in the closed hand)
 		PlugDir = (Crew[G.Holder].A->GetActorRightVector() * -1.f + FVector(0, 0, -0.6f)).GetSafeNormal();   // (carried nose down in front)
 		PlugDir = Crew[G.Holder].A->GetActorRotation().RotateVector(FVector(0, 1, 0)).GetSafeNormal() * 0.5f + FVector(0, 0, -0.85f);
 	}

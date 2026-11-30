@@ -94,7 +94,9 @@ void FPaxAnimProxy::PreUpdate(UAnimInstance* In, float Dt)
 	{
 		A->StepFeet(Dt, *this);
 		// (in and out over a quarter of a second)
-		Grip = FMath::FInterpConstantTo(Grip, A->bGripRight ? 1.f : 0.f, Dt, 4.f);
+		const bool bAsked = GFrameCounter - A->HoldFrame <= 2;
+		Grip = FMath::FInterpConstantTo(Grip, A->bGripRight || (bAsked && A->bHoldR) ? 1.f : 0.f, Dt, 4.f);
+		GripLf = FMath::FInterpConstantTo(GripLf, A->bGripLeft || (bAsked && A->bHoldL) ? 1.f : 0.f, Dt, 4.f);
 		ArmOut = A->ArmOut;
 		Twist = FMath::Clamp(A->Twist, -42.f, 42.f);
 		// the idle movement: its time from the world clock; a new one only once the last has blended out
@@ -126,7 +128,7 @@ void FPaxAnimProxy::PreUpdate(UAnimInstance* In, float Dt)
 			const FTransform C = In->GetSkelMeshComponent()->GetComponentTransform();
 			ReachAt = C.InverseTransformPosition(A->RAt); ReachPalm = C.InverseTransformVectorNoScale(A->RPalm).GetSafeNormal(); ReachFing = C.InverseTransformVectorNoScale(A->RFing).GetSafeNormal();
 		}
-		Look.Update(In->GetSkelMeshComponent(), Dt, A->bGripRight || A->Device != 0 || FidFade > 0.01f);
+		Look.Update(In->GetSkelMeshComponent(), Dt, A->bGripRight || A->bGripLeft || Grip > 0.01f || GripLf > 0.01f || A->Device != 0 || FidFade > 0.01f);
 		A->bLooks = Look.IsOn();
 	}
 }
@@ -469,28 +471,35 @@ bool FPaxAnimProxy::Evaluate(FPoseContext& Output)
 	Look.Apply(Pose);
 	if (ReachW > 0.001f && bFidRig) Reach(Pose);
 	if (FeetW > 0.001f && Soles.bOk && bFidRig) Feet(Pose);   // (last: the legs as they are by now)
-	if (Grip <= 0.001f) return bOk;
-	const float W = FMath::SmoothStep(0.f, 1.f, Grip);
+	if (Grip <= 0.001f && GripLf <= 0.001f) return bOk;
 	auto Ix = [&](int32 Mesh) { return Mesh == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : BC.MakeCompactPoseIndex(FMeshPoseBoneIndex(Mesh)); };
-	// the arm a little out from the body (the case clear of the thigh), the forearm a touch further
-	const FCompactPoseBoneIndex U = Ix(Upper), L = Ix(Lower);
-	if (U != INDEX_NONE && L != INDEX_NONE && !Out.IsNearlyZero())
+	// each hand that holds something (right: index 1, left: 0)
+	for (int32 S = 0; S < 2; ++S)
 	{
-		const FTransform UC = CSOf(Pose, U);
-		const FVector Dir = (UC.TransformPosition(Pose[L].GetTranslation()) - UC.GetLocation()).GetSafeNormal();   // (the upper arm's way, shoulder to elbow)
-		const FVector Ax = FVector::CrossProduct(Dir, Out).GetSafeNormal();   // (turning Dir towards Out)
-		if (!Ax.IsNearlyZero())
+		const float G = S == 1 ? Grip : GripLf;
+		if (G <= 0.001f) continue;
+		const float W = FMath::SmoothStep(0.f, 1.f, G);
+		// the arm a little out from the body (the case clear of the thigh), the forearm a touch further
+		const FCompactPoseBoneIndex U = Ix(S == 1 ? Upper : Arm[0][0]), L = Ix(S == 1 ? Lower : Arm[0][1]);
+		const FVector Way = S == 1 ? Out : -Out;
+		if (U != INDEX_NONE && L != INDEX_NONE && !Way.IsNearlyZero())
 		{
-			TurnCS(Pose, U, FQuat(Ax, FMath::DegreesToRadians(ArmOut) * W));
-			TurnCS(Pose, L, FQuat(Ax, FMath::DegreesToRadians(ArmOut * 0.3f) * W));
+			const FTransform UC = CSOf(Pose, U);
+			const FVector Dir = (UC.TransformPosition(Pose[L].GetTranslation()) - UC.GetLocation()).GetSafeNormal();   // (the upper arm's way, shoulder to elbow)
+			const FVector Ax = FVector::CrossProduct(Dir, Way).GetSafeNormal();   // (turning Dir towards Way)
+			if (!Ax.IsNearlyZero())
+			{
+				TurnCS(Pose, U, FQuat(Ax, FMath::DegreesToRadians(ArmOut) * W));
+				TurnCS(Pose, L, FQuat(Ax, FMath::DegreesToRadians(ArmOut * 0.3f) * W));
+			}
 		}
-	}
-	// the fingers and thumb round the handle
-	for (const FCurl& C : Curl)
-	{
-		const FCompactPoseBoneIndex I = Ix(C.Bone);
-		if (I == INDEX_NONE) continue;
-		Pose[I].SetRotation((FQuat(C.Axis, C.Angle * W) * Pose[I].GetRotation()).GetNormalized());
+		// the fingers and thumb round the handle
+		for (const FCurl& C : S == 1 ? Curl : CurlL)
+		{
+			const FCompactPoseBoneIndex I = Ix(C.Bone);
+			if (I == INDEX_NONE) continue;
+			Pose[I].SetRotation((FQuat(C.Axis, C.Angle * W) * Pose[I].GetRotation()).GetNormalized());
+		}
 	}
 	return bOk;
 }
@@ -886,14 +895,41 @@ UPaxAnimInstance* UPaxAnimInstance::Install(USkeletalMeshComponent* Body)
 	return Mine;
 }
 
-FVector UPaxAnimInstance::GripInHand(const USkeletalMeshComponent* Body)
+void UPaxAnimInstance::HoldIn(USkeletalMeshComponent* Body, bool bRight, bool bLeft)
+{
+	UPaxAnimInstance* A = Body ? Cast<UPaxAnimInstance>(Body->GetAnimInstance()) : nullptr;
+	if (!A) return;
+	// (several jobs may ask for one person in a frame: a hand holds if any of them has something in it)
+	if (A->HoldFrame != GFrameCounter) { A->HoldFrame = GFrameCounter; A->bHoldR = A->bHoldL = false; }
+	A->bHoldR |= bRight; A->bHoldL |= bLeft;
+}
+
+FVector UPaxAnimInstance::HeldAt(const USkeletalMeshComponent* Body, bool bRight)
+{
+	if (!Body) return FVector::ZeroVector;
+	const FName Hb = bRight ? FName(TEXT("hand_r")) : FName(TEXT("hand_l"));
+	if (Body->GetBoneIndex(Hb) == INDEX_NONE) return Body->GetComponentLocation();
+	return Body->GetSocketTransform(Hb).TransformPosition(GripInHand(Body, bRight));
+}
+
+FVector UPaxAnimInstance::GripInHand(const USkeletalMeshComponent* Body, bool bRight)
 {
 	if (!Body || !Body->GetSkinnedAsset()) return FVector::ZeroVector;
+	// (the same for every body of one mesh: worked out once)
+	static TMap<TPair<const void*, bool>, FVector> Known;
+	const TPair<const void*, bool> Key(Body->GetSkinnedAsset(), bRight);
+	if (const FVector* K = Known.Find(Key)) return *K;
+	const FVector G = GripInHandOnce(Body, bRight); Known.Add(Key, G); return G;
+}
+
+FVector UPaxAnimInstance::GripInHandOnce(const USkeletalMeshComponent* Body, bool bRight)
+{
 	const FReferenceSkeleton& RS = Body->GetSkinnedAsset()->GetRefSkeleton();
 	TArray<FTransform> CS; RefCS(RS, CS);
 	FVector Along, Palm;
-	if (!HandFrame(RS, CS, TEXT("r"), Along, Palm)) return FVector::ZeroVector;
-	const int32 H = RS.FindBoneIndex(TEXT("hand_r")), Mid = RS.FindBoneIndex(TEXT("middle_01_r"));
+	if (!HandFrame(RS, CS, bRight ? TEXT("r") : TEXT("l"), Along, Palm)) return FVector::ZeroVector;
+	const int32 H = RS.FindBoneIndex(bRight ? TEXT("hand_r") : TEXT("hand_l")), Mid = RS.FindBoneIndex(bRight ? TEXT("middle_01_r") : TEXT("middle_01_l"));
+	if (H == INDEX_NONE || Mid == INDEX_NONE) return FVector::ZeroVector;
 	// (just past the middle knuckle along the finger, and a bar's radius plus the finger's half thickness to the palm's
 	//  side: the middle of a ~3 cm handle bar inside the closed fingers)
 	const FVector G = CS[Mid].GetLocation() + Along * 2.f + Palm * 2.5f;

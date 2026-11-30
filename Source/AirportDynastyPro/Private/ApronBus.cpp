@@ -184,7 +184,7 @@ void AApronBuses::AirportName(FBus& B)
 	for (const float Sd : {-1.f, 1.f})   // (left: the root space's -y)
 	{
 		UTextRenderComponent* X = NewObject<UTextRenderComponent>(M);
-		X->SetupAttachment(M->GetRootComponent()); X->SetText(FText::FromString(Name.ToUpper() + TEXT(" AIRPORT")));
+		X->SetupAttachment(M->GetRootComponent()); X->SetText(FText::FromString((Name.EndsWith(TEXT("Airport")) ? Name.LeftChop(7).TrimEnd() : Name).ToUpper() + TEXT(" AIRPORT")));
 		X->SetHorizontalAlignment(EHTA_Center); X->SetVerticalAlignment(EVRTA_TextCenter);
 		X->SetWorldSize(FMath::Min(NameSize, NameSize * 30.f / float(Name.Len() + 8))); X->SetTextRenderColor(FColor(16, 30, 64));   // (a long name smaller: it stays on its panel)
 		X->SetRelativeLocationAndRotation(FVector(0.f, Sd * NameOut, NameZ), FRotator(0.f, Sd * 90.f, 0.f));

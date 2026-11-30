@@ -13,6 +13,7 @@
 #include "CrewPose.h"
 #include "GSE.h"
 #include "People.h"
+#include "PaxAnimInstance.h"
 #include "StaffPeople.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -115,7 +116,7 @@ void ATugs::ChkPlace(const FTug& T, int32 It, FTransform Out[2], uint8& Rope) co
 	{
 		AActor* A = Crew[Ci].A.Get(); AADPPeople* Pp = AADPPeople::Get(GetWorld()); const AADPPeople::FWho* W = Pp ? Pp->Find(A) : nullptr;
 		Face = A->GetActorRotation().RotateVector(FVector(0, 1, 0)).GetSafeNormal2D(); Ground = A->GetActorLocation().Z;
-		Hand = W && W->Body ? W->Body->GetBoneLocation(bR ? TEXT("hand_r") : TEXT("hand_l")) - CkUp * 7.f : A->GetActorLocation() + CkUp * 80.f;
+		Hand = W && W->Body ? UPaxAnimInstance::HeldAt(W->Body, bR) : A->GetActorLocation() + CkUp * 80.f;
 	}
 	const FVector Side = ADPPose::LeftOf(Face) * (bR ? -1.f : 1.f);   // (out from the body)
 	if (bCone)
@@ -163,6 +164,14 @@ void ATugs::ChkDraw(int32 Tug)
 		if (It == 0) ChkMesh[CkNose]->UpdateInstanceTransform(Tug, Rope == CkNose ? R : Off, true, true, true);
 		else ChkMesh[CkMain]->UpdateInstanceTransform(Tug * 2 + It - 1, Rope == CkMain ? R : Off, true, true, true);
 	}
+	// (owner 2026-11-30: the worker's hands closed round what they carry - the ropes' grips, the cones' tips)
+	if (Crew.IsValidIndex(T.Ck.Ci) && Crew[T.Ck.Ci].A.IsValid())
+		if (AADPPeople* Pp = AADPPeople::Get(GetWorld())) if (const AADPPeople::FWho* W = Pp->Find(Crew[T.Ck.Ci].A.Get())) if (W->Body)
+		{
+			bool bR = false, bL = false;
+			for (const FChkItem& I : T.Ck.Items) { bR |= I.Where == CkRight; bL |= I.Where == CkLeft; }
+			UPaxAnimInstance::HoldIn(W->Body, bR, bL);
+		}
 }
 
 void ATugs::ChkMove(int32 Tug, int32 It, uint8 To)

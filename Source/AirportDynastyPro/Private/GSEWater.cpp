@@ -18,6 +18,7 @@
 #include "CrewPose.h"
 #include "VehicleControls.h"
 #include "VehicleRiders.h"
+#include "PaxAnimInstance.h"
 #include "ADPLog.h"
 #include "BabylonModel.h"
 #include "CableComponent.h"
@@ -121,12 +122,19 @@ void AGSE::WetParts(FTractor& T, float Dt)
 		else if (X.Mode != FSvcWet::InPlace)
 		{
 			// (its man not in sight: it stays where it is)
-			Want = bBody ? Root.InverseTransformPosition(B->GetBoneLocation(X.Mode == FSvcWet::RightHand ? TEXT("hand_r") : TEXT("hand_l"))) + X.Grip : X.Now; Tip = bBody ? X.Tip : X.TipNow;
+			Want = bBody ? Root.InverseTransformPosition(UPaxAnimInstance::HeldAt(B, X.Mode == FSvcWet::RightHand)) + X.Grip : X.Now; Tip = bBody ? X.Tip : X.TipNow;
 		}
 		X.Now = FMath::VInterpTo(X.Now, Want, Dt, 14.f); X.TipNow = FMath::FInterpTo(X.TipNow, Tip, Dt, 6.f);
 		if (X.Mode != FSvcWet::InPlace) bAll = false;
 		else { X.Turn = 0.f; if (FVector::Dist(X.Now, X.Piv) < 1.f) { X.Now = X.Piv; X.TipNow = 0.f; } else bAll = false; }
 		Put(X.G, FTransform(WaRot(Side, X.TipNow) * WaRot(WaUp, X.Turn), X.Now));
+	}
+	// (owner 2026-11-30: the hands closed round the hose, the cap, the chocks they carry)
+	if (bBody)
+	{
+		bool bR = false, bL = false;
+		for (int32 i = 0; i < FSvcWet::NThings; ++i) { bR |= F.Th[i].Mode == FSvcWet::RightHand; bL |= F.Th[i].Mode == FSvcWet::LeftHand; }
+		UPaxAnimInstance::HoldIn(const_cast<USkeletalMeshComponent*>(B), bR, bL);
 	}
 	auto Run = [&](UCableComponent* C, const FVector& From, const FVector& To, float Least, bool bOn)
 	{

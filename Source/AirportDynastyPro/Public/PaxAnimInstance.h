@@ -63,6 +63,7 @@ struct FPaxAnimProxy : public FAnimSingleNodeInstanceProxy
 	virtual void PostEvaluate(UAnimInstance* In) override;
 
 	float Grip = 0.f;            // 0 open hand, hanging arm .. 1 closed round the handle, arm out
+	float GripLf = 0.f;          // the same for the left hand (crew carrying a cone, a chock, a bag in each hand)
 	float ArmOut = 10.f;         // degrees the upper arm is held out from the body at full grip
 	float Twist = 0.f;           // degrees the upper body is turned from the way the feet go (+ to the right)
 	// the idle movement (copied from the instance each update)
@@ -106,6 +107,11 @@ public:
 	UPaxAnimInstance(const FObjectInitializer& OI) : Super(OI) {}
 	/** Close the right hand round a carried bag's handle (and hold the arm out a little). */
 	bool bGripRight = false;
+	/** The same for the left hand (owner 2026-11-30: whatever is in a hand is held by it - cones, chocks, nozzles, bags). */
+	bool bGripLeft = false;
+	/** HoldIn's asks this frame (any job of theirs holding something in that hand), and the frame they were made in:
+	 *  not asked again for two frames = let go. */
+	bool bHoldR = false, bHoldL = false; uint64 HoldFrame = 0;
 	/** Degrees the right upper arm is held out from the body while gripping. */
 	float ArmOut = 10.f;
 	/** Past someone where it is tight: the shoulders turned this far (degrees, + to the right, at most 42) by the spine, the feet
@@ -155,7 +161,13 @@ public:
 	static UPaxAnimInstance* Install(USkeletalMeshComponent* Body);
 	/** The grip point in hand_r's own space: where the closed fingers wrap round a handle bar (between the palm and the
 	 *  curled fingers, at the middle finger's first joint). Zero when the skeleton has no such bones. */
-	static FVector GripInHand(const USkeletalMeshComponent* Body);
+	static FVector GripInHand(const USkeletalMeshComponent* Body, bool bRight = true);
+	/** Owner 2026-11-30 (standing): whatever a crew member / passenger carries is held BY the hand. Close the body's hands
+	 *  round what they carry (false lets go; a posed body - DriverPoseAnim - is skipped, its hands are IK'd to the part). */
+	static FVector GripInHandOnce(const USkeletalMeshComponent* Body, bool bRight);
+	static void HoldIn(USkeletalMeshComponent* Body, bool bRight, bool bLeft);
+	/** Where a carried thing's handle sits in the world: inside that hand's closed fingers (this frame's pose). */
+	static FVector HeldAt(const USkeletalMeshComponent* Body, bool bRight);
 
 	// (read by the proxy each update; DeviceCS / DeviceW written back after each evaluation, on the game thread)
 	int32 FidKind = -1, LastFid = -1;

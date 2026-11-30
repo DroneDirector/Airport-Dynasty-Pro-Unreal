@@ -21,6 +21,7 @@
 #include "Sim/ADPWorldData.h"
 #include "UI/ADPBridge.h"
 #include "UI/ADPHUD.h"
+#include "SunClock.h"
 #include "Containers/Ticker.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/Application/IInputProcessor.h"
@@ -409,6 +410,9 @@ void ADPChainTest::Begin(UWorld* W)
 	ADP_LOG(TEXT("CHAIN TEST: started at stage %d"), GChain->Stage);
 	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&Tick), 0.5f);
 	TWeakObjectPtr<UWorld> Ww(W);
+	// (-SunHour=16.55, owner 11-30 "change it to sunset, not completely dark": the sun held at that local hour for the whole run;
+	//  the flights and the clock run on as they are, only the light is set)
+	{ float H = -1.f; if (FParse::Value(FCommandLine::Get(), TEXT("SunHour="), H) && H >= 0.f) { ASunClock::HourOverride = FMath::Clamp(H, 0.f, 23.99f); ASunClock::Refresh(); ADP_LOG(TEXT("CHAIN TEST: the sun held at %.2f h local"), H); } }
 	// (the camera director: ChainCam.cpp - each frame AFTER every actor has moved, with the real time passed; owner 11-30: run
 	//  before the world's tick it placed the camera on where the aircraft had been a frame earlier, and the aircraft jumped in view)
 	FWorldDelegates::OnWorldPostActorTick.AddLambda([Ww](UWorld* Wd, ELevelTick, float)

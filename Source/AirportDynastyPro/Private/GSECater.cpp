@@ -15,6 +15,7 @@
 #include "ServiceVehicles.h"
 #include "Tugs.h"
 #include "CrewPose.h"
+#include "PaxAnimInstance.h"
 #include "ADPLog.h"
 #include "BabylonModel.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -234,12 +235,19 @@ void AGSE::CaterParts(FTractor& T, float Dt)
 		{
 			const FVector Base = SvcP(T, Pv), Grip = SvcP(T, Ik) - Base;   // (the grip stands straight over the base)
 			if (bGearBody && (S == FSvcCater::InRight || S == FSvcCater::InLeft))
-				return FTransform(FRotator(0.f, GearFace, 0.f), GearRoot.InverseTransformPosition(GearB->GetBoneLocation(S == FSvcCater::InRight ? TEXT("hand_r") : TEXT("hand_l"))) - Grip);
+				return FTransform(FRotator(0.f, GearFace, 0.f), GearRoot.InverseTransformPosition(UPaxAnimInstance::HeldAt(GearB, S == FSvcCater::InRight)) - Grip);
 			if (S == FSvcCater::InYours) return FTransform(T.YouHand - Grip);
 			return FTransform(S == FSvcCater::AtPlace ? SvcP(T, Place) : Base);
 		};
 		Put(C.GChock[0], GearAt(C.Chock[0], TEXT("IK_Chock_0"), TEXT("PIV_Chock_0"), TEXT("IK_ChockPlace_0"))); Put(C.GChock[1], GearAt(C.Chock[1], TEXT("IK_Chock_1"), TEXT("PIV_Chock_1"), TEXT("IK_ChockPlace_1")));
 		Put(C.GCone[0], GearAt(C.Cone[0], TEXT("IK_Cone_0"), TEXT("PIV_Cone_0"), TEXT("IK_ConePlace_0"))); Put(C.GCone[1], GearAt(C.Cone[1], TEXT("IK_Cone_1"), TEXT("PIV_Cone_1"), TEXT("IK_ConePlace_1")));
+		// (owner 2026-11-30: held BY the hand - its fingers closed round what it carries, nothing glued to a wrist)
+		if (bGearBody)
+		{
+			bool bR = false, bL = false;
+			for (const uint8 W : {C.Chock[0], C.Chock[1], C.Cone[0], C.Cone[1]}) { bR |= W == FSvcCater::InRight; bL |= W == FSvcCater::InLeft; }
+			UPaxAnimInstance::HoldIn(const_cast<USkeletalMeshComponent*>(GearB), bR, bL);
+		}
 	}
 	// (all in its place: nothing more to do until the next job)
 	const int32 Me = int32(&T - Tractors.GetData()); bool bJob = false; for (const TPair<int32, FSvcJob>& P : SvcJobs) if (P.Value.Phase > 0 && P.Value.Phase < 9 && P.Value.Ti == Me) bJob = true;
