@@ -1,6 +1,6 @@
 # Cuts the A320's cabin windows through the FlightGear fuselage skin, exactly on the painted windows of its texture
 # (outlines traced by Tools/trace_a320_windows.py into Data/a320-window-cuts.json), and adds what makes them real windows:
-#   WindowSeals      an 8 mm dark rubber seal on every cut edge, lining the hole 15 cm deep to the cabin wall
+#   WindowSeals      an 8 mm dark rubber seal on every cut edge, 35 mm into the hole (the cabin's window reveal meets it)
 #   WindowPanesOuter the outer pane, set 10 mm into the hole, clear glass
 # Input: the untouched model (Art/A320/Backup/A320-before-cabin-2026-11-30.glb by default); output Art/A320/A320.glb.
 # FlightGear's plain cabin lining moves out of Static-Elements into its own part CabinShellFG (kept, not deleted).
@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 arg = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
 SRC = arg('--in', os.path.join(ROOT, 'Art', 'A320', 'Backup', 'A320-before-cabin-2026-11-30.glb'))
 DST = arg('--out', os.path.join(ROOT, 'Art', 'A320', 'A320.glb'))
-SEAL_W, SEAL_DEPTH, PANE_IN, N_PTS = 0.008, 0.150, 0.010, 96
+SEAL_W, SEAL_DEPTH, PANE_IN, N_PTS = 0.008, 0.035, 0.010, 96
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
 FUS = bpy.data.objects['Fuselage']
@@ -152,6 +152,23 @@ me2 = bpy.data.meshes.new('CabinShellFG'); bm2.to_mesh(me2); bm2.free()
 for m in st.data.materials: me2.materials.append(m)
 sh = bpy.data.objects.new('CabinShellFG', me2); sh.matrix_world = st.matrix_world; bpy.context.scene.collection.objects.link(sh)
 print('FlightGear cabin shell faces moved:', len(ids), flush=True)
+# FlightGear's fuselage also has an inner skin about 17 cm inside the outer one (inside the new cabin wall): its faces in
+# the cabin, away from the door frames, join CabinShellFG too
+bm = bmesh.new(); bm.from_mesh(FUS.data); Mf = FUS.matrix_world; inner = []
+DOORS = ((4.30, 5.75), (28.95, 30.35))
+for f in bm.faces:
+    c = Mf @ f.calc_center_median(); s_ = 5.16 - c.y; zc = 3.98 + (s_ - 9.16) * 0.0042
+    if 3.60 < s_ < 31.0 and c.z > 3.35 and math.hypot(c.x, c.z - zc) < 1.93 and not any(a <= s_ <= b for a, b in DOORS): inner.append(f)
+bm.faces.index_update(); iid = {f.index for f in inner}
+bm3 = bm.copy(); bm3.faces.ensure_lookup_table()
+bmesh.ops.delete(bm, geom=inner, context='FACES'); bm.to_mesh(FUS.data); bm.free()
+bmesh.ops.delete(bm3, geom=[f for f in bm3.faces if f.index not in iid], context='FACES')
+tmp = bpy.data.meshes.new('tmp'); bm3.to_mesh(tmp); bm3.free()
+for m in FUS.data.materials: tmp.materials.append(m)
+t_o = bpy.data.objects.new('tmpInner', tmp); t_o.matrix_world = FUS.matrix_world; bpy.context.scene.collection.objects.link(t_o)
+for x in bpy.context.selected_objects: x.select_set(False)
+sh.select_set(True); t_o.select_set(True); bpy.context.view_layer.objects.active = sh; bpy.ops.object.join()
+print('FlightGear inner skin faces moved:', len(iid), flush=True)
 # #endregion
 
 # #region ── Save ──

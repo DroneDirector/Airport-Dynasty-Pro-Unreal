@@ -22,14 +22,11 @@ WIN_W, WIN_H = 0.251, 0.330 # traced from the texture (Data/a320-window-cuts.jso
 DOOR1 = (4.51, 5.52); DOOR4 = (29.17, 30.13)
 R_LINE = 1.84            # inner lining (sidewall) at the window belt: 15 cm frames + insulation + air gap
 # layout
-COCKPIT_WALL = 3.30; FWD_WALL = 6.15; AFT_LAVS = (28.05, 29.10); G5 = (30.20, 30.95); AFT_BULK = 31.00
-PITCH = 0.737            # 29 in
-ROWS = []                # seat-back planes (s)
-s = 6.75
-while s <= 14.13: ROWS.append(round(s, 3)); s += PITCH
-ROWS += [15.10, 15.98]   # the two overwing exit rows
-s = 15.98 + PITCH
-while s <= 28.0: ROWS.append(round(s, 3)); s += PITCH
+COCKPIT_WALL = 3.30; FWD_WALL = 6.15; AFT_LAVS = (28.30, 29.12); G5 = (30.20, 30.95); AFT_BULK = 31.00
+LAYOUT = json.load(open(os.path.join(ROOT, 'Data', 'a320-cabin.json')))   # the one layout file the 3D cabin is built from
+PITCH = LAYOUT['seat']['pitch']
+ROWS = [r['s'] for r in LAYOUT['rows']]
+FWD_WALL = LAYOUT['partition_fwd']['s']; COCKPIT_WALL = LAYOUT['cockpit_wall']['s']
 SEAT_W, ARM, AISLE = 0.457, 0.05, 0.48
 TRIPLE = 3 * SEAT_W + 4 * ARM
 # #endregion
@@ -81,10 +78,10 @@ def plan(a, s0, s1, show_rows=True):
     if s0 < FWD_WALL:
         box(a, COCKPIT_WALL - 0.08, -R_LINE, 0.08, 2 * R_LINE, fc=LN)
         label(a, COCKPIT_WALL - 0.35, 0, 'COCKPIT', fs=FS_L, rot=90)
-        box(a, COCKPIT_WALL, 0.45, 1.10, R_LINE - 0.45, fc=WET); label(a, COCKPIT_WALL + 0.55, 1.15, 'LAV A', fs=FS_D)
-        box(a, COCKPIT_WALL, -R_LINE, 1.10, R_LINE - 0.45, fc=CREW); label(a, COCKPIT_WALL + 0.55, -1.15, 'GALLEY\nG1', fs=FS_D)
+        box(a, COCKPIT_WALL, 0.45, 0.90, R_LINE - 0.45, fc=CREW); label(a, COCKPIT_WALL + 0.45, 1.15, 'G1', fs=FS_D)
+        box(a, COCKPIT_WALL, -R_LINE, 0.95, R_LINE - 0.45, fc=WET); label(a, COCKPIT_WALL + 0.47, -1.15, 'LAV A', fs=FS_D)
         box(a, COCKPIT_WALL, -0.45, 0.10, 0.90, fc='#ffd166'); label(a, COCKPIT_WALL + 0.45, 0, 'door', fs=FS_D - 4, rot=90)
-        box(a, 4.40, 0.55, 0.12, 0.55, fc=CREW, lw=1); label(a, 4.80, 0.82, 'JS', fs=FS_D - 3)
+        box(a, 4.50, -1.10, 0.12, 0.70, fc=CREW, lw=1); label(a, 4.85, -0.75, 'JS', fs=FS_D - 3)
         box(a, FWD_WALL - 0.06, 0.30, 0.06, R_LINE - 0.30, fc=LN); box(a, FWD_WALL - 0.06, -R_LINE, 0.06, R_LINE - 0.30, fc=LN)
         label(a, 5.85, 1.35, 'bulkhead', fs=FS_D - 4, rot=90)
     # seats
@@ -111,7 +108,7 @@ def plan(a, s0, s1, show_rows=True):
 # #endregion
 
 # #region ── Sheet 1: plan ──
-f = sheet('A320 cabin - plan', f'{len(ROWS)} rows x 6 = {len(ROWS) * 6} seats, 3-3, pitch 29 in (0.737 m), exit rows wider · stations in metres aft of the nose')
+f = sheet('A320 cabin - plan', f'{len(ROWS)} rows x 6 = {len(ROWS) * 6} seats, 3-3, pitch 29 in (0.737 m), exit rows 12-13 · from Data/a320-cabin.json')
 a = axes(f, [0.03, 0.50, 0.94, 0.36], 'Forward half (nose on the left)')
 plan(a, 2.8, 17.2)
 for x in range(3, 18): label(a, x, -2.72, f'{x}', fs=FS_D - 3, c=DIM)
@@ -190,7 +187,7 @@ f.savefig(os.path.join(OUT, 'A320-Cabin-2-Section.png'), facecolor=BG); plt.clos
 
 # #region ── Sheet 3: crew areas and modules ──
 f = sheet('A320 cabin - crew areas and the modules', 'Every part is its own module, placed from Data/a320-cabin.json - change one without touching the aircraft')
-a = axes(f, [0.02, 0.50, 0.46, 0.36], 'Forward: cockpit door, LAV A, galley G1, door 1')
+a = axes(f, [0.02, 0.50, 0.46, 0.36], 'Forward: cockpit door, galley G1 (left), LAV A (right), door 1')
 plan(a, 2.9, 7.6)
 a = axes(f, [0.52, 0.50, 0.46, 0.36], 'Aft: LAV D / E, door 4, galley G5')
 plan(a, 26.6, 31.3)

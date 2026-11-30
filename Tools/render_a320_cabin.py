@@ -62,11 +62,13 @@ VIEWS_DEF = {
     'windows-in': ((0.9, S(9.5), 4.65), (-1.9, S(11.5), 4.40), 26),        # inside, looking at the cut from the cabin
     'cabin-aft': ((0.0, S(6.3), 4.85), (0.0, S(20.0), 4.30), 18),          # down the aisle from the front
     'cabin-fwd': ((0.0, S(27.0), 4.95), (0.0, S(8.0), 4.35), 18),          # down the aisle from the back
-    'seat-row': ((0.55, S(12.2), 4.45), (-1.2, S(11.0), 3.95), 24),        # a seat row close
-    'galley-fwd': ((0.3, S(7.2), 4.95), (-0.4, S(3.9), 4.2), 18),          # the forward galley, lav and cockpit door
+    'seat-row': ((0.20, S(13.0), 4.75), (-1.30, S(11.2), 3.95), 22),        # seat rows from the aisle
+    'placards': ((0.35, S(10.6), 4.70), (-1.00, S(11.9), 5.02), 30),        # row numbers on the bin lips
+    'window-seat': ((-1.40, S(10.25), 4.63), (-1.95, S(9.55), 4.42), 18),   # a passenger's view from a window seat (10A)
+    'galley-fwd': ((0.15, S(6.55), 4.95), (-0.35, S(3.7), 4.25), 18),       # the forward galley, lav and cockpit door
     'galley-aft': ((0.0, S(26.6), 4.95), (0.0, S(30.6), 4.3), 18),         # aft galley and lavs
 }
-if any(v.startswith(('cabin', 'seat', 'galley', 'windows-in')) for v in VIEWS): cabin_lights()
+if any(v.startswith(('cabin', 'seat', 'galley', 'windows-in', 'placards', 'window-seat')) for v in VIEWS): cabin_lights()
 for v in VIEWS:
     loc, at, lens = VIEWS_DEF[v]; shoot(v, loc, at, lens)
 # #endregion

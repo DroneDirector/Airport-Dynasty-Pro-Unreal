@@ -55,23 +55,23 @@ def webbing(name, base):
     h = (np.sin(yy * math.pi * 2 * 160) * 0.5 + 0.5) * 0.7 + 0.3 * (np.sin(xx * math.pi * 2 * 40) * 0.5 + 0.5)
     return save_img(name, np.array(base)[None, None, :] * (0.8 + 0.3 * h[..., None])), save_img(name + '_N', normal_from(h, 3.0), True)
 T_FAB = fabric('T_A320Seat_Fabric', (0.055, 0.075, 0.14), (0.25, 0.32, 0.45))
-T_HEAD = leather('T_A320Seat_Headrest', (0.58, 0.60, 0.62))
+T_HEAD = leather('T_A320Seat_Headrest', (0.50, 0.53, 0.57))
 T_SHELL = plain('T_A320Seat_Shell', (0.62, 0.62, 0.61), 0.03, 1.2)
 T_DARK = plain('T_A320Seat_DarkPlastic', (0.05, 0.055, 0.06), 0.05, 2.0)
 T_ALU = plain('T_A320Seat_Aluminium', (0.70, 0.72, 0.74), 0.06, 1.5, True)
 T_WEB = webbing('T_A320Seat_Belt', (0.08, 0.085, 0.09))
 T_POUCH = fabric('T_A320Seat_Pocket', (0.07, 0.08, 0.10), (0.14, 0.15, 0.18))
-def mat(name, tex, metal, rough):
+def mat(name, tex, metal, rough, nstr=0.6):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes['Principled BSDF']
     ti = nt.nodes.new('ShaderNodeTexImage'); ti.image = tex[0]; nt.links.new(ti.outputs['Color'], b.inputs['Base Color'])
     tn = nt.nodes.new('ShaderNodeTexImage'); tn.image = tex[1]
-    nm = nt.nodes.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = 0.6
+    nm = nt.nodes.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = nstr
     nt.links.new(tn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], b.inputs['Normal'])
     b.inputs['Metallic'].default_value = metal; b.inputs['Roughness'].default_value = rough
     return m
 M_FAB = mat('A320Seat_Fabric', T_FAB, 0, 0.92)
-M_HEAD = mat('A320Seat_HeadrestCover', T_HEAD, 0, 0.55)
-M_SHELL = mat('A320Seat_Shell', T_SHELL, 0, 0.42)
+M_HEAD = mat('A320Seat_HeadrestCover', T_HEAD, 0, 0.55, 0.15)
+M_SHELL = mat('A320Seat_Shell', T_SHELL, 0, 0.42, 0.08)
 M_DARK = mat('A320Seat_DarkPlastic', T_DARK, 0, 0.5)
 M_ALU = mat('A320Seat_Aluminium', T_ALU, 1, 0.32)
 M_WEB = mat('A320Seat_Belt', T_WEB, 0, 0.8)
