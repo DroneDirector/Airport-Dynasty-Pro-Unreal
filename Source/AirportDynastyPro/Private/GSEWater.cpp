@@ -10,6 +10,7 @@
 // The panels: 26.2 m behind the nose wheel, water 0.30 m left, 2.93 m up, toilets 0.80 m right, 3.13 m up - on the game's
 // A320 (the real ones stand a third of a metre lower); it has no modelled panels, so the couplings go to these points.
 #include "GSEWater.h"
+#include "ADPCable.h"
 #include "GSE.h"
 #include "GSECater.h"
 #include "ServiceVehicles.h"
@@ -67,7 +68,7 @@ void AGSE::WetDress(FTractor& T)
 	F.GGate = Pre(TEXT("GatePlatform"), SvcP(T, TEXT("PIV_GatePlatform")));
 	auto Cable = [&](const TCHAR* Name, float Width, const FString& Like)
 	{
-		UCableComponent* C = NewObject<UCableComponent>(M, Name); C->SetupAttachment(M->GetRootComponent());
+		UCableComponent* C = NewObject<UADPCable>(M, Name); C->SetupAttachment(M->GetRootComponent());
 		C->CableWidth = Width; C->NumSegments = 30; C->NumSides = 12; C->SolverIterations = 16; C->SubstepTime = 0.01f; C->bEnableCollision = false; C->bEnableStiffness = true; C->CableLength = 100.f;
 		TArray<TTuple<UInstancedStaticMeshComponent*, int32, FString>> G; M->InstancesNamed(*Like, true, G); if (G.Num()) C->SetMaterial(0, G[0].Get<0>()->GetMaterial(0));
 		C->SetVisibility(false); C->bAutoActivate = false; C->RegisterComponent(); M->AddInstanceComponent(C); C->SetActive(false); C->SetComponentTickEnabled(false);

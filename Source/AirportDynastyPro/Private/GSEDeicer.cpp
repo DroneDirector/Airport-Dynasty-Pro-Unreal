@@ -8,6 +8,7 @@
 // (The stops of deicer-parts.json are the reach search's: poses a truck of this turning circle cannot drive between. The
 // lanes here are drivable and reach the same surfaces.)
 #include "GSEDeicer.h"
+#include "ADPCable.h"
 #include "ADPEar.h"
 #include "GSE.h"
 #include "Airfield.h"
@@ -283,7 +284,7 @@ void AGSE::DeicerDress(FTractor& T)
 	for (int32 h = 0; h < 3; ++h)
 	{
 		F.GHose[h] = Pre(HoseN[h], SvcP(T, *FString::Printf(TEXT("IK_%s_A"), HoseN[h])));
-		UCableComponent* C = NewObject<UCableComponent>(M, *(FString(HoseN[h]) + TEXT("Cable"))); C->SetupAttachment(M->GetRootComponent());
+		UCableComponent* C = NewObject<UADPCable>(M, *(FString(HoseN[h]) + TEXT("Cable"))); C->SetupAttachment(M->GetRootComponent());
 		C->CableWidth = 4.2f; C->NumSegments = 14; C->NumSides = 10; C->SolverIterations = 12; C->SubstepTime = 0.012f; C->bEnableCollision = false; C->bEnableStiffness = true; C->CableLength = 90.f;
 		TArray<TTuple<UInstancedStaticMeshComponent*, int32, FString>> G; M->InstancesNamed(HoseN[h], true, G); if (G.Num()) C->SetMaterial(0, G[0].Get<0>()->GetMaterial(0));
 		C->SetVisibility(false); C->bAutoActivate = false; C->RegisterComponent(); M->AddInstanceComponent(C); C->SetActive(false); C->SetComponentTickEnabled(false); F.Hose[h] = C;
@@ -296,7 +297,7 @@ void AGSE::DeicerDress(FTractor& T)
 		for (int32 i = 0; i < 3; ++i) { F.GPDoor[i] = One(Dn[i], Pv(Dn[i])); F.GCap[i] = One(Cn[i], Pv(Cn[i])); }
 		for (int32 i = 0; i < 4; ++i) { F.GValve[i] = One(Vn[i], Pv(Vn[i])); F.GNeedle[i] = One(Gn[i], Pv(Gn[i])); }
 		F.GHand = One(TEXT("HandNozzle"), Pv(TEXT("HandNozzle"))); F.GTail = One(TEXT("HoseTail"), SvcP(T, TEXT("IK_HoseOut")));
-		UCableComponent* C = NewObject<UCableComponent>(M, TEXT("HandHoseCable")); C->SetupAttachment(M->GetRootComponent());
+		UCableComponent* C = NewObject<UADPCable>(M, TEXT("HandHoseCable")); C->SetupAttachment(M->GetRootComponent());
 		C->CableWidth = 3.f; C->NumSegments = 24; C->NumSides = 8; C->SolverIterations = 12; C->SubstepTime = 0.012f; C->bEnableCollision = false; C->bEnableStiffness = true; C->CableLength = 90.f;
 		TArray<TTuple<UInstancedStaticMeshComponent*, int32, FString>> Hg; M->InstancesNamed(TEXT("HoseTail"), true, Hg); if (Hg.Num()) C->SetMaterial(0, Hg[0].Get<0>()->GetMaterial(0));
 		C->SetVisibility(false); C->bAutoActivate = false; C->RegisterComponent(); M->AddInstanceComponent(C); C->SetActive(false); C->SetComponentTickEnabled(false); F.Line = C;

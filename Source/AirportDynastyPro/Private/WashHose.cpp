@@ -1,5 +1,6 @@
 // The fire station's wash hose (WashHose.h).
 #include "WashHose.h"
+#include "ADPCable.h"
 #include "ADPLog.h"
 #include "ADPWalker.h"
 #include "BabylonModel.h"
@@ -129,7 +130,7 @@ void AWashHose::Setup(ABabylonModel* InModel)
 	Gun->RegisterComponent();
 
 	// the hose laid out from the tap to the gun: a hanging cable that lies along the ground and over what it meets
-	Cable = NewObject<UCableComponent>(this, TEXT("Hose"));
+	Cable = NewObject<UADPCable>(this, TEXT("Hose"));
 	Cable->SetupAttachment(RootComponent);
 	Cable->SetWorldLocation(Outlet);
 	Cable->CableWidth = 2.6f;   // (the coil's own hose: 13 mm radius, Art/WashHose/make_washhose.py)

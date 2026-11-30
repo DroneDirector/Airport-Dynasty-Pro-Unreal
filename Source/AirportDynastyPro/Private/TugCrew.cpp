@@ -19,6 +19,7 @@
 // fingers closing round what they hold), at the tug's IK points (Tools/make_pushback_tug.py: IK_Step, IK_Grab_Outside,
 // IK_Seat_Driver, IK_Hand_L/R, IK_Foot_Brake ...). Next: the radio and interphone talk and the timed 11 steps.
 #include "Tugs.h"
+#include "ADPCable.h"
 #include "Seats.h"
 #include "PaxAnimInstance.h"
 #include "Components/BoxComponent.h"
@@ -1074,7 +1075,7 @@ void ATugs::GpuSetup(FTug& T)
 	{ TArray<TTuple<UInstancedStaticMeshComponent*, int32, FString>> G; M->InstancesNamed(N, true, G); for (const auto& X : G) { FTransform Tr; X.Get<0>()->GetInstanceTransform(X.Get<1>(), Tr, false); T.Gpu.Coils.Add(MakeTuple(X.Get<0>(), X.Get<1>(), Tr)); } }
 	{ TArray<TTuple<UInstancedStaticMeshComponent*, int32, FString>> G; M->InstancesNamed(TEXT("CableRun_Plug"), true, G); for (const auto& X : G) { FTransform Tr; X.Get<0>()->GetInstanceTransform(X.Get<1>(), Tr, false); T.Gpu.RunPlug.Add(MakeTuple(X.Get<0>(), X.Get<1>(), Tr)); } }
 	// the cable itself, when it is out: fully flexible (the wash hose's way - 80 pieces, lying on the ground)
-	UCableComponent* C = NewObject<UCableComponent>(M, TEXT("GpuCable"));
+	UCableComponent* C = NewObject<UADPCable>(M, TEXT("GpuCable"));
 	C->SetupAttachment(M->GetRootComponent()); C->SetWorldLocation(GpuW(T, GlandB.X, GlandB.Y, GlandB.Z));
 	// (owner 2026-11-21: a power cable is stiffer than the wash hose - it bends in a wider curve before it meets the ground;
 	//  its own settings, the wash hose is left as it is: stiffness on, fewer and longer pieces, more passes so it holds the curve)

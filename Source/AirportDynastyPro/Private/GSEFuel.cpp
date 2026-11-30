@@ -7,6 +7,7 @@
 // The coupling: under the right wing's leading edge, 9.9 m out, 12.0 m behind the nose wheel, 3.66 m up - measured on the
 // game's A320 (Art/A320/A320.glb, the FlightGear model: the wing's underside there), where the real one has its refuelling panel.
 #include "GSEFuel.h"
+#include "ADPCable.h"
 #include "GSECater.h"
 #include "GSEWater.h"
 #include "GSE.h"
@@ -70,7 +71,7 @@ void AGSE::FuelDress(FTractor& T)
 	// the hose, the bonding cable, the dead man's lead: flexible, the hose as stiff as the GPU's cable
 	auto Cable = [&](const TCHAR* Name, float Width, int32 Segs, bool bStiff, const TCHAR* Like)
 	{
-		UCableComponent* C = NewObject<UCableComponent>(M, Name); C->SetupAttachment(M->GetRootComponent());
+		UCableComponent* C = NewObject<UADPCable>(M, Name); C->SetupAttachment(M->GetRootComponent());
 		C->CableWidth = Width; C->NumSegments = Segs; C->NumSides = 10; C->SolverIterations = 16; C->SubstepTime = 0.01f;
 		C->CollisionFriction = 0.9f; C->bEnableCollision = true; C->bEnableStiffness = bStiff; C->CableLength = 100.f;
 		TArray<TTuple<UInstancedStaticMeshComponent*, int32, FString>> G; M->InstancesNamed(Like, true, G); if (G.Num()) C->SetMaterial(0, G[0].Get<0>()->GetMaterial(0));

@@ -2,6 +2,7 @@
 // charged at the vehicle area's chargers. A hired ground crew member opens the flap, carries the plug from its holster and plugs
 // in; unplugs again when it is full or needed. You do the same by E. Never driven off plugged in; nothing is moved at once.
 #include "GSE.h"
+#include "ADPCable.h"
 #include "BusCharge.h"
 #include "BusCharger.h"
 #include "BabylonModel.h"
@@ -75,7 +76,7 @@ namespace
 		R.GCable = M->BindGroup({TEXT("Cable")}, false, FTransform(ChGland));
 		if (R.GPlug == INDEX_NONE || R.GCable == INDEX_NONE) ADP_WARN(TEXT("Bus charger %s: its plug or cable is not a part of the model"), *Bay);
 		TArray<TTuple<UInstancedStaticMeshComponent*, int32, FString>> G;
-		UCableComponent* C = NewObject<UCableComponent>(M, *FString::Printf(TEXT("ChargeCable%s"), *Bay)); C->SetupAttachment(M->GetModelRoot());
+		UCableComponent* C = NewObject<UADPCable>(M, *FString::Printf(TEXT("ChargeCable%s"), *Bay)); C->SetupAttachment(M->GetModelRoot());
 		C->CableWidth = 3.6f; C->NumSegments = 32; C->NumSides = 10; C->SolverIterations = 16; C->SubstepTime = 0.01f; C->CollisionFriction = 0.9f; C->bEnableCollision = true; C->bEnableStiffness = true; C->CableLength = 480.f;
 		C->SetRelativeLocation(ChGland);
 		M->InstancesNamed(TEXT("Cable"), false, G); if (G.Num()) C->SetMaterial(0, G[0].Get<0>()->GetMaterial(0));

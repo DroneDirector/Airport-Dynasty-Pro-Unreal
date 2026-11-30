@@ -2049,6 +2049,28 @@ bool APaxFlow::ReSeat(FPx& P)
 	P.St = EPx::Walk; return true;
 }
 
+void APaxFlow::BlockedSeat(FPx& P, const TCHAR* Why)
+{
+	// (owner 2026-11-30: someone or something in the way to their chair - they turn round and find another chair; no chair left
+	//  to get to: they stand where they are, waiting for the boarding call)
+	AActor* A = P.A.Get(); if (!A) return;
+	const int32 Was = P.Seat;
+	if (Was != INDEX_NONE) P.NoSeat.AddUnique(Was);
+	ASeats::Release(A); P.Seat = INDEX_NONE; P.SeatBlockT = 0.f; P.HeldN = 0;
+	bSeatOnly = true; const bool bOk = WayToWait(P); bSeatOnly = false;
+	if (bOk && P.Do == EDo::AtSeat)
+	{
+		P.St = EPx::Walk;
+		ADP_LOG(TEXT("PaxFlow: %s can't get to chair %d (%s) - turns round to chair %d"), *P.Id, Was, Why, P.Seat);
+		return;
+	}
+	if (bOk && P.Do == EDo::AtGateSpot) { P.St = EPx::Walk; return; }   // (boarding was called meanwhile: to the gate)
+	if (P.Seat != INDEX_NONE) { ASeats::Release(A); P.Seat = INDEX_NONE; }
+	P.Way.Reset(); P.Wi = 0; P.St = EPx::Wait; P.Do = EDo::AtGateSpot; P.Speed = 0.f;
+	P.Stage = TEXT("standing, waiting for the boarding call");
+	ADP_LOG(TEXT("PaxFlow: %s can't get to chair %d (%s), no other free chair to get to - stands where they are"), *P.Id, Was, Why);
+}
+
 bool APaxFlow::WayToWait(FPx& P)
 {
 	// the wait for the boarding call, a mix (owner 2026-11-21): a chair at their own gate, a free chair out on the gate
@@ -2111,6 +2133,7 @@ bool APaxFlow::WayToWait(FPx& P)
 		if (NoWaySeats) ADP_LOG(TEXT("PaxFlow: %s - %d chairs %s tried, no way to them on the walking map"), *P.Id, NoWaySeats, bOwnGate ? TEXT("at their gate") : TEXT("on the gate walkway"));
 		return false;
 	};
+	if (bSeatOnly) return TrySeat(true) || TrySeat(false);
 	if (Roll < 0.5f && TrySeat(true)) return true;
 	if (Roll < 0.75f && TrySeat(false)) return true;
 	{
@@ -2321,6 +2344,13 @@ void APaxFlow::Held(int32 i, float Dt)
 	// map). Each one logged with its place and cause: a fault to be found, never the normal way on
 	FPx& P = Pax[i]; AActor* A = P.A.Get(); if (!A) return;
 	const FVector L = A->GetActorLocation();
+	// (on the way to a chair and waiting behind someone who doesn't move on: 5 s barely moving, then another chair)
+	if (P.St == EPx::Walk && P.Do == EDo::AtSeat && P.Seat != INDEX_NONE && P.bQueued)
+	{
+		if (FVector::Dist2D(P.SeatBlockAt, L) > 40.f) { P.SeatBlockAt = L; P.SeatBlockT = 0.f; }
+		else if ((P.SeatBlockT += Dt) > 5.f) { BlockedSeat(P, P.HeldBy.IsEmpty() ? TEXT("someone in the way") : *P.HeldBy); return; }
+	}
+	else if (!P.bQueued) P.SeatBlockT = 0.f;
 	if (P.PauseT > 0.f || P.bRideNow || P.bQueued || P.LooseT >= 0.f || FVector::Dist(P.StuckAt, L) > 30.f) { P.StuckAt = L; P.StuckT = 0.f; return; }
 	if ((P.StuckT += Dt) < 12.f) return;
 	P.StuckT = 0.f;
@@ -2348,11 +2378,10 @@ void APaxFlow::Held(int32 i, float Dt)
 			if (bFar) { Aside = B; bOk = false; }
 		}
 		if (P.Way.IsValidIndex(P.Wi)) P.Way[P.Wi].bNav = false;
-		if (P.HeldN >= 2 && P.St == EPx::Walk && P.Do == EDo::AtSeat && P.Seat != INDEX_NONE)
+		if (P.St == EPx::Walk && P.Do == EDo::AtSeat && P.Seat != INDEX_NONE)
 		{
-			P.NoSeat.AddUnique(P.Seat);
-			ADP_WARN(TEXT("PaxFlow: %s can't get to seat %d (held %d times here) - %s"), *P.Id, P.Seat, P.HeldN, P.HeldN < 5 ? TEXT("another place") : TEXT("stays standing"));
-			if (P.HeldN >= 5 || !ReSeat(P)) { ASeats::Release(A); P.Seat = INDEX_NONE; P.Way.Reset(); P.Wi = 0; P.St = EPx::Wait; P.Stage = TEXT("standing, waiting for the boarding call"); }
+			ADP_WARN(TEXT("PaxFlow: %s held by %s on the way to chair %d"), *P.Id, P.HeldBy.IsEmpty() ? TEXT("something") : *P.HeldBy, P.Seat);
+			BlockedSeat(P, P.HeldBy.IsEmpty() ? TEXT("something in the way") : *P.HeldBy); Aside = FVector::ZeroVector;
 		}
 		// (11-29 watch run: held at the bar's counter 30 cm short of a wander spot, eased back and in again four times - a spot
 		//  that close is reached: they stop where they are, by the counter, instead of pressing into it)
