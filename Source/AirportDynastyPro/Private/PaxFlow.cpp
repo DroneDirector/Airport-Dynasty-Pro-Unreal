@@ -620,6 +620,10 @@ void APaxFlow::StepRun(int32 Ri, float Dt)
 			static const bool bGateRun = FParse::Param(FCommandLine::Get(), TEXT("ChainGate"));
 			const bool bGateGo = !bGo && bGateRun && R.Spawned > 0 && R.Spawned >= R.SpawnAt.Num() ;
 			bool bGateOk = bGateGo; if (bGateOk) for (int32 k = 0; k < Runs.Num(); ++k) if (Runs[k].bArr && Runs[k].Reg == R.Reg && Inside(k) > 0) { bGateOk = false; break; }
+			// (owner 11-30: an aircraft that has just come in boards only by the real turnaround - deplaning, then cleaning, then the
+			//  "board" task: the gate test's early call never skips it)
+			if (bGateOk) if (const ADPTurnaround::FTurn* Tt = ADPTurnaround::All().FindByPredicate([&](const ADPTurnaround::FTurn& X) { return X.Reg == R.Reg; }))
+				if (Tt->bArrival) if (const ADPTurnaround::FTask* Bt = Tt->Tasks.FindByPredicate([](const ADPTurnaround::FTask& K) { return K.Id == TEXT("board"); })) if (!Bt->bStarted) bGateOk = false;
 			if (bGo || bGateOk)
 			{
 				CallBoarding(Ri);

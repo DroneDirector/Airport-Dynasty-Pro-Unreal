@@ -12,6 +12,8 @@
 // with the aircraft like the seated passengers (CabSat, CabinKeep). Aircraft without the cabin: they fade in its door.
 
 #include "PaxFlow.h"
+#include "JetwayRigs.h"
+#include "Turnaround.h"
 #include "ADPLog.h"
 #include "People.h"
 #include "PeopleLayers.h"
@@ -72,6 +74,29 @@ void APaxFlow::StepCrew(int32 Ri)
 			break;
 		}
 	if (R.CrewWant <= 0 || R.CrewMade >= R.CrewWant || RealT < R.CrewNextT || R.bOff || R.bGone || R.bNoShowGo) return;
+	// (owner 11-30: nobody boards while others get off the same aircraft - the crew come only when their aircraft is docked at
+	//  the jetway and every walker and crew member of the flight before is off it and out of the jetway)
+	{
+		const AJetwayRigs* Jr = AJetwayRigs::Get(GetWorld());
+		const bool bDocked = Jr && R.Jet != INDEX_NONE && Jr->State(R.Jet) == AJetwayRigs::EState::Docked && PlaneAtJetway(Jr, R.Jet, R.Reg);
+		int32 Off = 0; FString Who;
+		if (R.Jet != INDEX_NONE) for (int32 a = 0; a < Runs.Num(); ++a) if (a != Ri && Runs[a].bArr && !Runs[a].bGone && Runs[a].Jet == R.Jet) if (const int32 n = Inside(a)) { Off += n; Who = Runs[a].Label; }
+		// (and time between, as at a real turn-round: the crew change comes 5 minutes after the turnaround's deplaning is done -
+		//  the crew before off, the cleaners in; the passengers then wait for the "board" task, after the cleaning)
+		bool bGap = true; float GapLeft = 0.f;
+		if (const ADPTurnaround::FTurn* Tt = ADPTurnaround::All().FindByPredicate([&](const ADPTurnaround::FTurn& X) { return X.Reg == R.Reg; }))
+			if (Tt->bArrival) if (const ADPTurnaround::FTask* Dp = Tt->Tasks.FindByPredicate([](const ADPTurnaround::FTask& K) { return K.Id == TEXT("deplane"); }))
+			{
+				const float Since = float((ADPTurnaround::LastNow() - Tt->OnBlocks).GetTotalMinutes());
+				GapLeft = Dp->Start + Dp->Dur + 5.f - Since;
+				bGap = Dp->bDone && GapLeft <= 0.f;
+			}
+		if (!bDocked || Off > 0 || !bGap)
+		{
+			if (RealT - R.CrewWaitSaid > 60.0) { R.CrewWaitSaid = RealT; ADP_LOG(TEXT("PaxFlow: flight crew of %s wait at gate %d - %s"), *R.Label, R.Gate, Off > 0 ? *FString::Printf(TEXT("%d of %s still to get off"), Off, *Who) : !bDocked ? TEXT("their aircraft not docked at the jetway yet") : *FString::Printf(TEXT("deplaning done, the crew change about %.0f min from now"), FMath::Max(1.f, GapLeft))); }
+			R.CrewNextT = RealT + 2.0; R.CrewSince = RealT; return;
+		}
+	}
 	AADPPeople* People = AADPPeople::Get(GetWorld());
 	const int32 Gi = GateRoom(R.Gate);
 	if (!People || !Gates.IsValidIndex(Gi)) return;
