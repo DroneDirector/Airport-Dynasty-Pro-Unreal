@@ -9,6 +9,7 @@
 #   Floor             carpet + galley/door vinyl, seat tracks, floor-path light strips
 #   SeatL/R_<row>     the seat triples (Art/A320/Cabin/a320seat.glb, Tools/make_a320_seat.py)
 #   GalleyG1, GalleyG5, LavA, LavD, LavE, CockpitWall, CockpitDoor (its own part, origin on the hinge: turn about up to open), Partition*, JumpSeat_*
+#   FloorCockpit, PilotSeat_CPT / PilotSeat_FO (one mesh; IK points CPT / FO in Data/a320-cabin-ik.json)
 #   python Tools/make_a320_cabin.py [--render views] [--samples n]
 # #region ── Setup ──
 import bpy, bmesh, json, math, os, sys
@@ -720,6 +721,100 @@ for k, js in enumerate(LAY['jump_seats']):
     facing_aft = 'facing aft' in js['where']
     R_ = Matrix.Rotation(math.pi, 4, 'Z') if facing_aft else Matrix.Identity(4)
     o.matrix_world = Matrix.Translation(M(js['x'], js['s'] + (0.0 if facing_aft else 0.0), 0)) @ TILT @ R_; ALL[o.name] = o
+# #region ── The cockpit: floor and the two pilot seats (captain left, first officer right), with their sitting IK points ──
+# Our own seat, after photos of A320 flight decks (Wikimedia Commons: "Cockpit of Virgin America Airbus A319-112 N529VA @ SNA 1",
+# "Cockpit of Kam Air Airbus A320"): a seat on a column and carriage that runs fore/aft on two floor tracks, seat pan and
+# reclining back under a pale sheepskin-style cover, a separate headrest on two posts, an armrest each side (pivot at the
+# back, adjust wheel under the front end), four-point harness, fore/aft and lateral release levers. Sizes (published
+# figures for transport-category pilot seats): cushion 0.46 x 0.48 m, cushion top 0.48 m above the floor (low-middle of
+# its travel), back 10 deg reclined, headrest top about 1.28 m. Both seats are the same symmetric mesh (one instance mesh),
+# centred 0.56 m either side of the centre line; the hip point 2.53 m aft of the nose tip, under the sliding side window.
+PS_S, PS_X, PS_H, PS_REC = 2.42, 0.56, 0.48, math.radians(10.0)
+def tex_sheepskin(name):
+    g = blur(rng.random((N, N)), 1); c = blur(rng.random((N, N)), 3)
+    curl = 0.5 + 0.5 * np.sin((xx * 31 + 3 * c) * math.pi * 2) * np.sin((yy * 29 + 3 * g) * math.pi * 2)
+    h = 0.55 * g + 0.45 * curl
+    col = np.array((0.80, 0.77, 0.70))[None, None] * (0.82 + 0.30 * h[..., None])
+    return img(name, col), img(name + '_N', nrm(h, 5.0), True)
+M_SHEEP = mat('A320Cab_PilotSeatCover', tex_sheepskin('T_A320Cab_Sheep'), 0, 0.95, nstr=0.5)
+def merge_into(bm, tb):
+    me = bpy.data.meshes.new('tmp'); tb.to_mesh(me); tb.free(); bm.from_mesh(me); bpy.data.meshes.remove(me)
+def pilot_seat():
+    # seat frame: origin on the floor under the seat's centre, +y forward, x right, z up; materials 0 cover, 1 frame,
+    # 2 steel, 3 track aluminium, 4 harness webbing
+    bm = bmesh.new(); H = PS_H
+    for x in (-0.16, 0.16):
+        rbox(bm, (x, 0.0, 0.0125), (0.045, 0.82, 0.025), 0.004, mi=3)                         # floor track
+        for y in (-0.36, -0.12, 0.12, 0.36): cylz(bm, (x, y, 0.0255), 0.008, 0.004, 'z', mi=2, segs=10)   # track bolts
+        rbox(bm, (x, -0.05, 0.044), (0.07, 0.46, 0.042), 0.006, mi=1)                         # carriage shoe on the track
+    rbox(bm, (0, -0.05, 0.079), (0.40, 0.40, 0.030), 0.006, mi=1)                             # carriage plate
+    rbox(bm, (0, -0.06, (0.092 + H - 0.10) / 2), (0.26, 0.26, H - 0.10 - 0.092), 0.02, mi=1)    # column (height unit)
+    rbox(bm, (0, 0.0, H - 0.075), (0.48, 0.50, 0.06), 0.012, mi=1)                              # seat pan frame
+    rbox(bm, (0, 0.01, H - 0.035), (0.46, 0.48, 0.075), 0.03, mi=0, segs=3)                     # seat cushion
+    rbox(bm, (0, 0.27, H - 0.09), (0.12, 0.04, 0.016), 0.006, mi=2)                             # fore/aft release bar
+    rbox(bm, (0.25, 0.12, H - 0.09), (0.02, 0.10, 0.016), 0.005, mi=2)                          # lateral release lever
+    # the back, its headrest and the harness: built upright about the recline hinge, then reclined
+    tb = bmesh.new()
+    rbox(tb, (0, -0.06, 0.33), (0.48, 0.07, 0.62), 0.02, mi=1)                                  # back shell
+    rbox(tb, (0, 0.005, 0.31), (0.44, 0.07, 0.56), 0.03, mi=0, segs=3)                          # back cushion
+    rbox(tb, (0, 0.03, 0.17), (0.38, 0.04, 0.16), 0.018, mi=0, segs=3)                          # lumbar pad
+    for x in (-0.08, 0.08): cylz(tb, (x, -0.06, 0.66), 0.009, 0.10, 'z', mi=2, segs=12)         # headrest posts
+    rbox(tb, (0, -0.01, 0.72), (0.30, 0.09, 0.17), 0.035, mi=0, segs=3)                         # headrest
+    for x in (-0.09, 0.09): rbox(tb, (x, 0.0435, 0.34), (0.045, 0.006, 0.46), 0.002, mi=4)      # shoulder straps
+    rbox(tb, (0, 0.046, 0.04), (0.10, 0.01, 0.05), 0.004, mi=2)                                 # harness buckle (rotary)
+    bmesh.ops.transform(tb, matrix=Matrix.Translation((0, -0.25, H - 0.03)) @ Matrix.Rotation(PS_REC, 4, 'X'), verts=tb.verts)
+    merge_into(bm, tb)
+    for sx in (-1, 1):
+        rbox(bm, (sx * 0.247, -0.25, H - 0.03), (0.03, 0.09, 0.09), 0.006, mi=2)                # recline hinge bracket
+        cylz(bm, (sx * 0.265, -0.25, H - 0.03), 0.012, 0.012, 'x', mi=2, segs=12)               # hinge pin head
+        x = sx * 0.265
+        rbox(bm, (sx * 0.255, -0.30, H + 0.18), (0.05, 0.06, 0.06), 0.008, mi=1)                # armrest pivot on the back
+        rbox(bm, (x, -0.06, H + 0.16), (0.06, 0.42, 0.045), 0.012, mi=1)                        # armrest
+        rbox(bm, (x, -0.06, H + 0.193), (0.068, 0.38, 0.03), 0.012, mi=0)                       # armrest pad
+        cylz(bm, (x, 0.12, H + 0.13), 0.018, 0.02, 'x', mi=2, segs=16)                          # armrest adjust wheel
+    me_ = bpy.data.meshes.new('PilotSeat'); bm.normal_update(); bm.to_mesh(me_); bm.free()
+    for m in (M_SHEEP, M_DARK, M_STEEL, M_ALU, M_JSFAB): me_.materials.append(m)
+    for p in me_.polygons: p.use_smooth = True
+    try: me_.set_sharp_from_angle(angle=math.radians(40))
+    except Exception: pass
+    return me_
+PILOT_SEAT = pilot_seat()
+# the cockpit floor: from just aft of the rudder pedals to the cockpit wall, edge to edge on the skin's own section
+def floor_half(s):
+    lo, hi = -math.pi / 2, -0.02                                     # the angle where the skin crosses the floor (h = 0)
+    for _ in range(30):
+        a = (lo + hi) / 2; r = skin_r(s, a) - 0.02
+        if r * math.sin(a) + HC < 0: lo = a
+        else: hi = a
+    return (skin_r(s, lo) - 0.02) * math.cos(lo)
+bm = bmesh.new(); s0_, s1_ = 1.85, LAY['cockpit_wall']['s']
+grid_surface(bm, lambda u, v: M((2 * u - 1) * floor_half(s0_ + (s1_ - s0_) * v), s0_ + (s1_ - s0_) * v, 0.003), 12, 6)
+obj('FloorCockpit', bm, [M_VINYL])
+for seat, sg in (('CPT', -1), ('FO', 1)):
+    o = bpy.data.objects.new(f'PilotSeat_{seat}', PILOT_SEAT); bpy.context.scene.collection.objects.link(o)
+    Ws = Matrix.Translation(M(sg * PS_X, PS_S, 0.0)) @ TILT; o.matrix_world = Ws; ALL[o.name] = o
+    H = PS_H
+    def L_(x, y, z): return Ws @ Vector((x, y, z))
+    pts = {
+        'AisleStand': M(0.0, 3.25, 0.0),                              # the middle of the cockpit, just inside the door
+        'Step': L_(-sg * 0.54, -0.05, 0.0),                           # between the seats, beside this one (in from the inside)
+        'Hips': L_(0, -0.11, H + 0.10), 'Back': L_(0, -0.23, H + 0.39), 'Head': L_(0, -0.28, H + 0.59),
+        'HandL': L_(-0.265, 0.0, H + 0.22), 'HandR': L_(0.265, 0.0, H + 0.22),
+        'FootL': L_(-0.10, 0.36, 0.003), 'FootR': L_(0.10, 0.36, 0.003),
+        'Buckle': L_(0, -0.05, H + 0.07),
+    }
+    IK['seats'][seat] = {k_: [round(v.x, 4), round(v.y, 4), round(v.z, 4)] for k_, v in pts.items()}
+    IK['seats'][seat].update({'row': 0, 'exit_row': False, 'side': 'LR'[sg > 0], 'crew': 'captain' if seat == 'CPT' else 'first officer'})
+    for k_, v in pts.items(): empty(f'IK_{seat}_{k_}', v)
+    a_ = math.atan2(PS_H + 0.19 - HC, PS_X + 0.30)
+    print(f'pilot seat {seat}: outboard edge {PS_X + 0.30:.2f} m, skin there {skin_r(PS_S, a_) * math.cos(a_):.2f} m;'
+          f' roof above the floor {skin_r(PS_S - 0.30, math.pi / 2) + HC:.2f} m (head top about {PS_H + 0.74:.2f} m);'
+          f' floor half width at the seat {floor_half(PS_S):.2f} m', flush=True)
+IK['note'] += ' CPT and FO are the two pilot seats in the cockpit (flight crew only, never given to passengers).'
+json.dump(IK, open(os.path.join(ROOT, 'Data', 'a320-cabin-ik.json'), 'w'), indent=1)
+print('cockpit: floor + 2 pilot seats, IK points CPT / FO', flush=True)
+# #endregion
+
 # exit signs over the overwing exits, on the ceiling
 bm = bmesh.new()
 for e in LAY['exits']:

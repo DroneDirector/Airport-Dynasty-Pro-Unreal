@@ -1,5 +1,5 @@
 {
- "note": "IK points of every seat, named by seat number (A-C left window to aisle, D-F aisle to right window). Frame: the A320 model (Blender import of Art/A320/A320.glb: x right, y forward, z up, metres). Passengers face +y. Same names as the IK_<seat>_<point> empties in Art/A320/Cabin/a320cabin.glb. Points: AisleStand (in the aisle beside the row), Step (sidestep path point in front of the seat, between the rows), Hips (pelvis when seated), Back (chest contact), Head (headrest contact), HandL/HandR (armrest tops), FootL/FootR (floor in front), Buckle (seat-belt buckle), TrayLatch (the tray-table latch on the seat ahead).",
+ "note": "IK points of every seat, named by seat number (A-C left window to aisle, D-F aisle to right window). Frame: the A320 model (Blender import of Art/A320/A320.glb: x right, y forward, z up, metres). Passengers face +y. Same names as the IK_<seat>_<point> empties in Art/A320/Cabin/a320cabin.glb. Points: AisleStand (in the aisle beside the row), Step (sidestep path point in front of the seat, between the rows), Hips (pelvis when seated), Back (chest contact), Head (headrest contact), HandL/HandR (armrest tops), FootL/FootR (floor in front), Buckle (seat-belt buckle), TrayLatch (the tray-table latch on the seat ahead). CPT and FO are the two pilot seats in the cockpit (flight crew only, never given to passengers).",
  "seats": {
   "1A": {
    "AisleStand": [
@@ -10410,6 +10410,118 @@
    "row": 29,
    "exit_row": false,
    "side": "R"
+  },
+  "CPT": {
+   "AisleStand": [
+    0.0,
+    1.91,
+    3.4475
+   ],
+   "Step": [
+    -0.02,
+    2.69,
+    3.4442
+   ],
+   "Hips": [
+    -0.56,
+    2.6324,
+    4.0245
+   ],
+   "Back": [
+    -0.56,
+    2.5137,
+    4.315
+   ],
+   "Head": [
+    -0.56,
+    2.4645,
+    4.5152
+   ],
+   "HandL": [
+    -0.825,
+    2.743,
+    4.144
+   ],
+   "HandR": [
+    -0.295,
+    2.743,
+    4.144
+   ],
+   "FootL": [
+    -0.66,
+    3.1,
+    3.4455
+   ],
+   "FootR": [
+    -0.46,
+    3.1,
+    3.4455
+   ],
+   "Buckle": [
+    -0.56,
+    2.6923,
+    3.9942
+   ],
+   "row": 0,
+   "exit_row": false,
+   "side": "L",
+   "crew": "captain"
+  },
+  "FO": {
+   "AisleStand": [
+    0.0,
+    1.91,
+    3.4475
+   ],
+   "Step": [
+    0.02,
+    2.69,
+    3.4442
+   ],
+   "Hips": [
+    0.56,
+    2.6324,
+    4.0245
+   ],
+   "Back": [
+    0.56,
+    2.5137,
+    4.315
+   ],
+   "Head": [
+    0.56,
+    2.4645,
+    4.5152
+   ],
+   "HandL": [
+    0.295,
+    2.743,
+    4.144
+   ],
+   "HandR": [
+    0.825,
+    2.743,
+    4.144
+   ],
+   "FootL": [
+    0.46,
+    3.1,
+    3.4455
+   ],
+   "FootR": [
+    0.66,
+    3.1,
+    3.4455
+   ],
+   "Buckle": [
+    0.56,
+    2.6923,
+    3.9942
+   ],
+   "row": 0,
+   "exit_row": false,
+   "side": "R",
+   "crew": "first officer"
   }
  }
 }

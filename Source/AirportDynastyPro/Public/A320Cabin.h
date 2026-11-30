@@ -25,6 +25,6 @@ namespace ADPA320Cabin
 	AIRPORTDYNASTYPRO_API bool SeatPoint(const FString& Seat, const FString& Point, FVector& OutRoot);
 	/** The same point in the world, for a placed A320 (or its cabin). */
 	AIRPORTDYNASTYPRO_API bool SeatPointWorld(const ABabylonModel* Plane, const FString& Seat, const FString& Point, FVector& OutWorld);
-	/** Every seat number in the file ("1A" ... ). */
+	/** Every passenger seat number in the file ("1A" ... ); the cockpit seats "CPT" / "FO" are left out. */
 	AIRPORTDYNASTYPRO_API void SeatNumbers(TArray<FString>& Out);
 }

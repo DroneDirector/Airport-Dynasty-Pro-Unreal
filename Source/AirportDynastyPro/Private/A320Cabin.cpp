@@ -132,4 +132,6 @@ void ADPA320Cabin::SeatNumbers(TArray<FString>& Out)
 {
 	ReadCabinIK();
 	GCabinIKSeats.GetKeys(Out);
+	// (passenger seats only: the pilots' seats "CPT" / "FO" are in the same file for the flight crew, PaxCrew.cpp)
+	Out.RemoveAll([](const FString& Sn) { return Sn.IsEmpty() || !FChar::IsDigit(Sn[0]); });
 }
