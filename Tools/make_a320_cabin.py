@@ -244,9 +244,14 @@ def bay(name, side, s0, s1, win=None, exit_=None, shade=0.0):
         for (ws_, wh_) in win_r:
             # the outline lies on the hole's edge: aim 8 mm outside it so the ray meets the skin, then step back in
             ds, dh = ws_ - sc, wh_ - hc; ln = math.hypot(ds, dh) or 1.0; off = (ds / ln * 0.008, dh / ln * 0.008)
-            pm = M(0, ws_ + off[0], wh_ + off[1]); org = Vector((3.0 * side, pm.y, pm.z))
-            loc, nor, i_, d_ = SKIN.ray_cast(org, Vector((-side, 0, 0)), 1.3)
-            if loc is None: END.append(W(ws_, wh_, side, depth)); continue
+            loc = None
+            for k_ in (0.008, 0.004, 0.014, 0.022):        # a little further out if the skin is not met at once
+                off = (ds / ln * k_, dh / ln * k_)
+                pm = M(0, ws_ + off[0], wh_ + off[1]); org = Vector((3.0 * side, pm.y, pm.z))
+                loc, nor, i_, d_ = SKIN.ray_cast(org, Vector((-side, 0, 0)), 1.3)
+                if loc is not None: break
+            if loc is None:
+                MISSED.append((side, round(win['s'], 2), round(wh_, 3))); END.append(W(ws_, wh_, side, depth)); continue
             n_ = nor if nor.x * side > 0 else -nor
             back = M(0, ws_, wh_) - pm
             END.append(loc - n_ * 0.030 + Vector((0, back.y, back.z)))
@@ -291,6 +296,7 @@ def bay(name, side, s0, s1, win=None, exit_=None, shade=0.0):
             rbox(bm, W(es, eh0 + 0.92 - 0.06, side, -0.018), (0.04, 0.16, 0.05), 0.012, mi=6)
             rbox(bm, W(es, eh0 + 0.20, side, -0.004), (0.01, 0.22, 0.06), 0.003, mi=7)
     return obj(name, bm, [M_LIN, M_DADO, M_GRILLE, M_GLASS, M_SHADE, M_DARK, M_RED, M_EXIT])
+MISSED = []   # reveal points that found no skin (should stay empty: the build says so if not)
 # where the sidewall runs (between the door surrounds and the galley/lav walls)
 SIDE_SPAN = (5.72, 28.30)
 BAYS = []
@@ -301,6 +307,7 @@ for side in (-1, 1):
         ex = next((e for e in LAY['exits'] if abs(e['s'] - w['s']) < 0.2), None)
         shade = float(rng.choice([0, 0, 0, 0.3, 0.5, 1.0]))
         BAYS.append(bay(f'Sidewall{"LR"[side > 0]}_{k:02d}', side, edges[k], edges[k + 1], w, ex, 0 if ex else shade))
+print('reveal points without skin:', len(MISSED), MISSED[:6], flush=True)
 print('sidewall bays', len(BAYS), flush=True)
 # #endregion
 
@@ -626,10 +633,11 @@ la = LAY['lav_fwd']; lav('LavA', la['s'][0], la['s'][1], la['x'][0], la['x'][1],
 for lv in LAY['lavs_aft']: lav('Lav' + lv['name'], lv['s'][0], lv['s'][1], lv['x'][0], lv['x'][1], 'aft')
 def cockpit_wall(name, s, door_w, door_h):
     bm = bmesh.new(); n = 40
-    sec = [M(W(s, h, -1).x - 0.01, s, h) for h in np.linspace(0.0, 2.30, 16)] + \
-          [M(W(s, h, 1).x + 0.01, s, h) for h in np.linspace(2.30, 0.0, 16)]
+    # the fuselage's own section at this station, 15 mm inside the skin, up to 2.30 m: towards the nose the roof is lower
+    # than that, and the wall must meet it all round
     from shapely.geometry import Polygon as SP, box as sbox
-    P2 = SP([(p.x, p.z - zfloor(s)) for p in sec])
+    ring = [(math.cos(a) * (skin_r(s, a) - 0.015), HC + math.sin(a) * (skin_r(s, a) - 0.015)) for a in np.linspace(0, 2 * math.pi, 145)[:-1]]
+    P2 = SP(ring).buffer(0).intersection(sbox(-3.0, 0.0, 3.0, 2.30))
     if door_w > 0: P2 = P2.difference(sbox(-door_w / 2, -0.1, door_w / 2, door_h))
     geoms = getattr(P2, 'geoms', [P2])
     import shapely
@@ -711,6 +719,25 @@ print('monument points kept inside the wall:', n_cl, flush=True)
 # #region ── Export (and the progress pictures) ──
 for o in list(bpy.data.objects):
     if o.name not in ALL: bpy.data.objects.remove(o, do_unlink=True)
+# #region ── Nothing pokes out through the skin ──
+# Towards the nose (and the tail) the fuselage roof and walls come lower and closer than in the middle of the cabin: any
+# cabin part reaching past the skin is pulled in to sit 15 mm inside it. (The door surrounds reach the door frames on
+# purpose, the window reveals stop at the seals, and seats and the like never come near, so those are left alone.)
+SKIP = ('DoorSurround', 'DoorSill', 'Sidewall', 'Seat', 'IK_', 'RowPlacard', 'PSU', 'JumpSeat')
+pulled = {}
+for name, o in ALL.items():
+    if name.startswith(SKIP) or o.type != 'MESH': continue
+    Mw_ = o.matrix_world; Mi_ = Mw_.inverted(); n_ = 0
+    for v in o.data.vertices:
+        p = Mw_ @ v.co; s_ = 5.16 - p.y; h_ = p.z - zfloor(s_); r_ = math.hypot(p.x, h_ - HC)
+        if r_ < 1.45: continue
+        ang = math.atan2(h_ - HC, p.x); lim = skin_r(s_, ang) - 0.015
+        if r_ > lim:
+            k = lim / r_; q = M(p.x * k, s_, HC + (h_ - HC) * k); v.co = Mi_ @ q; n_ += 1
+    if n_: pulled[name] = n_; o.data.update()
+print('pulled inside the skin:', pulled, flush=True)
+# #endregion
+
 bpy.ops.export_scene.gltf(filepath=os.path.join(ART, 'a320cabin.glb'), export_format='GLB', export_yup=True)
 print('saved', os.path.join(ART, 'a320cabin.glb'), os.path.getsize(os.path.join(ART, 'a320cabin.glb')), 'objects', len(ALL), flush=True)
 # #endregion

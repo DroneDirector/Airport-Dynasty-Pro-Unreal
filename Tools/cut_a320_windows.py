@@ -165,7 +165,19 @@ bm = bmesh.new(); bm.from_mesh(FUS.data); Mf = FUS.matrix_world; inner = []
 DOORS = ((4.30, 5.75), (28.95, 30.35))
 for f in bm.faces:
     c = Mf @ f.calc_center_median(); s_ = 5.16 - c.y; zc = 3.98 + (s_ - 9.16) * 0.0042
-    if 3.30 < s_ < 31.05 and c.z > 3.35 and math.hypot(c.x, c.z - zc) < 1.93: inner.append(f)   # door frames too: the cabin's door surrounds take over
+    if not (3.30 < s_ < 31.05 and c.z > 3.35 and math.hypot(c.x, c.z - zc) < 1.93): continue   # door frames too: the cabin's door surrounds take over
+    # measured against the real outer skin at that spot (the uncut model, met from outside): its middle 40 mm or more
+    # inside it, and either every corner 25 mm inside or the face not looking outward (outer skin always looks outward
+    # with its corners on the surface, so it always stays). A fixed distance fails towards the tail, where the outer skin itself narrows to 1.93 m and
+    # less, and a face's middle sags inward on big faces. Door-frame faces (in the two door zones) go when they don't
+    # look outward
+    rad = Vector((c.x, 0, c.z - zc)).normalized(); nw = (Mf.to_3x3() @ f.normal).normalized()
+    ax = Vector((0, c.y, zc)); h_ = BVH.ray_cast(ax + rad * 3.0, -rad, 3.0)[0]
+    r_out = (h_ - ax).length if h_ is not None else 1.93
+    rmax = max(math.hypot((Mf @ v.co).x, (Mf @ v.co).z - zc) for v in f.verts)
+    in_door = any(a < s_ < b for a, b in DOORS)
+    rmid = math.hypot(c.x, c.z - zc)
+    if (rmid < r_out - 0.04 and (rmax < r_out - 0.025 or nw.dot(rad) < 0.6)) or (in_door and nw.dot(rad) < 0.6): inner.append(f)
 bm.faces.index_update(); iid = {f.index for f in inner}
 bm3 = bm.copy(); bm3.faces.ensure_lookup_table()
 bmesh.ops.delete(bm, geom=inner, context='FACES'); bm.to_mesh(FUS.data); bm.free()

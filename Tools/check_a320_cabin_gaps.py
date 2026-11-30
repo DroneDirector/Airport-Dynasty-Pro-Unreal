@@ -3,7 +3,7 @@
 # through a window pane or into a door's own inner face is fine. Prints the gaps grouped by place; 0 means closed.
 #   python Tools/check_a320_cabin_gaps.py [--cabin Art/A320/Cabin/a320cabin.glb]
 # #region ── Setup ──
-import bpy, json, math, os, sys
+import bpy, math, json, math, os, sys
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -32,6 +32,7 @@ AIR = tree(air, RANGES)
 for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
 bpy.ops.import_scene.gltf(filepath=CAB)
 CABT = tree([o for o in bpy.data.objects if o.type == 'MESH'])
+DOORT = tree([o for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith('Door')])   # the closed doors
 # stray parts: cabin geometry outside the skin (beyond 2.03 m from the cabin's axis) or a wall piece reaching across
 stray = {}
 for o in bpy.data.objects:
@@ -62,8 +63,21 @@ for (x, s, h) in origins:
     if near is not None and (near - o).length < 0.04: continue
     for d in DIRS:
         la, na, ia, da = AIR.ray_cast(o, d, 4.0)
-        if la is None: continue
         lc, nc, ic, dc = CABT.ray_cast(o, d, 4.0)
+        if la is None:
+            # nothing of the aircraft that way: fine only if a cabin part (a pane, a wall) is met. Otherwise the eye sees
+            # straight out through a hole in the skin - the worst kind of gap
+            if lc is not None or DOORT.ray_cast(o, d, 4.0)[0] is not None: continue
+            far = None                                             # where the ray crosses the skin's line (2 m out)
+            for k in range(1, 400):
+                q = o + d * (k * 0.01); zc_ = zfloor(5.16 - q.y) + 0.525
+                if math.hypot(q.x, q.z - zc_) > 2.0: far = q; break
+            if far is None: continue
+            hs = 5.16 - far.y; hh_ = far.z - zfloor(hs)
+            if not (3.60 < hs < 30.9): continue                     # through the cockpit door or past the aft wall
+            if any(d0 - 0.06 <= hs <= d1 + 0.06 for d0, d1 in DOORS) and hh_ < 1.92: continue   # out through a door opening
+            key = (round(hs * 4) / 4, round((far.z - zfloor(hs)) * 5) / 5, 'L' if far.x < 0 else 'R', 'OPEN TO OUTSIDE')
+            gaps[key] = gaps.get(key, 0) + 1; continue
         if lc is not None and dc <= da + 0.002: continue
         hs = 5.16 - la.y; hh = la.z - zfloor(hs)
         if any(d0 - 0.06 <= hs <= d1 + 0.06 for d0, d1 in DOORS) and hh < 1.92: continue   # the door's own frame, seen in its opening
