@@ -2122,6 +2122,53 @@ FVector APaxFlow::LineSlot(const FRun& R, int32 k) const
 	return FVector::ZeroVector;
 }
 
+void APaxFlow::BuildLine(FRun& R)
+{
+	// (owner 11-30: far too many stood about, never finding their way to the jetway - the straight line had room for 7, the
+	//  gate's chair rows ended it, the rest waited where they were. Now a queue like a stanchion line at a real gate: from the
+	//  jetway door straight back, and where a chair row or a wall is in the way it turns aside and on along the free floor,
+	//  every place on the walking map, nothing solid between two places, 80 cm apart - room for everyone on the flight)
+	R.Slots.Reset(); R.LineMax = 0;
+	const int32 Gi = GateRoom(R.Gate); if (!Gates.IsValidIndex(Gi)) return;
+	const FGate& G = Gates[Gi]; const float Fy = G.bF2 ? F2Y : 0.f;
+	UWorld* W = GetWorld(); const bool bMap = PaxNav::Ready(W);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(PaxLine), false);
+	for (const FPx& O : Pax) if (AActor* OA = O.A.Get()) Q.AddIgnoredActor(OA);
+	const FVector Door = PW(G.Jw.X, Fy, G.Jw.Y - 0.6f);
+	const FVector Back = (PW(G.Jw.X, Fy, G.Jw.Y - 2.4f) - PW(G.Jw.X, Fy, G.Jw.Y - 1.6f)).GetSafeNormal2D();
+	auto Free = [&](const FVector& From, FVector& S) -> bool
+	{
+		if (bMap) { FVector On; if (!PaxNav::Nearest(W, S, 25.f, On) || FVector::Dist2D(On, S) > 25.f) return false; S.X = On.X; S.Y = On.Y; }
+		if (W->OverlapAnyTestByChannel(S + FVector(0, 0, 100.f), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(30.f, 70.f), Q)) return false;
+		FHitResult Hl; for (const float Zh : {25.f, 50.f, 110.f}) if (W->SweepSingleByChannel(Hl, S + FVector(0, 0, Zh), From + FVector(0, 0, Zh), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(22.f), Q)) return false;
+		if (FVector::Dist2D(S, Door) < 70.f) return false;
+		for (const FVector& O : R.Slots) if (FVector::Dist2D(O, S) < 62.f) return false;
+		return true;
+	};
+	FVector S0 = PW(G.Jw.X, Fy, G.Jw.Y - 1.6f);
+	if (!Free(Door, S0)) { ADP_LOG(TEXT("PaxFlow: %s - no free floor in front of gate %d's jetway door, no line"), *R.Label, R.Gate); return; }
+	R.Slots.Add(S0);
+	const int32 Want = FMath::Clamp(R.Spawned + 4, 12, 60);
+	FVector Dir = Back; int32 Turns = 0;
+	while (R.Slots.Num() < Want)
+	{
+		const FVector Prev = R.Slots.Last();
+		// (straight back first, then on the way it goes now, then aside - right before left, then at a slant)
+		const FVector Side = FVector(-Back.Y, Back.X, 0.f);
+		TArray<FVector, TInlineAllocator<8>> Tries = { Back, Dir, Side, -Side, (Back + Side).GetSafeNormal2D(), (Back - Side).GetSafeNormal2D(), (Dir + Back).GetSafeNormal2D() };
+		bool bOk = false;
+		for (const FVector& D : Tries)
+		{
+			if (D.IsNearlyZero() || (D | Back) < -0.2f) continue;   // (never back towards the door)
+			FVector S = Prev + D * 80.f;
+			if (Free(Prev, S)) { if ((D | Dir) < 0.9f) ++Turns; Dir = D; R.Slots.Add(S); bOk = true; break; }
+		}
+		if (!bOk) break;
+	}
+	R.LineMax = R.Slots.Num();
+	ADP_LOG(TEXT("PaxFlow: %s - the line at gate %d's jetway door has room for %d (%d turns round what is in the way; %d walkers)"), *R.Label, R.Gate, R.LineMax, Turns, R.Spawned);
+}
+
 void APaxFlow::StepDoorLine(int32 i, float Dt)
 {
 	FPx& P = Pax[i]; AActor* A = P.A.Get(); if (!A || !Runs.IsValidIndex(P.Run)) return;
@@ -2724,7 +2771,7 @@ void APaxFlow::StepPx(int32 i, float Dt)
 		// (owner 11-30: they knotted in front of the door, all going for the one point. Now a line: a place in it, else they
 		//  wait where they are until there is one; one through the door at a time)
 		R.Line.RemoveAll([&](const int32 j) { return !Pax.IsValidIndex(j) || Pax[j].St != EPx::DoorLine || Pax[j].Run != P.Run; });
-		if (R.LineMax < 0) { R.LineMax = 0; R.Slots.Reset(); for (int32 k = 0; k < 12; ++k) { const FVector S = LineSlot(R, k); if (S.IsZero()) break; R.Slots.Add(S); R.LineMax = k + 1; } ADP_LOG(TEXT("PaxFlow: %s - the line at gate %d's jetway door has room for %d"), *R.Label, R.Gate, R.LineMax); }
+		if (R.LineMax < 0) BuildLine(R);
 		if (R.LineMax == 0) { WayToJetway(P); P.St = EPx::Jetway; break; }
 		if (R.Line.Num() >= R.LineMax) { Idle(P, A, Dt); P.Stage = TEXT("waiting for the line to the jetway door to move up"); break; }
 		R.Line.Add(i); P.LineK = -1; P.St = EPx::DoorLine; P.Stage = TEXT("in the line at the jetway door");

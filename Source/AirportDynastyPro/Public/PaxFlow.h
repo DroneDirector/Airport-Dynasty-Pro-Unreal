@@ -322,6 +322,7 @@ private:
 	bool ReSeat(FPx& P);
 	void BlockedSeat(FPx& P, const TCHAR* Why);
 	void StepDoorLine(int32 i, float Dt);   // (boarding: the line at the gate's jetway door, one through at a time)
+	void BuildLine(FRun& R);   // (the queue at the jetway door: straight back, round what is in the way, on the walking map)
 	FVector LineSlot(const FRun& R, int32 k) const;   // (the way to their chair blocked: another chair, else they stand where they are)
 	bool bSeatOnly = false;
 	int32 BoardSeq = 0;   // (the order boarders went through the gate's jetway door: FPx::BoardOrd)   // (WayToWait: chairs only)
