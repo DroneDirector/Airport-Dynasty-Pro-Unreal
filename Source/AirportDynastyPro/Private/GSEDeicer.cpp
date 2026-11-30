@@ -8,6 +8,7 @@
 // (The stops of deicer-parts.json are the reach search's: poses a truck of this turning circle cannot drive between. The
 // lanes here are drivable and reach the same surfaces.)
 #include "GSEDeicer.h"
+#include "ADPEar.h"
 #include "GSE.h"
 #include "Airfield.h"
 #include "ServiceVehicles.h"
@@ -385,7 +386,7 @@ void AGSE::DeicerParts(FTractor& T, float Dt)
 	{
 		const bool bUp = F.Now.Lift >= Old.Lift;
 		if (F.Snd && F.bSndUp != bUp) { F.Snd->Stop(); F.Snd = nullptr; }
-		if (!F.Snd) { const TCHAR* Nm = bUp ? TEXT("BLBoomUpLoop") : TEXT("BLBoomDownLoop"); F.bSndUp = bUp; if (USoundBase* Sd = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/BeltLoader/Sounds/%s.%s"), Nm, Nm))) F.Snd = UGameplayStatics::SpawnSoundAttached(Sd, M->GetRootComponent(), NAME_None, FVector(200.f, 0.f, 250.f), EAttachLocation::KeepRelativeOffset, false, 0.8f); }
+		if (!F.Snd) { const TCHAR* Nm = bUp ? TEXT("BLBoomUpLoop") : TEXT("BLBoomDownLoop"); F.bSndUp = bUp; if (USoundBase* Sd = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/BeltLoader/Sounds/%s.%s"), Nm, Nm))) F.Snd = UGameplayStatics::SpawnSoundAttached(Sd, M->GetRootComponent(), NAME_None, FVector(200.f, 0.f, 250.f), EAttachLocation::KeepRelativeOffset, false, 0.8f, 1.f, 0.f, UADPEar::WorldAtt()); }
 	}
 	else if (F.Snd) { F.Snd->Stop(); F.Snd = nullptr; Sound(TEXT("BLBoomStop"), T.At + DiUp * 250.f); }
 	DeicerSpray(T, Dt, TiltX * Root);

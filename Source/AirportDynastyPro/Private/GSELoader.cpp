@@ -21,6 +21,7 @@
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "ADPEar.h"
 
 namespace
 {
@@ -87,8 +88,8 @@ void AGSE::LoaderParts(FTractor& T, float Dt)
 	{
 		if (!T.BoomSnd)
 		{
-			UGameplayStatics::PlaySoundAtLocation(this, GslSnd(TEXT("BLBoomStart")), TW(T, FVector(-150.f, 0.f, 60.f)));
-			T.BoomSnd = UGameplayStatics::SpawnSoundAttached(GslSnd(T.BoomWant < T.Boom ? TEXT("BLBoomUpLoop") : TEXT("BLBoomDownLoop")), M->GetRootComponent(), NAME_None, FVector(-150.f, 0.f, 60.f), EAttachLocation::KeepRelativeOffset, false, 0.8f);
+			UGameplayStatics::PlaySoundAtLocation(this, GslSnd(TEXT("BLBoomStart")), TW(T, FVector(-150.f, 0.f, 60.f)), 1.f, 1.f, 0.f, UADPEar::WorldAtt());
+			T.BoomSnd = UGameplayStatics::SpawnSoundAttached(GslSnd(T.BoomWant < T.Boom ? TEXT("BLBoomUpLoop") : TEXT("BLBoomDownLoop")), M->GetRootComponent(), NAME_None, FVector(-150.f, 0.f, 60.f), EAttachLocation::KeepRelativeOffset, false, 0.8f, 1.f, 0.f, UADPEar::WorldAtt());
 		}
 		T.Boom = FMath::FInterpConstantTo(T.Boom, T.BoomWant, Dt, 2.2f);
 		const FQuat Qb(FVector::RightVector, FMath::DegreesToRadians(T.Boom));
@@ -106,14 +107,14 @@ void AGSE::LoaderParts(FTractor& T, float Dt)
 		{
 			T.Boom = T.BoomWant;
 			if (T.BoomSnd) { T.BoomSnd->Stop(); T.BoomSnd = nullptr; }
-			UGameplayStatics::PlaySoundAtLocation(this, GslSnd(TEXT("BLBoomStop")), TW(T, FVector(-150.f, 0.f, 60.f)));
+			UGameplayStatics::PlaySoundAtLocation(this, GslSnd(TEXT("BLBoomStop")), TW(T, FVector(-150.f, 0.f, 60.f)), 1.f, 1.f, 0.f, UADPEar::WorldAtt());
 		}
 	}
 	// the belt running (its start and its loop, heard from the boom's middle)
 	if (T.bBelt && !T.BeltSnd)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, GslSnd(TEXT("BLBeltStart")), BoomW(T, FVector(0.f, 0.f, 100.f)));
-		T.BeltSnd = UGameplayStatics::SpawnSoundAttached(GslSnd(TEXT("BLBeltLoop")), M->GetRootComponent(), NAME_None, FVector(0.f, 0.f, 120.f), EAttachLocation::KeepRelativeOffset, false, 0.7f);
+		UGameplayStatics::PlaySoundAtLocation(this, GslSnd(TEXT("BLBeltStart")), BoomW(T, FVector(0.f, 0.f, 100.f)), 1.f, 1.f, 0.f, UADPEar::WorldAtt());
+		T.BeltSnd = UGameplayStatics::SpawnSoundAttached(GslSnd(TEXT("BLBeltLoop")), M->GetRootComponent(), NAME_None, FVector(0.f, 0.f, 120.f), EAttachLocation::KeepRelativeOffset, false, 0.7f, 1.f, 0.f, UADPEar::WorldAtt());
 	}
 	if (!T.bBelt && T.BeltSnd) { T.BeltSnd->Stop(); T.BeltSnd = nullptr; }
 }

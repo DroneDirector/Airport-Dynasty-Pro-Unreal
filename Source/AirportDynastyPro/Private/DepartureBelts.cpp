@@ -879,25 +879,10 @@ void ADepartureBelts::Sounds(FZone& Zn, float Dt)
 	// motor muffles it (looked at twice a second, only while it is playing)
 	const bool bPlaying = (Zn.SRun && Zn.SRun->IsPlaying()) || (Zn.SStart && Zn.SStart->IsPlaying()) || (Zn.SClack && Zn.SClack->IsPlaying());
 	if (!bPlaying) return;
-	if ((Zn.EarIn -= Dt) <= 0.f)
-	{
-		Zn.EarIn = 0.5f;
-		float Want = 1.f, WantLp = 20000.f;
-		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
-			if (PC->PlayerCameraManager)
-			{
-				const FVector Ear = PC->PlayerCameraManager->GetCameraLocation(), Src = W(Zn.Ear.X, Zn.Ear.Y + 0.4f, Zn.Ear.Z);
-				FHitResult H; FCollisionQueryParams Q(SCENE_QUERY_STAT(DepBeltEar), false, this);
-				if (const APawn* Me = PC->GetPawn()) Q.AddIgnoredActor(Me);
-				if (FVector::Dist(Ear, Src) < 6000.f && GetWorld()->LineTraceSingleByChannel(H, Ear, Src, ECC_Visibility, Q)) { Want = 0.12f; WantLp = 900.f; }
-				// (owner 2026-11-29) machine hum barely heard at all: another floor = almost nothing, deeply muffled
-				if (FMath::Abs(Ear.Z - Src.Z) > 300.f) { Want = 0.03f; WantLp = 400.f; }
-			}
-		Want *= 0.35f;   // even in the same room only a soft hum
-		Zn.Env = Want; Zn.EnvLp = WantLp;
-	}
+	// (2026-11-30) distance, walls and floors are now the ear's (ADPEar: every wall muffles more, another floor silent)
+	Zn.Env = 0.35f;   // even in the same room only a soft hum
 	for (UAudioComponent* A : {Zn.SStart.Get(), Zn.SRun.Get(), Zn.SClack.Get()})
-		if (A && A->IsPlaying()) { A->SetLowPassFilterFrequency(Zn.EnvLp); A->SetVolumeMultiplier(FMath::Max(0.001f, (A == Zn.SClack ? 0.6f : 0.85f) * Zn.Env)); }
+		if (A && A->IsPlaying()) { A->SetVolumeMultiplier(FMath::Max(0.001f, (A == Zn.SClack ? 0.6f : 0.85f) * Zn.Env)); }
 }
 
 #pragma endregion

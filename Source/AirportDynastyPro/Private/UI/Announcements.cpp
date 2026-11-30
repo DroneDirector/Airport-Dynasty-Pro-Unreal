@@ -435,6 +435,7 @@ bool AADPHUD::StartPaVoice(int32 Speaker)
 	W->QueueAudio(reinterpret_cast<const uint8*>(Buf.GetData()), Buf.Num() * sizeof(int16));
 	UAudioComponent* C = UGameplayStatics::SpawnSoundAtLocation(this, W, Sp.At, FRotator::ZeroRotator, 1.f, 1.f, 0.f, PaAtt, nullptr, false);
 	if (!C) { ADP_WARN(TEXT("Loudspeakers: speaker %d (room %s) could not play"), Speaker, *Plan.Rooms[Sp.Room].Id); return false; }
+	C->ComponentTags.Add(TEXT("NoEar"));   // (the loudspeakers count their rooms' walls from the plan themselves)
 	C->SetVolumeMultiplier(0.001f);
 	C->SetLowPassFilterEnabled(true);
 	C->SetLowPassFilterFrequency(20000.f);
