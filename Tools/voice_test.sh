@@ -35,7 +35,7 @@ case "$VF" in /*|?:*) FW="$(cygpath -w "$VF")" ;; *) FW="$(cygpath -w "$R/$VF")"
 # (VT_HD=1: the game draws Full HD itself, in a window in the middle of the screen - half the pixels of 3840 x 1080, owner
 #  11-29: 17 fps when the whole screen was drawn and half cut away; the recorder takes the window's picture only)
 if [ -n "${VT_HD:-}" ]; then SCR=(-windowed -ResX=1920 -ResY=1080 -WinX=960 -WinY=0); else SCR=(-fullscreen -ResX=3840 -ResY=1080); fi
-GAMEARGS=(-game "${SCR[@]}" -ForceRes -Site=chablais -LocalTerrain "-UIPerfViews=$FW" -StallWatch -nosplash -log=Views.log)
+GAMEARGS=(-game "${SCR[@]}" -ForceRes -Site=chablais -LocalTerrain "-UIPerfViews=$FW" -StallWatch -nosplash -log=Views.log ${VT_EXTRA:-})
 if [ -f "$CAR" ]; then mkdir -p Saved/Careers; cp "$CAR" Saved/Careers/career-chablais.json; GAMEARGS+=(-UINewGame -ChainTest=3); WHERE="career $CAR"
 else GAMEARGS+=(-UIShot -UIChablais); WHERE="the plain test world (no career save $CAR)"; fi
 [ "$M" = video ] && GAMEARGS+=(-RecordAudio -ViewsNoShots "-RecordAudioDir=F:/ADP-Export/voice-test") || GAMEARGS+=(-ViewsNoShots)

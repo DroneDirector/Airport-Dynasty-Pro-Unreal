@@ -28,7 +28,7 @@ namespace
 		TWeakObjectPtr<AActor> A; TWeakObjectPtr<USkeletalMeshComponent> Body, Light; TWeakObjectPtr<ULODSyncComponent> Sync;
 		TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts;
 		float Full = 0.f;                 // (the distance set on all of it; 1: only the light one is drawn)
-		bool bFade = false, bFar = false;
+		bool bFade = false, bFar = false, bWholeSeen = false, bSharp = false;
 	};
 	TArray<FOne> Ones;
 
@@ -148,8 +148,12 @@ void ADPLayers::Tick(UWorld* W, float Dt)
 	const float Fov = FMath::Clamp(PC->PlayerCameraManager->GetFOVAngle(), 5.f, 120.f);
 	const float Zoom = FMath::RoundToFloat(4.f * FMath::Clamp(FMath::Tan(FMath::DegreesToRadians(35.f)) / FMath::Tan(FMath::DegreesToRadians(Fov * 0.5f)), 1.f, 12.f)) * 0.25f;
 	const float Full = FullTo * Zoom / FMath::Max(Vd ? Vd->GetFloat() : 1.f, 0.1f);
-	FOne* NextO = nullptr; UPrimitiveComponent* NextP = nullptr; float NextD = MAX_flt;
+	// (owner 11-30, to-do 393 try 3: the hair "jumping" was the person swapping between the light mesh - its own baked
+	//  hair and clothes - and the whole person, back and forth while their parts were made one a frame for the whole
+	//  crowd. Now everyone near who is missing parts is made whole within a few frames, nearest first, in a time budget)
+	TArray<TPair<float, FOne*>> Make;
 	FOne* DropO = nullptr; float DropD = 0.f;
+	const double Now = W->GetTimeSeconds();
 	Ones.RemoveAllSwap([](const FOne& O) { return !O.A.IsValid() || !O.Body.IsValid(); });
 	for (FOne& O : Ones)
 	{
@@ -162,10 +166,28 @@ void ADPLayers::Tick(UWorld* W, float Dt)
 		UPrimitiveComponent* Gap = nullptr; bool bAny = false;
 		for (const TWeakObjectPtr<UPrimitiveComponent>& P : O.Parts)
 			if (P.IsValid()) { if (P->IsRegistered()) bAny = true; else if (!Gap && Missing(P.Get())) Gap = P.Get(); }
-		if (Gap && (D < MakeAt || !Light) && D < NextD) { NextO = &O; NextP = Gap; NextD = D; }
+		if (Gap && (D < MakeAt || !Light)) Make.Emplace(D, &O);
+		// (owner 11-30, to-do 393 try 4: frame by frame the hair slid back off the forehead and caught up every second or
+		//  third frame - the update-rate saving let a near person's bones skip frames, and the hair bound to the face went
+		//  with the skipped ones. Near the camera every one of their meshes is posed every frame; far away the saving again)
+		if (const bool bSharp = D < Full * 1.25f; bSharp != O.bSharp)
+		{
+			O.bSharp = bSharp;
+			TInlineComponentArray<USkeletalMeshComponent*> Sks(A);
+			for (USkeletalMeshComponent* S : Sks) if (S != Light) S->bEnableUpdateRateOptimizations = !bSharp;
+		}
 		if (!Light) continue;
-		if (bAny && D > DropAt && D > DropD) { DropO = &O; DropD = D; }
+		// (let go only when far and not seen for a while: a camera cut back to them must not show the light one close up)
+		const double Seen = FMath::Max(Light->GetLastRenderTimeOnScreen(), Body->GetLastRenderTimeOnScreen());
+		if (bAny && D > DropAt && D > DropD && Now - Seen > 10.0) { DropO = &O; DropD = D; }
 		SetFull(O, Gap ? 1.f : Full);
+		// (a swap the camera can see - light to whole or back, near and on screen - is logged: it is what looks like jumping)
+		if (const bool bW = !Gap && D < Full; bW != O.bWholeSeen)
+		{
+			O.bWholeSeen = bW;
+			if (D < Full * 1.2f && Now - FMath::Max(Light->GetLastRenderTimeOnScreen(), Body->GetLastRenderTimeOnScreen()) < 0.5)
+				ADP_LOG(TEXT("People: %s seen swapping %s at %.1f m"), *A->GetName(), bW ? TEXT("light -> whole") : TEXT("whole -> light"), D / 100.f);
+		}
 		// far away: the body does not keep the close-up's bones going, and its pose is wanted as long as the light one is seen
 		const bool bFar = Gap || D > FullTo * 1.1f;
 		if (bFar != O.bFar)
@@ -177,7 +199,22 @@ void ADPLayers::Tick(UWorld* W, float Dt)
 		}
 		if (const float T = Light->GetLastRenderTimeOnScreen(); T > Body->GetLastRenderTimeOnScreen()) Body->SetLastRenderTime(T);
 	}
-	if (NextP) MakePart(*NextO, NextP);
+	if (Make.Num())
+	{
+		Make.Sort([](const TPair<float, FOne*>& X, const TPair<float, FOne*>& Y) { return X.Key < Y.Key; });
+		const double T0 = FPlatformTime::Seconds(); int32 Made = 0;
+		for (const TPair<float, FOne*>& M : Make)
+		{
+			// (near ones: up to ~6 ms of making a frame; beyond the whole-person distance one part a frame as before)
+			if (Made && (M.Key > Full || FPlatformTime::Seconds() - T0 > 0.006)) break;
+			for (const TWeakObjectPtr<UPrimitiveComponent>& P : M.Value->Parts)
+			{
+				if (!Missing(P.Get())) continue;
+				MakePart(*M.Value, P.Get()); ++Made;
+				if (M.Key > Full || FPlatformTime::Seconds() - T0 > 0.006) break;
+			}
+		}
+	}
 	else if (DropO)
 		for (int32 i = DropO->Parts.Num() - 1; i >= 0; --i)
 			if (UPrimitiveComponent* P = DropO->Parts[i].Get(); P && P->IsRegistered()) { P->UnregisterComponent(); break; }

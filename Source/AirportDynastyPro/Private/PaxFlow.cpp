@@ -697,7 +697,20 @@ AActor* APaxFlow::Body(const FVector& At, float Yaw, FPx& P)
 {
 	AADPPeople* People = AADPPeople::Get(GetWorld());
 	if (!People) return nullptr;
-	P.Name = NextFace.IsEmpty() ? Names[Rng.RandRange(0, Names.Num() - 1)] : NextFace;
+	// (owner 11-30, the 1.6 s hitch: the gate's whole crowd was made in one frame, and each without the face loaded ahead
+	//  was loaded there and then - so without one ready, a face already in memory is taken; the next one still loads ahead)
+	if (NextFace.IsEmpty())
+	{
+		TArray<int32> InMemory;
+		for (int32 k = 0; k < Names.Num(); ++k)
+			if (FSoftClassPath(FString::Printf(TEXT("/Game/People/Built/%s/BP_%s.BP_%s_C"), *Names[k], *Names[k], *Names[k])).ResolveClass()) InMemory.Add(k);
+		// (a few faces in memory only: one new one may still load each frame, so a crowd is not all twins)
+		static uint64 LoadedOnFrame = 0;
+		const bool bLoadOne = InMemory.Num() < 6 && LoadedOnFrame != GFrameCounter;
+		if (bLoadOne) LoadedOnFrame = GFrameCounter;
+		P.Name = Names[(InMemory.Num() && !bLoadOne) ? InMemory[Rng.RandRange(0, InMemory.Num() - 1)] : Rng.RandRange(0, Names.Num() - 1)];
+	}
+	else P.Name = NextFace;
 	NextFace.Reset(); FaceReady();   // (the one after them begins to load)
 	AActor* A = People->Spawn(P.Name, At, Yaw);
 	if (!A) return nullptr;
