@@ -1504,6 +1504,19 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 		}
 	}
 	FVector Dn = D / Dist;
+	// (owner 11-30 photo: a boarder in the jetway suddenly faced back the way they came - their next way point was already
+	//  behind them. It is skipped at once and they turn round quickly, so nobody stands facing the line and the flight
+	//  is not delayed)
+	if (bTunnel && !P.bArr && P.Wi > P.TunA && P.Wi + 1 < P.TunB)
+	{
+		const FVector Seg = (P.Way[P.Wi].P - P.Way[P.Wi - 1].P).GetSafeNormal2D();
+		if (!Seg.IsNearlyZero() && (Dn | Seg) < -0.2f)
+		{
+			static int32 NTurnLog = 0;
+			if (NTurnLog++ < 40) ADP_LOG(TEXT("PaxFlow: %s faced back in the jetway (way point %d behind them) - skipped, turns round"), *P.Id, P.Wi);
+			++P.Wi; Anim(P); return false;
+		}
+	}
 	float TurnWant = 0.f; bool bHold = false, bLine = false; const FPx* HoldWho = nullptr;
 	// (owner 11-30: in the jetway's corridor, the jetway and the cabin everyone keeps their distance to the one in front,
 	//  never walks faster than them and never passes them - the one in front gets where they are going first)
@@ -1534,14 +1547,16 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 			// (11-30 chain run: at the gate's jetway door CHB 102's arrivals and CHB 105's boarders stood face to face, and two
 			//  arrivals side by side - each waiting for the other, for good, 0 aboard. When the other waits for me just the same,
 			//  one goes on, the other waits: those getting off first, else the one who came first; the one going on keeps right)
+			// (both going on board: who went through the gate's door after me is never the one I wait for - they wait for me)
+			const bool bAfterMe = !P.bArr && !O.bArr && P.BoardOrd > 0 && O.BoardOrd > P.BoardOrd && (P.St == EPx::Jetway || P.St == EPx::DoorLine);
 			const FVector OFw = FRotator(0.f, OA->GetActorRotation().Yaw + 90.f, 0.f).Vector();
 			const float OAhead = FVector::DotProduct(-Rel, OFw), OOff = FMath::Abs(FVector::DotProduct(-Rel, FVector(-OFw.Y, OFw.X, 0.f)));
 			const bool bMutual = O.bQueued && OAhead > 0.f && OOff < 26.f;
 			const bool bFirst = bMutual && ((P.bArr && !O.bArr) || (P.bArr == O.bArr && &P < &O));
-			if (Ahead > 0.f && FMath::Abs(Off) < 30.f && R < (bTunnel ? 70.f : 85.f) && (Along > 0.3f || bTunnel) && !bFirst) { P.bQueued = true; bHold = true; HoldWho = &O; if (O.bArr == P.bArr && Along >= 0.f) bHoldSame = true; }
+			if (Ahead > 0.f && FMath::Abs(Off) < 30.f && R < (bTunnel ? 70.f : 85.f) && (Along > 0.3f || bTunnel) && !bFirst && !bAfterMe) { P.bQueued = true; bHold = true; HoldWho = &O; if (O.bArr == P.bArr && Along >= 0.f) bHoldSame = true; }
 			// (going on board behind someone going the same way, or standing: about 90 cm behind them at their pace -
 			//  nearer, slower, down to a stop at 70 cm; never past them)
-			if (P.St == EPx::Jetway && !P.bArr && Ahead > 0.f && FMath::Abs(Off) < 40.f && (Along > 0.3f || O.Speed < 15.f))
+			if (P.St == EPx::Jetway && !P.bArr && !bAfterMe && Ahead > 0.f && FMath::Abs(Off) < 40.f && (Along > 0.3f || O.Speed < 15.f))
 			{
 				SpeedCap = FMath::Min(SpeedCap, FMath::Max(0.f, O.Speed * FMath::Max(Along, 0.f) + (R - 90.f) * 1.2f));
 				if (R < 75.f) bHoldSame = true;
@@ -1549,7 +1564,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 			if (bFirst) Lat += Side * Near;
 			// (someone waiting at the gate's shut door: behind them, in the same line)
 			if (O.bDoorWait && O.Run == P.Run && P.bArr == O.bArr && (P.St == EPx::Jetway || P.Do == EDo::ArrIn) && Ahead > 0.f && FMath::Abs(Off) < 45.f && R < 85.f) { P.bQueued = true; bHold = bLine = true; }
-			if (Ahead > 0.f && FMath::Abs(Off) < 45.f && R < 60.f + P.Speed * 0.35f) Slow = FMath::Min(Slow, R < 70.f ? 0.3f : 0.6f);   // (someone right in front: slow down behind them until there is room to pass)
+			if (!bAfterMe && Ahead > 0.f && FMath::Abs(Off) < 45.f && R < 60.f + P.Speed * 0.35f) Slow = FMath::Min(Slow, R < 70.f ? 0.3f : 0.6f);   // (someone right in front: slow down behind them until there is room to pass)
 			// (standing in my way: please step aside - the side away from my line)
 			const bool bStanding = (O.St != EPx::Walk && O.St != EPx::Apron) || O.Speed < 15.f;
 			if (!bTunnel && bStanding && !O.bDoorWait && Ahead > 0.f && R < 110.f && FMath::Abs(Off) < 55.f && O.YieldT <= 0.f)
@@ -1761,7 +1776,12 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	if (bSl && (!bFloor || FMath::Abs(N.Z - FloorZ) > 35.f)) { N.Z = FMath::FInterpTo(Loc.Z, FloorZ, Dt, 6.f); bFloor = true; }   // (the jetway's own floor)
 	if (!bFloor) N.Z = W.bGround ? FMath::FInterpTo(Loc.Z, W.P.Z, Dt, 4.f) : FMath::FInterpTo(Loc.Z, W.P.Z, Dt, 1.f);
 	A->SetActorLocation(N);
-	A->SetActorRotation(FMath::RInterpTo(A->GetActorRotation(), FRotator(0.f, Dn.Rotation().Yaw - 90.f, 0.f), Dt, bRide ? 2.f : 2.6f));   // (a gentle turn - owner 2026-11-21: not abrupt)
+	{
+		// (a boarder in the jetway facing more than 100 degrees off their way turns round quickly - owner 11-30: no delay)
+		const float FaceOff = FMath::Abs(FRotator::NormalizeAxis(Dn.Rotation().Yaw - 90.f - A->GetActorRotation().Yaw));
+		const float Turn = bRide ? 2.f : ((P.St == EPx::Jetway && !P.bArr && FaceOff > 100.f) ? 9.f : 2.6f);
+		A->SetActorRotation(FMath::RInterpTo(A->GetActorRotation(), FRotator(0.f, Dn.Rotation().Yaw - 90.f, 0.f), Dt, Turn));   // (else a gentle turn - owner 2026-11-21: not abrupt)
+	}
 	Anim(P);
 	return false;
 }
@@ -2242,6 +2262,7 @@ void APaxFlow::WayToJetway(FPx& P)
 	// boarding: to the gate door, through it into the jetway's rotunda, along the tunnel to the very end of the cab
 	FRun& R = Runs[P.Run];
 	AActor* A = P.A.Get(); if (!A) return;
+	P.BoardOrd = ++BoardSeq;   // (owner 11-30 photo: two boarders face to face in the corridor, each waiting for the other - who went in first goes first)
 	const int32 Gi = GateRoom(R.Gate); if (!Gates.IsValidIndex(Gi)) return;
 	const FGate& G = Gates[Gi];
 	const FVector Here = PlanOf(A->GetActorLocation());
