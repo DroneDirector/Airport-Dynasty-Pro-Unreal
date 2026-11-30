@@ -154,7 +154,7 @@ private:
 		FVector Spot = FVector::ZeroVector; float SpotYaw = 0.f;
 		FTruckDriverRig* Rig = nullptr; UPoseableMeshComponent* Rider = nullptr; UDriverPoseAnim* Anim = nullptr; FTransform BodyInActor; bool bPosed = false;
 		float Speed = 0.f, T = 0.f; TArray<FCrewAct> Q; float Slow = 1.f;   // (Slow: a beginner's waits, and the moment after each thing done by hand: to-do 301)
-		float BestDist = 1e9f, StuckT = 0.f, SideT = 0.f; FVector StuckTo = FVector::ZeroVector, SideDir = FVector::ZeroVector;   // (being stuck: CrewWalk)
+		float BestDist = 1e9f, StuckT = 0.f, SideT = 0.f, DirectT = 0.f; int32 NearStuck = 0; FVector StuckTo = FVector::ZeroVector, SideDir = FVector::ZeroVector;   // (being stuck: CrewWalk)
 		FPoseFn Hold;                    // kept while the queue is empty (sat at the wheel)
 		TFunction<FVector()> Follow;     // walked to while the queue is empty (beside the pushed aircraft's nose)
 		float FollowMax = 230.f;         // (cm/s: the wing walkers keep up with the turning wingtip - a jog)

@@ -251,13 +251,23 @@ bool ATugs::CrewWalk(FCrew& C, const FVector& To, float Dt, float Stop, float Ma
 	const float Dist = D.Size();
 	const bool bThere = Dist < Stop;
 	// (the way round what stands in it - the GPU, a tug: the next corner to make for, the walk's end stays To)
-	if (!bThere && !C.bUp) { FVector Via = Around(A->GetActorLocation(), To) - A->GetActorLocation(); Via.Z = 0.f; if (Via.SizeSquared() > 1.f && !Via.Equals(D, 1.f)) { const float Vd = Via.Size(); D = Via / Vd * FMath::Max(Vd, FMath::Min(Dist, 60.f)); } }
-	// (aware of being stuck: no real progress for 2.5 s - a step to the side, away from the nearest thing, then on)
+	// (11-30 run: a ground crew member 2 m from the goal stepped aside every 2.5 s for minutes - the way round the boxes near
+	//  the end swung between corners. Close to the goal and stuck: the last bit straight in first, the step aside only after)
+	if (C.DirectT > 0.f) C.DirectT -= Dt;
+	if (!bThere && !C.bUp && C.DirectT <= 0.f) { FVector Via = Around(A->GetActorLocation(), To) - A->GetActorLocation(); Via.Z = 0.f; if (Via.SizeSquared() > 1.f && !Via.Equals(D, 1.f)) { const float Vd = Via.Size(); D = Via / Vd * FMath::Max(Vd, FMath::Min(Dist, 60.f)); } }
+	// (aware of being stuck: no real progress for 2.5 s - a step to the side, away from the nearest thing, then on;
+	//  waiting for someone in the way is not being stuck - they wait, owner's rule)
+	const bool bWaitPerson = C.bHired && !bThere && PersonAhead(A->GetActorLocation(), D.GetSafeNormal2D(), FMath::Clamp(Dist, 50.f, 75.f));
 	if (!bThere)
 	{
-		if (Dist < C.BestDist - 30.f || !C.StuckTo.Equals(To, 50.f)) { C.BestDist = Dist; C.StuckT = 0.f; C.StuckTo = To; }
-		else C.StuckT += Dt;
+		if (Dist < C.BestDist - 30.f || !C.StuckTo.Equals(To, 50.f)) { C.BestDist = Dist; C.StuckT = 0.f; C.StuckTo = To; C.NearStuck = 0; }
+		else if (!bWaitPerson) C.StuckT += Dt;
 		if (C.SideT > 0.f) { C.SideT -= Dt; D = C.SideDir * 80.f; }
+		else if (C.StuckT > 2.5f && Dist < 300.f && C.NearStuck++ % 2 == 0)
+		{
+			C.DirectT = 1.5f; C.StuckT = 0.f; D = To - A->GetActorLocation(); D.Z = 0.f;
+			ADP_LOG(TEXT("TugCrew: %s stuck %.1f m from the goal - the last bit straight in"), *A->GetName(), Dist / 100.f);
+		}
 		else if (C.StuckT > 2.5f)
 		{
 			const FVector Here = A->GetActorLocation(); const FVector Fw = (To - Here).GetSafeNormal2D();
