@@ -72,15 +72,17 @@ bpy.context.view_layer.objects.active = FUS; FUS.select_set(True)
 before = len(FUS.data.polygons)
 bpy.ops.object.modifier_apply(modifier='cut')
 # the exact boolean reads the open skin as a solid and closes each hole with the cutter's walls and end caps: those faces
-# (on or inside a window outline, seen from the side) are removed, so each window is a clean hole through both skins
+# (all corners on or inside a window outline, seen from the side) are removed, so each window is a clean hole through both skins
 from shapely.prepared import prep
 OUTL = {side: [(prep(SPoly(ol).buffer(0.0015)), SPoly(ol)) for _, ol in OUT[side]] for side in OUT}
 bm = bmesh.new(); bm.from_mesh(FUS.data); Mf = FUS.matrix_world; gone = []
 for f in bm.faces:
     c = Mf @ f.calc_center_median(); side = -1 if c.x < 0 else 1
     if c.z < 3.6 or c.z > 5.4 or abs(c.x) < 1.55: continue
-    pt = Point(c.y, c.z)
-    if any(pp.contains(pt) for pp, _ in OUTL[side]): gone.append(f)
+    # every corner on or inside one outline: a cutter wall or cap. (A large skin face can have its middle over a window
+    # while reaching far past it - testing only the middle took away a strip of real skin above the windows.)
+    pts = [Point((Mf @ v.co).y, (Mf @ v.co).z) for v in f.verts]
+    if any(all(pp.contains(q) for q in pts) for pp, _ in OUTL[side]): gone.append(f)
 bmesh.ops.delete(bm, geom=gone, context='FACES'); bm.to_mesh(FUS.data); bm.free()
 print('fuselage faces', before, '->', len(FUS.data.polygons), '(cutter walls and caps removed:', len(gone), ')', flush=True)
 bpy.data.objects.remove(cutter, do_unlink=True)

@@ -41,6 +41,14 @@ for o in bpy.data.objects:                      # glass reads as glass in Cycles
             b = m.node_tree.nodes['Principled BSDF']
             if 'Pane' in m.name or 'Glass' in m.name:
                 b.inputs['Alpha'].default_value = 0.15; b.inputs['Roughness'].default_value = 0.02
+if '--cull' in args:                            # draw one side of every face, as the game does (back faces see-through)
+    for m in bpy.data.materials:
+        if not (m.use_nodes and m.node_tree.nodes.get('Material Output')) or not m.use_backface_culling: continue   # glTF doubleSided parts stay two-sided
+        nt_ = m.node_tree; out = nt_.nodes['Material Output']; src = out.inputs['Surface'].links[0].from_socket if out.inputs['Surface'].links else None
+        if src is None: continue
+        geo = nt_.nodes.new('ShaderNodeNewGeometry'); tr = nt_.nodes.new('ShaderNodeBsdfTransparent'); mx = nt_.nodes.new('ShaderNodeMixShader')
+        nt_.links.new(geo.outputs['Backfacing'], mx.inputs[0]); nt_.links.new(src, mx.inputs[1]); nt_.links.new(tr.outputs[0], mx.inputs[2])
+        nt_.links.new(mx.outputs[0], out.inputs['Surface'])
 # #endregion
 
 # #region ── Cabin lights (for inside views) ──
