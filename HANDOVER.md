@@ -19,6 +19,8 @@ Built in Blender on the phone chat, copied to the PC (C:/Users/Simon/Documents/A
   Data/a320-cabin-ik.json and as empties IK_<seat>_<point> in a320cabin.glb: AisleStand, Step, Hips, Back, Head,
   HandL, HandR, FootL, FootR, Buckle, TrayLatch. Passengers walk in sideways along Step (0.21 m between rows at
   cushion height); knees clear the seat ahead by a hair at 29 in, as on a real A320.
+Checked closed (2026-11-30 07:50): Tools/check_a320_cabin_gaps.py - 2.4 million rays from inside, 86 grazing hairline rays
+left (0.004 %), no stray parts; window reveals meet the seals; galleys and lavs follow the curved wall.
 To do on the PC: re-import A320.glb (import_model.py; new parts WindowSeals, WindowPanesOuter, CabinShellFG), import
 a320cabin.glb as instanced Nanite meshes attached to the aircraft, hide CabinShellFG while the cabin shows, read the
 IK empties into sockets/data for boarding (AircraftDoors/PaxFlow), cabin lights from the emissive strips. Renders the

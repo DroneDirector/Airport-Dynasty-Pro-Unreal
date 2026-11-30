@@ -236,20 +236,34 @@ def bay(name, side, s0, s1, win=None, exit_=None, shade=0.0):
             for i in range(K):
                 q = [vs[j][i], vs[j][(i + 1) % K], vs[j + 1][(i + 1) % K], vs[j + 1][i]]
                 f_ = bm.faces.new(q if side < 0 else q[::-1]); f_.material_index = 0
-        # the reveal: from the shroud on the lining out to the window, 35 mm inside the skin (where the seal ends)
+        # the reveal: from the shroud on the lining out to the window. Its last ring is placed exactly on the seal - found
+        # on the skin itself (as Tools/cut_a320_windows.py placed the seal) and 30 mm in, 5 mm inside the seal's 35 mm
+        # wall - so the reveal and the seal overlap and no gap can show round the window
         win_r = resample(win['outline'], K, sc, hc); depth = INSET - 0.035; rv = []
-        for j in range(6):
-            f = j / 5; e = f * f * (3 - 2 * f)
-            rv.append([bm.verts.new(W(hole[i][0] + (win_r[i][0] - hole[i][0]) * e, hole[i][1] + (win_r[i][1] - hole[i][1]) * e, side, depth * f)) for i in range(K)])
-        for j in range(5):
+        END = []
+        for (ws_, wh_) in win_r:
+            # the outline lies on the hole's edge: aim 8 mm outside it so the ray meets the skin, then step back in
+            ds, dh = ws_ - sc, wh_ - hc; ln = math.hypot(ds, dh) or 1.0; off = (ds / ln * 0.008, dh / ln * 0.008)
+            pm = M(0, ws_ + off[0], wh_ + off[1]); org = Vector((3.0 * side, pm.y, pm.z))
+            loc, nor, i_, d_ = SKIN.ray_cast(org, Vector((-side, 0, 0)), 1.3)
+            if loc is None: END.append(W(ws_, wh_, side, depth)); continue
+            n_ = nor if nor.x * side > 0 else -nor
+            back = M(0, ws_, wh_) - pm
+            END.append(loc - n_ * 0.030 + Vector((0, back.y, back.z)))
+        def Q(i, f):
+            e = f * f * (3 - 2 * f)
+            p_ = W(hole[i][0] + (win_r[i][0] - hole[i][0]) * e, hole[i][1] + (win_r[i][1] - hole[i][1]) * e, side, depth * f)
+            return p_ + (END[i] - W(win_r[i][0], win_r[i][1], side, depth)) * (f * f)
+        NR = 8
+        for j in range(NR + 1): rv.append([bm.verts.new(Q(i, j / NR)) for i in range(K)])
+        for j in range(NR):
             for i in range(K):
                 q = [rv[j][i], rv[j][(i + 1) % K], rv[j + 1][(i + 1) % K], rv[j + 1][i]]
                 f_ = bm.faces.new(q[::-1] if side < 0 else q); f_.material_index = 0
         # inner pane near the window, scratch pane at the shroud's mouth
-        for frac, mi in ((0.92, 3), (0.12, 3)):
-            e = frac * frac * (3 - 2 * frac)
-            pv = [bm.verts.new(W(hole[i][0] + (win_r[i][0] - hole[i][0]) * e, hole[i][1] + (win_r[i][1] - hole[i][1]) * e, side, depth * frac - 0.002)) for i in range(K)]
-            f_ = bm.faces.new(pv); f_.material_index = mi
+        for frac in (0.90, 0.12):
+            pv = [bm.verts.new(Q(i, frac)) for i in range(K)]
+            f_ = bm.faces.new(pv); f_.material_index = 3
         # the shade: pulled down by `shade` (0 open .. 1 closed), in its slot just behind the scratch pane
         if shade > 0.02:
             top = hc + 0.21; bot = top - 0.42 * shade; frac = 0.22; e = frac * frac * (3 - 2 * frac)
@@ -301,12 +315,12 @@ def door_surround(name, side, s0, s1, ds0, ds1, dh=1.86, extra_h=None):
     grid_surface(bm, lambda u, v: W(s0 + (ds0 - s0) * u, BIN_H * v, side), 2, 10, flip=side > 0)
     grid_surface(bm, lambda u, v: W(ds1 + (s1 - ds1) * u, BIN_H * v, side), 2, 10, flip=side > 0)
     top = max(dh, BIN_H)
-    if extra_h is None: extra_h = 2.05
+    if extra_h is None: extra_h = 2.02
     grid_surface(bm, lambda u, v: W(ds0 + (ds1 - ds0) * u, dh + (extra_h - dh) * v, side), 6, 3, flip=side > 0)
     grid_surface(bm, lambda u, v: W(s0 + (ds0 - s0) * u, BIN_H + (extra_h - BIN_H) * v, side), 2, 4, flip=side > 0)
     grid_surface(bm, lambda u, v: W(ds1 + (s1 - ds1) * u, BIN_H + (extra_h - BIN_H) * v, side), 2, 4, flip=side > 0)
     # the jamb: the opening's edge carried out to the skin
-    jv0 = [bm.verts.new(W(p[0], p[1], side)) for p in op]; jv1 = [bm.verts.new(W(p[0], p[1], side, INSET - 0.01)) for p in op]
+    jv0 = [bm.verts.new(W(p[0], p[1], side)) for p in op]; jv1 = [bm.verts.new(W(p[0], p[1], side, INSET + 0.006)) for p in op]
     for i in range(len(op) - 1):
         q = [jv0[i], jv0[i + 1], jv1[i + 1], jv1[i]]; f_ = bm.faces.new(q if side < 0 else q[::-1]); f_.material_index = 0
     # assist handle beside the door and an EXIT sign above it
@@ -353,20 +367,61 @@ def bin_module(name, side, s0, s1):
 B0, B1 = LAY['bins']['s']; BL = LAY['bins']['length']; nb = round((B1 - B0) / BL)
 for side in (-1, 1):
     for k in range(nb): bin_module(f'Bin{"LR"[side > 0]}_{k:02d}', side, B0 + k * BL + 0.003, B0 + (k + 1) * BL - 0.003)
-def ceiling_panel(name, s0, s1, w_edge=1.10):
+CW = LAY['cockpit_wall']['s']; AB = LAY['aft_bulkhead']['s']; CEIL_H = 2.22
+def ceil_edge(s_):
+    """Half-width where the centre ceiling meets the bins or soffits: 1.10 m, less where the fuselage narrows aft."""
+    a = math.asin((2.10 - HC) / 1.98)
+    for _ in range(3): a = math.asin(min(0.99, (2.10 - HC) / skin_r(s_, a)))
+    return min(1.10, skin_r(s_, a) * math.cos(a) - 0.06)
+def ceiling_panel(name, s0, s1):
     bm = bmesh.new()
-    P = lambda u, v: M(-w_edge + 2 * w_edge * u, s0 + (s1 - s0) * v, 2.10 + 0.15 * math.cos((u - 0.5) * math.pi) ** 1.2)
-    grid_surface(bm, P, 16, 4, flip=True)
-    for sg in (-1, 1): rbox(bm, M(sg * 0.62, (s0 + s1) / 2, 2.19), (0.10, s1 - s0 - 0.02, 0.01), 0.004, mi=1)   # light strips
+    def P(u, v):
+        s_ = s0 + (s1 - s0) * v; xe = ceil_edge(s_)
+        return M(-xe + 2 * xe * u, s_, 2.10 + 0.15 * math.cos((u - 0.5) * math.pi) ** 1.2)
+    grid_surface(bm, P, 16, max(4, int((s1 - s0) / 0.4)), flip=True)
+    for sg in (-1, 1): rbox(bm, M(sg * 0.62 * ceil_edge((s0 + s1) / 2) / 1.10, (s0 + s1) / 2, 2.19), (0.10, s1 - s0 - 0.02, 0.01), 0.004, mi=1)
     return obj(name, bm, [M_LIN, M_LIGHT])
+# one continuous ceiling: over the bins, and fore and aft of them over the door areas, galleys and lavatories
 for k in range(nb): ceiling_panel(f'Ceiling_{k:02d}', B0 + k * BL, B0 + (k + 1) * BL)
-def flat_ceiling(name, s0, s1, side_w):
-    bm = bmesh.new()
-    grid_surface(bm, lambda u, v: M(-side_w + 2 * side_w * u, s0 + (s1 - s0) * v, 2.06 + 0.06 * math.cos((u - 0.5) * math.pi)), 12, 4, flip=True)
-    for sg in (-1, 1): rbox(bm, M(sg * 0.45, (s0 + s1) / 2, 2.105), (0.10, s1 - s0 - 0.05, 0.01), 0.004, mi=1)
-    return obj(name, bm, [M_LIN, M_LIGHT])
-flat_ceiling('CeilingFwd', LAY['cockpit_wall']['s'], B0, 1.80)
-flat_ceiling('CeilingAft', B1, LAY['aft_bulkhead']['s'], 1.62)
+ceiling_panel('CeilingFwd', CW, B0); ceiling_panel('CeilingAft', B1, AB)
+# soffits where there are no bins: the same line as the bins' tops, but shallow, so the door openings (1.86 m) fit under
+SOFF_H = 1.95
+def soffit_section(s_, side):
+    """The soffit's underside: from the wall at SOFF_H, a soft curve up to the ceiling's edge (one surface, no back)."""
+    sg = -1 if side < 0 else 1; xe = ceil_edge(s_); xl = abs(W(s_, SOFF_H - 0.03, side).x)
+    pts = [(sg * xl, SOFF_H - 0.03)]
+    for i in range(1, 9):
+        t = i / 8; pts.append((sg * (xl + (xe - xl) * t - 0.06 * math.sin(math.pi * t)), SOFF_H - 0.03 + (2.10 - SOFF_H + 0.03) * (t ** 0.8)))
+    return pts
+def soffit(name, side, s0, s1):
+    bm = bmesh.new(); n = max(3, int((s1 - s0) / 0.3)); secs = []
+    for j in range(n + 1):
+        s_ = s0 + (s1 - s0) * j / n; secs.append([bm.verts.new(M(x, s_, h)) for x, h in soffit_section(s_, side)])
+    k = len(secs[0])
+    for j in range(n):
+        for i in range(k - 1):
+            q = [secs[j][i], secs[j][i + 1], secs[j + 1][i + 1], secs[j + 1][i]]
+            f_ = bm.faces.new(q if side > 0 else q[::-1]); f_.material_index = 0
+    sg = -1 if side < 0 else 1
+    rbox(bm, M(sg * (ceil_edge((s0 + s1) / 2) - 0.03), (s0 + s1) / 2, 2.105), (0.05, s1 - s0 - 0.02, 0.012), 0.004, mi=1)   # cove light
+    return obj(name, bm, [M_LIN, M_MOOD])
+# where there are no bins, the lining runs up behind the soffit; behind the galleys and lavatories it runs from the floor
+def lining_band(name, side, s0, s1, h0, h1):
+    bm = bmesh.new(); grid_surface(bm, lambda u, v: W(s0 + (s1 - s0) * u, h0 + (h1 - h0) * v, side), max(2, int((s1 - s0) / 0.25)), max(2, int((h1 - h0) / 0.12)), flip=side > 0)
+    return obj(name, bm, [M_LIN])
+for side in (-1, 1):
+    sd = 'LR'[side > 0]
+    soffit(f'SoffitFwd{sd}', side, CW, B0 + 0.01); soffit(f'SoffitAft{sd}', side, B1 - 0.01, AB)
+    lining_band(f'LiningFwdGalley{sd}', side, CW, 4.45, 0.0, 2.02)
+    lining_band(f'LiningFwdBin{sd}', side, SIDE_SPAN[0], B0, BIN_H - 0.03, 2.02)
+    lining_band(f'LiningAftLav{sd}', side, SIDE_SPAN[1], 29.12, 0.0, 2.02)
+    lining_band(f'LiningAftBin{sd}', side, B1, SIDE_SPAN[1] + 0.001, BIN_H - 0.03, 2.02)
+    lining_band(f'LiningAftGalley{sd}', side, 30.22, AB, 0.0, 2.02)
+# door sills: the floor carried out to the door frame
+for d_ in (LAY['doors']['1']['s'], LAY['doors']['4']['s']):
+    for side in (-1, 1):
+        bm = bmesh.new(); grid_surface(bm, lambda u, v, d_=d_, side=side: W(d_[0] - 0.02 + (d_[1] - d_[0] + 0.04) * u, 0.004, side, (INSET + 0.01) * v), 4, 2, flip=side < 0)
+        obj(f'DoorSill{"14"[d_ is LAY["doors"]["4"]["s"]]}{"LR"[side > 0]}', bm, [M_ALU])
 # under-bin strip (the PSU rail) along each side and one PSU over every row
 def psu_rail(name, side):
     bm = bmesh.new(); sg = -1 if side < 0 else 1
@@ -433,7 +488,7 @@ def floor_part(name, s0, s1, m, nx=10):
     bm = bmesh.new()
     def P(u, v):
         s = s0 + (s1 - s0) * v; xw = abs(W(s, 0.0, 1).x) + 0.01
-        return M(-xw + 2 * xw * u, s, 0.0)
+        return M(-xw + 2 * xw * u, s, 0.003)
     grid_surface(bm, P, nx, max(2, int((s1 - s0) / 0.5)), flip=False)
     return obj(name, bm, [m])
 floor_part('FloorVinylFwd', LAY['cockpit_wall']['s'], 6.10, M_VINYL)
@@ -498,11 +553,34 @@ def trolley(bm, c, depth, face_dir):
     for z_ in (0.25, 0.75): rbox(bm, Vector((c.x, fy + face_dir * 0.004, c.z + z_)), (0.06, 0.010, 0.03), 0.004, mi=3)
     rbox(bm, Vector((c.x - 0.07, fy + face_dir * 0.01, c.z + 0.03)), (0.06, 0.03, 0.02), 0.004, mi=4)       # brake (red)
     rbox(bm, Vector((c.x + 0.07, fy + face_dir * 0.01, c.z + 0.03)), (0.06, 0.03, 0.02), 0.004, mi=5)       # release (green)
+def monument_body(bm, s0, s1, x0, x1, h_top, mi=0):
+    """A galley / lavatory body: its cross-section is the box x0..x1 x 0..h_top cut by the curved cabin wall, so its
+    outer top follows the wall like a real monument (no corner through the lining); closed, extruded s0..s1."""
+    from shapely.geometry import Polygon as SP, box as sbox
+    secs = []
+    for s_ in (s0, s1):
+        wall = SP([(W(s_, h, -1).x + 0.006, h) for h in np.linspace(0, 2.25, 16)] + [(W(s_, h, 1).x - 0.006, h) for h in np.linspace(2.25, 0, 16)])
+        g = sbox(x0, 0.0, x1, h_top).intersection(wall)
+        g = max(getattr(g, 'geoms', [g]), key=lambda q: q.area)
+        ring = list(g.exterior.coords)[:-1]
+        secs.append(ring)
+    n = min(len(secs[0]), len(secs[1]))
+    from shapely.geometry import LinearRing
+    rs = []
+    for k_, ring in enumerate(secs):
+        lr = LinearRing(ring); L_ = lr.length
+        rs.append([lr.interpolate(L_ * i / 40).coords[0] for i in range(40)])
+    v0 = [bm.verts.new(M(x, s0, h)) for x, h in rs[0]]; v1 = [bm.verts.new(M(x, s1, h)) for x, h in rs[1]]
+    for i in range(40):
+        j = (i + 1) % 40; f_ = bm.faces.new([v0[i], v0[j], v1[j], v1[i]]); f_.material_index = mi
+    for vv in (v0, v1[::-1]):
+        try: f_ = bm.faces.new(vv); f_.material_index = mi
+        except ValueError: pass
 def galley(name, s_face, s_back, x0, x1, face_dir, n_trolleys, h_top=2.00, ceiling_clip=None):
     """Galley monument between stations s_face (the working face) and s_back, across x0..x1."""
     bm = bmesh.new(); d = abs(s_back - s_face); sm = (s_face + s_back) / 2
     c0 = M((x0 + x1) / 2, sm, 0)
-    rbox(bm, c0 + Vector((0, 0, h_top / 2)), (x1 - x0, d, h_top), 0.012, mi=0)                              # body
+    monument_body(bm, min(s_face, s_back), max(s_face, s_back), x0, x1, h_top)                                  # body
     fy = M(0, s_face, 0).y; fz0 = zfloor(s_face); dirv = face_dir                                            # face plane (model y)
     # trolley bays (recessed) with trolleys in them
     bw = 0.32; xs = [x0 + 0.05 + bw / 2 + k * (bw + 0.02) for k in range(n_trolleys)]
@@ -534,7 +612,7 @@ g5 = LAY['galley_aft']; galley('GalleyG5', g5['s'][0], g5['s'][1], g5['x'][0], g
 # #region ── Lavatories, cockpit wall and door, partitions, jump seats ──
 def lav(name, s0, s1, x0, x1, door_face):
     bm = bmesh.new(); sm = (s0 + s1) / 2
-    rbox(bm, M((x0 + x1) / 2, sm, 1.02), (x1 - x0, s1 - s0, 2.04), 0.012, mi=0)
+    monument_body(bm, s0, s1, x0, x1, 2.04)
     fs = s0 if door_face == 'fwd' else s1; sgn = 1 if door_face == 'fwd' else -1
     fy = M(0, fs, 0).y + sgn * 0.003
     dx = (x0 + x1) / 2 + (0.15 if x0 > 0 else -0.15)
@@ -548,10 +626,11 @@ la = LAY['lav_fwd']; lav('LavA', la['s'][0], la['s'][1], la['x'][0], la['x'][1],
 for lv in LAY['lavs_aft']: lav('Lav' + lv['name'], lv['s'][0], lv['s'][1], lv['x'][0], lv['x'][1], 'aft')
 def cockpit_wall(name, s, door_w, door_h):
     bm = bmesh.new(); n = 40
-    sec = [W(s, 0.0, -1)] + [M((lambda p: p.x)(W(s, h, -1)), s, h) for h in np.linspace(0.05, 2.0, 8)] + [M(-0.6, s, 2.08), M(0.6, s, 2.08)] + \
-          [M((lambda p: p.x)(W(s, h, 1)), s, h) for h in np.linspace(2.0, 0.05, 8)] + [W(s, 0.0, 1)]
+    sec = [M(W(s, h, -1).x - 0.01, s, h) for h in np.linspace(0.0, 2.30, 16)] + \
+          [M(W(s, h, 1).x + 0.01, s, h) for h in np.linspace(2.30, 0.0, 16)]
     from shapely.geometry import Polygon as SP, box as sbox
-    P2 = SP([(p.x, p.z - zfloor(s)) for p in sec]).difference(sbox(-door_w / 2, -0.1, door_w / 2, door_h))
+    P2 = SP([(p.x, p.z - zfloor(s)) for p in sec])
+    if door_w > 0: P2 = P2.difference(sbox(-door_w / 2, -0.1, door_w / 2, door_h))
     geoms = getattr(P2, 'geoms', [P2])
     import shapely
     for g in geoms:
@@ -563,12 +642,14 @@ def cockpit_wall(name, s, door_w, door_h):
             except ValueError: pass
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     fy = M(0, s, 0).y
+    if door_w <= 0: return obj(name, bm, [M_LIN, M_LAM, M_STEEL, M_DARK])
     rbox(bm, Vector((0, fy - 0.01, zfloor(s) + door_h / 2)), (door_w - 0.01, 0.05, door_h - 0.01), 0.006, mi=1)   # the door
     rbox(bm, Vector((0.28, fy - 0.04, zfloor(s) + 1.02)), (0.04, 0.03, 0.14), 0.008, mi=2)                       # handle
     cylz(bm, Vector((0, fy - 0.037, zfloor(s) + 1.55)), 0.012, 0.012, 'y', mi=2)                               # viewer
     rbox(bm, Vector((0.48, fy - 0.03, zfloor(s) + 1.25)), (0.08, 0.02, 0.12), 0.006, mi=3)                      # keypad
     return obj(name, bm, [M_LIN, M_LAM, M_STEEL, M_DARK])
 cw = LAY['cockpit_wall']; cockpit_wall('CockpitWall', cw['s'], cw['door_w'], cw['door_h'])
+cockpit_wall('AftBulkheadWall', LAY['aft_bulkhead']['s'] - 0.03, 0.0, 0.0)
 def partition(name, side, s):
     bm = bmesh.new(); sg = -1 if side < 0 else 1; xw = W(s, 0.9, side).x
     x_in = sg * 0.34
@@ -602,6 +683,29 @@ for e in LAY['exits']:
     rbox(bm, M(0, e['s'] + 0.42, 2.20), (0.32, 0.05, 0.08), 0.008, mi=0)
 obj('ExitSigns', bm, [M_EXIT])
 print('galleys, lavs, walls, jump seats', flush=True)
+# #endregion
+
+# #region ── Monuments follow the curved wall: nothing pokes through the lining (galleys, lavatories, partitions) ──
+def clamp_to_lining(o, gap=0.004):
+    me_ = o.data; Mw = o.matrix_world; Mi = Mw.inverted(); moved = 0
+    for v in me_.vertices:
+        p = Mw @ v.co; s_ = 5.16 - p.y; h_ = p.z - zfloor(s_)
+        ang = math.atan2(h_ - HC, p.x); r = math.hypot(p.x, h_ - HC); rl = skin_r(s_, ang) - INSET - gap
+        if r > rl and h_ > 0.05:
+            k_ = rl / r; v.co = Mi @ M(p.x * k_, s_, HC + (h_ - HC) * k_); moved += 1
+    return moved
+def drop_outside(o, gap=0.0):
+    # galley fittings (units, ovens) that would sit beyond the curved wall are left out, not squeezed
+    bm_ = bmesh.new(); bm_.from_mesh(o.data); Mw = o.matrix_world; out = []
+    for v in bm_.verts:
+        p = Mw @ v.co; s_ = 5.16 - p.y; h_ = p.z - zfloor(s_)
+        ang = math.atan2(h_ - HC, p.x); r = math.hypot(p.x, h_ - HC)
+        if h_ > 0.05 and r > skin_r(s_, ang) - INSET - gap + 0.002: out.append(v)
+    bmesh.ops.delete(bm_, geom=out, context='VERTS'); bm_.to_mesh(o.data); bm_.free(); return len(out)
+n_dr = sum(drop_outside(ALL[n]) for n in ('GalleyG1', 'GalleyG5') if n in ALL)
+n_cl = sum(clamp_to_lining(ALL[n]) for n in ('LavA', 'LavD', 'LavE', 'PartitionL', 'PartitionR') if n in ALL)
+print('galley fitting points beyond the wall left out:', n_dr, flush=True)
+print('monument points kept inside the wall:', n_cl, flush=True)
 # #endregion
 
 # #region ── Export (and the progress pictures) ──

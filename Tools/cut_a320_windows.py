@@ -158,7 +158,7 @@ bm = bmesh.new(); bm.from_mesh(FUS.data); Mf = FUS.matrix_world; inner = []
 DOORS = ((4.30, 5.75), (28.95, 30.35))
 for f in bm.faces:
     c = Mf @ f.calc_center_median(); s_ = 5.16 - c.y; zc = 3.98 + (s_ - 9.16) * 0.0042
-    if 3.60 < s_ < 31.0 and c.z > 3.35 and math.hypot(c.x, c.z - zc) < 1.93 and not any(a <= s_ <= b for a, b in DOORS): inner.append(f)
+    if 3.30 < s_ < 31.05 and c.z > 3.35 and math.hypot(c.x, c.z - zc) < 1.93: inner.append(f)   # door frames too: the cabin's door surrounds take over
 bm.faces.index_update(); iid = {f.index for f in inner}
 bm3 = bm.copy(); bm3.faces.ensure_lookup_table()
 bmesh.ops.delete(bm, geom=inner, context='FACES'); bm.to_mesh(FUS.data); bm.free()

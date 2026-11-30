@@ -376,6 +376,7 @@ Other folders: `www/` (pictures, sounds and the built game), `release-notes/` (o
 - `Tools/make_a320_seat.py`: the A320 economy seat triple in Blender (`Art/A320/Cabin/a320seat.glb`), with the check that every part is joined to the floor.
 - `Tools/make_a320_cabin.py`: the whole A320 cabin from `Data/a320-cabin.json` (`Art/A320/Cabin/a320cabin.glb`) and the seats' IK points (`Data/a320-cabin-ik.json`).
 - `Tools/render_a320_cabin.py`: progress pictures of the cabin work (Cycles).
+- `Tools/check_a320_cabin_gaps.py`: finds holes in the A320 cabin (rays from inside that reach the aircraft before a cabin part) and stray parts outside the skin; the door's own frame seen in its opening counts as closed.
 - `Tools/blueprint_a320_cabin.py`: the A320 cabin blueprint sheets 1-5 (plan, section, crew areas, window cuts, seat), from the same layout file.
 - `Data/a320-cabin.json`: the A320 cabin layout (rows, doors, exits, galleys, lavs, bins, jump seats) - the one file the cabin is built from.
 - `Data/a320-cabin-ik.json`: IK points of every A320 seat by seat number.
