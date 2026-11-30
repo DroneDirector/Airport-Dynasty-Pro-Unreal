@@ -2174,6 +2174,27 @@ void APaxFlow::StepDoorLine(int32 i, float Dt)
 	FPx& P = Pax[i]; AActor* A = P.A.Get(); if (!A || !Runs.IsValidIndex(P.Run)) return;
 	FRun& R = Runs[P.Run];
 	R.Line.RemoveAll([&](const int32 j) { return !Pax.IsValidIndex(j) || Pax[j].St != EPx::DoorLine || Pax[j].Run != P.Run; });
+	// (11-30 run: gate 9 had nobody aboard after 8 min - the line was in the order they were called, so the first of it stood
+	//  11 m off among the chair rows while others stood right at the door, and only the first may go through. Now the line is in
+	//  the order people really stand in it: every 2 s, whoever is clearly further along the queue (the nearest of its places,
+	//  1.5 places' margin so neighbours don't swap back and forth) moves up ahead of the one behind)
+	if (R.Slots.Num() && FPlatformTime::Seconds() >= R.LineSortAt)
+	{
+		R.LineSortAt = FPlatformTime::Seconds() + 2.0;
+		TArray<float> Qn; Qn.SetNum(R.Line.Num());
+		for (int32 j = 0; j < R.Line.Num(); ++j)
+		{
+			float Best = 1e9f; int32 Bs = R.Slots.Num();
+			if (const AActor* LA = Pax[R.Line[j]].A.Get())
+				for (int32 s2 = 0; s2 < R.Slots.Num(); ++s2) { const float D = FVector::Dist2D(LA->GetActorLocation(), R.Slots[s2]); if (D < Best) { Best = D; Bs = s2; } }
+			Qn[j] = Best < 200.f ? float(Bs) + Best / 80.f : float(R.Slots.Num()) + Best / 80.f;   // (off the line: behind its end)
+		}
+		int32 Moved = 0;
+		for (int32 Pass = 0; Pass < 3; ++Pass)
+			for (int32 j = 1; j < R.Line.Num(); ++j)
+				if (Qn[j] + 1.5f < Qn[j - 1]) { R.Line.Swap(j, j - 1); Qn.Swap(j, j - 1); ++Moved; }
+		if (Moved) { static int32 NSortLog = 0; if (NSortLog++ < 30) ADP_LOG(TEXT("PaxFlow: %s - the line at gate %d put in the order they stand (%d moved up)"), *R.Label, R.Gate, Moved); }
+	}
 	int32 k = R.Line.Find(i); if (k == INDEX_NONE) k = R.Line.Add(i);
 	const int32 Gi = GateRoom(R.Gate);
 	const FVector Slot = R.Slots.Num() ? R.Slots[FMath::Min(k, R.Slots.Num() - 1)] : FVector::ZeroVector;
