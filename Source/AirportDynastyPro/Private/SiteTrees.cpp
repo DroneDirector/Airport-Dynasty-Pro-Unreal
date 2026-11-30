@@ -104,7 +104,7 @@ bool ASiteTrees::Load()
 			Pines.Add(Meshes.Num()); PineH.Add(Bx.Max.Z); Meshes.Add(M);
 		}
 	if (!Pines.Num()) ADP_WARN(TEXT("Trees: no pines from Content/Pine_Imposter_Pack - the conifers are our own spruce and fir again"));
-	else ADP_LOG(TEXT("Trees: conifers are %d pines (Pine Imposter Pack, Nanite %s)"), Pines.Num(), Meshes[Pines[0]]->IsNaniteEnabled() ? TEXT("on") : TEXT("OFF"));
+	else ADP_LOG(TEXT("Trees: conifers are %d pines (Pine Imposter Pack, Nanite %s)"), Pines.Num(), Meshes[Pines[0]]->HasValidNaniteData() ? TEXT("on") : TEXT("OFF"));
 	if (!Meshes[0] || !Meshes[3]) { ADP_WARN(TEXT("Trees: the tree models are missing (Art/Trees, Tools/import_model.py)")); return false; }
 	// seasonal colours on our own instances of the trees' materials (needles, bark, leaves)
 	for (UStaticMesh* M : Meshes) if (M) for (int32 s = 0; s < M->GetStaticMaterials().Num(); ++s)

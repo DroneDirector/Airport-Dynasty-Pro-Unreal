@@ -20,6 +20,9 @@
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
 #include "Runtime/Launch/Resources/Version.h"
+#ifdef GetEnvironmentVariable
+#undef GetEnvironmentVariable   // (a Windows header from another file of the same unity build named it a macro: the packaged build broke, 11-30)
+#endif
 
 namespace
 {

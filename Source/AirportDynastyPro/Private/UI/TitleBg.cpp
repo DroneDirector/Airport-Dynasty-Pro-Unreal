@@ -17,6 +17,9 @@
 #include "HAL/FileManager.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Kismet/KismetRenderingLibrary.h"
+#ifdef UpdateResource
+#undef UpdateResource   // (a Windows header from another file of the same unity build named it a macro: the packaged build broke, 11-30)
+#endif
 
 namespace
 {
