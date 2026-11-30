@@ -113,3 +113,9 @@
   CODE-MAP.md in the same release, so the source always shows exactly where each feature is.
 - Later, when the people have 3D bodies (MetaHumans): the player has one too and sees it in walking mode everywhere,
   in the airport and anywhere on the 3D globe (legs and arms when looking down, shadow, reflection).
+- Windows and cabins, every kind of aircraft (standing rule, 2026-11-30): each window is sealed from both outside and
+  inside. The outer skin is never lost round the cut, the seal and pane show from both sides as the game draws them (one
+  side of a face only), and the cabin wall surround meets the seal all round. The cabin is built from the finished, cut
+  aircraft. No cabin part pokes out through the skin where the fuselage narrows (nose, tail, roof). Gaps are checked
+  counting views straight out to the sky (Tools/check_a320_cabin_gaps.py) and looked at the way the game draws it
+  (Tools/render_a320_cabin.py --cull).
