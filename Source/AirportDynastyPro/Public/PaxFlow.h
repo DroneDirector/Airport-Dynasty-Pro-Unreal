@@ -133,10 +133,10 @@ public:
 	/** What is going on, for the tests' camera director (ChainCam.cpp): who, where, which step (Kind: 0 walking in, 1 the desk, 2 security,
 	 *  3 up, 4 waiting at the gate, 5 boarding, 6 off the aircraft, 7 down to the claim, 8 the belt, 9 walking out; 20+ aircraft), News: how
 	 *  lately it began. Jet: in that jetway. */
-	struct FScene { FString Id, Line; FVector At = FVector::ZeroVector, Face = FVector(1, 0, 0); int32 Kind = 0, Jet = -1; double News = 0.0; TWeakObjectPtr<const AActor> Who; };
+	struct FScene { FString Id, Line; FVector At = FVector::ZeroVector, Face = FVector(1, 0, 0); int32 Kind = 0, Jet = -1, Gate = 0; double News = 0.0; TWeakObjectPtr<const AActor> Who; };
 	void Scenes(TArray<FScene>& Out) const;
 	/** The aircraft with a cabin where most passengers sit now (Seated: how many; null when nobody) - the cabin pictures. */
-	class ABabylonModel* CabinBusiest(int32& Seated) const;
+	class ABabylonModel* CabinBusiest(int32& Seated, int32 OnlyGate = 0) const;
 	/** The measured inside of a docked jetway (the latest flight at it): its floor's middle, from the aircraft's door to the gate's. */
 	void JetwayLine(int32 Jet, TArray<FVector>& Out) const;
 
@@ -200,7 +200,7 @@ private:
 		TArray<int32> HubRun; TArray<uint8> HubBag;   // (departures, beside SpawnAt: the town coach run each is booked on (INDEX_NONE: the airport, as before), a suitcase)
 		bool bCalled = false, bFinal = false, bClosed = false, bAllLogged = false, bDeplaning = false, bBagsTagged = false;
 		float CallBefore = -1.f;
-		TArray<int32> Line; TArray<FVector> Slots; double DoorNext = 0.0; double LineSortAt = 0.0; int32 LineMax = -1;   // (the line at the gate's jetway door: who, in order; the next one through not before DoorNext; how many places fit)
+		TArray<int32> Line; TArray<FVector> Slots; double DoorNext = 0.0; double LineSortAt = 0.0, DoorWhyAt = 0.0; int32 LineMax = -1;   // (the line at the gate's jetway door: who, in order; the next one through not before DoorNext; how many places fit)
 		double CallT = 0.0, BoardSpanS = 0.0, ArrStart = -1.0, NextArr = 0.0, HoldSince = -1.0, SaidAt = -1.0e9; bool bNoShowGo = false, bLateTun = false;   // (arrivals: HoldSince, bNoShowGo - the wait for the last ones off, given up)
 		int32 InTunnel = 0, AtDoor = 0; float DoorT = 0.f, DoorSaid = 30.f;   // (counted four times a second: in the jetway or on their way through the gate's door; waiting at that door shut)
 		float DockWait = 0.f;

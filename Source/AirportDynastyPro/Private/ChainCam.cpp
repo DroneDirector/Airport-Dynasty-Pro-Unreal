@@ -178,7 +178,11 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 					[ SAssignNew(GDir.Text, STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 13)).ColorAndOpacity(FLinearColor::White) ] ], 90);
 	}
 	// what happens now
-	TArray<APaxFlow::FScene> All; P->Scenes(All); ASimTraffic::Scenes(W, All);
+	// (owner 11-30: in the gate test the camera stays with ONE gate - gate 9 unless -ChainFocus=N - its line, its jetway and
+	//  its aircraft's cabin, so he always knows where he is looking; nothing of any other gate, nor the traffic)
+	static const int32 Focus = [] { int32 F = 0; if (!FParse::Value(FCommandLine::Get(), TEXT("ChainFocus="), F) && FParse::Param(FCommandLine::Get(), TEXT("ChainGate"))) F = 9; return F; }();
+	TArray<APaxFlow::FScene> All; P->Scenes(All); if (Focus <= 0) ASimTraffic::Scenes(W, All);
+	if (Focus > 0) All.RemoveAll([](const APaxFlow::FScene& S) { return S.Gate != Focus; });
 	const double Held = Now - GDir.Since;
 	const APaxFlow::FScene* Cur = All.FindByPredicate([](const APaxFlow::FScene& S) { return S.Id == GDir.Id; });
 	// the pictures asked for: five or more people in a jetway - at the game's own speed, two views
@@ -199,7 +203,7 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 	static int32 CabShots = 0, CabSeen = 0, CabRound = 0; static double CabAt = 0.0, CabLast = -1e9; static TWeakObjectPtr<ABabylonModel> CabPl; static FVector CabEye[2], CabLook[2];
 	if (GDir.Shot == 0 && CabAt == 0.0 && Now - CabLast > 40.0)
 	{
-		int32 Seated = 0; ABabylonModel* Pl = P->CabinBusiest(Seated);
+		int32 Seated = 0; ABabylonModel* Pl = P->CabinBusiest(Seated, Focus);
 		if (Seated < FMath::Max(3, CabSeen + 5)) Pl = nullptr;
 		TArray<FString> Sn; ADPA320Cabin::SeatNumbers(Sn);
 		int32 Lo = 999, Hi = 0; for (const FString& S : Sn) { const int32 Rw = FCString::Atoi(*S); Lo = FMath::Min(Lo, Rw); Hi = FMath::Max(Hi, Rw); }

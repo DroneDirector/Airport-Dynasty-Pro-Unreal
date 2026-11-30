@@ -2206,13 +2206,23 @@ void APaxFlow::StepDoorLine(int32 i, float Dt)
 		P.Way.Reset(); P.Wi = 0; AddPlanWay(P, INDEX_NONE, FVector(Here.X, Fy, Here.Z), G.Place, FVector(Sp.X, Fy, Sp.Z), false);
 	}
 	const bool bThere = FVector::Dist2D(A->GetActorLocation(), Slot) < 45.f || (P.Way.Num() && P.Wi >= P.Way.Num());
+	if (!bThere && k == 0 && FPlatformTime::Seconds() > R.DoorWhyAt)
+	{
+		R.DoorWhyAt = FPlatformTime::Seconds() + 10.0;
+		ADP_LOG(TEXT("PaxFlow: gate %d's jetway door - %s first in line, still %.1f m from the front place (%s)"), R.Gate, *P.Id, FVector::Dist2D(A->GetActorLocation(), Slot) / 100.f, *P.HeldBy);
+	}
 	if (!bThere) { if (Follow(P, A, Dt)) P.Wi = P.Way.Num(); else Held(i, Dt); return; }
 	const FVector Door = PW(G.Jw.X, Fy, G.Jw.Y);
 	Idle(P, A, Dt, &Door);
 	if (k != 0 || FPlatformTime::Seconds() < R.DoorNext) return;
 	// (the door and the first metres of the jetway free of anyone of theirs still standing there)
 	const FVector In = PW(G.Jw.X, Fy, G.Jw.Y + 1.2f);
-	for (const FPx& O : Pax) if (&O != &P && O.St == EPx::Jetway) if (const AActor* OA = O.A.Get()) if (FVector::Dist2D(OA->GetActorLocation(), Door) < 70.f || (FVector::Dist2D(OA->GetActorLocation(), In) < 80.f && O.Speed < 20.f)) return;
+	for (const FPx& O : Pax) if (&O != &P && O.St == EPx::Jetway) if (const AActor* OA = O.A.Get()) if (FVector::Dist2D(OA->GetActorLocation(), Door) < 70.f || (FVector::Dist2D(OA->GetActorLocation(), In) < 80.f && O.Speed < 20.f))
+	{
+		if (FPlatformTime::Seconds() > R.DoorWhyAt) { R.DoorWhyAt = FPlatformTime::Seconds() + 10.0; ADP_LOG(TEXT("PaxFlow: gate %d's jetway door - %s waits first in line: %s (%s) stands in the door / just inside"), R.Gate, *P.Id, *O.Id, *O.Stage); }
+		return;
+	}
+	ADP_LOG(TEXT("PaxFlow: gate %d - %s through the jetway door (%d still in the line)"), R.Gate, *P.Id, R.Line.Num() - 1);
 	R.Line.RemoveAt(0); P.LineK = -1;
 	WayToJetway(P); P.St = EPx::Jetway; P.Stage = TEXT("boarding - through the jetway to the aircraft");
 	R.DoorNext = FPlatformTime::Seconds() + 1.6;   // (owner 11-30 later: more and more of them, none waiting long - the spacing inside is
@@ -3072,7 +3082,7 @@ void APaxFlow::Scenes(TArray<FScene>& Out) const
 		const FPx& P = Pax[i]; const AActor* A = P.A.Get();
 		if (P.St == EPx::Gone || !A || !Runs.IsValidIndex(P.Run)) continue;
 		FScene S; S.Id = P.Id; S.At = A->GetActorLocation(); S.Face = FRotator(0.f, A->GetActorRotation().Yaw + 90.f, 0.f).Vector(); S.Who = A; S.News = -P.T;
-		const FVector L = PlanOf(S.At); const FRun& R = Runs[P.Run];
+		const FVector L = PlanOf(S.At); const FRun& R = Runs[P.Run]; S.Gate = R.Gate;
 		if (P.bArr)
 		{
 			if (P.Do == EDo::ArrIn) { S.Kind = 6; if (P.TunB > 2 && P.Wi < P.TunB - 1) S.Jet = R.Jet; }
@@ -3082,7 +3092,7 @@ void APaxFlow::Scenes(TArray<FScene>& Out) const
 		}
 		else if (P.St == EPx::Apron) S.Kind = 5;
 		else if (P.St == EPx::Jetway) { S.Kind = 5; if (P.FadeFrom != INDEX_NONE && P.Wi >= P.FadeFrom - 1) S.Jet = R.Jet; }
-		else if (P.St == EPx::Seated || P.St == EPx::Lean || P.St == EPx::Wait || P.St == EPx::Call) S.Kind = 4;
+		else if (P.St == EPx::Seated || P.St == EPx::Lean || P.St == EPx::Wait || P.St == EPx::Call || P.St == EPx::DoorLine) S.Kind = 4;
 		else if (P.St == EPx::Desk || P.St == EPx::DeskQ) S.Kind = 1;
 		else if (P.St == EPx::LaneQ || P.Do == EDo::Screened) S.Kind = 2;
 		else if (P.Do == EDo::Upstairs) { S.Kind = 3; if (!P.bRideNow && L.Z > 25.f) continue; }

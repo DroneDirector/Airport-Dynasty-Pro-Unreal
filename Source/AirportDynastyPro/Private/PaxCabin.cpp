@@ -47,10 +47,10 @@ void APaxFlow::CabinSeats(FRun& R)
 #pragma endregion
 
 #pragma region Aircraft
-ABabylonModel* APaxFlow::CabinBusiest(int32& Seated) const
+ABabylonModel* APaxFlow::CabinBusiest(int32& Seated, int32 OnlyGate) const
 {
 	ABabylonModel* Best = nullptr; Seated = 0;
-	for (const FRun& R : Runs) if (!R.bArr && R.CabPlane.IsValid() && R.Aboard > Seated) { Seated = R.Aboard; Best = R.CabPlane.Get(); }
+	for (const FRun& R : Runs) if (!R.bArr && R.CabPlane.IsValid() && (OnlyGate <= 0 || R.Gate == OnlyGate) && R.Aboard > Seated) { Seated = R.Aboard; Best = R.CabPlane.Get(); }
 	return Best;
 }
 
