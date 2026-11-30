@@ -10,6 +10,8 @@
 #include "Components/BrushComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -57,7 +59,7 @@ namespace
 	double GQuietFrom = -1.0, GAllInFrom = -1.0;
 	constexpr uint32 NavMagic = 0x564E5041;   // "APNV"
 	TArray<FBox> GAreas;   // (the walkable areas of this run)
-	constexpr int32 NavRules = 5;             // raised when what is open and what is a barrier (below) changes: the map is made again
+	constexpr int32 NavRules = 6;             // raised when what is open and what is a barrier (below) changes: the map is made again
 
 	/** The actors whose things move (or open, or come and go): never part of the navmesh. By class name, so this file
 	 *  needs none of their headers. */
@@ -181,6 +183,45 @@ namespace
 		return N;
 	}
 
+	/** Every baggage belt in the walking areas out of the map, like the chairs (owner 2026-11-30, from a test picture: two
+	 *  passengers stood inside a claim belt - "every conveyor belt should have the invisible wall that chairs have; only to
+	 *  take their bag off it may they come close"). Each solid piece of the belts (body, bends, frames, boxes - not the
+	 *  plates, bags or flaps that move) with a hand's width round it; the one taking a bag off steps up to the edge from
+	 *  the map's edge (PaxFlow, ToBag). By class name, so no belt header is needed. */
+	int32 CutBelts(UWorld* W)
+	{
+		int32 N = 0, Belts = 0;
+		for (TActorIterator<AActor> It(W); It; ++It)
+		{
+			const FName Cn = It->GetClass()->GetFName();
+			if (Cn != TEXT("BaggageBelts") && Cn != TEXT("DepartureBelts")) continue;
+			++Belts;
+			TArray<UStaticMeshComponent*> Cs; It->GetComponents<UStaticMeshComponent>(Cs);
+			for (UStaticMeshComponent* C : Cs)
+			{
+				if (!C || C->IsA<UInstancedStaticMeshComponent>() || !C->GetStaticMesh() || C->GetCollisionEnabled() == ECollisionEnabled::NoCollision) continue;
+				const FBox Lb = C->GetStaticMesh()->GetBoundingBox();
+				const FTransform T = C->GetComponentTransform();
+				const FVector Ct = T.TransformPosition(Lb.GetCenter());
+				const FVector Half = Lb.GetExtent() * T.GetScale3D().GetAbs();
+				bool bIn = false; for (const FBox& B : GAreas) bIn |= B.ExpandBy(Half.Size2D()).IsInsideOrOn(Ct);
+				if (!bIn || Half.X < 1.f || Half.Y < 1.f) continue;
+				AActor* K = W->SpawnActor<AActor>(AActor::StaticClass(), FTransform(T.GetRotation(), Ct));
+				if (!K) continue;
+				USceneComponent* Rc = NewObject<USceneComponent>(K, TEXT("Root"));
+				K->SetRootComponent(Rc); Rc->RegisterComponent(); K->SetActorLocationAndRotation(Ct, T.GetRotation());
+				UNavModifierComponent* M = NewObject<UNavModifierComponent>(K, TEXT("Belt"));
+				M->FailsafeExtent = Half + FVector(12.f, 12.f, 20.f);
+				M->AreaClass = UNavArea_Null::StaticClass();
+				M->RegisterComponent();
+				++N;
+			}
+		}
+		if (!Belts) ADP_WARN(TEXT("PaxNav: no baggage belts in the world yet - their footprints are not cut out of the walking map"));
+		else ADP_LOG(TEXT("PaxNav: %d baggage belt pieces cut out of the walking map (%d belt systems)"), N, Belts);
+		return N;
+	}
+
 	/** A door passengers go through one way only: nothing walkable in the doorway, and links across it that lead one way
 	 *  (bToHigher: towards the higher plan z, or x). */
 	void OneWay(UWorld* W, const FPlanDoor& D, float FloorZ, bool bToHigher)
@@ -301,6 +342,7 @@ namespace
 			}
 			ADP_LOG(TEXT("PaxFlow: %d road sheets put into the walking map"), N);
 			CutSeats(RN->GetWorld());
+			CutBelts(RN->GetWorld());
 			GQuietFrom = -1.0;
 			return;
 		}

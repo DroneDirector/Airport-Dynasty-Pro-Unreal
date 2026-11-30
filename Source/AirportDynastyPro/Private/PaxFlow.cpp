@@ -1370,7 +1370,9 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 		if (Nx && Nx->Mode == 0 && P.CornerT < 3.f)
 		{
 			FCollisionQueryParams Qc(SCENE_QUERY_STAT(PaxCorner), false, A);
-			for (const AActor* Ig : {static_cast<const AActor*>(ADepartureBelts::Get(GetWorld())), static_cast<const AActor*>(ABaggageBelts::Get(GetWorld())), static_cast<const AActor*>(DoorsActor.Get()), static_cast<const AActor*>(SeatsActor.Get())}) if (Ig) Qc.AddIgnoredActor(Ig);
+			for (const AActor* Ig : {static_cast<const AActor*>(DoorsActor.Get()), static_cast<const AActor*>(SeatsActor.Get())}) if (Ig) Qc.AddIgnoredActor(Ig);
+			if (P.St == EPx::Desk || P.St == EPx::DeskQ) if (AActor* Db = ADepartureBelts::Get(GetWorld())) Qc.AddIgnoredActor(Db);
+			if (P.St == EPx::ToBag || P.St == EPx::ClaimWait) if (AActor* Ab = ABaggageBelts::Get(GetWorld())) Qc.AddIgnoredActor(Ab);
 			const FCollisionObjectQueryParams Oc(ECC_WorldStatic);
 			auto Shut = [&](const FVector& From)
 			{
@@ -1460,8 +1462,11 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	if (!bRide && W.Mode == 0 && !bTunnel && Mv > 0.f)
 	{
 		FCollisionQueryParams Qw(SCENE_QUERY_STAT(PaxWall), false, A);
-		if (AActor* Db = ADepartureBelts::Get(GetWorld())) Qw.AddIgnoredActor(Db);
-		if (AActor* Ab = ABaggageBelts::Get(GetWorld())) Qw.AddIgnoredActor(Ab);
+		// (owner 11-30, a test picture: two passengers stood inside a claim belt. Every belt is a wall like a chair - only to
+		//  take their own bag off the claim belt, or put their case on the desk's scale, may they come right up to one)
+		AActor* const DepB = ADepartureBelts::Get(GetWorld()); AActor* const ClaimB = ABaggageBelts::Get(GetWorld());
+		if (DepB && (P.St == EPx::Desk || P.St == EPx::DeskQ)) Qw.AddIgnoredActor(DepB);
+		if (ClaimB && (P.St == EPx::ToBag || P.St == EPx::ClaimWait)) Qw.AddIgnoredActor(ClaimB);
 		if (AActor* Dr = DoorsActor.Get()) Qw.AddIgnoredActor(Dr);
 		if (AActor* St = SeatsActor.Get()) Qw.AddIgnoredActor(St);
 		const FCollisionObjectQueryParams Ob(ECC_WorldStatic);
@@ -1475,6 +1480,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 		auto ShinHit = [&](FHitResult& Hs, const FVector& Dir, float Len) -> bool
 		{
 			if (!GetWorld()->LineTraceSingleByObjectType(Hs, Shin, Shin + Dir * Len, Ob, Qw) || FMath::Abs(Hs.ImpactNormal.Z) >= 0.5f) return false;
+			if (Hs.GetActor() && (Hs.GetActor() == DepB || Hs.GetActor() == ClaimB)) return true;   // (a belt is low - a wall all the same, never stepped onto)
 			const FVector In = Hs.ImpactPoint - FVector(Hs.ImpactNormal.X, Hs.ImpactNormal.Y, 0.f).GetSafeNormal() * 6.f;
 			FHitResult Ht; return !GetWorld()->LineTraceSingleByObjectType(Ht, FVector(In.X, In.Y, Loc.Z + 100.f), FVector(In.X, In.Y, Loc.Z), Ob, Qw) || Ht.ImpactPoint.Z > Loc.Z + 40.f;
 		};

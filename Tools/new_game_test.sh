@@ -49,7 +49,8 @@ if [ $CAREER = 1 ]; then
     [ -f "$CH/chaintest-$FROM.json" ] || { echo "STOP: no save point of stage $FROM"; exit 1; }
     mkdir -p "$S/Careers"; cp "$CH/chaintest-$FROM.json" "$S/Careers/career-chablais.json"
   else rm -f "$S/Careers/career-chablais.json"; fi
-  read SW SH <<< "${NG_SIZE:-1600 900}"
+  # (the window is the screen's own size unless NG_SIZE says otherwise - owner 11-30: a 3840x2160 window on his 3840x1080
+  #  screen hid half the game; the chain's pictures are rendered at 3840x2160 apart from the window)
   EX="/c/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe"
   # (an own time limit and a kill of this copy only: the game ends by itself when the chain is through or stuck)
   ADP_LOG=1 timeout ${NG_LIMIT:-10800} "$EX" "$(cygpath -w $PWD/AirportDynastyPro.uproject)" -game $SW1 -ChainTest=$FROM -windowed -ResX=$SW -ResY=$SH -ForceRes -Site=chablais -LocalTerrain -nosplash -log=ChainTest.log "$@" > /dev/null 2>&1 &

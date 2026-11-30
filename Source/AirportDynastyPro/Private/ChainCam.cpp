@@ -29,11 +29,22 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "UnrealClient.h"
+#include "HighResScreenshot.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Styling/CoreStyle.h"
+
+// (owner 11-30: the test window is the screen's own size - 3840x1080, all of it seen - and the pictures are rendered apart at
+//  3840x2160, whatever the window is)
+static void Shot4K(const FString& Name)
+{
+	FHighResScreenshotConfig& C = GetHighResScreenshotConfig();
+	C.SetResolution(3840, 2160); C.SetFilename(Name); C.bMaskEnabled = false; C.bCaptureHDR = false;
+	if (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport) GEngine->GameViewport->Viewport->TakeHighResScreenShot();
+	else FScreenshotRequest::RequestScreenshot(Name, false, false);
+}
 
 namespace
 {
@@ -212,7 +223,7 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 			if (PC->GetViewTarget() != GDir.Cam.Get()) PC->SetViewTarget(GDir.Cam.Get());
 			if ((CabShots == 0 && T > 3.0) || (CabShots == 1 && T > 7.0))
 			{
-				FScreenshotRequest::RequestScreenshot(CabShots == 0 ? TEXT("Chain_Cabin_FromBack") : TEXT("Chain_Cabin_FromFront"), false, false);
+				Shot4K(CabShots == 0 ? TEXT("Chain_Cabin_FromBack") : TEXT("Chain_Cabin_FromFront"));
 				ADP_LOG(TEXT("CHAIN TEST: cabin picture %d taken"), CabShots + 1); ++CabShots;
 			}
 			if (CabShots < 2 || T < 8.0) return;
@@ -223,7 +234,7 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 	if (GDir.Shot)
 	{
 		const int32 St = GDir.Shot % 10, Jet = GDir.Shot / 10; const double T = Now - GDir.ShotAt;
-		if (St == 1 && T > 2.5) { GDir.ShotName = FString::Printf(TEXT("Chain_Jetway_Inside_%d"), GDir.Shots + 1); FScreenshotRequest::RequestScreenshot(GDir.ShotName, false, false); GDir.Shot = 2 + Jet * 10; GDir.ShotAt = Now; }
+		if (St == 1 && T > 2.5) { GDir.ShotName = FString::Printf(TEXT("Chain_Jetway_Inside_%d"), GDir.Shots + 1); Shot4K(GDir.ShotName); GDir.Shot = 2 + Jet * 10; GDir.ShotAt = Now; }
 		else if (St == 2 && T > 1.0) 
 		{
 			// (no place outside from which all of it is seen: no picture rather than a wrong one)
@@ -231,7 +242,7 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 			if (!bSeen) ADP_LOG(TEXT("CHAIN TEST: no place on the apron sees jetway %d and its aircraft together - no outside picture"), Jet);
 			GDir.bCut = true; GDir.Shot = (bSeen ? 3 : 4) + Jet * 10; GDir.ShotAt = Now;
 		}
-		else if (St == 3 && T > 3.5) { GDir.ShotName = FString::Printf(TEXT("Chain_Jetway_Outside_%d"), GDir.Shots + 1); FScreenshotRequest::RequestScreenshot(GDir.ShotName, false, false); GDir.Shot = 4 + Jet * 10; GDir.ShotAt = Now; }
+		else if (St == 3 && T > 3.5) { GDir.ShotName = FString::Printf(TEXT("Chain_Jetway_Outside_%d"), GDir.Shots + 1); Shot4K(GDir.ShotName); GDir.Shot = 4 + Jet * 10; GDir.ShotAt = Now; }
 		else if (St == 4 && T > 1.0)
 		{
 			if (UADPSim* S = UADPSim::Get(W)) S->SetSpeed(GDir.SpeedWas);
