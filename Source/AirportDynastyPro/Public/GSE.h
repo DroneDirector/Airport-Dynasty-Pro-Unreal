@@ -133,7 +133,8 @@ public:
 		TMap<FString, FVector> Pt;        // (a service vehicle's named points, root cm: Data/<vehicle>-riders.json)
 		struct FSvcDoor { int32 G = INDEX_NONE; FVector Piv = FVector::ZeroVector; float Now = 0.f, Want = 0.f; };
 		TArray<FSvcDoor> SvcDoors;        // (as the table's doors: 0 shut .. 1 open)
-		struct FSvcItem { int32 G = INDEX_NONE; FVector Piv = FVector::ZeroVector; int32 Ci = INDEX_NONE; bool bShow = true, bMoved = true; };
+		struct FSvcItem { int32 G = INDEX_NONE; FVector Piv = FVector::ZeroVector; int32 Ci = INDEX_NONE; bool bShow = true, bMoved = true;
+			uint8 Hold = 0; FVector W = FVector::ZeroVector; FQuat WQ = FQuat::Identity; FVector Fill = FVector::OneVector; };   // (Hold, with somebody: 0 right hand, 1 left hand, 2 set down / worked at W, WQ (world), 3 at the right hip; Fill: an opened bag's scale)
 		TArray<FSvcItem> SvcItems;        // (as the table's items: in their place, or in somebody's right hand)
 		FVector KWheel[4], KKing[2], KHinge, KWheelC, KStand, KHandle, KStep, KGrabOut, KGrabIn, KSeat, KBrake, KAccel, KHandL, KHandR;
 		float KRadF = 26.f, KRadR = 31.f, KWB = 158.f, KTrack = 112.f, KFloor = 62.f, KHalfL = 171.f, KHalfW = 72.f, KCentreX = 3.f, KTurnR = 300.f, KMaxSteer = 32.f;
@@ -541,7 +542,7 @@ public:
 	void SvcGone(float StandX);
 private:
 	// Seat 0: the driver; bOut: on their feet by the vehicle; bIn: in the cabin; bDown: off the aircraft again; bGone: lost
-	struct FSvcMan { int32 Ci = INDEX_NONE, Seat = 0, Item = INDEX_NONE; bool bSeated = false, bOut = false, bIn = false, bDown = false, bStowed = false, bGone = false, bNoKit = false; uint8 Cab = 0; int32 CabR = INDEX_NONE; };   // (Cab: 1 in the A320 cabin's aisle, 2 out of it again; CabR: the row worked or walked to)
+	struct FSvcMan { int32 Ci = INDEX_NONE, Seat = 0, Item = INDEX_NONE; bool bSeated = false, bOut = false, bIn = false, bDown = false, bStowed = false, bGone = false, bNoKit = false; uint8 Cab = 0; int32 CabR = INDEX_NONE; int32 Bag = INDEX_NONE, BagSeats = 0; FVector KitHold = FVector::ZeroVector; };   // (Bag: the bag torn off their roll, filled in the cabin; KitHold: where the kit set down in the aisle is gripped)   // (Cab: 1 in the A320 cabin's aisle, 2 out of it again; CabR: the row worked or walked to)
 	struct FSvcJob
 	{
 		int32 Svc = 0, Ti = INDEX_NONE, Jet = INDEX_NONE; float StandX = 0.f, RowT = 0.f; FString Reg, Flight, Why, WhyLog; FDateTime When, Want; bool bQueued = false;
@@ -728,6 +729,12 @@ private:
 	bool SvcAisleFree(int32 Job, int32 m, float ToS);   // (nobody of the team between them and that point of the aisle)
 	FVector SvcCabAisle(const FSvcJob& J, int32 r) const;     // (row r's aisle point, root space)
 	void SvcCabSplice(int32 Ci, int32 N0);          // (the acts queued from N0 on moved to just after the running one)
+	// (the cleaners' kit in the cabin, 2026-11-30: set down in the aisle and picked up, the bag torn off the roll, the vacuum run, a thing from hand to hand)
+	void SvcKitPut(int32 Job, int32 m, const FVector& Ar, const FVector& Walked, bool bPut);
+	void SvcKitBag(int32 Job, int32 m, const FVector& Ar, const FVector& Walked);
+	void SvcKitVac(int32 Job, int32 m, const FVector& Ar, const FVector& Walked, const TArray<FString>& SL, const TArray<FString>& SR, float Dur);
+	void SvcKitHand(int32 Ci, int32 Ti, int32 It, uint8 From, uint8 To);
+	bool SvcCabSt(int32 Job, int32 Ci, const FVector& Ar, FVector& St) const;
 	void SvcTake(int32 Job, int32 m, bool bTake);
 	TFunction<void(float, float, FDriverPose&)> SvcDeepFn(int32 Ti, const FVector& At, bool bIn);
 	TFunction<void(float, float, FDriverPose&)> SvcHandFn(int32 Ti, const FVector& At, const FVector& Place);

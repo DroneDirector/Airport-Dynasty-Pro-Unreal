@@ -1242,3 +1242,15 @@ Not built yet: reversing into the bays, the crew getting out again, hired fire p
 - No cabin found when docked: SpawnArr as before. Walkers beyond the seats: SpawnArr after the cabin's passengers.
 - StandUp now puts a cabin sitter back where they sat down from (People.cpp CabStand), not 84 cm into the seat ahead.
 - ChainTest stage 3 with -ChainGate: ends 30 s after all walkers and crew are off at ChainFocus, "deboarding stuck" after 10 min.
+
+## Cabin cleaners use their kit (2026-11-30, compiled, NOT run)
+- Van: m0 opens the rear doors by hand; once every cleaner has taken their kit (and the deep one is out), m0 shuts them (SvcManAt).
+  Back at the van: m0 opens them; anyone else still facing shut doors after 60 s opens them by hand (SvcReturn) - no reaching through.
+- Put back in reverse order of taking: the full bag into the cage, then the roll from the hip clip, then the next man (SvcTake).
+- At each row (SvcCabRow): the roll holder tears a bag off the roll once (left hand), the roll goes onto the hip clip (SvcKitBag);
+  the caddy is squatted down on the aisle floor, the vacuum stood up there (SvcKitPut) and both picked up before moving on.
+- Bag holder: pocket rubbish into the bag held open in the left hand, tray wiped and belt crossed with the right; the bag fills per seat.
+- Vacuum: both hands, head along each side's leg room (aisle, window, aisle) and the aisle behind (SvcKitVac).
+- End: full bag moved to the right hand so the left takes the stair rail (SvcCabin). Carried vacuum now held by the wand (KitGrip).
+- Hold: 0 right hand, 1 left, 2 laid/worked (W, WQ), 3 hip clip. Empty bag = BagFull mesh scaled flat (no empty-bag model yet).
+- Not verified: baked kit rotations vs Blender mirror, vacuum head on the floor, hand-to-handle fit, bag look.
