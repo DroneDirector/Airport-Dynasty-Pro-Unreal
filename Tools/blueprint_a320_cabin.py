@@ -143,10 +143,10 @@ for sg in (1, -1):
     # window
     xw = R_OUT - 0.16 if sg > 0 else -R_OUT
     a.add_patch(Rectangle((xw, fl + 1.0 - WIN_H / 2), 0.16, WIN_H, facecolor='#9fd3ff', edgecolor=LN, lw=1))
-a.plot([-0.98, 0.98], [fl + 2.22, fl + 2.22], color=LN, lw=2)
+a.plot([-0.98, 0.98], [fl + 2.25, fl + 2.25], color=LN, lw=2)
 label(a, 0, fl + 2.32, 'ceiling', fs=FS_D - 2)
 dim(a, -0.24, fl - 0.12, 0.24, fl - 0.12, 'aisle 0.48', side=-1)
-dim(a, 0.0, fl, 0.0, fl + 2.22, '', side=1); label(a, 0.07, fl + 1.42, 'headroom 2.22', fs=FS_D - 1, c=DIM, ha='left')
+dim(a, 0.0, fl, 0.0, fl + 2.25, '', side=1); label(a, 0.07, fl + 1.42, 'headroom 2.25', fs=FS_D - 1, c=DIM, ha='left')
 dim(a, -R_OUT, fl - 0.75, R_OUT, fl - 0.75, f'outer {2 * R_OUT:.2f} (model)', side=-1)
 dim(a, 0.29, fl - 0.12, 0.29 + TRIPLE, fl - 0.12, f'triple {TRIPLE:.2f}', side=-1)
 label(a, 1.22, fl + 1.80, 'bins', fs=FS_D - 1); label(a, 0, fl - 1.15, 'cargo hold', fs=FS_D)
