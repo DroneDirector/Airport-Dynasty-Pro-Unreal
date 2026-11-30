@@ -541,7 +541,7 @@ public:
 	void SvcGone(float StandX);
 private:
 	// Seat 0: the driver; bOut: on their feet by the vehicle; bIn: in the cabin; bDown: off the aircraft again; bGone: lost
-	struct FSvcMan { int32 Ci = INDEX_NONE, Seat = 0, Item = INDEX_NONE; bool bSeated = false, bOut = false, bIn = false, bDown = false, bStowed = false, bGone = false, bNoKit = false; };
+	struct FSvcMan { int32 Ci = INDEX_NONE, Seat = 0, Item = INDEX_NONE; bool bSeated = false, bOut = false, bIn = false, bDown = false, bStowed = false, bGone = false, bNoKit = false; uint8 Cab = 0; int32 CabR = INDEX_NONE; };   // (Cab: 1 in the A320 cabin's aisle, 2 out of it again; CabR: the row worked or walked to)
 	struct FSvcJob
 	{
 		int32 Svc = 0, Ti = INDEX_NONE, Jet = INDEX_NONE; float StandX = 0.f, RowT = 0.f; FString Reg, Flight, Why, WhyLog; FDateTime When, Want; bool bQueued = false;
@@ -549,6 +549,8 @@ private:
 		bool bGo = false, bFetch = false; FVector Place = FVector::ZeroVector; float PlaceYaw = 0.f; int32 Rows = 30, RowsDone = 0; float T = 0.f; TArray<FSvcMan> Men;
 		int32 Urgent = 0; float StillT = 0.f; FVector StillAt = FVector::ZeroVector; double PullT = 0.0;   // (how often asked for; on its way: how long it has stood)
 		int32 Stage = 0; float Slow = 1.f, Litres = 0.f, Pumped = 0.f; TArray<FVector> InWay; int32 CtDoor = 0, CtTrip = 0, CtDone = 0, CtYou[2] = {0, 0};   // (Ct*: the catering: at which door, its next trip, the doors done as bits) (the refueller's work; the way in, backed out again)
+		// (the cleaners in an A320's own cabin, 2026-11-30: its rows front to back (row numbers, seats), 0 free / 1 taken / 2 done; the aisle's axis, its first row's aisle point and the door's spot on it, root space)
+		bool bCabin = false; TWeakObjectPtr<ABabylonModel> CabPl; TArray<int32> CabRow; TArray<uint8> CabSt; TArray<FString> CabSeats; FVector CabAx = FVector::YAxisVector, CabBase = FVector::ZeroVector, CabDoor = FVector::ZeroVector;
 	};
 	TMap<int32, FSvcJob> SvcJobs; int32 SvcNext = 1; float SvcClock = 0.f;
 	TMap<int32, TPair<int8, int32>> SvcStairUse;   // (a jetway's service stair: which way it is walked now, and by how many)
@@ -721,6 +723,11 @@ private:
 	void SvcManAt(int32 Job, int32 m);
 	void SvcCabin(int32 Job, int32 m);
 	void SvcUp(int32 Job, int32 m, bool bUp);
+	bool SvcCabStart(int32 Job, int32 m);           // (into the A320's cabin to clean it row by row: false when it has none)
+	void SvcCabRow(int32 Job, int32 m);             // (the next row, or out to the door when none is left)
+	bool SvcAisleFree(int32 Job, int32 m, float ToS);   // (nobody of the team between them and that point of the aisle)
+	FVector SvcCabAisle(const FSvcJob& J, int32 r) const;     // (row r's aisle point, root space)
+	void SvcCabSplice(int32 Ci, int32 N0);          // (the acts queued from N0 on moved to just after the running one)
 	void SvcTake(int32 Job, int32 m, bool bTake);
 	TFunction<void(float, float, FDriverPose&)> SvcDeepFn(int32 Ti, const FVector& At, bool bIn);
 	TFunction<void(float, float, FDriverPose&)> SvcHandFn(int32 Ti, const FVector& At, const FVector& Place);

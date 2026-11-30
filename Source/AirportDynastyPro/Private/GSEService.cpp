@@ -40,6 +40,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Unseen.h"
+#include "A320Cabin.h"
+#include "EngineUtils.h"
 
 namespace
 {
@@ -898,7 +900,7 @@ void AGSE::SvcTick(float Dt)
 			const bool bMiss = Cl && J.Men[m].bNoKit && Cl->IdleT < 120.f && Cl->Things.IsValidIndex(Kt) && (Cl->Things[Kt].State == FSvcClean::Hand || Cl->Things[Kt].State == FSvcClean::Laid);
 			if (J.Men[m].bIn && !J.Men[m].bGone && !bMiss) ++In;
 		}
-		if (!In || J.RowsDone >= J.Rows) continue;
+		if (!In || J.RowsDone >= J.Rows || J.bCabin) continue;   // (in an A320's own cabin the rows are counted as they are really done: SvcCabRow)
 		for (J.RowT += Dt * In / J.Slow; J.RowT >= SvRowSeconds && J.RowsDone < J.Rows; J.RowT -= SvRowSeconds)
 			if (++J.RowsDone % 10 == 0 || J.RowsDone == J.Rows) ADP_LOG(TEXT("GSE: %s cleaned to row %d of %d, %d people"), *J.Reg, J.RowsDone, J.Rows, In);
 	}
@@ -1345,8 +1347,8 @@ void AGSE::SvcUp(int32 Job, int32 m, bool bUp)
 		Door(true, true); Wait(Ci, 1.4f);
 		WalkTo(Ci, [DoorPt] { return DoorPt(-75.f); }, 20.f); Exit();
 		WalkTo(Ci, [CabPt] { return CabPt(0.f); }, 40.f); WalkTo(Ci, [CabPt] { return CabPt(95.f); }, 25.f);
-		// (no cabin yet, to-do 209: out of sight at the aircraft's door, as the passengers in the tunnel)
-		Do(Ci, [this, Job, m, Ci] { if (ATugs* G = Tg()) if (AActor* A = G->Crew[Ci].A.Get()) A->SetActorHiddenInGame(true); if (FSvcMan* X = SvcM(Job, m)) X->bIn = true; });
+		// (an A320 with its own cabin: in, seen, row by row - SvcCabStart; any other type still has none (to-do 209): out of sight at the aircraft's door, as the passengers in the tunnel)
+		Do(Ci, [this, Job, m, Ci] { if (SvcCabStart(Job, m)) return; if (ATugs* G = Tg()) if (AActor* A = G->Crew[Ci].A.Get()) A->SetActorHiddenInGame(true); if (FSvcMan* X = SvcM(Job, m)) X->bIn = true; });
 		return;
 	}
 	Do(Ci, [this, Job, m, Ci] { if (FSvcMan* X = SvcM(Job, m)) X->bIn = false; if (ATugs* G = Tg()) if (AActor* A = G->Crew[Ci].A.Get()) A->SetActorHiddenInGame(false); });
@@ -1358,6 +1360,211 @@ void AGSE::SvcUp(int32 Job, int32 m, bool bUp)
 	WalkTo(Ci, [StairPt] { return StairPt(false, 150.f); }, 25.f);
 	Do(Ci, [this, Job, m, Jet, Rig] { if (FSvcMan* X = SvcM(Job, m)) X->bDown = true; if (SvcAll(Job, [](const FSvcMan& Y) { return Y.bDown; })) if (AJetwayRigs* R = Rig()) R->SetServiceDoor(Jet, false); });
 }
+
+#pragma region CabinCleaning
+// The cleaners in an A320's own cabin (2026-11-30, owner: as in real life). In at L1 after the last passenger and the
+// arriving crew are off (SvcManAt's wait), the team splits the rows into blocks, one each: the rear half works from the
+// back forward, the front half from the front back. At each row they stand on the aisle facing the seats: per seat the
+// pocket and the table (wiped), then the belt crossed. One aisle: never past or into one another - they wait behind.
+// Rows done = rows really done. Then out along the aisle to the door and the usual way down (SvcUp(..., false)).
+FVector AGSE::SvcCabAisle(const FSvcJob& J, int32 r) const
+{
+	FVector Sum(0.f); int32 Nn = 0; if (!J.CabRow.IsValidIndex(r)) return J.CabBase;
+	const FString Rn = FString::FromInt(J.CabRow[r]);
+	for (const FString& Sn : J.CabSeats) { FVector Pt; if (Sn.LeftChop(1) == Rn && ADPA320Cabin::SeatPoint(Sn, TEXT("AisleStand"), Pt)) { Sum += Pt; ++Nn; } }
+	return Nn ? Sum / Nn : J.CabBase;
+}
+
+void AGSE::SvcCabSplice(int32 Ci, int32 N0)
+{
+	ATugs* G = Tg(); if (!G || !G->Crew.IsValidIndex(Ci)) return;
+	TArray<ATugs::FCrewAct>& Q = G->Crew[Ci].Q; if (N0 >= Q.Num() || N0 < 1) return;
+	TArray<ATugs::FCrewAct> Nw; for (int32 i = N0; i < Q.Num(); ++i) Nw.Add(MoveTemp(Q[i]));
+	Q.SetNum(N0); Q.Insert(MoveTemp(Nw), 1);   // (index 0 is the act running now - the Do that queued them)
+}
+
+bool AGSE::SvcAisleFree(int32 Job, int32 m, float ToS)
+{
+	FSvcJob* J = SvcJ(Job); ATugs* G = Tg(); if (!J || !G || !J->CabPl.IsValid() || !J->CabPl->GetModelRoot() || !J->Men.IsValidIndex(m)) return true;
+	const FTransform Rt = J->CabPl->GetModelRoot()->GetComponentTransform();
+	auto SOf = [&](const FSvcMan& X, float& Out) { const AActor* A = G->Crew.IsValidIndex(X.Ci) ? G->Crew[X.Ci].A.Get() : nullptr; if (!A) return false; Out = FVector::DotProduct(Rt.InverseTransformPosition(A->GetActorLocation()), J->CabAx); return true; };
+	float Me = 0.f; if (!SOf(J->Men[m], Me)) return true;
+	// (in the way: between them and the point, or within 70 cm beyond it)
+	auto InWay = [Me, ToS](float So) { return FMath::Abs(ToS - Me) < 10.f ? FMath::Abs(So - ToS) < 70.f : ToS > Me ? (So > Me + 10.f && So < ToS + 70.f) : (So < Me - 10.f && So > ToS - 70.f); };
+	for (int32 o = 0; o < J->Men.Num(); ++o)
+	{
+		const FSvcMan& X = J->Men[o]; float So = 0.f;
+		if (o == m || X.Cab != 1 || X.bGone || !SOf(X, So)) continue;
+		if (InWay(So)) return false;
+		if (J->CabRow.IsValidIndex(X.CabR)) { const float Sr = FVector::DotProduct(SvcCabAisle(*J, X.CabR), J->CabAx); if (FMath::Abs(Sr - So) > 20.f && InWay(Sr)) return false; }   // (on the way to their row)
+	}
+	return true;
+}
+
+bool AGSE::SvcCabStart(int32 Job, int32 m)
+{
+	FSvcJob* J = SvcJ(Job); FSvcMan* M = SvcM(Job, m); ATugs* G = Tg(); if (!J || !M || !G || !G->Crew.IsValidIndex(M->Ci)) return false;
+	const int32 Ci = M->Ci; AActor* Me = G->Crew[Ci].A.Get(); if (!Me) return false;
+	if (!J->bCabin)
+	{
+		// (the flight's own aircraft with a cabin, near the door they stand at - as APaxFlow::CabinPlane)
+		ABabylonModel* Pl = nullptr;
+		const FName Sim(*(TEXT("SIM/") + J->Reg)), Mov(*(TEXT("MOVE/") + J->Reg));
+		for (TActorIterator<ABabylonModel> It(GetWorld()); It; ++It)
+			if ((It->Tags.Contains(Sim) || It->Tags.Contains(Mov)) && It->Cabin && It->GetModelRoot() && FVector::Dist2D(It->GetActorLocation(), Me->GetActorLocation()) < 4000.f) { Pl = *It; break; }
+		if (!Pl) { ADP_LOG(TEXT("GSE: %s has no cabin of its own - cleaner %d works out of sight at its door (to-do 209)"), *J->Reg, m); return false; }
+		TArray<FString> Seats; ADPA320Cabin::SeatNumbers(Seats);
+		TArray<int32> RowNo; for (const FString& Sn : Seats) { const int32 Rw = FCString::Atoi(*Sn.LeftChop(1)); if (Rw > 0) RowNo.AddUnique(Rw); }
+		RowNo.Sort();
+		if (RowNo.Num() < 2) { ADP_WARN(TEXT("GSE: the A320 cabin's seat file gives %d rows - %s cleaned out of sight"), RowNo.Num(), *J->Reg); return false; }
+		J->CabSeats = MoveTemp(Seats); J->CabRow = MoveTemp(RowNo); J->CabSt.Init(0, J->CabRow.Num()); J->CabPl = Pl;
+		const FVector F0 = SvcCabAisle(*J, 0), F1 = SvcCabAisle(*J, J->CabRow.Num() - 1);
+		if ((F1 - F0).Size2D() < 100.f) { ADP_WARN(TEXT("GSE: the A320 cabin's aisle points of %s make no aisle - cleaned out of sight"), *J->Reg); J->CabRow.Reset(); return false; }
+		J->CabBase = F0; J->CabAx = (F1 - F0).GetSafeNormal2D();
+		// (the door's own spot on the aisle line: across from where they stand in the doorway)
+		const FVector Dr = Pl->GetModelRoot()->GetComponentTransform().InverseTransformPosition(Me->GetActorLocation());
+		J->CabDoor = F0 + J->CabAx * FVector::DotProduct(Dr - F0, J->CabAx); J->CabDoor.Z = F0.Z;
+		J->bCabin = true; J->Rows = J->CabRow.Num(); J->RowsDone = 0; J->RowT = 0.f;
+		ADP_LOG(TEXT("GSE: %s - the cleaners work in its cabin, %d rows (%d to %d), %d people"), *J->Reg, J->Rows, J->CabRow[0], J->CabRow.Last(), J->Men.Num());
+	}
+	if (!J->CabPl.IsValid() || !J->CabPl->GetModelRoot()) return false;
+	M->bIn = true; M->Cab = 1; M->CabR = INDEX_NONE;
+	const int32 N0 = G->Crew[Ci].Q.Num();
+	const float Sd = FVector::DotProduct(J->CabDoor, J->CabAx); const FVector Dp = J->CabDoor;
+	WaitFor(Ci, [this, Job, m, Sd](float) { return SvcAisleFree(Job, m, Sd); });
+	ATugs::FCrewAct W; W.Kind = ATugs::FCrewAct::Walk; W.Stop = 10.f; W.Max = 70.f;
+	W.To = [this, Job, Ci, Dp] { const FSvcJob* X = SvcJ(Job); ATugs* T = Tg(); if (X && X->CabPl.IsValid() && X->CabPl->GetModelRoot()) return X->CabPl->GetModelRoot()->GetComponentTransform().TransformPosition(Dp); return T && T->Crew[Ci].A.IsValid() ? T->Crew[Ci].A->GetActorLocation() : FVector::ZeroVector; };
+	G->Crew[Ci].Q.Add(W);
+	Do(Ci, [this, Job, m] { SvcCabRow(Job, m); });
+	SvcCabSplice(Ci, N0);
+	return true;
+}
+
+void AGSE::SvcCabRow(int32 Job, int32 m)
+{
+	FSvcJob* J = SvcJ(Job); FSvcMan* M = SvcM(Job, m); ATugs* G = Tg(); if (!J || !M || !G || !G->Crew.IsValidIndex(M->Ci)) return;
+	const int32 Ci = M->Ci, N0 = G->Crew[Ci].Q.Num(), Jet = J->Jet; AActor* Me = G->Crew[Ci].A.Get();
+	if (!Me || !J->CabPl.IsValid() || !J->CabPl->GetModelRoot())
+	{
+		// (the aircraft gone from under them: as before the cabin - out of sight at its door)
+		ADP_WARN(TEXT("GSE: %s - the cabin is gone while cleaner %d works in it: out of sight at the door"), *J->Reg, m);
+		if (Me) Me->SetActorHiddenInGame(true);
+		M->Cab = 2; M->CabR = INDEX_NONE;
+		for (uint8& Rs : J->CabSt) if (Rs != 2) { Rs = 2; ++J->RowsDone; }
+		return;
+	}
+	const FTransform Rt = J->CabPl->GetModelRoot()->GetComponentTransform();
+	const float MyS = FVector::DotProduct(Rt.InverseTransformPosition(Me->GetActorLocation()), J->CabAx);
+	auto WorldOf = [this, Job, Ci](const FVector& Root) -> TFunction<FVector()> { return [this, Job, Ci, Root] { const FSvcJob* X = SvcJ(Job); ATugs* T = Tg(); if (X && X->CabPl.IsValid() && X->CabPl->GetModelRoot()) return X->CabPl->GetModelRoot()->GetComponentTransform().TransformPosition(Root); return T && T->Crew[Ci].A.IsValid() ? T->Crew[Ci].A->GetActorLocation() : FVector::ZeroVector; }; };
+	auto CabWalk = [G, Ci](TFunction<FVector()> To, float Stop, float Max) { ATugs::FCrewAct W; W.Kind = ATugs::FCrewAct::Walk; W.To = MoveTemp(To); W.Stop = Stop; W.Max = Max; G->Crew[Ci].Q.Add(W); };
+	// the next row: their own block first, in their direction; then any row left that they reach without passing anyone
+	const int32 Nr = J->CabRow.Num(), Nm = FMath::Max(1, J->Men.Num()), Bk = FMath::Clamp(Nm - 1 - m, 0, Nm - 1);
+	const int32 Lo = Bk * Nr / Nm, Hi = (Bk + 1) * Nr / Nm; const bool bFwd = Bk >= (Nm + 1) / 2;   // (the first in take the rear blocks and work forward)
+	auto RowS = [this, J](int32 r) { return float(FVector::DotProduct(SvcCabAisle(*J, r), J->CabAx)); };
+	int32 Pick = INDEX_NONE; bool bLeft = false, bWait = false;
+	for (int32 k = 0; k < Hi - Lo; ++k)
+	{
+		const int32 r = bFwd ? Hi - 1 - k : Lo + k; if (J->CabSt[r] != 0) continue;
+		if (SvcAisleFree(Job, m, RowS(r))) Pick = r; else bWait = true;
+		break;
+	}
+	if (Pick == INDEX_NONE && !bWait)
+	{
+		float Best = 1e9f;
+		for (int32 r = 0; r < Nr; ++r)
+		{
+			if (J->CabSt[r] != 0) continue;
+			bLeft = true;
+			const float Sr = RowS(r); if (FMath::Abs(Sr - MyS) < Best && SvcAisleFree(Job, m, Sr)) { Best = FMath::Abs(Sr - MyS); Pick = r; }
+		}
+		bWait = Pick == INDEX_NONE && bLeft;
+	}
+	if (Pick == INDEX_NONE && bWait)
+	{
+		// (a row left to them, but someone stands between: they wait where they are)
+		WaitFor(Ci, [](float E) { return E > 1.5f; });
+		Do(Ci, [this, Job, m] { SvcCabRow(Job, m); });
+		SvcCabSplice(Ci, N0); return;
+	}
+	if (Pick == INDEX_NONE)
+	{
+		// no row left: out along the aisle to the door, then into the doorway (the way down: SvcUp(..., false))
+		M->CabR = INDEX_NONE;
+		const float Sd = FVector::DotProduct(J->CabDoor, J->CabAx);
+		WaitFor(Ci, [this, Job, m, Sd](float) { return SvcAisleFree(Job, m, Sd); });
+		CabWalk(WorldOf(J->CabDoor), 10.f, 70.f);
+		CabWalk([this, Jet] { FVector Md(0.f), F(0.f); if (AJetwayRigs* Rg = AJetwayRigs::Get(GetWorld())) Rg->CabView(Jet, Md, F); return FVector(Md + F * 95.f); }, 25.f, 90.f);
+		Do(Ci, [this, Job, m] { if (FSvcMan* X = SvcM(Job, m)) X->Cab = 2; });
+		SvcCabSplice(Ci, N0); return;
+	}
+	J->CabSt[Pick] = 1; M->CabR = Pick;
+	const FVector Ar = SvcCabAisle(*J, Pick); const float SrP = RowS(Pick);
+	WaitFor(Ci, [this, Job, m, SrP](float) { return SvcAisleFree(Job, m, SrP); });
+	CabWalk(WorldOf(Ar), 8.f, 70.f);
+	// (your hand has this one's kit: the row waits for it, two minutes after you last did something no longer - as the timer did)
+	WaitFor(Ci, [this, Job, m](float)
+	{
+		const FSvcJob* X = SvcJ(Job); if (!X || !X->Men.IsValidIndex(m) || !Tractors.IsValidIndex(X->Ti)) return true;
+		const FSvcClean* Cl = Tractors[X->Ti].Cl.Get(); const int32 Kt = SvSpec(X->Svc).Take.IsValidIndex(m) ? SvSpec(X->Svc).Take[m] : INDEX_NONE;
+		return !(Cl && X->Men[m].bNoKit && Cl->IdleT < 120.f && Cl->Things.IsValidIndex(Kt) && (Cl->Things[Kt].State == FSvcClean::Hand || Cl->Things[Kt].State == FSvcClean::Laid));
+	});
+	// the seats: the left side aisle to window, then the right side aisle to window
+	const FString Rn = FString::FromInt(J->CabRow[Pick]); TArray<FString> SL, SR;
+	for (const FString& Sn : J->CabSeats) if (Sn.LeftChop(1) == Rn) (FChar::ToUpper(Sn[Sn.Len() - 1]) <= TEXT('C') ? SL : SR).Add(Sn);
+	SL.Sort([](const FString& X, const FString& Y) { return X > Y; }); SR.Sort();
+	TArray<FString> Seq = SL; Seq.Append(SR);
+	const float Dur = SvRowSeconds * J->Slow / FMath::Max(1, Seq.Num());
+	auto FaceTo = [this, Job, Ci, Ar](const FString& Sn, FVector& St, FVector& Face)
+	{
+		const FSvcJob* X = SvcJ(Job); ATugs* T = Tg(); FVector Hp;
+		if (!X || !T || !X->CabPl.IsValid() || !X->CabPl->GetModelRoot() || !ADPA320Cabin::SeatPointWorld(X->CabPl.Get(), Sn, TEXT("Hips"), Hp)) return false;
+		St = X->CabPl->GetModelRoot()->GetComponentTransform().TransformPosition(Ar); if (const AActor* A = T->Crew[Ci].A.Get()) St.Z = A->GetActorLocation().Z;
+		Face = FVector(Hp - St).GetSafeNormal2D(); return !Face.IsNearlyZero();
+	};
+	// (turned from the aisle to the first side; later from one side to the other: never a snap)
+	const FVector Walked = FVector(Rt.TransformVector(J->CabAx * (SrP >= MyS ? 1.f : -1.f))).GetSafeNormal2D();
+	for (int32 k = 0; k < Seq.Num(); ++k)
+	{
+		if (k == 0 || (k == SL.Num() && SL.Num() > 0))
+		{
+			const FString Was = k == 0 ? FString() : Seq[k - 1], Nx = Seq[k];
+			PoseAct(Ci, [FaceTo, Was, Nx, Walked](float K, float PH, FDriverPose& P)
+			{
+				FVector St, F1, St0, F0 = Walked; if (!FaceTo(Nx, St, F1)) return;
+				if (!Was.IsEmpty()) FaceTo(Was, St0, F0);
+				const float A0 = F0.Rotation().Yaw, A1 = F1.Rotation().Yaw;
+				const float Yw = A0 + FRotator::NormalizeAxis(A1 - A0) * FMath::SmoothStep(0.f, 1.f, K);
+				P = ADPPose::Standing(St, FRotator(0.f, Yw, 0.f).Vector(), PH);
+			}, 0.9f, true);
+		}
+		const FString Sn = Seq[k];
+		PoseAct(Ci, [this, Job, FaceTo, Sn](float K, float PH, FDriverPose& P)
+		{
+			const FSvcJob* X = SvcJ(Job); FVector St, Face, Tr, Bu, Hp; if (!X || !X->CabPl.IsValid() || !FaceTo(Sn, St, Face)) return;
+			const ABabylonModel* Pl = X->CabPl.Get();
+			if (!ADPA320Cabin::SeatPointWorld(Pl, Sn, TEXT("TrayLatch"), Tr) || !ADPA320Cabin::SeatPointWorld(Pl, Sn, TEXT("Buckle"), Bu) || !ADPA320Cabin::SeatPointWorld(Pl, Sn, TEXT("Hips"), Hp)) return;
+			// (the pocket and the table first, wiped side to side; then the belt crossed on the seat)
+			const FVector Lt = ADPPose::LeftOf(Face);
+			FVector H = K < 0.55f ? FVector(Tr + Lt * (FMath::Sin(K * 40.f) * 7.f)) : FMath::Lerp(Tr, Bu, FMath::SmoothStep(0.55f, 0.72f, K));
+			// (from the aisle: an arm's length into the row, no further - the window seat leaned to, not walked into)
+			const FVector Off = H - St; const FVector Fl(Off.X, Off.Y, 0.f); const float Ln = Fl.Size();
+			if (Ln > 80.f) H = St + Fl / Ln * 80.f + FVector(0.f, 0.f, Off.Z);
+			const int32 Side = FVector::DotProduct(Hp - St, Lt) > 0.f ? 0 : 1;
+			const float E = FMath::SmoothStep(0.f, 0.15f, K) * (1.f - FMath::SmoothStep(0.85f, 1.f, K));
+			P = ADPPose::Stoop(St, Face, Side, H, 0.6f, PH, E);
+		}, Dur);
+	}
+	Do(Ci, [this, Job, m, Pick]
+	{
+		FSvcJob* X = SvcJ(Job); if (!X || !X->CabSt.IsValidIndex(Pick)) return;
+		if (X->CabSt[Pick] != 2) { X->CabSt[Pick] = 2; ++X->RowsDone; }
+		if (FSvcMan* Y = SvcM(Job, m)) Y->CabR = INDEX_NONE;
+		if (X->RowsDone % 5 == 0 || X->RowsDone >= X->Rows) ADP_LOG(TEXT("GSE: %s cabin - row %d cleaned by cleaner %d, %d of %d rows done"), *X->Reg, X->CabRow[Pick], m, X->RowsDone, X->Rows);
+	});
+	Do(Ci, [this, Job, m] { SvcCabRow(Job, m); });
+	SvcCabSplice(Ci, N0);
+}
+#pragma endregion
 
 void AGSE::SvcManAt(int32 Job, int32 m)
 {

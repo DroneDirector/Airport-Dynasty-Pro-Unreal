@@ -157,6 +157,14 @@ Models `Art/CleaningVan` (make_cleaningvan.py) and `Art/CleaningKit` (make_clean
 - **Not there:** no cabin exists (to-do 209), so at the aircraft's door they are hidden and no wiping / vacuuming is seen.
 - **Not checked:** everything in the game - the hand on the stair rail, the walk past the jetway's drive column, knees at the sliding door, legs along the wing, the 40 s row.
 
+
+### Cleaners seen in the A320 cabin (2026-11-30, compiled, NOT run)
+GSEService.cpp region CabinCleaning: after the jetway service stair (SvcUp) they no longer hide when the flight's aircraft has
+the A320 cabin (`ABabylonModel::Cabin`): SvcCabStart takes its rows from ADPA320Cabin::SeatNumbers / AisleStand, the team splits
+them into blocks (first in = rear blocks, working forward; front blocks work back), each row: turn to the side, per seat a
+stoop to TrayLatch (wiped) then Buckle, SvRowSeconds x Slow per row; RowsDone counts rows really done (the timer skips bCabin
+jobs). One aisle: SvcAisleFree makes them wait while a team mate is between them and where they go. Then aisle -> door
+spot -> doorway, and the old way down. Other types: hidden at the door as before (to-do 209).
 ## Part C (2026-11-23, compiled, NOT run): you in every service vehicle (`ServiceDrive.h/.cpp`, hooks in `GSEService.cpp`)
 - **E at a door** (`SvcUse`): you step to the door, hand on the handle, door, climb and seat - the crew's own pose functions on your own body. Driver's door: you drive
   (30 km/h, throttle / brake keys, V = from behind); the crew's door: the seat nearest it; the `Cab` seat (own door): also to ride along with the crew. E again: braked, out.
