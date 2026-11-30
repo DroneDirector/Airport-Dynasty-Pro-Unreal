@@ -67,8 +67,11 @@ VIEWS_DEF = {
     'window-seat': ((-1.40, S(10.25), 4.63), (-1.95, S(9.55), 4.42), 18),   # a passenger's view from a window seat (10A)
     'galley-fwd': ((0.15, S(6.55), 4.95), (-0.35, S(3.7), 4.25), 18),       # the forward galley, lav and cockpit door
     'galley-aft': ((0.0, S(26.6), 4.95), (0.0, S(30.6), 4.3), 18),         # aft galley and lavs
+    'window-macro': ((-1.30, -4.30, 4.80), (-1.96, -4.664, 4.47), 40),  # one window from close inside, at an angle
+    'junction-fwd': ((0.6, S(7.4), 4.9), (-1.2, S(5.6), 5.45), 20),        # where the bins and ceiling meet the door-1 area
+    'junction-aft': ((0.6, S(26.6), 4.95), (-1.2, S(28.9), 5.5), 20),      # the same at the back
 }
-if any(v.startswith(('cabin', 'seat', 'galley', 'windows-in', 'placards', 'window-seat')) for v in VIEWS): cabin_lights()
+if any(v.startswith(('cabin', 'seat', 'galley', 'windows-in', 'placards', 'window-seat', 'window-macro', 'junction')) for v in VIEWS): cabin_lights()
 for v in VIEWS:
     loc, at, lens = VIEWS_DEF[v]; shoot(v, loc, at, lens)
 # #endregion
