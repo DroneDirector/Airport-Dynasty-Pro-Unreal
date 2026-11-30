@@ -1399,7 +1399,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	//  navmesh - round the walls, through the real doorways - its corners put in before it. Not the escalator rides and
 	//  not the jetways (they move; off the navmesh: straight as before), not the short hand-placed steps in the security
 	//  lane, not the queues (their spot moves). No way at all: logged, and straight to the waypoint as before)
-	if (!P.Way[P.Wi].bNav && P.Way[P.Wi].Mode != 2 && P.Way[P.Wi].Mode != 3 && (P.St == EPx::Walk || (P.St == EPx::Jetway && P.Wi < P.TunA)) && !(P.Do == EDo::Screened && P.Wi < 5) && NavBudget > 0 && PaxNav::Ready(GetWorld()))
+	if (!P.Way[P.Wi].bNav && P.Way[P.Wi].Mode != 2 && P.Way[P.Wi].Mode != 3 && (P.St == EPx::Walk || P.St == EPx::DoorLine || (P.St == EPx::Jetway && P.Wi < P.TunA)) && !(P.Do == EDo::Screened && P.Wi < 5) && NavBudget > 0 && PaxNav::Ready(GetWorld()))
 	{
 		--NavBudget;
 		FWp& To = P.Way[P.Wi]; To.bNav = true;
@@ -2470,7 +2470,7 @@ void APaxFlow::Held(int32 i, float Dt)
 		//  that close is reached: they stop where they are, by the counter, instead of pressing into it)
 		if (P.HeldN >= 2 && P.St == EPx::Walk && P.Do == EDo::LateSpot && P.Way.Num() && FVector::Dist2D(P.Way.Last().P, L) < 150.f)
 		{ ADP_LOG(TEXT("PaxFlow: %s is held %.0f cm short of the spot - close enough, stops there"), *P.Id, FVector::Dist2D(P.Way.Last().P, L)); P.Wi = P.Way.Num(); bOk = false; Aside = FVector::ZeroVector; }
-		if (P.St != EPx::Walk) bOk = false;
+		if (P.St != EPx::Walk && P.St != EPx::DoorLine) bOk = false;   // (11-30: the line to the jetway door too - it walked straight through the gate's chairs, never rescued)
 		else if (!Aside.IsZero()) { FWp Q; Q.P = Aside; if (P.Way.IsValidIndex(P.Wi)) { Q.Mode = P.Way[P.Wi].Mode; Q.bGround = P.Way[P.Wi].bGround; } Q.bNav = true; P.Way.Insert(Q, FMath::Min(P.Wi, P.Way.Num())); if (P.TunB > P.TunA && P.Wi <= P.TunA) { ++P.TunA; ++P.TunB; if (P.FadeFrom != INDEX_NONE) ++P.FadeFrom; } P.StuckAt = L; }   // (walked there)
 	}
 	++(bTunnel ? StuckJet : StuckElse);
