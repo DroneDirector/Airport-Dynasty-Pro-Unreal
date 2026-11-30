@@ -1,0 +1,161 @@
+# Cuts the A320's cabin windows through the FlightGear fuselage skin, exactly on the painted windows of its texture
+# (outlines traced by Tools/trace_a320_windows.py into Data/a320-window-cuts.json), and adds what makes them real windows:
+#   WindowSeals      an 8 mm dark rubber seal on every cut edge, lining the hole 15 cm deep to the cabin wall
+#   WindowPanesOuter the outer pane, set 10 mm into the hole, clear glass
+# Input: the untouched model (Art/A320/Backup/A320-before-cabin-2026-11-30.glb by default); output Art/A320/A320.glb.
+# FlightGear's plain cabin lining moves out of Static-Elements into its own part CabinShellFG (kept, not deleted).
+# Nothing else in the model changes (same parts, names and places). Blender as a Python module (bpy):
+#   python Tools/cut_a320_windows.py [--in <glb>] [--out <glb>] [--blend]
+# #region ── Setup ──
+import bpy, bmesh, json, math, os, sys
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+from shapely.geometry import Polygon as SPoly, LinearRing, Point
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+arg = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
+SRC = arg('--in', os.path.join(ROOT, 'Art', 'A320', 'Backup', 'A320-before-cabin-2026-11-30.glb'))
+DST = arg('--out', os.path.join(ROOT, 'Art', 'A320', 'A320.glb'))
+SEAL_W, SEAL_DEPTH, PANE_IN, N_PTS = 0.008, 0.150, 0.010, 96
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=SRC)
+FUS = bpy.data.objects['Fuselage']
+CUTS = json.load(open(os.path.join(ROOT, 'Data', 'a320-window-cuts.json')))['windows']
+# #endregion
+
+# #region ── Outlines: even, smooth, on the skin ──
+def even_outline(pts, n=N_PTS):
+    """The traced outline as n evenly spaced points, lightly smoothed (Chaikin), counter-clockwise in (y, z)."""
+    ring = LinearRing(pts)
+    for _ in range(2):
+        p = np.array(ring.coords[:-1]); q = np.roll(p, -1, 0)
+        p = np.array([v for a, b in zip(p, q) for v in (0.75 * a + 0.25 * b, 0.25 * a + 0.75 * b)])
+        ring = LinearRing(p)
+    L = ring.length
+    out = np.array([ring.interpolate(L * i / n).coords[0] for i in range(n)])
+    if SPoly(out).exterior.is_ccw is False: out = out[::-1]
+    return out
+me0 = FUS.data; me0.calc_loop_triangles(); MW = FUS.matrix_world
+_V = [MW @ v.co for v in me0.vertices]
+BVH = BVHTree.FromPolygons(_V, [t.vertices[:] for t in me0.loop_triangles])
+def on_skin(y, z, side, off=0.0):
+    loc, nor, i, d = BVH.ray_cast(Vector((5 * side, y, z)), Vector((-side, 0, 0)))
+    if loc is None: return None
+    n = Vector((side, 0, 0)) if nor is None else (nor if nor.x * side > 0 else -nor)
+    return loc + n * off, n
+# #endregion
+
+# #region ── The cutters (one prism per window: through the skin and FlightGear's inner skin 17 cm in) ──
+def cutter_mesh(name, items):
+    bm = bmesh.new()
+    for side, ol in items:
+        top, bot = [], []
+        for y, z in ol:
+            p, n = on_skin(y, z, side)
+            top.append(bm.verts.new(p + Vector((side * 0.10, 0, 0)))); bot.append(bm.verts.new(p - Vector((side * 0.30, 0, 0))))
+        k = len(ol)
+        bm.faces.new(top if side > 0 else top[::-1]); bm.faces.new(bot[::-1] if side > 0 else bot)
+        for i in range(k):
+            j = (i + 1) % k
+            f = [top[i], top[j], bot[j], bot[i]]
+            bm.faces.new(f if side < 0 else f[::-1])
+    me = bpy.data.meshes.new(name); bm.normal_update(); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
+OUT = {}
+for w in CUTS:
+    side = -1 if w['side'] == 'L' else 1
+    OUT.setdefault(side, []).append((side, even_outline(w['outline'])))
+cutter = cutter_mesh('WindowCutters', OUT[-1] + OUT[1])
+mod = FUS.modifiers.new('cut', 'BOOLEAN'); mod.operation = 'DIFFERENCE'; mod.object = cutter; mod.solver = 'EXACT'
+mod.use_hole_tolerant = True; mod.use_self = False
+bpy.context.view_layer.objects.active = FUS; FUS.select_set(True)
+before = len(FUS.data.polygons)
+bpy.ops.object.modifier_apply(modifier='cut')
+# the exact boolean reads the open skin as a solid and closes each hole with the cutter's walls and end caps: those faces
+# (on or inside a window outline, seen from the side) are removed, so each window is a clean hole through both skins
+from shapely.prepared import prep
+OUTL = {side: [(prep(SPoly(ol).buffer(0.0015)), SPoly(ol)) for _, ol in OUT[side]] for side in OUT}
+bm = bmesh.new(); bm.from_mesh(FUS.data); Mf = FUS.matrix_world; gone = []
+for f in bm.faces:
+    c = Mf @ f.calc_center_median(); side = -1 if c.x < 0 else 1
+    if c.z < 3.6 or c.z > 5.4 or abs(c.x) < 1.55: continue
+    pt = Point(c.y, c.z)
+    if any(pp.contains(pt) for pp, _ in OUTL[side]): gone.append(f)
+bmesh.ops.delete(bm, geom=gone, context='FACES'); bm.to_mesh(FUS.data); bm.free()
+print('fuselage faces', before, '->', len(FUS.data.polygons), '(cutter walls and caps removed:', len(gone), ')', flush=True)
+bpy.data.objects.remove(cutter, do_unlink=True)
+# #endregion
+
+# #region ── Seals and outer panes ──
+def mat(name, rgb, rough, metal=0.0, alpha=1.0, trans=0.0):
+    m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (*rgb, 1); b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metal
+    try: b.inputs['Specular IOR Level'].default_value = 0.25 if rough > 0.5 else 0.5
+    except Exception: pass
+    if alpha < 1:
+        b.inputs['Alpha'].default_value = alpha
+        try: m.blend_method = 'BLEND'
+        except Exception: pass
+    return m
+M_SEAL = mat('A320_WindowSeal', (0.03, 0.031, 0.033), 0.88)
+M_PANE = mat('A320_WindowPane', (0.55, 0.62, 0.66), 0.03, alpha=0.18)
+bs, bp = bmesh.new(), bmesh.new()
+uvs = bs.loops.layers.uv.new('UVMap'); uvp = bp.loops.layers.uv.new('UVMap')
+for side in (-1, 1):
+    for _, ol in OUT[side]:
+        poly = SPoly(ol); k = len(ol)
+        # unit normals of the outline in the side plane (outward from the window's middle)
+        nn = []
+        for i in range(k):
+            a, b = ol[i - 1], ol[(i + 1) % k]; t = np.array(b) - np.array(a); n2 = np.array([t[1], -t[0]]); n2 /= np.linalg.norm(n2) + 1e-9
+            if not poly.contains(Point(*(np.array(ol[i]) - n2 * 0.002))): n2 = -n2
+            nn.append(n2)
+        outer, edge, deep = [], [], []
+        for (y, z), n2 in zip(ol, nn):
+            yo, zo = y + n2[0] * SEAL_W, z + n2[1] * SEAL_W
+            po, no = on_skin(yo, zo, side, 0.0015); pe, ne = on_skin(y, z, side, 0.0015)
+            outer.append(bs.verts.new(po)); edge.append(bs.verts.new(pe))
+            deep.append(bs.verts.new(pe - ne * SEAL_DEPTH))
+        for i in range(k):
+            j = (i + 1) % k
+            for ring in ((outer[i], outer[j], edge[j], edge[i]), (edge[i], edge[j], deep[j], deep[i])):
+                f = bs.faces.new(ring if side < 0 else ring[::-1])
+                for l in f.loops: l[uvs].uv = (0.5, 0.5)
+        # outer pane: a flat sheet 12 mm in, just inside the seal wall
+        cs = [on_skin(y - n2[0] * 0.003, z - n2[1] * 0.003, side, 0.0) for (y, z), n2 in zip(ol, nn)]
+        pv = [bp.verts.new(p - n * PANE_IN) for p, n in cs]
+        f = bp.faces.new(pv if side < 0 else pv[::-1])
+        for l in f.loops: l[uvp].uv = (l.vert.co.y * 2, l.vert.co.z * 2)
+def finish(bm, name, m):
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.normal_update()
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    for p in me.polygons: p.use_smooth = True
+    me.materials.append(m); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
+finish(bs, 'WindowSeals', M_SEAL); finish(bp, 'WindowPanesOuter', M_PANE)
+# #endregion
+
+# #region ── The FlightGear model's own plain cabin shell goes to its own part ──
+# FlightGear's Static-Elements holds a plain cabin lining (floor, walls, ceiling) that would block the new windows; its
+# faces inside the cabin (cockpit wall to aft bulkhead, above the floor line, inside the skin) move to a part of their
+# own, CabinShellFG, so the game shows it only when the new cabin is not there. Nothing is deleted.
+st = bpy.data.objects['Static-Elements']; bm = bmesh.new(); bm.from_mesh(st.data); Mw = st.matrix_world
+cab = []
+for f in bm.faces:
+    c = Mw @ f.calc_center_median()
+    if -25.90 < c.y < 1.60 and c.z > 3.30 and math.hypot(c.x, c.z - 3.98) < 1.965: cab.append(f)
+bm.faces.index_update(); ids = {f.index for f in cab}
+bm2 = bm.copy(); bm2.faces.ensure_lookup_table()
+bmesh.ops.delete(bm, geom=cab, context='FACES')
+bmesh.ops.delete(bm2, geom=[f for f in bm2.faces if f.index not in ids], context='FACES')
+bm.to_mesh(st.data); bm.free()
+me2 = bpy.data.meshes.new('CabinShellFG'); bm2.to_mesh(me2); bm2.free()
+for m in st.data.materials: me2.materials.append(m)
+sh = bpy.data.objects.new('CabinShellFG', me2); sh.matrix_world = st.matrix_world; bpy.context.scene.collection.objects.link(sh)
+print('FlightGear cabin shell faces moved:', len(ids), flush=True)
+# #endregion
+
+# #region ── Save ──
+if '--blend' in sys.argv: bpy.ops.wm.save_as_mainfile(filepath=os.path.splitext(DST)[0] + '-cut.blend')
+bpy.ops.export_scene.gltf(filepath=DST, export_format='GLB', export_apply=False, export_yup=True)
+print('saved', DST, os.path.getsize(DST))
+# #endregion
