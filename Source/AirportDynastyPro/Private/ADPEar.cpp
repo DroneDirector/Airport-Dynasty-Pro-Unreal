@@ -10,7 +10,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
-#include "UObject/UObjectIterator.h"
+#include "UObject/UObjectHash.h"
 
 USoundAttenuation* UADPEar::WorldAtt()
 {
@@ -53,21 +53,22 @@ void UADPEar::Tick(float Dt)
 		FindIn = 0.25f;
 		TSet<const UAudioComponent*> Known; Known.Reserve(Heard.Num());
 		for (const FHeard& H : Heard) if (H.A.IsValid()) Known.Add(H.A.Get());
-		for (TObjectIterator<UAudioComponent> It; It; ++It)
+		// (only the audio components themselves, through the engine's class lookup - not every object in the game)
+		ForEachObjectOfClass(UAudioComponent::StaticClass(), [&](UObject* O)
 		{
-			UAudioComponent* A = *It;
-			if (!IsValid(A) || A->GetWorld() != W || A->bIsUISound || !A->IsPlaying() || Known.Contains(A) || A->ComponentHasTag(TEXT("NoEar"))) continue;
+			UAudioComponent* A = static_cast<UAudioComponent*>(O);
+			if (!IsValid(A) || A->GetWorld() != W || A->bIsUISound || !A->IsPlaying() || Known.Contains(A) || A->ComponentHasTag(TEXT("NoEar"))) return;
 			const AActor* Own = A->GetOwner();
-			if (Own && (Own == Me || Own == PC)) continue;   // (your own breath, steps, phone)
+			if (Own && (Own == Me || Own == PC)) return;   // (your own breath, steps, phone)
 			const FSoundAttenuationSettings* St = A->GetAttenuationSettingsToApply();
-			if (!St || !St->bSpatialize) continue;   // (meant to be heard as from nowhere: music, radio, the menus)
+			if (!St || !St->bSpatialize) return;   // (meant to be heard as from nowhere: music, radio, the menus)
 			if (St->bEnableOcclusion) { FSoundAttenuationSettings Mine = *St; Mine.bEnableOcclusion = false; A->AdjustAttenuation(Mine); }
 			A->SetLowPassFilterEnabled(true);
 			FHeard& H = Heard.AddDefaulted_GetRef(); H.A = A; H.Next = 0.f;
 			Hear(H, Ear, Me);
 			A->AdjustVolume(0.f, FMath::Max(0.001f, H.Gain));   // (no blip at full volume behind a wall)
 			A->SetLowPassFilterFrequency(H.LpNow = H.Lp);
-		}
+		}, true, RF_ClassDefaultObject | RF_ArchetypeObject, EInternalObjectFlags::Garbage);
 	}
 
 	int32 Walled = 0, Silent = 0;
