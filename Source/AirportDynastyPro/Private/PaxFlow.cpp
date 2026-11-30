@@ -1288,6 +1288,19 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 		return false;
 	}
 	if (P.Wi >= P.Way.Num()) { Idle(P, A, Dt); return true; }
+	// (owner 11-30, two pictures: a queue pressed against a wall, two people stood inside a claim belt - "make them register the
+	//  walls and other objects and only walk along the floor". Every spot they walk or wait at inside the terminal is put on the
+	//  walking map once - a body's width off walls, belts and chairs - except the last steps up to the scale, their own bag or
+	//  their seat, which are meant to be right at it)
+	if (!P.Way[P.Wi].bSnap && P.Way[P.Wi].Mode == 0 && PaxNav::Ready(GetWorld()))
+	{
+		FWp& Sp = P.Way[P.Wi]; Sp.bSnap = true;
+		const bool bLast = !P.Way.IsValidIndex(P.Wi + 1);
+		const bool bAtIt = bLast && (P.St == EPx::ToBag || P.St == EPx::Desk || P.St == EPx::DeskQ || P.St == EPx::Seated || P.Do == EDo::AtSeat || P.Do == EDo::AtWall || P.St == EPx::Jetway);
+		FVector On;
+		if (!bAtIt && PaxNav::Covers(GetWorld(), Sp.P) && PaxNav::Nearest(GetWorld(), Sp.P, 200.f, On) && FVector::Dist2D(On, Sp.P) > 3.f && FVector::Dist2D(On, Sp.P) < 200.f)
+			Sp.P = FVector(On.X, On.Y, Sp.P.Z);
+	}
 	// (owner 2026-11-21: they know where the walls and floors are. The leg to the next waypoint walked out once on the
 	//  navmesh - round the walls, through the real doorways - its corners put in before it. Not the escalator rides and
 	//  not the jetways (they move; off the navmesh: straight as before), not the short hand-placed steps in the security
@@ -1422,7 +1435,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 			const float OAhead = FVector::DotProduct(-Rel, OFw), OOff = FMath::Abs(FVector::DotProduct(-Rel, FVector(-OFw.Y, OFw.X, 0.f)));
 			const bool bMutual = O.bQueued && OAhead > 0.f && OOff < 26.f;
 			const bool bFirst = bMutual && ((P.bArr && !O.bArr) || (P.bArr == O.bArr && &P < &O));
-			if (Ahead > 0.f && FMath::Abs(Off) < 26.f && R < 62.f && (Along > 0.3f || bTunnel) && !bFirst) { P.bQueued = true; bHold = true; }
+			if (Ahead > 0.f && FMath::Abs(Off) < 30.f && R < (bTunnel ? 70.f : 85.f) && (Along > 0.3f || bTunnel) && !bFirst) { P.bQueued = true; bHold = true; }
 			if (bFirst) Lat += Side * Near;
 			// (someone waiting at the gate's shut door: behind them, in the same line)
 			if (O.bDoorWait && O.Run == P.Run && P.bArr == O.bArr && (P.St == EPx::Jetway || P.Do == EDo::ArrIn) && Ahead > 0.f && FMath::Abs(Off) < 45.f && R < 85.f) { P.bQueued = true; bHold = bLine = true; }
@@ -1525,6 +1538,51 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 		}
 	}
 	FVector N = Loc + Dn * Mv;
+	// (owner 11-30: "keep a distance from each other - a normal distance people have in an airport - and rather wait their turn
+	//  than walk into people". No step that brings them nearer than about 65 cm (centre to centre; 50 in the narrow jetway) to
+	//  anyone already nearer than that is taken: round them if there is room beside, else they wait. Moving apart is always
+	//  free, so nobody is locked in by someone who stepped too close)
+	if (!bRide && Mv > 0.f)
+	{
+		const float Gap = bTunnel ? 50.f : 65.f;
+		auto TooClose = [&](const FVector& To, const FPx** Who) -> bool
+		{
+			for (const FPx& O : Pax)
+			{
+				if (&O == &P || O.St == EPx::Gone || O.St == EPx::Seated) continue;
+				const AActor* OA = O.A.Get(); if (!OA) continue;
+				const FVector OL = OA->GetActorLocation(); if (FMath::Abs(OL.Z - Loc.Z) > 120.f) continue;
+				const float D1 = FVector::Dist2D(To, OL); if (D1 >= Gap) continue;
+				if (D1 < FVector::Dist2D(Loc, OL) - 0.2f) { if (Who) *Who = &O; return true; }
+			}
+			return false;
+		};
+		const FPx* By = nullptr;
+		if (TooClose(N, &By) && By && By->A.Get())
+		{
+			// (round them: only the part of the step that keeps the distance - past their side, the right one when straight on)
+			FVector To = By->A.Get()->GetActorLocation() - Loc; To.Z = 0.f; To = To.GetSafeNormal();
+			FVector Tg = Dn - To * FVector::DotProduct(Dn, To); Tg.Z = 0.f;
+			if (Tg.Size() < 0.25f) Tg = FVector(-To.Y, To.X, 0.f);
+			const FVector N2 = Loc + Tg.GetSafeNormal2D() * Mv * 0.6f;
+			if (!TooClose(N2, nullptr)) N = N2;
+			else { N = Loc; P.bQueued = true; P.Speed = FMath::FInterpTo(P.Speed, 0.f, Dt, 8.f); P.HeldBy = FString::Printf(TEXT("waiting for %s to move on"), *By->Id); }
+		}
+	}
+	// (and only ever on the walking map inside the terminal: a step that would leave it goes along its edge - round the wall,
+	//  the belt, the chair - and someone off it (pushed, eased) steps back onto it. Not on the rides, the hand-placed slow steps
+	//  or in the jetway (its own slices), nor the last steps right up to the scale, their bag or their seat)
+	if (!bRide && !bTunnel && W.Mode == 0 && FVector::Dist2D(N, Loc) > 0.5f && PaxNav::Ready(GetWorld()) && PaxNav::Covers(GetWorld(), Loc))
+	{
+		const bool bAtIt = !P.Way.IsValidIndex(P.Wi + 1) && Dist < 140.f && (P.St == EPx::ToBag || P.St == EPx::Desk || P.St == EPx::DeskQ || P.Do == EDo::AtSeat || P.Do == EDo::AtWall);
+		FVector On;
+		if (!bAtIt)
+		{
+			if (PaxNav::Along(GetWorld(), Loc, N, On)) { if (FVector::Dist2D(On, N) > 3.f) N = FVector(On.X, On.Y, N.Z); }
+			else if (PaxNav::Nearest(GetWorld(), Loc, 150.f, On) && FVector::Dist2D(On, Loc) > 2.f)
+			{ N = Loc + (On - Loc).GetSafeNormal2D() * FMath::Min(FVector::Dist2D(On, Loc), FMath::Max(Mv, 1.f)); N.Z = Loc.Z; P.HeldBy = TEXT("off the walking map - back onto it"); }
+		}
+	}
 	// (in the jetway: within its inside, a body off its walls, whatever the others make them do)
 	float FloorZ = 0.f; bool bSl = false;
 	if (bTunnel && Runs.IsValidIndex(P.Run) && Runs[P.Run].Walk.Num())
@@ -2530,10 +2588,16 @@ void APaxFlow::Tick(float Dt)
 	NavBudget = 4;   // (new navmesh legs this frame - the rest walk straight a frame longer)
 	PaxNav::Ready(GetWorld());   // (each frame: "navmesh ready" logged the moment it is, or a warning if it never comes)
 	// (-PaxFlowTest: the first passengers wait for the navmesh rather than walk straight through walls)
-	if (bTest && !bTestMade && !PaxNav::Ready(GetWorld()) && !PaxNav::Failed(GetWorld()))
+	// (owner 11-30: "they are clearly stuck" - a chain run's passengers walked for 8 minutes while the walking map was still
+	//  being made, through belts and chairs. Until it is first ready nobody spawns or moves, in the game too - while it is
+	//  still being worked on (tiles left), up to 15 minutes; it never coming at all: the old straight ways)
+	static TWeakObjectPtr<UWorld> MapWorld; static bool bMapSeen = false; static double MapWaitFrom = 0.0;
+	if (MapWorld.Get() != GetWorld()) { MapWorld = GetWorld(); bMapSeen = false; MapWaitFrom = FPlatformTime::Seconds(); }
+	if (!bMapSeen && PaxNav::Ready(GetWorld())) bMapSeen = true;
+	if (!bMapSeen && (!PaxNav::Failed(GetWorld()) || PaxNav::JobsLeft(GetWorld()) > 0) && FPlatformTime::Seconds() - MapWaitFrom < 900.0)
 	{
 		static double NextSay = 0.0;
-		if (RealT >= NextSay) { NextSay = RealT + 10.0; ADP_LOG(TEXT("PaxFlow: test passengers wait for the navmesh (%d tile jobs left)"), PaxNav::JobsLeft(GetWorld())); }
+		if (RealT >= NextSay) { NextSay = RealT + 10.0; ADP_LOG(TEXT("PaxFlow: passengers wait for the walking map (%d tile jobs left)"), PaxNav::JobsLeft(GetWorld())); }
 		return;
 	}
 	if ((NavSweepIn -= Dt) <= 0.f) { NavSweepIn = 5.f; PaxNav::Sweep(GetWorld()); if (!DoorsActor.IsValid()) for (TActorIterator<ATerminalDoors> It(GetWorld()); It; ++It) { DoorsActor = *It; break; } if (!SeatsActor.IsValid()) for (TActorIterator<ASeats> It(GetWorld()); It; ++It) { SeatsActor = *It; break; } }   // (things spawned since: off the navmesh)
