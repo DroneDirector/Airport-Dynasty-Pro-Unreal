@@ -430,7 +430,8 @@ namespace ADPPerfViewsInternal
 	bool NextSubject()
 	{
 		AActor* Best = nullptr; int32 Most = -1;
-		for (const auto& E : Going) if (AActor* A = E.Key.Get()) if (A != Subject.Get() && E.Value.Size2D() > 30.0 && Here(A->GetActorLocation())) { const int32 N = Around(A->GetActorLocation(), 2500.0); if (N > Most) { Most = N; Best = A; } }
+		// (passengers only - the follow shot went to ground crew or a firefighter, 11-30)
+		for (const auto& E : Going) if (AActor* A = E.Key.Get()) if (A != Subject.Get() && E.Value.Size2D() > 30.0 && A->GetClass()->GetName().Contains(TEXT("passenger")) && Here(A->GetActorLocation())) { const int32 N = Around(A->GetActorLocation(), 2500.0); if (N > Most) { Most = N; Best = A; } }
 		if (!Best) return false;
 		Subject = Best; bCut = true;
 		ADP_LOG(TEXT("Views: following %s at %.1f %.1f %.1f, %d people within 25 m"), *Best->GetName(), Best->GetActorLocation().X / 100.f, Best->GetActorLocation().Z / 100.f, -Best->GetActorLocation().Y / 100.f, Most);

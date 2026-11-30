@@ -109,6 +109,10 @@ void UGlassRain::FindBuildings()
 			for (int32 S = 0; S < K->GetNumMaterials(); ++S)
 			{
 				UMaterialInterface* M = K->GetMaterial(S);
+				// (see-through glass on a Nanite mesh: the engine draws that mesh without Nanite anyway, after checking its
+				//  materials and warning each time it is set up - 4,700 warnings a run, 11-30. Said once here: the same picture)
+				if (UStaticMeshComponent* Sm = Cast<UStaticMeshComponent>(K); Sm && M && !Sm->bDisallowNanite && IsTranslucentBlendMode(M->GetBlendMode()) && Sm->GetStaticMesh() && Sm->GetStaticMesh()->HasValidNaniteData())
+					Sm->bDisallowNanite = true;
 				const UMaterialInstanceDynamic* D = Cast<UMaterialInstanceDynamic>(M);
 				const UMaterialInterface* Src = D && D->Parent ? D->Parent.Get() : M;
 				if (!Src) continue;

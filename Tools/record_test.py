@@ -81,6 +81,10 @@ def main():
         time.sleep(1.0); ok, exe, h = front_is_game()
         if not ok: say('FAILED: the window in front is', exe or '?', '- not the game: nothing recorded (never the desktop)'); return 4
     w, hh, main_screen = monitor_of(h)
+    # (the taskbar showed over the bottom of the game in the videos, 11-30: the game's window is put above it while recording -
+    #  topmost, not moved or resized - and back to normal at the end)
+    u.SetWindowPos(h, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)   # (HWND_TOPMOST; no size, no move, no activate)
+    import atexit; atexit.register(lambda: u.SetWindowPos(h, -2, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010))   # (HWND_NOTOPMOST)
     idx = os.environ.get('REC_OUTPUT', '0' if main_screen else '1')
     raw = os.path.splitext(OUT)[0] + '-picture.mkv'   # (mkv: still readable if the stop is cut short - an mp4 without its end is lost)
     hz = refresh_hz()
