@@ -1508,8 +1508,8 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 			{
 				const FVector Rd = FRotator(0.f, Ang, 0.f).RotateVector(Dn);
 				for (const FVector& Hh : { Knee, Chest, Shin })
-					if (Hh == Shin ? ShinHit(Hk, Rd, 40.f) : (GetWorld()->LineTraceSingleByObjectType(Hk, Hh, Hh + Rd * 40.f, Ob, Qw) && FMath::Abs(Hk.ImpactNormal.Z) < 0.5f))
-					{ Push += FVector(Hk.ImpactNormal.X, Hk.ImpactNormal.Y, 0.f).GetSafeNormal() * (40.f - Hk.Distance) / 40.f; break; }
+					if (Hh == Shin ? ShinHit(Hk, Rd, 60.f) : (GetWorld()->LineTraceSingleByObjectType(Hk, Hh, Hh + Rd * 60.f, Ob, Qw) && FMath::Abs(Hk.ImpactNormal.Z) < 0.5f))
+					{ Push += FVector(Hk.ImpactNormal.X, Hk.ImpactNormal.Y, 0.f).GetSafeNormal() * (60.f - Hk.Distance) / 60.f; break; }
 			}
 			if (!Push.IsNearlyZero())
 			{
@@ -1519,7 +1519,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 				if (!Nd.IsNearlyZero()) Dn = Nd;
 			}
 		}
-		const float Look = FMath::Min(Dist, Mv + 30.f);
+		const float Look = FMath::Min(Dist, Mv + (bLastBit ? 30.f : 45.f));
 		FHitResult Wh; P.ReplanT -= Dt;
 		if ((GetWorld()->LineTraceSingleByObjectType(Wh, Knee, Knee + Dn * Look, Ob, Qw) || ShinHit(Wh, Dn, Look) || GetWorld()->LineTraceSingleByObjectType(Wh, Chest, Chest + Dn * Look, Ob, Qw)) && FMath::Abs(Wh.ImpactNormal.Z) < 0.5f)
 		{
@@ -1581,6 +1581,35 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 			if (PaxNav::Along(GetWorld(), Loc, N, On)) { if (FVector::Dist2D(On, N) > 3.f) N = FVector(On.X, On.Y, N.Z); }
 			else if (PaxNav::Nearest(GetWorld(), Loc, 150.f, On) && FVector::Dist2D(On, Loc) > 2.f)
 			{ N = Loc + (On - Loc).GetSafeNormal2D() * FMath::Min(FVector::Dist2D(On, Loc), FMath::Max(Mv, 1.f)); N.Z = Loc.Z; P.HeldBy = TEXT("off the walking map - back onto it"); }
+		}
+	}
+	// (owner 11-30: "keep clear of walls at a safe distance so they don't get stuck in the wall". The walking map's edge is 30 cm
+	//  from their middle - a hand's width past the shoulder. After the step: a wall, belt or chair nearer than 45 cm to their
+	//  middle to the sides or ahead-sides eases them off it (in a doorway both sides push alike and cancel - they keep the
+	//  middle). Not the last steps up to the scale, their bag, their seat or the wall they lean on)
+	if (!bRide && !bTunnel && W.Mode == 0 && FVector::Dist2D(N, Loc) > 0.5f && !(!P.Way.IsValidIndex(P.Wi + 1) && Dist < 140.f && (P.St == EPx::ToBag || P.St == EPx::Desk || P.St == EPx::DeskQ || P.Do == EDo::AtSeat || P.Do == EDo::AtWall)))
+	{
+		FCollisionQueryParams Qc2(SCENE_QUERY_STAT(PaxClear), false, A);
+		if (AActor* Dr = DoorsActor.Get()) Qc2.AddIgnoredActor(Dr);
+		if (AActor* Db = ADepartureBelts::Get(GetWorld())) if (P.St == EPx::Desk || P.St == EPx::DeskQ) Qc2.AddIgnoredActor(Db);
+		if (AActor* Cb = ABaggageBelts::Get(GetWorld())) if (P.St == EPx::ToBag) Qc2.AddIgnoredActor(Cb);
+		for (const FPx& O : Pax) if (const AActor* OA = O.A.Get()) Qc2.AddIgnoredActor(OA);
+		const FCollisionObjectQueryParams Ob2(ECC_WorldStatic);
+		const FVector Mvd = (N - Loc).GetSafeNormal2D(); FVector Ease = FVector::ZeroVector; FHitResult Hc;
+		for (const float Ang : { 90.f, -90.f, 45.f, -45.f })
+		{
+			const FVector Rd = FRotator(0.f, Ang, 0.f).RotateVector(Mvd);
+			for (const float Ht : { 45.f, 120.f })
+			{
+				const FVector S0(N.X, N.Y, Loc.Z + Ht);
+				if (GetWorld()->LineTraceSingleByObjectType(Hc, S0, S0 + Rd * 45.f, Ob2, Qc2) && FMath::Abs(Hc.ImpactNormal.Z) < 0.5f)
+				{ Ease += FVector(Hc.ImpactNormal.X, Hc.ImpactNormal.Y, 0.f).GetSafeNormal() * (45.f - Hc.Distance) * (FMath::Abs(Ang) > 60.f ? 1.f : 0.7f); break; }
+			}
+		}
+		if (!Ease.IsNearlyZero(0.5f))
+		{
+			const FVector E = Ease.GetClampedToMaxSize(FMath::Max(Mv, 2.f) * 0.8f); FVector N2 = N + E; FVector On;
+			if (!PaxNav::Ready(GetWorld()) || !PaxNav::Covers(GetWorld(), Loc) || PaxNav::Along(GetWorld(), Loc, N2, On)) N = N2;
 		}
 	}
 	// (in the jetway: within its inside, a body off its walls, whatever the others make them do)
