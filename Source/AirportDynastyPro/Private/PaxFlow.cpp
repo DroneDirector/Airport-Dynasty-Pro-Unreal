@@ -574,7 +574,15 @@ void APaxFlow::CallBoarding(int32 Ri)
 	R.BoardSpanS = BoardMin * 60.0;
 	TArray<int32> Mine; for (int32 i = 0; i < Pax.Num(); ++i) if (Pax[i].St != EPx::Gone && Pax[i].Run == Ri && !Pax[i].bArr) Mine.Add(i);
 	for (int32 i = Mine.Num() - 1; i > 0; --i) Mine.Swap(i, Rng.RandRange(0, i));
-	Mine.StableSort([&](const int32 A, const int32 B) { return Pax[A].bPriority && !Pax[B].bPriority; });
+	// (owner 11-30, real order: the announcement's groups - assistance and priority first, then by group from the back of
+	//  the cabin forward at the one door (rows 20 on, 11-19, then 1-10), so nobody waits in the aisle for someone further in)
+	auto Grp = [&](const int32 i) -> int32
+	{
+		if (Pax[i].bPriority) return 0;
+		const FString& Cs = Pax[i].CabSeat; const int32 Row = Cs.Len() >= 2 ? FCString::Atoi(*Cs.LeftChop(1)) : 0;
+		return Row <= 0 ? 4 : Row >= 20 ? 1 : Row >= 11 ? 2 : 3;
+	};
+	Mine.StableSort([&](const int32 A, const int32 B) { return Grp(A) < Grp(B); });
 	const int32 N = FMath::Max(1, R.Visible);
 	for (int32 k = 0; k < Mine.Num(); ++k) Pax[Mine[k]].BoardAt = R.CallT + 45.0 + (k + (R.Visible - Mine.Num())) * R.BoardSpanS / N;
 	FString Who = TEXT("Airport Dynasty"), Place;
@@ -856,6 +864,7 @@ int32 APaxFlow::SpawnGate(int32 Ri)
 	FRun& R = Runs[Ri];
 	const int32 Gi = WaitRoom(R.Gate); if (!Gates.IsValidIndex(Gi)) return INDEX_NONE;
 	const FGate& G = Gates[Gi];
+	if (FString Why; ArrHolds(R, G, Why)) return INDEX_NONE;   // (owner 11-30: not in a gate that is still the arriving passengers')
 	UWorld* W = GetWorld(); FCollisionQueryParams Q(SCENE_QUERY_STAT(ChainGate), false);
 	const float X0 = FMath::Min(G.Plan.X, G.Plan.Z) + 1.f, X1 = FMath::Max(G.Plan.X, G.Plan.Z) - 1.f, Z0 = FMath::Min(G.Plan.Y, G.Plan.W) + 1.f, Z1 = FMath::Max(G.Plan.Y, G.Plan.W) - 1.f;
 	for (int32 k = 0; k < 30; ++k)
@@ -2280,6 +2289,28 @@ void APaxFlow::BlockedSeat(FPx& P, const TCHAR* Why)
 	ADP_LOG(TEXT("PaxFlow: %s can't get to chair %d (%s), no other free chair to get to - stands where they are"), *P.Id, Was, Why);
 }
 
+bool APaxFlow::InOtherGate(const FVector2D& At, const FGate& Own) const
+{
+	for (const FGate& O : Gates) if (&O != &Own && O.Box.IsInside(At)) return true;
+	return false;
+}
+
+bool APaxFlow::ArrHolds(const FRun& R, const FGate& G, FString& Why) const
+{
+	if (R.Reg.IsEmpty() || R.bArr) return false;
+	const ADPTurnaround::FTurn* Tt = ADPTurnaround::All().FindByPredicate([&](const ADPTurnaround::FTurn& X) { return X.Reg == R.Reg; });
+	if (!Tt) { Why = TEXT("their aircraft is not in yet"); return true; }
+	if (Tt->bArrival && !ADPTurnaround::Done(*Tt, TEXT("deplane"))) { Why = TEXT("the arriving passengers are still getting off"); return true; }
+	for (int32 k = 0; k < Runs.Num(); ++k)
+	{
+		if (!Runs[k].bArr || Runs[k].bGone || Runs[k].Reg != R.Reg) continue;
+		if (Inside(k) > 0) { Why = TEXT("the arriving passengers are still in the cabin or the jetway"); return true; }
+		for (const FPx& Q : Pax) if (Q.Run == k && Q.bArr && Q.St != EPx::Gone) if (const AActor* Qa = Q.A.Get())
+			if (G.Box.IsInside(FVector2D(Qa->GetActorLocation().X, Qa->GetActorLocation().Y))) { Why = TEXT("the arriving passengers are still walking out through the gate"); return true; }
+	}
+	return false;
+}
+
 bool APaxFlow::WayToWait(FPx& P)
 {
 	// the wait for the boarding call, a mix (owner 2026-11-21): a chair at their own gate, a free chair out on the gate
@@ -2301,6 +2332,7 @@ bool APaxFlow::WayToWait(FPx& P)
 	const FBox2D GateIn(G.Box.Min + FVector2D(100.f, 100.f), G.Box.Max - FVector2D(100.f, 100.f));
 	P.Way.Reset(); P.Wi = 0;
 	if (R.bCalled) { AddPlanWay(P, INDEX_NONE, HerePlan, G.Place, FVector(G.Jw.X + float(P.Jit.X) / 50.f, F2Y, G.Jw.Y - 3.f)); P.Do = EDo::AtGateSpot; P.Stage = TEXT("to the gate - boarding has been called"); return true; }
+	FString ArrWhy; const bool bArrHere = ArrHolds(R, G, ArrWhy);
 	const float Roll = Rng.FRand();
 	auto TrySeat = [&](bool bOwnGate) -> bool
 	{
@@ -2312,6 +2344,7 @@ bool APaxFlow::WayToWait(FPx& P)
 			if (P.NoSeat.Contains(s) || !ASeats::Usable(s)) continue;   // (couldn't get to it; no front on the map)
 			const FVector2D S2(SAt.X, SAt.Y);
 			if (bOwnGate ? !G.Box.IsInside(S2) : !WalkBox.IsInside(S2)) continue;
+			if (!bOwnGate && bArrHere && G.Box.IsInside(S2)) continue;   // (the gate is the arriving passengers' still)
 			bool bOther = false; for (const FGate& O : Gates) if (&O != &G && O.Box.IsInside(S2)) { bOther = true; break; }
 			if (!bOther) Free.Add(s);
 		}
@@ -2342,13 +2375,32 @@ bool APaxFlow::WayToWait(FPx& P)
 		if (NoWaySeats) ADP_LOG(TEXT("PaxFlow: %s - %d chairs %s tried, no way to them on the walking map"), *P.Id, NoWaySeats, bOwnGate ? TEXT("at their gate") : TEXT("on the gate walkway"));
 		return false;
 	};
+	if (bArrHere)
+	{
+		P.Stage = TEXT("waiting on the gate walkway - ") + ArrWhy;
+		if (TrySeat(false)) { P.Stage = TEXT("to a chair on the gate walkway - ") + ArrWhy; return true; }
+		FVector Spot; float Yaw;
+		if (WalkBox.bIsValid && WallSpot(P, WalkBox, Spot, Yaw) && !G.Box.IsInside(FVector2D(Spot.X, Spot.Y)) && !InOtherGate(FVector2D(Spot.X, Spot.Y), G))
+		{
+			LeanSpots.Add(Spot); P.LeanYaw = Yaw; const FVector Sp = PlanOf(Spot);
+			AddPlanWay(P, INDEX_NONE, HerePlan, INDEX_NONE, FVector(Sp.X, F2Y, Sp.Z)); P.Do = EDo::AtWall; P.Stage = TEXT("to a wall on the gate walkway - ") + ArrWhy; return true;
+		}
+		ADP_LOG(TEXT("PaxFlow: %s - no chair or wall free on the gate walkway while %s; stands on the walkway"), *P.Id, *ArrWhy);
+		if (WalkBox.bIsValid) for (int32 Tr = 0; Tr < 8; ++Tr)
+		{
+			const FVector2D C(Rng.FRandRange(WalkBox.Min.X, WalkBox.Max.X), Rng.FRandRange(WalkBox.Min.Y, WalkBox.Max.Y));
+			if (G.Box.IsInside(C) || InOtherGate(C, G)) continue;
+			const FVector Sp = PlanOf(FVector(C.X, C.Y, A->GetActorLocation().Z));
+			AddPlanWay(P, INDEX_NONE, HerePlan, INDEX_NONE, FVector(Sp.X, F2Y, Sp.Z)); P.Do = EDo::AtGateSpot; P.Stage = TEXT("standing on the gate walkway - ") + ArrWhy; return true;
+		}
+	}
 	if (bSeatOnly) return TrySeat(true) || TrySeat(false);
 	if (Roll < 0.5f && TrySeat(true)) return true;
 	if (Roll < 0.75f && TrySeat(false)) return true;
 	{
 		FVector Spot; float Yaw;
 		const FBox2D& Region = (Rng.FRand() < 0.5f || !WalkBox.bIsValid) ? GateIn : WalkBox;
-		if (WallSpot(P, Region, Spot, Yaw))
+		if (WallSpot(P, Region, Spot, Yaw) && !InOtherGate(FVector2D(Spot.X, Spot.Y), G))
 		{
 			LeanSpots.Add(Spot); P.LeanYaw = Yaw;
 			const FVector Sp = PlanOf(Spot);

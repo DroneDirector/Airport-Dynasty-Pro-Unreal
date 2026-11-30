@@ -58,7 +58,7 @@ namespace ADPTurnaround
 		// (with time for it, boarding is called half an hour before, as airlines do: the walk to the gate and through the jetway)
 		const float BoardEnd = G - 1.5f, BoardStart = G >= 60.f ? FMath::Min(BoardEnd - Board, G - 30.f) : BoardEnd - Board;
 		Add(TEXT("board"),    TEXT("boarding"),                          TEXT(""), BoardStart, Board, {TEXT("clean"), TEXT("cat2"), TEXT("bridge")});   // (never before the jetway is on and L1 open)
-		Add(TEXT("doors"),    TEXT("doors closed, jetway off"),          TEXT("jetway"), BoardEnd, 1.5f, {TEXT("board")});
+		Add(TEXT("doors"),    TEXT("doors closed, jetway off"),          TEXT("jetway"), BoardEnd, 1.5f, {TEXT("board"), TEXT("fuel"), TEXT("cat2"), TEXT("fwd"), TEXT("aft"), TEXT("bulk"), TEXT("water"), TEXT("toilet")});   // (owner 11-30, real order: the loadsheet needs the final fuel and load - every service finished and away before the door closes)
 		Add(TEXT("apu"),      TEXT("APU started"),                       TEXT(""), G - 10.f, 1.f);
 		Add(TEXT("gpuoff"),   TEXT("ground power off and stowed"),       TEXT("gpu"), G - 8.f, 4.f, {TEXT("apu")});
 		Add(TEXT("tug"),      TEXT("tug and pushback crew ready"),       TEXT("tug"), G - 8.f, 5.f);
@@ -127,6 +127,38 @@ namespace ADPTurnaround
 				if (bNew || FMath::Abs(Shift) >= 1.f) ADP_LOG(TEXT("Turnaround: %s - %s off blocks in %.0f min%s"), *Tr->Reg, *Tr->Flight, (Dep->Est - Now).GetTotalMinutes(), bNew ? TEXT("") : *FString::Printf(TEXT(" (moved %+.1f min)"), Shift));
 			}
 			else if (!Dep && !Tr->PlanId.IsEmpty()) { Tr->PlanId.Empty(); Tr->Flight.Empty(); ADP_LOG(TEXT("Turnaround: %s - no departure planned any more"), *Tr->Reg); }
+			// (owner 11-30: the real time, everywhere - what the turn-round still has to do before the doors can close moves the
+			//  departure's expected time: the timetable, the boards and the delay announcement all read it; never earlier again)
+			if (!Tr->PlanId.IsEmpty()) if (FADPPlanned* Dp = ADPSchedule::ById(Sim->World, Tr->PlanId))
+			{
+				const float Tn = float((Now - Tr->OnBlocks).GetTotalMinutes());
+				auto EndOf = [&](const TCHAR* Id, float MinDur = 0.f) -> float
+				{
+					for (const FTask& K : Tr->Tasks) if (K.Id == Id)
+					{
+						if (K.bDone) return 0.f;
+						const float D = MinDur > 0.f ? FMath::Min(K.Dur, MinDur) : K.Dur;
+						return FMath::Max(Tn + 0.5f, (K.bStarted ? K.Start : FMath::Max(K.Start, Tn)) + D);
+					}
+					return 0.f;
+				};
+				float BoardDur = 0.f; for (const FTask& K : Tr->Tasks) if (K.Id == TEXT("board")) BoardDur = K.bDone ? 0.f : K.Dur;
+				const bool bBoarding = Tr->Tasks.ContainsByPredicate([](const FTask& K) { return K.Id == TEXT("board") && K.bStarted; });
+				const float Deplaned = EndOf(TEXT("deplane")) > 0.f ? EndOf(TEXT("deplane")) + 5.f : 0.f;
+				const float BoardFrom = bBoarding ? 0.f : FMath::Max3(Deplaned, EndOf(TEXT("cat2")), EndOf(TEXT("clean"), 5.f));
+				float Ready = bBoarding ? EndOf(TEXT("board")) : (BoardFrom > 0.f ? BoardFrom + BoardDur : 0.f);
+				for (const TCHAR* Sv : {TEXT("fuel"), TEXT("fwd"), TEXT("aft"), TEXT("bulk"), TEXT("water"), TEXT("toilet")}) Ready = FMath::Max(Ready, EndOf(Sv));
+				if (Ready > 0.f)
+				{
+					const FDateTime Off = Tr->OnBlocks + FTimespan::FromMinutes(Ready + 1.5f);   // (+ doors closed, jetway off)
+					if ((Off - Dp->Est).GetTotalMinutes() >= 2.0)
+					{
+						FString Late; for (const FTask& K : Tr->Tasks) if (!K.bDone && Late.IsEmpty() && (K.Id == TEXT("deplane") || K.Id == TEXT("cat2") || K.Id == TEXT("clean") || K.Id == TEXT("fuel") || K.Id == TEXT("board"))) Late = K.Name;
+						Dp->Why = TEXT("late turn-round: ") + Late; Dp->Hold = FMath::Max(Dp->Hold, Off); Dp->Est = FMath::Max(Dp->Est, Dp->Hold);
+						ADP_LOG(TEXT("Turnaround: %s - %s now expected off blocks %02d:%02d (%s)"), *Tr->Reg, *Tr->Flight, Off.GetHour(), Off.GetMinute(), *Dp->Why);
+					}
+				}
+			}
 			// (how many of your ground crew are on shift: without them the crew's steps wait - the other airlines bring a handling agent)
 			// (to-do 206: your own flights' ground power, bags and pushback are done by the people you have hired - the job asks for
 			//  them itself and waits in their queue; you employ too few for any job - a new game - and the handling agent's stand-ins
@@ -141,6 +173,8 @@ namespace ADPTurnaround
 				bool bReady = true;
 				for (const FString& Af : K.After) for (const FTask& P : Tr->Tasks) if (P.Id == Af) { if (!P.bDone) bReady = false; }
 				if (K.Id == TEXT("board") && !Done(*Tr, TEXT("bridge"))) bReady = false;   // (2026-11-30: the jetway docked and L1 open first - an aircraft standing here skips deplaning, so nothing else waited for it; older saves too)
+			// (owner 11-30, real order: engines off, beacon off, chocks in - only then does the jetway move to the door; at most four minutes over its time)
+			if (!K.bStarted && K.Id == TEXT("bridge") && Tm < K.Start + 4.f && !Done(*Tr, TEXT("chocks"))) bReady = false;
 			// (to-do 212: no vehicle comes to the aircraft before its chocks are in - at most four minutes over its own time)
 			if (!K.bStarted && Tm < K.Start + 4.f && (K.Id == TEXT("bulk") || K.Id == TEXT("fwd") || K.Id == TEXT("aft") || K.Id == TEXT("water") || K.Id == TEXT("toilet") || K.Id == TEXT("fuel") || K.Id == TEXT("cat1")) && !Done(*Tr, TEXT("chocks"))) bReady = false;
 			if (K.Id == TEXT("chocks") && bReady && !K.bStarted && Tm >= K.Start)

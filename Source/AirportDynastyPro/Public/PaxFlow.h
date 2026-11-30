@@ -322,6 +322,10 @@ private:
 	void WayScreening(FPx& P);
 	void WayUpstairs(FPx& P);
 	bool WayToWait(FPx& P);
+	// (owner 11-30: a gate is a flight's only once its aircraft is in and the arriving passengers are off it, out of the jetway and
+	//  out through the gate - true and why while it is still theirs; nobody ever waits in another flight's gate)
+	bool ArrHolds(const FRun& R, const FGate& G, FString& Why) const;
+	bool InOtherGate(const FVector2D& At, const FGate& Own) const;
 	bool ReSeat(FPx& P);
 	void BlockedSeat(FPx& P, const TCHAR* Why);
 	void StepDoorLine(int32 i, float Dt);   // (boarding: the line at the gate's jetway door, one through at a time)
