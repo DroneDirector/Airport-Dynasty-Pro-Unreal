@@ -143,6 +143,12 @@ void ADPLayers::Tick(UWorld* W, float Dt)
 	const APlayerController* PC = W ? W->GetFirstPlayerController() : nullptr;
 	if (!PC || !PC->PlayerCameraManager) return;
 	const FVector Cam = PC->PlayerCameraManager->GetCameraLocation();
+	// (a camera cut - or a jump of over 10 m in one frame: everyone near the new view is made whole in this very frame,
+	//  however long it takes - a hitch hidden by the cut beats seeing them change look in the first moment of the shot)
+	static FVector LastCam = FVector::ZeroVector;
+	const bool bCut = PC->PlayerCameraManager->bGameCameraCutThisFrame || FVector::DistSquared(Cam, LastCam) > FMath::Square(1000.f);
+	LastCam = Cam;
+	const double Budget = bCut ? 0.060 : 0.006;
 	// (zoomed in they are as near as they look; and the settings' view distance would stretch every distance)
 	static const IConsoleVariable* Vd = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ViewDistanceScale"));
 	const float Fov = FMath::Clamp(PC->PlayerCameraManager->GetFOVAngle(), 5.f, 120.f);
@@ -206,13 +212,16 @@ void ADPLayers::Tick(UWorld* W, float Dt)
 		for (const TPair<float, FOne*>& M : Make)
 		{
 			// (near ones: up to ~6 ms of making a frame; beyond the whole-person distance one part a frame as before)
-			if (Made && (M.Key > Full || FPlatformTime::Seconds() - T0 > 0.006)) break;
+			if (Made && (M.Key > Full || FPlatformTime::Seconds() - T0 > Budget)) break;
 			for (const TWeakObjectPtr<UPrimitiveComponent>& P : M.Value->Parts)
 			{
 				if (!Missing(P.Get())) continue;
 				MakePart(*M.Value, P.Get()); ++Made;
-				if (M.Key > Full || FPlatformTime::Seconds() - T0 > 0.006) break;
+				if (M.Key > Full || FPlatformTime::Seconds() - T0 > Budget) break;
 			}
+			// (all there now: whole from this frame on, not one frame later)
+			bool bGap = false; for (const TWeakObjectPtr<UPrimitiveComponent>& P : M.Value->Parts) if (P.IsValid() && Missing(P.Get())) { bGap = true; break; }
+			if (!bGap && M.Value->Light.IsValid()) SetFull(*M.Value, Full);
 		}
 	}
 	else if (DropO)
