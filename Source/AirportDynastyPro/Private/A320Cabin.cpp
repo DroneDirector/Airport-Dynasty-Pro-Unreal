@@ -4,6 +4,7 @@
 #include "ADPLog.h"
 #include "Engine/World.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Dom/JsonObject.h"
@@ -62,6 +63,28 @@ ABabylonModel* ADPA320Cabin::Fit(ABabylonModel* Plane)
 	C->AttachToActor(Plane, FAttachmentTransformRules::SnapToTargetIncludingScale);
 	C->SetActorHiddenInGame(Plane->IsHidden());
 	Plane->Cabin = C;
+	// (owner 11-30: "make sure there is actual light in the cabin ... well lit, not washed out white, natural") - the cabin's
+	//  own ceiling light, as a powered A320 at the gate: a soft warm-neutral line down the aisle, one lamp every 2.2 m under
+	//  the ceiling (2 m over the floor), stretched along the aisle, no shadows; not dimmed by day (the cabin is shaded
+	//  inside whatever the sun does), gone beyond 40 m. Root space as the seat points: Blender (x, -y, z) metres x 100
+	{
+		const float FloorZ = 346.f, Y0 = 60.f, Y1 = 2230.f;
+		int32 N = 0;
+		for (float Y = Y0; Y <= Y1; Y += 220.f)
+		{
+			UPointLightComponent* L = NewObject<UPointLightComponent>(C);
+			L->SetupAttachment(C->GetModelRoot());
+			L->SetRelativeLocation(FVector(0.f, Y, FloorZ + 200.f));
+			L->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));   // (its length along the aisle)
+			L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(85.f);
+			L->SetLightColor(FLinearColor(1.f, 0.93f, 0.84f));
+			L->SetAttenuationRadius(420.f); L->SetSourceRadius(35.f); L->SetSourceLength(160.f);
+			L->SetCastShadows(false);
+			L->MaxDrawDistance = 4000.f; L->MaxDistanceFadeRange = 1000.f;
+			L->RegisterComponent(); C->AddInstanceComponent(L); ++N;
+		}
+		ADP_LOG(TEXT("A320 cabin: %d ceiling lamps on along the aisle"), N);
+	}
 	// the FlightGear lining inside the cut windows: hidden while the cabin shows (never deleted from the model)
 	TArray<TTuple<UInstancedStaticMeshComponent*, int32, FString>> Shell;
 	Plane->InstancesNamed(TEXT("CabinShellFG"), false, Shell);

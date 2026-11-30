@@ -240,6 +240,23 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 		UGameplayStatics::SetGlobalTimeDilation(W, GDir.DilWas); GDir.Id.Empty(); GDir.bCut = true;
 		CabAt = 0.0; CabLast = Now; ++CabRound;
 	}
+	// (owner 11-30: "are they moon gliding because of the time lapse?" - in the gate test the jetway is shown at the game's
+	//  own speed, so the walk, the legs and the spacing are seen as a player sees them; the rest of the test stays fast)
+	{
+		static bool bReal = false; static float RSim = 1.f, RDil = 1.f;
+		const bool bWant = Focus > 0 && GDir.Shot == 0 && Cur && Cur->Jet != INDEX_NONE;
+		if (bWant && !bReal)
+		{
+			if (UADPSim* S = UADPSim::Get(W)) { RSim = S->Speed(); S->SetSpeed(1.0); }
+			RDil = UGameplayStatics::GetGlobalTimeDilation(W); UGameplayStatics::SetGlobalTimeDilation(W, 1.f); bReal = true;
+			ADP_LOG(TEXT("CHAIN TEST: camera in gate %d's jetway - real speed (was %.0fx)"), Focus, RDil);
+		}
+		else if (!bWant && bReal)
+		{
+			if (UADPSim* S = UADPSim::Get(W)) S->SetSpeed(RSim);
+			UGameplayStatics::SetGlobalTimeDilation(W, RDil); bReal = false;
+		}
+	}
 	if (GDir.Shot)
 	{
 		const int32 St = GDir.Shot % 10, Jet = GDir.Shot / 10; const double T = Now - GDir.ShotAt;
