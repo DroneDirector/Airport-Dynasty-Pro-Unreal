@@ -1,4 +1,111 @@
 {
- "pairs": [],
- "nudge": {}
+ "pairs": [
+  {
+   "a": "EngineCFM56R.Inner",
+   "b": "ReverserRDoor1.Inner",
+   "share": 0.058
+  },
+  {
+   "a": "Fuselage",
+   "b": "GPUServiceDoor",
+   "share": 0.056
+  },
+  {
+   "a": "SideBraceUp_L",
+   "b": "SideBraceUp_L.LockStay2",
+   "share": 0.036
+  },
+  {
+   "a": "SpoilerActuatorL3",
+   "b": "Static-Elements",
+   "share": 0.033
+  },
+  {
+   "a": "NoseLegUpper",
+   "b": "NoseLegUpper.Placards",
+   "share": 0.029
+  },
+  {
+   "a": "MainBayDoor_L.Inner",
+   "b": "Static-Elements",
+   "share": 0.027
+  },
+  {
+   "a": "SlatL2",
+   "b": "Wings",
+   "share": 0.027
+  },
+  {
+   "a": "Fuselage",
+   "b": "OutflowValveDoor2",
+   "share": 0.025
+  },
+  {
+   "a": "SideBraceUp_R.LockStay1",
+   "b": "SideBraceUp_R.LockStay2",
+   "share": 0.025
+  },
+  {
+   "a": "EngineCFM56R.Inner",
+   "b": "ReverserRDoor3.Inner",
+   "share": 0.025
+  },
+  {
+   "a": "NoseDoor_L.Inner",
+   "b": "NoseLegUpper.AftDoor_LInner",
+   "share": 0.023
+  }
+ ],
+ "nudge": {
+  "ReverserRDoor1.Inner": [
+   0.00108,
+   -0.00097,
+   0.00039
+  ],
+  "Fuselage": [
+   -0.00103,
+   -0.00128,
+   -0.00109
+  ],
+  "SideBraceUp_L.LockStay2": [
+   -0.00068,
+   -0.00111,
+   0.00075
+  ],
+  "SpoilerActuatorL3": [
+   -0.00052,
+   -0.00049,
+   -0.00132
+  ],
+  "NoseLegUpper.Placards": [
+   7e-05,
+   0.00023,
+   -0.00148
+  ],
+  "MainBayDoor_L.Inner": [
+   0.00141,
+   0.0,
+   0.00052
+  ],
+  "SlatL2": [
+   1e-05,
+   0.00148,
+   -0.00026
+  ],
+  "SideBraceUp_R.LockStay1": [
+   0.00087,
+   -0.00099,
+   0.00072
+  ],
+  "ReverserRDoor3.Inner": [
+   -0.00065,
+   -0.00013,
+   0.00135
+  ],
+  "NoseLegUpper.AftDoor_LInner": [
+   0.0,
+   -1e-05,
+   -0.0015
+  ]
+ }
 }

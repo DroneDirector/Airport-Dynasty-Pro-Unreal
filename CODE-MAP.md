@@ -415,3 +415,4 @@ Other folders: `www/` (pictures, sounds and the built game), `release-notes/` (o
 - `AirportDynastyPro/{Public,Private}/PhotoTour`: photo mode (start with -PhotoTour): set views of the airport (behind, front, jetways) taken as screenshots without the interface or filters into Saved/Screenshots, then the game closes. Kept for progress pictures.
 - `AirportDynastyPro/{Public,Private}/ADPWalker`: the player in first person (walk, run, jump, crouch).
 - `AirportDynastyPro/{Public,Private}/ADPGameMode`: on play, adds sun, sky, fog and exposure, builds the terminal, starts the passengers and places the player at the plan's spawn point.
+- `AirportDynastyPro/{Public,Private}/A320Cabin`: the A320 cabin model (A320Cabin, Art/A320/Cabin/a320cabin.glb) put into every A320 by ABabylonModel::Place, its CabinShellFG hidden; seat IK points by seat number from Data/a320-cabin-ik.json (SeatPoint / SeatPointWorld).

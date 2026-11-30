@@ -698,7 +698,7 @@ namespace ADPPerfViewsInternal
 				if (bIs) Offer(M, T.Name, VisibleBox(M), M->GetActorForwardVector());
 			}
 		if (bFound || bState) return bFound;
-		for (TActorIterator<ABabylonModel> It(W); It; ++It) if (!It->IsHidden() && (It->ModelName().Contains(N) || It->Tags.ContainsByPredicate([&](const FName& Tg) { return Tg.ToString().EndsWith(TEXT("/") + N); }))) Offer(*It, It->ModelName(), VisibleBox(*It), It->GetActorForwardVector());
+		for (TActorIterator<ABabylonModel> It(W); It; ++It) if (!It->IsHidden() && !It->ModelName().EndsWith(TEXT("Cabin")) && (It->ModelName().Contains(N) || It->Tags.ContainsByPredicate([&](const FName& Tg) { return Tg.ToString().EndsWith(TEXT("/") + N); }))) Offer(*It, It->ModelName(), VisibleBox(*It), It->GetActorForwardVector());
 		if (bFound) return true;
 		for (TActorIterator<AActor> It(W); It; ++It) if (!It->IsHidden() && !It->IsA<APawn>() && (It->GetName().Contains(N) || It->GetClass()->GetName().Contains(N))) Offer(*It, It->GetName(), VisibleBox(*It), It->GetActorForwardVector());
 		if (bFound) return true;

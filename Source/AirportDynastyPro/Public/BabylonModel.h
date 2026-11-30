@@ -32,6 +32,10 @@ public:
 	UPROPERTY() TMap<int32, TObjectPtr<UInstancedStaticMeshComponent>> GateScreens;
 	ABabylonModel();
 	virtual void Tick(float Dt) override;
+	/** An A320's cabin (A320Cabin.h): attached at its origin by Place; hidden, shown and destroyed with it. */
+	UPROPERTY() TObjectPtr<ABabylonModel> Cabin;
+	virtual void SetActorHiddenInGame(bool bNewHidden) override;
+	virtual void Destroyed() override;
 
 	/** Places the model called Name (Data/babylon-<lowercase name>.json, Content/Babylon/<Name>). False when it isn't there. */
 	bool Place(const FString& Name);

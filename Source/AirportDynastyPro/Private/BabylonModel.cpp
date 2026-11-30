@@ -1,6 +1,7 @@
 // Places the Babylon model: walks its node tree from the roots, works out each node's transform the way Unreal's glTF
 // importer converts them, and adds an instance of the node's imported mesh there.
 #include "BabylonModel.h"
+#include "A320Cabin.h"
 #include "CargoTerminalLife.h"
 #include "Site.h"
 #include "PerfLog.h"
@@ -374,7 +375,22 @@ bool ABabylonModel::Place(const FString& Name)
 		FTimerHandle Th; TWeakObjectPtr<ABabylonModel> Wk(this); const FString Mn = Name;
 		GetWorldTimerManager().SetTimer(Th, FTimerDelegate::CreateLambda([Wk, Mn]() { if (ABabylonModel* B = Wk.Get()) ADPSiteNames::Apply(B, Mn); }), 8.f, false);
 	}
+	// every A320 gets its cabin here, the one spot all its callers share (parked, traffic, hangar tow ...): A320Cabin.h
+	if (Name == TEXT("A320") && Placed > 0) ADPA320Cabin::Fit(this);
 	return Placed > 0;
+}
+
+void ABabylonModel::SetActorHiddenInGame(bool bNewHidden)
+{
+	Super::SetActorHiddenInGame(bNewHidden);
+	// (an attached actor keeps its own visibility: the cabin goes with the aircraft, its collision too)
+	if (Cabin) { Cabin->SetActorHiddenInGame(bNewHidden); Cabin->SetActorEnableCollision(!bNewHidden && GetActorEnableCollision()); }
+}
+
+void ABabylonModel::Destroyed()
+{
+	if (Cabin) { Cabin->Destroy(); Cabin = nullptr; }
+	Super::Destroyed();
 }
 
 namespace
