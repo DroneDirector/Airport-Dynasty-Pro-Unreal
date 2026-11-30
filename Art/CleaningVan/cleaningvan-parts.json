@@ -421,6 +421,8 @@
   "SteerArm_FL",
   "SteerArm_FR",
   "SteeringWheel_Parts",
+  "Stock_BagEmpty_0",
+  "Stock_BagEmpty_1",
   "Stock_BagFull_0",
   "Stock_BagFull_1",
   "Stock_BagRoll_0",
@@ -600,6 +602,24 @@
    40,
    0.0
   ],
+  "Stock_BagEmpty_0": [
+   [
+    -1.95,
+    0.05,
+    1.2650000000000001
+   ],
+   0.0,
+   0.0
+  ],
+  "Stock_BagEmpty_1": [
+   [
+    -2.4,
+    0.05,
+    1.2650000000000001
+   ],
+   0.0,
+   0.0
+  ],
   "Stock_CleanCart_0": [
    [
     -2.44,
@@ -628,6 +648,6 @@
    34.6
   ]
  },
- "tris": 199296,
+ "tris": 217152,
  "flicker": "0 pairs fight"
 }

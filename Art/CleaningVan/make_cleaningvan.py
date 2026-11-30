@@ -499,6 +499,7 @@ for i, x in enumerate((-2.56, -2.02, -1.44)): stock('Caddy', (x, YM, SHZ[1] + .0
 for i, x in enumerate((-2.68, -2.50, -2.32, -2.14)): stock('BagRoll', (x, YM, SHZ[2] + .0115), 180)
 for i, x in enumerate((-1.72, -1.54)): stock('BagRoll', (x, YM, SHZ[2] + .0115), 180)
 for i, (x, y) in enumerate(((-1.28, -.655), (-1.755, -.66))): stock('BagFull', (x, y, FLOOR + .012 + .556), 40 * i)
+for i, x in enumerate((-1.95, -2.40)): stock('BagEmpty', (x, .05, FLOOR + .03 + .66))   # (never shown here: the code shows one as it comes off the roll)
 stock('CleanCart', (-2.44, -.62, FLOOR + .0105), 0)
 for i, y in enumerate((-.32, -.04)): stock('Vacuum', (-1.135, y, 1.78), 180, 34.6)   # (its wand upright along the bulkhead)
 for i, (x, z) in enumerate(((-2.55, SHZ[0]), (-1.95, SHZ[0]), (-1.35, SHZ[0]), (-2.5, SHZ[3] - 0), (-1.35, SHZ[3]))):     # tubs: blankets, head-rest covers, cloths

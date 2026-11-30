@@ -733,7 +733,7 @@ private:
 	void SvcKitPut(int32 Job, int32 m, const FVector& Ar, const FVector& Walked, bool bPut);
 	void SvcKitBag(int32 Job, int32 m, const FVector& Ar, const FVector& Walked);
 	void SvcKitVac(int32 Job, int32 m, const FVector& Ar, const FVector& Walked, const TArray<FString>& SL, const TArray<FString>& SR, float Dur);
-	void SvcKitHand(int32 Ci, int32 Ti, int32 It, uint8 From, uint8 To);
+	void SvcKitHand(int32 Ci, int32 Ti, int32 It, uint8 From, uint8 To, int32 Swap = INDEX_NONE);
 	bool SvcCabSt(int32 Job, int32 Ci, const FVector& Ar, FVector& St) const;
 	void SvcTake(int32 Job, int32 m, bool bTake);
 	TFunction<void(float, float, FDriverPose&)> SvcDeepFn(int32 Ti, const FVector& At, bool bIn);

@@ -34,6 +34,7 @@ struct FServiceSpec
 	TArray<FServiceDoor> Doors;                             // 0 the crew's, 1.. the load space's (opened in this order)
 	TArray<FServiceItem> Items;
 	TArray<int32> Take, Bring;                              // what person 0 (the driver), 1, 2 .. takes, and carries back instead (-1 the same)
+	TArray<int32> Liner;                                    // (the cleaning van) person m's empty bag off the roll, swapped for Bring[m] when tied (-1 none)
 	TArray<const TCHAR*> Seats;                             // person 1, 2, 3's seat (IK_Seat_*), through door 0
 	TArray<FServiceCab> Cab;
 	TArray<FServiceWiper> Wipers;                           // (pedals: parts Pedal_Accel / Pedal_Brake about PIV_Pedal_*)

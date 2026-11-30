@@ -50,11 +50,11 @@ namespace
 	const FVector SvUp(0, 0, 1);
 	FVector SvFace(const FVector& From, const FVector& To) { const FVector D = (To - From).GetSafeNormal2D(); return D.IsNearlyZero() ? FVector(1, 0, 0) : D; }
 	// The cleaning kit (Art/CleaningKit/make_cleaningkit.py, stocked by Art/CleaningVan/make_cleaningvan.py's stock()):
-	// 0 bag roll, 1 caddy, 2 cordless stick vacuum, 3 full bag, -1 anything else.
+	// 0 bag roll, 1 caddy, 2 cordless stick vacuum, 3 full bag, 4 empty bag (open, off the roll), -1 anything else.
 	int32 KitKind(const TCHAR* Part)
 	{
 		const FString P(Part ? Part : TEXT(""));
-		return P.Contains(TEXT("BagRoll")) ? 0 : P.Contains(TEXT("Caddy")) ? 1 : P.Contains(TEXT("Vacuum")) ? 2 : P.Contains(TEXT("BagFull")) ? 3 : -1;
+		return P.Contains(TEXT("BagRoll")) ? 0 : P.Contains(TEXT("Caddy")) ? 1 : P.Contains(TEXT("Vacuum")) ? 2 : P.Contains(TEXT("BagFull")) ? 3 : P.Contains(TEXT("BagEmpty")) ? 4 : -1;
 	}
 	// (the point of the item held, from its origin, in its group's frame: the vacuum by its wand 45 % down - by the grip,
 	// its wand stocked upright, the floor head would hang 1.25 m below the hand, through the ground)
@@ -74,6 +74,15 @@ namespace
 		return FQuat(FMatrix(Xw, FVector::CrossProduct(Zw, Xw), Zw, FVector::ZeroVector)) * KitBaked(Part).Inverse();
 	}
 	const FServiceSpec& SvSpec(int32 i) { return ADPService::All()[i]; }
+	// the empty bag (Stock_BagEmpty_*, 0.14 x 0.50 x 0.66 m held at its rim): folded as it comes off the roll, and its shape
+	// filled (60 seats' rubbish) - rounder and lower, near the full bag's 0.42 x 0.42 x 0.56 it is swapped for when tied
+	const FVector SvLinerFolded(0.45f, 0.3f, 0.3f), SvLinerFull(1.9f, 0.9f, 0.86f);
+	// (person m's empty bag in Ci's hand, or none)
+	int32 SvLiner(const AGSE::FTractor& T, int32 m, int32 Ci)
+	{
+		const FServiceSpec& S = ADPService::All()[T.Svc]; const int32 Ln = S.Liner.IsValidIndex(m) ? S.Liner[m] : INDEX_NONE;
+		return T.SvcItems.IsValidIndex(Ln) && Ci != INDEX_NONE && T.SvcItems[Ln].Ci == Ci ? Ln : INDEX_NONE;
+	}
 	const FServiceDoor& SvDoor(const FServiceSpec& S, int32 d) { return d < S.Doors.Num() ? S.Doors[d] : S.Cab[d - S.Doors.Num()].Door; }   // (its doors, then the Cab seats' own)
 	bool SvIs(int32 i, const TCHAR* Task) { return FCString::Strcmp(SvSpec(i).Task, Task) == 0; }
 }
@@ -93,8 +102,8 @@ const TArray<FServiceSpec>& ADPService::All()
 			{TEXT("RearDoorL"), TEXT("PIV_RearDoorL"), TEXT("IK_Handle_RearDoorL_Edge"), TEXT("IK_Stand_RearDoorL"), 100.f, false}};
 		const FVector Shelf(-328.f, -42.f, 0.f), In(-165.f, 5.f, 58.5f), Cage(-215.f, 10.f, 58.5f);
 		S.Items = {{TEXT("Stock_BagRoll_0"), true, false, Shelf}, {TEXT("Stock_Caddy_0"), true, false, Shelf}, {TEXT("Stock_Vacuum_0"), true, true, In}, {TEXT("Stock_BagRoll_1"), true, false, Shelf},
-			{TEXT("Stock_BagFull_0"), false, true, Cage}, {TEXT("Stock_BagFull_1"), false, true, Cage}};
-		S.Take = {0, 1, 2, 3}; S.Bring = {4, -1, -1, 5};
+			{TEXT("Stock_BagFull_0"), false, true, Cage}, {TEXT("Stock_BagFull_1"), false, true, Cage}, {TEXT("Stock_BagEmpty_0"), false, false, Shelf}, {TEXT("Stock_BagEmpty_1"), false, false, Shelf}};
+		S.Take = {0, 1, 2, 3}; S.Bring = {4, -1, -1, 5}; S.Liner = {6, -1, -1, 7};
 		S.Seats = {TEXT("IK_Seat_SeatRow2"), TEXT("IK_Seat_SeatRow1"), TEXT("IK_Seat_SeatRow0")};   // (the farthest from the door first)
 		S.NameL = TEXT("IK_Name_L"); S.NameR = TEXT("IK_Name_R"); S.NameRear = TEXT("IK_Name_Rear");
 		S.Cab = {{TEXT("IK_Seat_SeatPassenger"), {TEXT("DoorPassenger"), TEXT("PIV_DoorPassenger"), TEXT("IK_Handle_DoorPassenger_Out"), TEXT("IK_Stand_DoorPassenger"), -68.f, false}}};
@@ -1617,8 +1626,9 @@ void AGSE::SvcCabRow(int32 Job, int32 m)
 			Do(Ci, [this, Job, m, Ti]
 			{
 				FSvcMan* X = SvcM(Job, m); if (!X || !Tractors[Ti].SvcItems.IsValidIndex(X->Bag)) return;
-				++X->BagSeats; FTractor::FSvcItem& B = Tractors[Ti].SvcItems[X->Bag];
-				B.Fill = FMath::Lerp(FVector(0.75f, 0.3f, 0.85f), FVector::OneVector, FMath::Min(1.f, X->BagSeats / 60.f)); B.bMoved = true;   // (fuller with every seat)
+				++X->BagSeats; const int32 Ln = SvLiner(Tractors[Ti], m, X->Ci); const float Fu = FMath::Min(1.f, X->BagSeats / 60.f);
+				if (Ln != INDEX_NONE) { FTractor::FSvcItem& E = Tractors[Ti].SvcItems[Ln]; E.Fill = FMath::Lerp(FVector::OneVector, SvLinerFull, Fu); E.bMoved = true; }   // (the open bag rounder and lower with every seat)
+				else { FTractor::FSvcItem& B = Tractors[Ti].SvcItems[X->Bag]; B.Fill = FMath::Lerp(FVector(0.75f, 0.3f, 0.85f), FVector::OneVector, Fu); B.bMoved = true; }   // (fuller with every seat)
 			});
 			continue;
 		}
@@ -1662,9 +1672,10 @@ bool AGSE::SvcCabSt(int32 Job, int32 Ci, const FVector& Ar, FVector& St) const
 	return true;
 }
 
-void AGSE::SvcKitHand(int32 Ci, int32 Ti, int32 It, uint8 From, uint8 To)
+void AGSE::SvcKitHand(int32 Ci, int32 Ti, int32 It, uint8 From, uint8 To, int32 Swap)
 {
-	// from one hand (or the hip clip) into the other, the two hands meeting at it - never a jump
+	// from one hand (or the hip clip) into the other, the two hands meeting at it - never a jump. Swap: the item in the
+	// first hand that becomes It where the hands meet (the open bag tied: the full bag), put away unseen
 	auto Meet = [this, Ci, From, To](float K, float PH, FDriverPose& P)
 	{
 		const ATugs* G = Tg(); const AActor* A = G && G->Crew.IsValidIndex(Ci) ? G->Crew[Ci].A.Get() : nullptr; if (!A) return;
@@ -1675,7 +1686,12 @@ void AGSE::SvcKitHand(int32 Ci, int32 Ti, int32 It, uint8 From, uint8 To)
 		else P = ADPPose::Both(At, F, Mid + L * 5.f, Mid - L * 5.f, 0.8f, PH, E);
 	};
 	PoseAct(Ci, [Meet](float K, float PH, FDriverPose& P) { Meet(K * 0.5f, PH, P); }, 0.5f);
-	Do(Ci, [this, Ti, It, Ci, To] { if (!Tractors.IsValidIndex(Ti) || !Tractors[Ti].SvcItems.IsValidIndex(It)) return; FTractor::FSvcItem& I = Tractors[Ti].SvcItems[It]; I.Ci = Ci; I.Hold = To; I.bShow = I.bMoved = true; });
+	Do(Ci, [this, Ti, It, Ci, To, Swap]
+	{
+		if (!Tractors.IsValidIndex(Ti) || !Tractors[Ti].SvcItems.IsValidIndex(It)) return;
+		if (Tractors[Ti].SvcItems.IsValidIndex(Swap) && Tractors[Ti].SvcItems[Swap].Ci == Ci) { FTractor::FSvcItem& W = Tractors[Ti].SvcItems[Swap]; W.Ci = INDEX_NONE; W.Hold = 0; W.bShow = false; W.bMoved = true; W.Fill = FVector::OneVector; }
+		FTractor::FSvcItem& I = Tractors[Ti].SvcItems[It]; I.Ci = Ci; I.Hold = To; I.bShow = I.bMoved = true;
+	});
 	PoseAct(Ci, [Meet](float K, float PH, FDriverPose& P) { Meet(0.5f + K * 0.5f, PH, P); }, 0.5f);
 }
 
@@ -1728,13 +1744,21 @@ void AGSE::SvcKitBag(int32 Job, int32 m, const FVector& Ar, const FVector& Walke
 		P = ADPPose::Both(St, Walked, Lh, R, 0.8f, PH, FMath::SmoothStep(0.f, 0.3f, K) * (1.f - FMath::SmoothStep(0.85f, 1.f, K)));
 	};
 	PoseAct(Ci, [Tear](float K, float PH, FDriverPose& P) { Tear(K * 0.5f, PH, P); }, 0.7f);
-	Do(Ci, [this, Job, m, Ti, Bg, Ci]
+	const int32 Ln = Sv.Liner.IsValidIndex(m) && Tractors[Ti].SvcItems.IsValidIndex(Sv.Liner[m]) ? Sv.Liner[m] : INDEX_NONE;
+	Do(Ci, [this, Job, m, Ti, Bg, Ci, Ln]
 	{
-		FTractor::FSvcItem& B = Tractors[Ti].SvcItems[Bg]; B.Ci = Ci; B.Hold = 1; B.bShow = B.bMoved = true; B.Fill = FVector(0.75f, 0.3f, 0.85f);   // (off the roll: empty, open)
+		// (off the roll: the empty bag, still folded, in the left hand where the hands meet; the full bag of the stock stays in the van until it is tied)
+		if (Ln != INDEX_NONE) { FTractor::FSvcItem& E = Tractors[Ti].SvcItems[Ln]; E.Ci = Ci; E.Hold = 1; E.bShow = E.bMoved = true; E.Fill = SvLinerFolded; }
+		else { FTractor::FSvcItem& B = Tractors[Ti].SvcItems[Bg]; B.Ci = Ci; B.Hold = 1; B.bShow = B.bMoved = true; B.Fill = FVector(0.75f, 0.3f, 0.85f); }
 		if (FSvcMan* X = SvcM(Job, m)) { X->Bag = Bg; X->BagSeats = 0; }
 		Tractors[Ti].bUsed = true;
 	});
-	PoseAct(Ci, [Tear](float K, float PH, FDriverPose& P) { Tear(0.5f + K * 0.5f, PH, P); }, 0.9f);
+	PoseAct(Ci, [this, Tear, Ti, Ln, Ci](float K, float PH, FDriverPose& P)
+	{
+		Tear(0.5f + K * 0.5f, PH, P);
+		if (Ln != INDEX_NONE && Tractors.IsValidIndex(Ti) && Tractors[Ti].SvcItems.IsValidIndex(Ln) && Tractors[Ti].SvcItems[Ln].Ci == Ci)   // (shaken open)
+		{ FTractor::FSvcItem& E = Tractors[Ti].SvcItems[Ln]; E.Fill = FMath::Lerp(SvLinerFolded, FVector::OneVector, FMath::SmoothStep(0.f, 0.8f, K)); E.bMoved = true; }
+	}, 0.9f);
 	SvcKitHand(Ci, Ti, Ro, 0, 3);
 }
 
@@ -1833,7 +1857,8 @@ void AGSE::SvcCabin(int32 Job, int32 m)
 		{
 			// (the full bag tied and moved to the right hand: the left free for the stair's rail)
 			FTractor::FSvcItem& F = Tractors[Ti].SvcItems[X->Bag]; F.Fill = FVector::OneVector; F.bMoved = true; Tractors[Ti].bUsed = true;
-			if (F.Hold == 1) { SvcKitHand(Ci, Ti, X->Bag, 1, 0); SvcCabSplice(Ci, N0); }
+			if (const int32 Ln = SvLiner(Tractors[Ti], m, Ci); Ln != INDEX_NONE) { SvcKitHand(Ci, Ti, X->Bag, 1, 0, Ln); SvcCabSplice(Ci, N0); }   // (the open bag closed and tied where the hands meet: the full bag on)
+			else if (F.Hold == 1) { SvcKitHand(Ci, Ti, X->Bag, 1, 0); SvcCabSplice(Ci, N0); }
 			return;
 		}
 		if (!K.Bring.IsValidIndex(m) || K.Bring[m] < 0 || CleanYours(Tractors[Ti], K.Bring[m])) return;   // (you carry the full bag)

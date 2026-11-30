@@ -19,10 +19,10 @@ namespace
 {
 	enum : int32 { ClItem = 10, ClDoor = 30, ClCart = 31, ClAct = 20 };
 	const FVector ClRear(-375., 0., 0.);
-	const TCHAR* ClName[] = {TEXT("bag roll"), TEXT("caddy"), TEXT("vacuum cleaner"), TEXT("bag roll"), TEXT("full bag"), TEXT("full bag")};
-	const float ClFoot[] = {0.5f, 28.f, -1.f, 0.5f, 55.5f, 55.5f};   // (its grip above the ground it stands on; the vacuum does not stand by itself)
-	bool ClBag(int32 i) { return i >= 4; }
-	bool ClDeep(int32 i) { return i == 2 || i >= 4; }
+	const TCHAR* ClName[] = {TEXT("bag roll"), TEXT("caddy"), TEXT("vacuum cleaner"), TEXT("bag roll"), TEXT("full bag"), TEXT("full bag"), TEXT("empty bag"), TEXT("empty bag")};
+	const float ClFoot[] = {0.5f, 28.f, -1.f, 0.5f, 55.5f, 55.5f, -1.f, -1.f};   // (its grip above the ground it stands on; the vacuum does not stand by itself)
+	bool ClBag(int32 i) { return i == 4 || i == 5; }   // (6, 7: the empty bags, only ever in a cleaner's hand)
+	bool ClDeep(int32 i) { return i == 2 || ClBag(i); }
 	const FServiceSpec& ClSpec(const AGSE::FTractor& T) { return ADPService::All()[T.Svc]; }
 	FTransform ClDoorX(const AGSE::FTractor& T, int32 d)
 	{

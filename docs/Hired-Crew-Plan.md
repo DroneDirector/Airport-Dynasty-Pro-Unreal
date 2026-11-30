@@ -136,7 +136,7 @@ Models `Art/CleaningVan` (make_cleaningvan.py) and `Art/CleaningKit` (make_clean
   Handles `IK_Handle_*`, steps `IK_Step_*`, where to stand `IK_Stand_*`, grab handles `IK_Grab_L/R`.
 - **Seats:** `IK_Seat_SeatDriver`, `IK_Seat_SeatPassenger`, `IK_Seat_SeatRow0..2` (left, middle, right), buckles `IK_Buckle_*`, belt tongues `IK_BeltTongue_*`,
   wheel hands `IK_Hand_Wheel_L/R`, `IK_Foot_Accel/Brake/Rest`, selector `IK_GearSelect`, aisle in front of the row `IK_Aisle_Row*`.
-- **Kit in the van:** `Stock_Caddy_0..2`, `Stock_BagRoll_0..5`, `Stock_BagFull_0..1` (cage; show them only after work), `Stock_CleanCart_0`, `Stock_Vacuum_0..1` (dock on the bulkhead): hide the one
+- **Kit in the van:** `Stock_Caddy_0..2`, `Stock_BagRoll_0..5`, `Stock_BagFull_0..1` (cage; show them only after work), `Stock_BagEmpty_0..1` (never at home: in the hand off the roll), `Stock_CleanCart_0`, `Stock_Vacuum_0..1` (dock on the bulkhead): hide the one
   somebody takes and hold the kit's mesh; places in `stock` of the json. The cart has no ramp: two people lift it out over the rear step (`IK_Cart_Out`).
 - **Name:** white panels `NamePanel_L`, `NamePanel_R` (156 x 40 cm, middles `IK_Name_L/R`) and the rear left leaf's panel (`IK_Name_Rear`, 64 x 15, moves with RearDoorL): write the
   airport's name there at run time (airfield.json), facing out. **Livery:** materials `CV_Livery_Body_Paint`, `CV_Livery_Main_Paint` as on the apron bus.
@@ -1252,5 +1252,5 @@ Not built yet: reversing into the bays, the crew getting out again, hired fire p
 - Bag holder: pocket rubbish into the bag held open in the left hand, tray wiped and belt crossed with the right; the bag fills per seat.
 - Vacuum: both hands, head along each side's leg room (aisle, window, aisle) and the aisle behind (SvcKitVac).
 - End: full bag moved to the right hand so the left takes the stair rail (SvcCabin). Carried vacuum now held by the wand (KitGrip).
-- Hold: 0 right hand, 1 left, 2 laid/worked (W, WQ), 3 hip clip. Empty bag = BagFull mesh scaled flat (no empty-bag model yet).
+- Hold: 0 right hand, 1 left, 2 laid/worked (W, WQ), 3 hip clip. Empty bag = its own model (2026-11-30): `Stock_BagEmpty_0..1` (items 6, 7; spec `Liner` = {6,-1,-1,7}; never shown at home), an open 55 x 90 cm bin liner held at one rim point (origin), 0.14 x 0.50 x 0.66 m hanging; shown folded at the tear and shaken open, filled per seat by scaling to (1.9, 0.9, 0.86) at 60 seats, swapped for the full bag where the hands meet to tie it (SvcKitHand's Swap).
 - Not verified: baked kit rotations vs Blender mirror, vacuum head on the floor, hand-to-handle fit, bag look.

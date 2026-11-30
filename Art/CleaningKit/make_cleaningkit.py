@@ -86,15 +86,43 @@ def bag_full(M):
 
 
 def bag_limp(M):
-    """An open, empty bag hanging from the fist: its rim gathered at the origin, the folds falling 0.62 m."""
-    rings = []; N = 64
-    for i in range(25):
-        t = i / 24; z = .05 - .67 * t; w = .018 + .16 * K.ss(0, .45, t) + .02 * t; ring = []
+    """An open, empty bin liner (55 x 90 cm flat, thin film) held at one point of its rim: the origin is that point,
+    in the left hand. The mouth gapes open toward +x (to the body, where the right hand drops the rubbish), the flat
+    bag hangs along y beside the leg and slumps into soft folds (its 0.9 m hangs 0.64 m). A closed film shell 2.5 mm
+    thick (no back faces to see), rim lip at the top, the heat seal along the bottom."""
+    N, R, TH = 72, 30, .0025
+    def ring(t):
+        out = []
         for k in range(N):
-            a = 2 * math.pi * k / N; f = math.sin(a * 5 + 2.4 * math.sin(t * 3)) * .028 * K.ss(.02, .5, t) + .010 * noise.noise(Vector((math.cos(a) * 2, math.sin(a) * 2, t * 5)))
-            ring.append(((w + f) * math.cos(a), (w * .28 + f * .55) * math.sin(a), z - .03 * t * math.sin(a * 2 + 1)))
-        rings.append(ring)
-    return join('BagEmpty', [loop_mesh('BagEmpty_b', rings, M['bag'])])
+            a = 2 * math.pi * k / N
+            g = math.exp(-((math.atan2(math.sin(a - math.pi), math.cos(a - math.pi))) / .5) ** 2)      # (the gathered part in the fist)
+            s0 = K.ss(0, .35, t); seal = K.ss(.86, 1, t)
+            cx = .066 * (1 - s0) + .052 * s0; ax = (.066 * (1 - s0) + .055 * s0) * (1 - .93 * seal); ay = .205 * (1 - s0) + .25 * s0
+            ay *= 1 - .06 * K.ss(.9, 1, t) * abs(math.cos(a)) ** 4
+            x, y = cx + ax * math.cos(a), ay * math.sin(a)
+            gg = g * .62 * (1 - K.ss(0, .25, t))
+            x, y = x * (1 - gg), y * (1 - gg)
+            fold = (.011 * math.sin(a * 7 + 1.7 * math.sin(t * 5)) * (1 - .6 * t) + .006 * noise.noise(Vector((math.cos(a) * 2.2, math.sin(a) * 2.2, t * 4.5)))) * (1 - seal) * K.ss(0, .06, t)
+            nx, ny = math.cos(a) * .55, math.sin(a) * .35
+            x += fold * nx; y += fold * ny
+            zr = -.055 * (1 - g) * (.5 + .5 * math.cos(a)) + .006 * math.sin(a * 9) * (1 - g)
+            zb = -.64 - .022 * (y / .25) ** 2
+            z = zr * (1 - t) + zb * t + .018 * math.sin(t * math.pi * 3.2 + a) * math.sin(math.pi * t) + .010 * noise.noise(Vector((x * 6, y * 6, t * 3)))
+            out.append((x, y, z, cx * (1 - gg)))
+        return out
+    bm = bmesh.new(); outer = []; inner = []
+    for i in range(R + 1):
+        rg = ring(i / R); outer.append([bm.verts.new((x, y, z)) for x, y, z, c in rg])
+        iv = []
+        for x, y, z, c in rg:
+            dx, dy = x - c, y; d = math.hypot(dx, dy) or 1.0; f = max(d - TH, .0006) / d
+            iv.append(bm.verts.new((c + dx * f, dy * f, z - (TH * .5 if i == 0 else 0))))
+        inner.append(iv)
+    L = outer + inner[::-1] + [outer[0]]
+    for A, B in zip(L, L[1:]):
+        for k in range(N): bm.faces.new((A[k], A[(k + 1) % N], B[(k + 1) % N], B[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return join('BagEmpty', [K.finish(K.link('BagEmpty_b', bm), M['bag'], 70)])
 
 
 def bag_roll(M):
