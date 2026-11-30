@@ -8,7 +8,7 @@
 #   Ceiling_*         centre ceiling panels with light strips; CoveLight_* along the bin tops
 #   Floor             carpet + galley/door vinyl, seat tracks, floor-path light strips
 #   SeatL/R_<row>     the seat triples (Art/A320/Cabin/a320seat.glb, Tools/make_a320_seat.py)
-#   GalleyG1, GalleyG5, LavA, LavD, LavE, CockpitWall, Partition*, JumpSeat_*
+#   GalleyG1, GalleyG5, LavA, LavD, LavE, CockpitWall, CockpitDoor (its own part, origin on the hinge: turn about up to open), Partition*, JumpSeat_*
 #   python Tools/make_a320_cabin.py [--render views] [--samples n]
 # #region ── Setup ──
 import bpy, bmesh, json, math, os, sys
@@ -651,11 +651,21 @@ def cockpit_wall(name, s, door_w, door_h):
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     fy = M(0, s, 0).y
     if door_w <= 0: return obj(name, bm, [M_LIN, M_LAM, M_STEEL, M_DARK])
-    rbox(bm, Vector((0, fy - 0.01, zfloor(s) + door_h / 2)), (door_w - 0.01, 0.05, door_h - 0.01), 0.006, mi=1)   # the door
-    rbox(bm, Vector((0.28, fy - 0.04, zfloor(s) + 1.02)), (0.04, 0.03, 0.14), 0.008, mi=2)                       # handle
-    cylz(bm, Vector((0, fy - 0.037, zfloor(s) + 1.55)), 0.012, 0.012, 'y', mi=2)                               # viewer
-    rbox(bm, Vector((0.48, fy - 0.03, zfloor(s) + 1.25)), (0.08, 0.02, 0.12), 0.006, mi=3)                      # keypad
-    return obj(name, bm, [M_LIN, M_LAM, M_STEEL, M_DARK])
+    rbox(bm, Vector((0.48, fy - 0.03, zfloor(s) + 1.25)), (0.08, 0.02, 0.12), 0.006, mi=3)                      # keypad (on the wall)
+    wall = obj(name, bm, [M_LIN, M_LAM, M_STEEL, M_DARK])
+    # the door is a part of its own, closed, its origin on the hinge line (left edge seen from the cabin, at the floor),
+    # so the game turns it about its up axis to open it: it swings forward into the cockpit, as on the real aircraft
+    hinge = Vector((-door_w / 2 + 0.005, fy - 0.01, zfloor(s)))
+    bd = bmesh.new()
+    rbox(bd, Vector((0, fy - 0.01, zfloor(s) + door_h / 2)), (door_w - 0.01, 0.05, door_h - 0.01), 0.006, mi=0)   # the leaf
+    rbox(bd, Vector((0.28, fy - 0.04, zfloor(s) + 1.02)), (0.04, 0.03, 0.14), 0.008, mi=1)                       # handle (cabin side)
+    rbox(bd, Vector((0.28, fy + 0.02, zfloor(s) + 1.02)), (0.04, 0.03, 0.14), 0.008, mi=1)                       # handle (cockpit side)
+    cylz(bd, Vector((0, fy - 0.037, zfloor(s) + 1.55)), 0.012, 0.012, 'y', mi=1)                               # viewer
+    for z_ in (0.25, door_h - 0.25):                                                                           # hinge knuckles
+        cylz(bd, Vector((hinge.x - 0.004, fy - 0.01, zfloor(s) + z_)), 0.010, 0.08, 'z', mi=1, segs=16)
+    bmesh.ops.translate(bd, verts=bd.verts, vec=-hinge)
+    door = obj('CockpitDoor', bd, [M_LAM, M_STEEL]); door.location = hinge
+    return wall
 cw = LAY['cockpit_wall']; cockpit_wall('CockpitWall', cw['s'], cw['door_w'], cw['door_h'])
 cockpit_wall('AftBulkheadWall', LAY['aft_bulkhead']['s'] - 0.03, 0.0, 0.0)
 def partition(name, side, s):
@@ -723,7 +733,7 @@ for o in list(bpy.data.objects):
 # Towards the nose (and the tail) the fuselage roof and walls come lower and closer than in the middle of the cabin: any
 # cabin part reaching past the skin is pulled in to sit 15 mm inside it. (The door surrounds reach the door frames on
 # purpose, the window reveals stop at the seals, and seats and the like never come near, so those are left alone.)
-SKIP = ('DoorSurround', 'DoorSill', 'Sidewall', 'Seat', 'IK_', 'RowPlacard', 'PSU', 'JumpSeat')
+SKIP = ('DoorSurround', 'DoorSill', 'CockpitDoor', 'Sidewall', 'Seat', 'IK_', 'RowPlacard', 'PSU', 'JumpSeat')
 pulled = {}
 for name, o in ALL.items():
     if name.startswith(SKIP) or o.type != 'MESH': continue

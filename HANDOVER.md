@@ -15,6 +15,10 @@ Built in Blender on the phone chat, copied to the PC (C:/Users/Simon/Documents/A
   partitions, jump seats, exit signs. Same modules share one mesh (seats, PSUs, jump seats). Made by
   Tools/make_a320_cabin.py from Data/a320-cabin.json (the one layout file: change a number, rebuild).
 - Art/A320/Cabin/a320seat.glb - the seat triple alone (Tools/make_a320_seat.py), left and mirrored right.
+- Cockpit door (2026-11-30, owner's wish): CockpitDoor is its own part in a320cabin.glb, closed by default, its origin
+  on the hinge line (left edge seen from the cabin, at the floor). Make it something the player can interact with
+  (look at it + use key): it swings about its up axis forward into the cockpit (toward the nose), up to about 100°,
+  and closes again the same way. The keypad stays on the wall beside it. The overwing exits stay as they are (owner).
 - IK: every seat's points by seat number (A-C left window to aisle, D-F aisle to right window) in
   Data/a320-cabin-ik.json and as empties IK_<seat>_<point> in a320cabin.glb: AisleStand, Step, Hips, Back, Head,
   HandL, HandR, FootL, FootR, Buckle, TrayLatch. Passengers walk in sideways along Step (0.21 m between rows at
