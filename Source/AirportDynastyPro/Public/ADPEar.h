@@ -23,7 +23,7 @@ public:
 	/** The standard fade for a world sound (full within 1.5 m, gone at about 45 m, no built-in occlusion: the ear does it). */
 	static USoundAttenuation* WorldAtt();
 private:
-	struct FHeard { TWeakObjectPtr<UAudioComponent> A; float Next = 0.f, Gain = 1.f, Lp = 20000.f, LpNow = 20000.f; };
+	struct FHeard { TWeakObjectPtr<UAudioComponent> A; float Next = 0.f, Gain = 1.f, Lp = 20000.f, LpNow = 20000.f; int32 Walls = 0; bool bFloor = false; };
 	TArray<FHeard> Heard;
 	float FindIn = 0.f, Clock = 0.f;
 	void Hear(FHeard& H, const FVector& Ear, const APawn* Me);

@@ -11,6 +11,7 @@
 R="$(cd "$(dirname "$0")/.." && pwd)"; cd "$R"
 M="${1:-}"; case "$M" in video|watch) ;; *) echo "use: bash Tools/voice_test.sh video|watch"; exit 2 ;; esac
 VF="${VT_VIEWS:-Tools/views/voice-test.txt}"; NM=voice-test   # (VT_VIEWS=<steps file>: another story, e.g. Tools/views/cinematic-reveal-delay-at-gate.txt)
+[ -f "$VF" ] || { echo "STOP: steps file $VF not found (give a full path or run from the repo)"; exit 2; }
 OUT=/f/ADP-Export/voice-test; mkdir -p "$OUT"
 CAR="${VT_CAREER:-Saved/NewGameTest/chain/chaintest-3.json}"
 [ -e /f/ADP-Export/gpu.lock ] && { echo "STOP: /f/ADP-Export/gpu.lock is taken (another run uses the graphics card)"; exit 1; }

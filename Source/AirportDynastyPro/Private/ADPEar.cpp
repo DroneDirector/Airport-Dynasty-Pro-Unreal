@@ -9,6 +9,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Sound/SoundAttenuation.h"
+#include "Sound/SoundBase.h"
 #include "UObject/UObjectIterator.h"
 
 USoundAttenuation* UADPEar::WorldAtt()
@@ -85,7 +86,13 @@ void UADPEar::Tick(float Dt)
 		if (H.Gain < 0.01f) ++Silent; else if (H.Lp < 4000.f) ++Walled;
 	}
 	static float LogIn = 0.f;
-	if ((LogIn -= Dt) <= 0.f) { LogIn = 60.f; ADP_LOG(TEXT("Ear: %d sounds in the world, %d muffled by walls or floors, %d not heard at all from here"), Heard.Num(), Walled, Silent); }
+	if ((LogIn -= Dt) <= 0.f)
+	{
+		LogIn = 60.f; ADP_LOG(TEXT("Ear: %d sounds in the world, %d muffled by walls or floors, %d not heard at all from here"), Heard.Num(), Walled, Silent);
+		for (const FHeard& H : Heard) if (const UAudioComponent* A = H.A.Get())
+			ADP_LOG(TEXT("Ear:   %s (%s) %.0f m, %d walls%s - level %.2f, muffled to %.0f Hz"), A->Sound ? *A->Sound->GetName() : TEXT("?"), A->GetOwner() ? *A->GetOwner()->GetName() : TEXT("-"),
+				FVector::Dist(Ear, A->GetComponentLocation()) / 100.f, H.Walls, H.bFloor ? TEXT(", other floor") : TEXT(""), H.Gain, H.Lp);
+	}
 }
 
 void UADPEar::Hear(FHeard& H, const FVector& Ear, const APawn* Me)
@@ -130,5 +137,5 @@ void UADPEar::Hear(FHeard& H, const FVector& Ear, const APawn* Me)
 		Gain = FMath::Min(1.f, WallGain[Walls] * (1.f + Near));
 		Lp = FMath::Min(Lp, WallLp[Walls] * (1.f + Near));
 	}
-	H.Gain = Gain; H.Lp = Lp;
+	H.Gain = Gain; H.Lp = Lp; H.Walls = Walls; H.bFloor = bOtherFloor;
 }
