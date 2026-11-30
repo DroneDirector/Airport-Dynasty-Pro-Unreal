@@ -764,6 +764,16 @@ void APaxFlow::StepAppear(int32 Ri, double Now)
 {
 	FRun& R = Runs[Ri];
 	if (R.Spawned >= R.SpawnAt.Num() || Now < R.SpawnAt[R.Spawned]) return;
+	// (-ChainGate, the chain test from the gate - owner 11-30: check-in and security are proven, he watches only the boarding:
+	//  a departure's passengers appear in their gate's room, then go to a seat there as if they had just come up the stairs)
+	static const bool bChainGate = FParse::Param(FCommandLine::Get(), TEXT("ChainGate"));
+	if (bChainGate && !R.bArr && !R.bTest)
+	{
+		if (SpawnGap > 0.f || !FaceReady()) return;
+		if (SpawnGate(Ri) != INDEX_NONE) { ++NAppear; SpawnGap = 0.3f; }
+		else { R.SpawnAt.RemoveAt(R.Spawned); R.Visible = FMath::Max(R.Spawned, R.Visible - 1); ++NDropped; }
+		return;
+	}
 	// (too late for the desks and security: they stay data - the flight never waits for them)
 	if (Now > R.DepT - (R.bTest ? 3.0 : 50.0) * 60.0)
 	{
@@ -817,6 +827,35 @@ void APaxFlow::StepAppear(int32 Ri, double Now)
 	++NAppear;
 	const FVector At = PlanOf(Pl.P);
 	if (Runs[Ri].bTest || NAppear <= 20) ADP_LOG(TEXT("PaxFlow: appeared unseen at plan (%.1f, %.1f), %s%s"), At.X, At.Z, Pl.bTerminalSide ? TEXT("the terminal's side") : TEXT("the car park"), Pl.bCover ? TEXT(", behind something") : TEXT(""));
+}
+
+int32 APaxFlow::SpawnGate(int32 Ri)
+{
+	FRun& R = Runs[Ri];
+	const int32 Gi = WaitRoom(R.Gate); if (!Gates.IsValidIndex(Gi)) return INDEX_NONE;
+	const FGate& G = Gates[Gi];
+	UWorld* W = GetWorld(); FCollisionQueryParams Q(SCENE_QUERY_STAT(ChainGate), false);
+	const float X0 = FMath::Min(G.Plan.X, G.Plan.Z) + 1.f, X1 = FMath::Max(G.Plan.X, G.Plan.Z) - 1.f, Z0 = FMath::Min(G.Plan.Y, G.Plan.W) + 1.f, Z1 = FMath::Max(G.Plan.Y, G.Plan.W) - 1.f;
+	for (int32 k = 0; k < 30; ++k)
+	{
+		const FVector At = PW(Rng.FRandRange(X0, FMath::Max(X0, X1)), G.bF2 ? F2Y : 0.f, Rng.FRandRange(Z0, FMath::Max(Z0, Z1)));
+		if (PaxNav::Ready(W) && PaxNav::Covers(W, At)) { FVector On; if (!PaxNav::Nearest(W, At, 30.f, On)) continue; }
+		if (W->OverlapAnyTestByChannel(At + FVector(0, 0, 100), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(40.f, 80.f), Q)) continue;
+		FHitResult H; if (!W->LineTraceSingleByChannel(H, At + FVector(0, 0, 60), At - FVector(0, 0, 60), ECC_Visibility, Q)) continue;
+		bool bNear = false; for (const FPx& O : Pax) if (O.St != EPx::Gone && O.A.IsValid() && FVector::Dist2D(O.A->GetActorLocation(), At) < 90.f) { bNear = true; break; }
+		if (bNear) continue;
+		++R.Spawned;
+		const int32 i = NewPx(); FPx& P = Pax[i];
+		P.Run = Ri; P.Id = FString::Printf(TEXT("%s-%02d"), *R.Label, R.Spawned); if (R.CabSeats.IsValidIndex(R.Spawned - 1)) P.CabSeat = R.CabSeats[R.Spawned - 1];
+		if (!Body(H.ImpactPoint, Rng.FRandRange(-180.f, 180.f), P)) { P.St = EPx::Gone; FreePx.Add(i); --R.Spawned; return INDEX_NONE; }
+		++R.NLane; ++R.NF2;
+		P.Do = EDo::Upstairs;
+		if (!WayToWait(P)) P.St = EPx::Wait; else P.St = EPx::Walk;
+		if (R.Spawned <= 3) ADP_LOG(TEXT("PaxFlow: %s (%s) appears in gate %d's room for %s (-ChainGate)"), *P.Id, *P.Name, R.Gate, *R.Label);
+		return i;
+	}
+	ADP_WARN(TEXT("PaxFlow: -ChainGate - no free floor in gate %d's room for %s"), R.Gate, *R.Label);
+	return INDEX_NONE;
 }
 
 int32 APaxFlow::SpawnHub(int32 Ri, const FVector& At, int32 Trip, bool bBag)
@@ -1332,7 +1371,10 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	//  walls and other objects and only walk along the floor". Every spot they walk or wait at inside the terminal is put on the
 	//  walking map once - a body's width off walls, belts and chairs - except the last steps up to the scale, their own bag or
 	//  their seat, which are meant to be right at it)
-	if (!P.Way[P.Wi].bSnap && P.Way[P.Wi].Mode == 0 && P.Do != EDo::Screened && PaxNav::Ready(GetWorld()))
+	// (the gate door's steps into and out of the jetway: a narrow opening in the terminal's wall, off the walking map (the door
+	//  was shut when it was made) - 11-30 run: snapped back, kept off the doorway and pushed off its frame, nobody boarded)
+	const bool bGateDoor = P.TunB > P.TunA && ((P.Wi >= P.TunA - 3 && P.Wi < P.TunA) || (P.Wi >= P.TunB && P.Wi < P.TunB + 3));
+	if (!P.Way[P.Wi].bSnap && P.Way[P.Wi].Mode == 0 && P.Do != EDo::Screened && !bGateDoor && PaxNav::Ready(GetWorld()))
 	{
 		FWp& Sp = P.Way[P.Wi]; Sp.bSnap = true;
 		const bool bLast = !P.Way.IsValidIndex(P.Wi + 1);
@@ -1392,7 +1434,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	const bool bTunnel = P.TunB > P.TunA && P.Wi >= P.TunA && P.Wi < P.TunB;
 	// (the security lane's own hand-placed steps - beside the X-ray belt, through the arch: narrower than the wall gap and off the
 	//  walking map by design; 11-30 run: the 45 cm wall gap held the first one in the arch and the whole queue piled up behind)
-	const bool bLane = P.Do == EDo::Screened;   // (and the one-way door just after the arch: a one-way link in the map, never "along" it)
+	const bool bLane = P.Do == EDo::Screened || bGateDoor;   // (and the one-way door just after the arch: a one-way link in the map, never "along" it)
 	P.bQueued = false; P.bDoorWait = false;
 	const FVector Loc = A->GetActorLocation();
 	FVector D = W.P - Loc; D.Z = 0.f;

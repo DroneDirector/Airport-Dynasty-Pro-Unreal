@@ -280,6 +280,7 @@ private:
 
 	// people
 	int32 SpawnDep(int32 Ri, const FVector& At, bool bTerminalSide);
+	int32 SpawnGate(int32 Ri);   // (-ChainGate: straight into the gate's room, the chain test from the gate)
 	int32 SpawnHub(int32 Ri, const FVector& At, int32 Trip, bool bBag);   // (to-do 373: at the town hub's shelter, for their coach run)
 	void StepAppear(int32 Ri, double Now);   // (to-do 294: the next departing passenger, at a landside place no camera sees)
 	int32 SpawnArr(int32 Ri);

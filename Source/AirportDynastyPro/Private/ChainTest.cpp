@@ -232,10 +232,12 @@ namespace
 			if (C.Sub == 0)
 			{
 				// on to two hours before the first one
-				if ((Pa->Sched - Sn).GetTotalMinutes() > 124.0) { if (C.Speed != 60.f) ChSpeed(60.f, 1.f); return true; }
+				// (-ChainGate, owner 11-30: only the boarding watched - on to 40 min before, the passengers straight into the gate's room)
+				const bool bGate = FParse::Param(FCommandLine::Get(), TEXT("ChainGate"));
+				if ((Pa->Sched - Sn).GetTotalMinutes() > (bGate ? 40.0 : 124.0)) { if (C.Speed != 60.f) ChSpeed(60.f, 1.f); return true; }
 				ChSpeed(1.f, 1.f);
 				if (Pa->Booked < Pa->Pax()) ChProblem(FString::Printf(TEXT("the booking isn't closed: %d of %d"), Pa->Booked, Pa->Pax()));
-				ChSave(2); C.DepA = Pa->Sched; C.DepB = Pb->Sched;
+				if (!bGate) ChSave(2); C.DepA = Pa->Sched; C.DepB = Pb->Sched;
 				ChSpeed(5.f, 5.f); ChSub(); return true;
 			}
 			if (C.Sub == 1)
