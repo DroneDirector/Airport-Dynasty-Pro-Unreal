@@ -119,19 +119,24 @@ for side in (-1, 1):
         for i in range(k):
             j = (i + 1) % k
             for ring in ((outer[i], outer[j], edge[j], edge[i]), (edge[i], edge[j], deep[j], deep[i])):
-                f = bs.faces.new(ring if side < 0 else ring[::-1])
+                f = bs.faces.new(ring[::-1] if side < 0 else ring)   # lip faces out of the aircraft, wall faces the window's middle
                 for l in f.loops: l[uvs].uv = (0.5, 0.5)
         # outer pane: a flat sheet 12 mm in, just inside the seal wall
         cs = [on_skin(y - n2[0] * 0.003, z - n2[1] * 0.003, side, 0.0) for (y, z), n2 in zip(ol, nn)]
-        pv = [bp.verts.new(p - n * PANE_IN) for p, n in cs]
-        f = bp.faces.new(pv if side < 0 else pv[::-1])
-        for l in f.loops: l[uvp].uv = (l.vert.co.y * 2, l.vert.co.z * 2)
-def finish(bm, name, m):
+        # both faces of the pane (2 mm apart), so the glass shows from outside and from the cabin
+        for d_, flip in ((PANE_IN, side < 0), (PANE_IN + 0.002, side > 0)):
+            pv = [bp.verts.new(p - n * d_) for p, n in cs]
+            f = bp.faces.new(pv if flip else pv[::-1])
+            for l in f.loops: l[uvp].uv = (l.vert.co.y * 2, l.vert.co.z * 2)
+def finish(bm, name, m, solid=0.0):
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bm.normal_update()
+    if solid:
+        # a real thickness, so the rubber is a closed body: no side of it is ever hidden (the game draws one side of a face)
+        bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=solid); bm.normal_update()
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     for p in me.polygons: p.use_smooth = True
     me.materials.append(m); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
-finish(bs, 'WindowSeals', M_SEAL); finish(bp, 'WindowPanesOuter', M_PANE)
+finish(bs, 'WindowSeals', M_SEAL, solid=0.003); finish(bp, 'WindowPanesOuter', M_PANE)
 # #endregion
 
 # #region ── The FlightGear model's own plain cabin shell goes to its own part ──
