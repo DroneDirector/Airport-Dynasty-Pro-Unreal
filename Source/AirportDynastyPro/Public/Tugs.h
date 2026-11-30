@@ -38,6 +38,8 @@ class AIRPORTDYNASTYPRO_API ATugs : public AActor
 public:
 	ATugs();
 	static ATugs* Get(UWorld* W);
+	/** The test camera (owner 11-30 "always show what's going on"): the crew within R cm of At who are doing something now. */
+	void CrewNear(const FVector& At, float R, TArray<TPair<TWeakObjectPtr<AActor>, FString>>& Out) const;
 	int32 HangarTugs() const;   // (the hangar tugs there are: owned from the start - the vehicles list)
 	/** Vehicles owned (to-do 318): the pushback and hangar tugs, their state and place (their wear is not kept). */
 	void OwnedList(TArray<struct FOwnedVehicle>& Out) const;

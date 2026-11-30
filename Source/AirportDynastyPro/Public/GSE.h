@@ -54,6 +54,8 @@ public:
 	/** The manager (made once, by the tugs). */
 	static AGSE* Get(UWorld* W);
 	static AGSE* Find(const UWorld* W);
+	/** The test camera: the vehicles within R cm of At that are on a job or moving. */
+	void VehiclesNear(const FVector& At, float R, TArray<TPair<TWeakObjectPtr<AActor>, FString>>& Out) const;
 	virtual void Tick(float Dt) override;
 	/** A departure coming up at the stand whose nose line is at StandX (ATugs::Prepare): its baggage train goes out. */
 	void Departure(const FString& Key, float StandX);

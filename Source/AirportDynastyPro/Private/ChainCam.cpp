@@ -13,6 +13,8 @@
 #include "A320Cabin.h"
 #include "BabylonModel.h"
 #include "SimTraffic.h"
+#include "Tugs.h"
+#include "GSE.h"
 #include "DepartureBelts.h"
 #include "BaggageBelts.h"
 #include "TerminalDoors.h"
@@ -38,6 +40,7 @@
 
 // (owner 11-30: the test window is the screen's own size - 3840x1080, all of it seen - and the pictures are rendered apart at
 //  3840x2160, whatever the window is)
+static struct { TSet<FString> Done; double At = 0.0; FString Id; } GPics;
 static void Shot4K(const FString& Name)
 {
 	FHighResScreenshotConfig& C = GetHighResScreenshotConfig();
@@ -183,6 +186,32 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 	static const int32 Focus = [] { int32 F = 0; if (!FParse::Value(FCommandLine::Get(), TEXT("ChainFocus="), F) && FParse::Param(FCommandLine::Get(), TEXT("ChainGate"))) F = 9; return F; }();
 	TArray<APaxFlow::FScene> All; P->Scenes(All); if (Focus <= 0) ASimTraffic::Scenes(W, All);
 	if (Focus > 0) All.RemoveAll([](const APaxFlow::FScene& S) { return S.Gate != Focus; });
+	// (owner 11-30 "always show what's going on, always": with one gate watched, also its aircraft landing, taxiing in and
+	//  pushing back, every vehicle on a job at its stand, and every ground crew member at work there - chocks, cones, the
+	//  cleaners in the cabin - each a step of its own the director takes turns with)
+	if (Focus > 0)
+	{
+		TArray<APaxFlow::FScene> Tr; ASimTraffic::Scenes(W, Tr, FString::Printf(TEXT("STAND-%d"), Focus));
+		for (APaxFlow::FScene& S : Tr) { S.Gate = Focus; All.Add(S); }
+		const AJetwayRigs* R = AJetwayRigs::Get(W); const int32 J = P->GateJetway(Focus);
+		if (R && J != INDEX_NONE)
+		{
+			const FVector C = R->Console(J);
+			TArray<TPair<TWeakObjectPtr<AActor>, FString>> Near;
+			if (ATugs* T = ATugs::Get(W)) T->CrewNear(C, 7000.f, Near);
+			const int32 NCrew = Near.Num();
+			if (AGSE* G = AGSE::Find(W)) G->VehiclesNear(C, 9000.f, Near);
+			for (int32 i = 0; i < Near.Num(); ++i)
+			{
+				AActor* A = Near[i].Key.Get(); if (!A) continue;
+				APaxFlow::FScene S; S.Gate = Focus; S.Who = A; S.At = A->GetActorLocation(); S.Face = A->GetActorForwardVector();
+				S.Kind = i < NCrew ? 12 : 13; S.Id = (i < NCrew ? TEXT("CREW ") : TEXT("GSE ")) + Near[i].Value;
+				S.Line = i < NCrew ? FString::Printf(TEXT("Gate %d ground crew    %s"), Focus, *Near[i].Value) : FString::Printf(TEXT("Gate %d    %s"), Focus, *Near[i].Value);
+				if (i >= NCrew) S.At.Z += 100.f;
+				All.Add(S);
+			}
+		}
+	}
 	const double Held = Now - GDir.Since;
 	const APaxFlow::FScene* Cur = All.FindByPredicate([](const APaxFlow::FScene& S) { return S.Id == GDir.Id; });
 	// the pictures asked for: five or more people in a jetway - at the game's own speed, two views
@@ -301,6 +330,10 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 			else if (S.Jet != INDEX_NONE) { if (!CcJetway(W, S.Jet, (int32(Now) / 10) % 2 == 0, 0, All, Eye, Look)) continue; }
 			else if (!CcPlace(W, S.At, S.Face, S.Who.Get(), Eye)) continue;
 			GDir.Id = S.Id; GDir.Kind = S.Kind; GDir.Since = Now; GDir.LostAt = 0.0; GDir.Eye = Eye; GDir.Look = Look; GDir.Line = S.Line; GDir.bCut = true; GDir.Shown.Add(S.Kind, Now);
+			// (owner 11-30 "take some high quality PNG images": with -ChainShots one 3840x2160 picture of each step the first time
+			//  it is shown - each ground crew member and vehicle its own - 3 s after the cut, once the camera has settled)
+			{ const FString Key = S.Kind == 12 || S.Kind == 13 ? S.Id : FString::FromInt(S.Kind);
+			  if (bShots && GPics.Done.Num() < 24 && !GPics.Done.Contains(Key)) { GPics.Done.Add(Key); GPics.At = Now + 3.0; GPics.Id = S.Id; } }
 			GDir.ArmOff = Eye - Look; GDir.Arm.Reset();
 			GDir.Drift = FVector::CrossProduct((Look - Eye).GetSafeNormal2D(), FVector::UpVector) * (S.Kind >= 20 ? 40.f : 9.f);
 			GDir.Fov = S.Jet != INDEX_NONE ? 70.f : S.Kind >= 20 ? 45.f : 58.f;
@@ -309,6 +342,15 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 		Cur = All.FindByPredicate([](const APaxFlow::FScene& S) { return S.Id == GDir.Id; });
 	}
 	if (GDir.Id.IsEmpty()) return;
+	if (GPics.At > 0.0 && Now >= GPics.At)
+	{
+		if (GDir.Id == GPics.Id)
+		{
+			FString N = TEXT("Chain_") + FString::Printf(TEXT("%02d_"), GPics.Done.Num()) + GPics.Id; for (TCHAR& C : N) if (!FChar::IsAlnum(C) && C != TEXT('_') && C != TEXT('-')) C = TEXT('_');
+			Shot4K(N); ADP_LOG(TEXT("CHAIN TEST: picture %s taken (%s)"), *N, *GDir.Line);
+		}
+		GPics.At = 0.0;
+	}
 	// steady: the eye drifts slowly sideways, the look eases after the subject
 	if (Cur && !(Cur->Jet != INDEX_NONE && GDir.Fov == 70.f)) { const FVector To = Cur->At + FVector(0, 0, Cur->Kind >= 20 ? 250.f : 110.f); GDir.Look = GDir.bCut ? To : FMath::VInterpTo(GDir.Look, To, Dt, 2.f); GDir.Line = Cur->Line; }
 	const AActor* Mover = Cur && Cur->Jet == INDEX_NONE ? Cur->Who.Get() : nullptr;

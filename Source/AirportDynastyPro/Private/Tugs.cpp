@@ -1110,3 +1110,12 @@ bool ATugs::AllDone() const
 	if (const AGSE* G = AGSE::Find(GetWorld())) if (G->IsTest()) return G->AllDone() && (bWorked || !G->HadDeparture());
 	return bWorked;
 }
+
+void ATugs::CrewNear(const FVector& At, float R, TArray<TPair<TWeakObjectPtr<AActor>, FString>>& Out) const
+{
+	for (const FCrew& C : Crew)
+	{
+		AActor* A = C.A.Get(); if (!A || A->IsHidden() || (C.Q.Num() == 0 && !C.Follow)) continue;
+		if (FVector::Dist(A->GetActorLocation(), At) <= R) Out.Add(TPair<TWeakObjectPtr<AActor>, FString>(C.A, C.Name));
+	}
+}

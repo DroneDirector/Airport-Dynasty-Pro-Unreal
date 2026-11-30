@@ -1410,3 +1410,12 @@ bool AGSE::StartFor(const FString& Key, float StandX)
 	ADP_LOG(TEXT("GSE: no pair of free carts for %s's baggage"), *Key);
 	return false;
 }
+
+void AGSE::VehiclesNear(const FVector& At, float R, TArray<TPair<TWeakObjectPtr<AActor>, FString>>& Out) const
+{
+	for (const FTractor& T : Tractors)
+	{
+		ABabylonModel* M = T.M.Get(); if (!M || M->IsHidden() || (T.Job == EJob::None && T.Speed < 30.f)) continue;
+		if (FVector::Dist(M->GetActorLocation(), At) <= R) Out.Add(TPair<TWeakObjectPtr<AActor>, FString>(T.M, T.Name));
+	}
+}

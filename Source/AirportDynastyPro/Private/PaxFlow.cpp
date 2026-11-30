@@ -1744,6 +1744,10 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 			if (PaxNav::Along(GetWorld(), Loc, N, On)) { if (FVector::Dist2D(On, N) > 3.f) N = FVector(On.X, On.Y, N.Z); }
 			else if (PaxNav::Nearest(GetWorld(), Loc, 150.f, On) && FVector::Dist2D(On, Loc) > 2.f)
 			{ N = Loc + (On - Loc).GetSafeNormal2D() * FMath::Min(FVector::Dist2D(On, Loc), FMath::Max(Mv, 1.f)); N.Z = Loc.Z; P.HeldBy = TEXT("off the walking map - back onto it"); }
+			// (11-30 gate test: 17 held 12 s and more with nothing named - the map's edge cut every step to nothing, straight at a
+			//  cut-out (a belt's, a chair row's) the next point lay behind. Named, and the way looked up again from where they stand)
+			if (Mv > 1.f && Dist > 80.f && FVector::Dist2D(N, Loc) < Mv * 0.25f && P.Way.IsValidIndex(P.Wi))
+			{ P.HeldBy = TEXT("the walking map's edge - a cut-out between them and the next point"); if (P.ReplanT <= 0.f) { P.ReplanT = 1.5f; P.Way[P.Wi].bNav = false; } }
 		}
 	}
 	// (owner 11-30: "keep clear of walls at a safe distance so they don't get stuck in the wall". The walking map's edge is 30 cm
@@ -2469,7 +2473,11 @@ void APaxFlow::WayArrivals(FPx& P)
 	Add(PXARRESC, 0.f, PXARRFOOT + 0.25f, 2);   // (riding down)
 	Add(PXARRESC, 0.f, PXARRFOOT - 1.6f);
 	int32 B = ABaggageBelts::BeltOf(GetWorld(), R.Label); if (B == INDEX_NONE) B = 2;
-	Add(PXCLAIM[B] + Rng.FRandRange(-6.5f, 6.5f), 0.f, 31.f - 1.8f - Rng.FRandRange(0.9f, 1.6f));
+	// (11-30 gate test, 13 held at belt 1: a belt's long side runs north-south - plan z 31 +-7.5 straight, x +-1.8 to the plates'
+	//  middle, +-2.3 to the skirt - so a spot at x +-6.5, z 28 lay inside the belt, cut out of the walking map: the way was never
+	//  found and they pressed against the skirt. They wait beside one of its long sides, a step back from the edge, along it)
+	const float BeltSide = Rng.FRand() < 0.5f ? -1.f : 1.f;
+	Add(PXCLAIM[B] + BeltSide * (2.3f + Rng.FRandRange(0.9f, 1.6f)), 0.f, 31.f + Rng.FRandRange(-6.5f, 6.5f));
 	P.Do = EDo::AtClaim; P.Stage = FString::Printf(TEXT("down the arrivals escalators to belt %d"), B + 1);
 }
 
@@ -2961,7 +2969,7 @@ void APaxFlow::StepPx(int32 i, float Dt)
 		// (to the belt's edge by the bag: out from the belt's middle line)
 		const FVector Pl = PlanOf(At);
 		int32 Bi = 0; for (int32 b = 1; b < 5; ++b) if (FMath::Abs(PXCLAIM[b] - Pl.X) < FMath::Abs(PXCLAIM[Bi] - Pl.X)) Bi = b;
-		const FVector C = PW(FMath::Clamp(Pl.X, PXCLAIM[Bi] - 7.5f, PXCLAIM[Bi] + 7.5f), 0, 31.f);
+		const FVector C = PW(PXCLAIM[Bi], 0, FMath::Clamp(float(Pl.Z), 31.f - 7.5f, 31.f + 7.5f));   // (the middle line runs north-south)
 		const FVector Out = FVector(At.X - C.X, At.Y - C.Y, 0.f).GetSafeNormal();
 		const FVector To = FVector(At.X, At.Y, A->GetActorLocation().Z) + Out * 95.f;
 		if (FVector::Dist2D(At, A->GetActorLocation()) < 125.f)

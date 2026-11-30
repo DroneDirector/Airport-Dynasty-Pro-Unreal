@@ -661,7 +661,7 @@ int32 PaxNav::Legs(UWorld* W, FString* Summary)
 	// ---- out: the arrivals escalators' foot -> every belt -> the doors -> a car
 	const FVector ArrFoot = F1(-77.18f, 37.46f - 1.6f);
 	const float Claim[] = {-60.8f, -48.15f, -35.5f, -22.85f, -10.2f};
-	for (int32 k = 0; k < 5; ++k) Leg(FString::Printf(TEXT("arrivals escalators' foot -> belt %d -> out of the doors"), k + 1), { ArrFoot, F1(Claim[k], 28.f), F1(-36.5f, 8.f), F1(-36.5f, -1.5f), G(-36.5f, -7.f) });
+	for (int32 k = 0; k < 5; ++k) Leg(FString::Printf(TEXT("arrivals escalators' foot -> belt %d -> out of the doors"), k + 1), { ArrFoot, F1(Claim[k] - 3.4f, 28.f), F1(-36.5f, 8.f), F1(-36.5f, -1.5f), G(-36.5f, -7.f) });
 	Leg(TEXT("the whole way out: arrivals escalators' foot -> car park"), { ArrFoot, Cars.Num() ? Cars[0] : G(75.f, -60.f) });
 	// ---- and what must stay shut for passengers
 	Leg(TEXT("SHUT: airside lobby back into security"), { F1(70.f, 47.f), F1(70.f, 40.f) }, true);
