@@ -1,3 +1,31 @@
+# Stop note - 2026-11-30, evening
+
+## Done
+- 1f1b20a8 (pushed): crew hold what they carry with both hands on the grip (IK); whole-subject framing for crew and
+  vehicles; sharp 4K pictures; sun hour for tests.
+- Sunset gate test (16:15 sun, 17 min): landing, taxi-in, all GSE, crew, deboarding and baggage claim, shown live.
+  30 of 30 passengers off. 20 good 4K pictures sent. FAILED on 1 problem: 8 times someone was stuck at the walking-map
+  edge (6 at the arrivals escalators to belts 1/3, 2 waiting for the town coach).
+- Camera fixes, written after the run (see below for whether they are committed): the crew camera swings around
+  walls, glass and fuselage instead of sitting inside them; the outside jetway view frames the whole jetway
+  (nose, cab, tunnel, rotunda).
+- New standing rules saved: vehicles always in view; lights come on when crew or passengers get into a vehicle;
+  the whole jetway in frame; NPC talk voiced (Chatterbox, proximity), in turns, making sense, the schedule wins.
+
+## Half-done
+- Vehicle lights on entry: rule saved, not built. There is no shared headlight switch yet (only GSEFuel work lights).
+
+## Next
+1. FIRST on 12-01: Epic's built-in MetaHuman clothing and shoes on every passenger and crew member (nobody barefoot).
+2. Arrival bags go onto check-in desk 1's belt (DepBelts) and not onto the claim belt: 0 bags collected.
+3. NPC conversations: strict turns (a line started 1 s into the speaker's own line), Chatterbox only (some Kokoro),
+   no repeated lines, the schedule breaks off a chat.
+4. Stuck at the escalator/coach walking-map edge (8 times).
+5. Testing issues open: barefoot base clothes; orange glow under the nose from the GPU lamp; van lights off with a
+   driver in; the airfield dark in the mountain's shadow at 16:15; white-stick trees; a bent floodlight mast;
+   livery lettering garbled at an angle; green specks in the sky; jagged lake edges; "no baggage handler free";
+   the crew camera fix not yet seen in a run.
+
 # Stop note - 2026-11-29, evening
 
 ## Done (all pushed)

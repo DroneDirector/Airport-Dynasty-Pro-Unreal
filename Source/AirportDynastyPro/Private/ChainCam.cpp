@@ -149,17 +149,18 @@ namespace
 		const AActor* Ac = JR->AircraftAtStand(Jet);
 		FVector Nose = Mid + Front * 500.f; FBox Ab(ForceInit);
 		if (Ac) { Ab = Ac->GetComponentsBoundingBox(false); if (Ab.IsValid) Nose = FVector(Ab.GetCenter().X, Ab.Max.Y - 350.f, Mid.Z - 60.f); }
-		const FVector Tun = FMath::Lerp(Ro, Mid, 0.45f), Focus = (Nose + Mid + Tun) / 3.f;
+		// (owner's golden rule 11-30: the WHOLE jetway in frame - rotunda, tunnel, cab - with the aircraft's nose and door)
+			const FVector Tun = FMath::Lerp(Ro, Mid, 0.45f), Focus = (Nose + Mid + Tun + Ro) / 4.f;
 		const float Apron = P->Floor2Z() - 600.f;
 		TArray<TPair<float, FVector>> Best;
-		for (const float D : {1900.f, 2500.f, 3100.f})
+		for (const float D : {2500.f, 3100.f, 3700.f})
 			for (int32 k = 0; k < 24; ++k)
 			{
 				FVector E = Focus + FRotator(0.f, k * 15.f, 0.f).Vector() * D; E.Z = Apron + 380.f;   // (3.8 m over the apron)
 				if (E.Y > Ro.Y - 250.f) continue;                                                    // (out on the apron, never the terminal's side)
 				if (Ab.IsValid && Ab.ExpandBy(FVector(250.f, 250.f, 0.f)).IsInsideXY(E)) continue;
 				// (the three in one frame, and nothing before them: the last metres towards them are their own)
-				float Wide = 0.f; const FVector Pt[3] = {Nose, Mid, Tun}; bool bOk = true; const FVector Mv = (Focus - E).GetSafeNormal2D();
+				float Wide = 0.f; const FVector Pt[4] = {Nose, Mid, Tun, Ro + FVector(0, 0, 150.f)}; bool bOk = true; const FVector Mv = (Focus - E).GetSafeNormal2D();
 				for (const FVector& Q : Pt)
 				{
 					const FVector V = Q - E; Wide = FMath::Max(Wide, FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(float(FVector::DotProduct(V.GetSafeNormal2D(), Mv)), -1.f, 1.f))));
@@ -436,7 +437,26 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 			// the arm itself lengthened to that, so the spring keeps it there; this frame's eye backed off along the same line
 			if (GDir.ArmOff.Size() < D) GDir.ArmOff = GDir.ArmOff.GetSafeNormal() * D;
 			if (FVector::Dist(GDir.Eye, Mid) < D) GDir.Eye = Mid - F * D;
-			GDir.Rot = Dir;
+			// never backed through a jetway, the aircraft, a wall or glass (11-30: three crew pictures were taken from inside them):
+			// the line from the subject to the eye must be open; if not, the arm swings round to the first open bearing at that
+			// length, and failing every one the eye stays on this side of what is in the way
+			FCollisionQueryParams Qo(SCENE_QUERY_STAT(ChainCamWhole), false, Mover);
+			if (APawn* Pp = PC->GetPawn()) Qo.AddIgnoredActor(Pp);
+			FCollisionObjectQueryParams Ob; Ob.AddObjectTypesToQuery(ECC_WorldStatic); Ob.AddObjectTypesToQuery(ECC_WorldDynamic);
+			const FVector Out = (GDir.Eye - Mid).GetSafeNormal(); const float Len = FVector::Dist(GDir.Eye, Mid);
+			FHitResult Hb;
+			if (W->SweepSingleByObjectType(Hb, Mid, GDir.Eye, FQuat::Identity, Ob, FCollisionShape::MakeSphere(20.f), Qo))
+			{
+				bool bFound = false;
+				for (const float Yw : { 40.f, -40.f, 80.f, -80.f, 120.f, -120.f, 160.f, -160.f })
+				{
+					const FVector E = Mid + Out.RotateAngleAxis(Yw, FVector::UpVector) * Len; FHitResult Hy;
+					if (W->SweepSingleByObjectType(Hy, Mid, E, FQuat::Identity, Ob, FCollisionShape::MakeSphere(20.f), Qo)) continue;
+					GDir.ArmOff = GDir.ArmOff.RotateAngleAxis(Yw, FVector::UpVector); GDir.Eye = E; GDir.bCut = true; bFound = true; break;
+				}
+				if (!bFound) GDir.Eye = Mid + Out * FMath::Max(80.f, Hb.Distance - 30.f);
+			}
+			GDir.Rot = (Mid - GDir.Eye).GetSafeNormal().Rotation();
 		}
 	}
 	else
