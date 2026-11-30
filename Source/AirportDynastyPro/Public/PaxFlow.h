@@ -135,6 +135,8 @@ public:
 	 *  lately it began. Jet: in that jetway. */
 	struct FScene { FString Id, Line; FVector At = FVector::ZeroVector, Face = FVector(1, 0, 0); int32 Kind = 0, Jet = -1; double News = 0.0; TWeakObjectPtr<const AActor> Who; };
 	void Scenes(TArray<FScene>& Out) const;
+	/** The aircraft with a cabin where most passengers sit now (Seated: how many; null when nobody) - the cabin pictures. */
+	class ABabylonModel* CabinBusiest(int32& Seated) const;
 	/** The measured inside of a docked jetway (the latest flight at it): its floor's middle, from the aircraft's door to the gate's. */
 	void JetwayLine(int32 Jet, TArray<FVector>& Out) const;
 
@@ -160,7 +162,7 @@ private:
 		float DevIn = -1.f, DevFor = 0.f; uint8 Dev = 0;   // (waiting at the gate: the phone / tablet out - APaxProps; in how long, for how long, which)
 		int32 Rev = INDEX_NONE, RevComp = INDEX_NONE, RevPhase = 0, RevSide = 0; float RevT = 0.f; FVector RevFrom = FVector::ZeroVector; TArray<FWp> RevAfter;   // (a revolving door: which, the compartment, 0 waiting 1 stepping in 2 riding 3 stepping out; the way on after it)
 		int32 TunA = 0, TunB = 0;    // (the way points inside the jetway: [TunA, TunB) - held within its walls, APaxFlow::FSlice)
-		FVector StuckAt = FVector::ZeroVector; float StuckT = 0.f, ReplanT = 0.f, CornerT = 0.f; bool bQueued = false, bDoorWait = false; FString HeldBy; FVector HeldAt = FVector::ZeroVector; int32 HeldN = 0; TArray<int32> NoSeat;   // (not getting on: where, how long; behind someone - a queue, not stuck; what held them)
+		FVector StuckAt = FVector::ZeroVector; float StuckT = 0.f, ReplanT = 0.f, CornerT = 0.f; bool bQueued = false, bDoorWait = false; FString HeldBy; FVector HeldAt = FVector::ZeroVector; int32 HeldN = 0; float HoldT = 0.f; TArray<int32> NoSeat;   // (HoldT: held behind someone in a jetway, how long) (not getting on: where, how long; behind someone - a queue, not stuck; what held them)
 		FVector LooseFrom = FVector::ZeroVector, LooseTo = FVector::ZeroVector; float LooseT = -1.f;       // (truly held by geometry: eased back to the nearest free point)
 		int32 Hide = INDEX_NONE, HideTries = 0; float HideIn = 0.f;   // (leaving, to-do 294: the unseen place they walk to - ADPUnseen; how many were seen when they got there)
 		bool bHome = false;          // (on the way home: too late, or their flight is off)

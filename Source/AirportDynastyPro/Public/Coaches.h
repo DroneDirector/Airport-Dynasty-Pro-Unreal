@@ -88,6 +88,9 @@ public:
 	 *  cannot pull out without touching the coach in front it first backs up only as far as it needs, the reverse beep
 	 *  sounding. Bay: the hub bay (INDEX_NONE: the first free one). False (logged) when it cannot go. */
 	bool SendOnRoute(int32 Coach, bool bToTown, int32 Bay = INDEX_NONE, float LimitMs = 13.9f);   // (LimitMs: its top speed, m/s - the town hub's traffic)
+	/** Could it pull out of where it stands now (backing up as far as allowed) without touching another coach? (11-30: the
+	 *  coaches parked nose-in in a row - each one's way out runs through the next; the town hub picks one that can) */
+	bool CanPullOut(int32 Coach, bool bToTown) const;
 	/** Being sent (backing up, or its riders driving the loop)? */
 	bool OnRoute(int32 Coach) const { return RouteGo.Contains(Coach); }
 	/** Parked square in a terminal bay (its root within 1.5 m of the bay's, facing its way). */

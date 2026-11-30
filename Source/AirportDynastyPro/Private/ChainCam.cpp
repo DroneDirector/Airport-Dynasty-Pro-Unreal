@@ -3,12 +3,15 @@
 // desk, security, escalator, gate, jetway, off the aircraft, belt, walking out), an aircraft moving, a jetway driving out - each
 // at least 8 s, slow smooth moves, never through a wall, the interface away but a one-line caption. The view is the player's
 // camera's, so streaming and detail come with it. It only looks: nothing of the test changes. Off: -NoChainCam.
-// -ChainShots: the pictures of passengers in the jetway (Chain_Jetway_Inside / _Outside), taken at the game's own speed.
+// -ChainShots: the pictures of passengers in the jetway (Chain_Jetway_Inside / _Outside), taken at the game's own speed;
+// and in the A320's cabin once 12 sit (Chain_Cabin_FromBack / _FromFront, from the aisle at eye height - owner, 11-30).
 #include "ChainTest.h"
 #include "ADPSpringCam.h"
 #include "ADPLog.h"
 #include "JetwayRigs.h"
 #include "PaxFlow.h"
+#include "A320Cabin.h"
+#include "BabylonModel.h"
 #include "SimTraffic.h"
 #include "DepartureBelts.h"
 #include "BaggageBelts.h"
@@ -178,6 +181,44 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 			// (at the window's own size: a change to 4K did not take while it ran - for 4K the run itself is started with -ResX / -ResY)
 			GDir.Shot = 1 + K.Key * 10; GDir.ShotAt = Now; GDir.bCut = true; ADP_LOG(TEXT("CHAIN TEST: camera in jetway %d, %d passengers in it"), K.Key, K.Value); break;
 		}
+	}
+	// the cabin: once a dozen sit in one A320, two views down its aisle (from the last row forward, from the first row back)
+	static int32 CabShots = 0; static double CabAt = 0.0; static TWeakObjectPtr<ABabylonModel> CabPl; static FVector CabEye[2], CabLook[2];
+	if (bShots && GDir.Shot == 0 && CabShots == 0 && CabAt == 0.0)
+	{
+		int32 Seated = 0; ABabylonModel* Pl = P->CabinBusiest(Seated);
+		TArray<FString> Sn; ADPA320Cabin::SeatNumbers(Sn);
+		int32 Lo = 999, Hi = 0; for (const FString& S : Sn) { const int32 Rw = FCString::Atoi(*S); Lo = FMath::Min(Lo, Rw); Hi = FMath::Max(Hi, Rw); }
+		FVector A, B;
+		if (Pl && Seated >= 12 && Hi > Lo && ADPA320Cabin::SeatPointWorld(Pl, FString::Printf(TEXT("%dC"), Hi), TEXT("AisleStand"), A) && ADPA320Cabin::SeatPointWorld(Pl, FString::Printf(TEXT("%dC"), Lo), TEXT("AisleStand"), B))
+		{
+			const FVector Up(0, 0, 160.f), Al = (B - A).GetSafeNormal();
+			CabEye[0] = A + Up + Al * 40.f; CabLook[0] = B + FVector(0, 0, 120.f);
+			CabEye[1] = B + Up - Al * 40.f; CabLook[1] = A + FVector(0, 0, 120.f);
+			CabPl = Pl; CabAt = Now;
+			if (UADPSim* S = UADPSim::Get(W)) { GDir.SpeedWas = S->Speed(); S->SetSpeed(1.0); }
+			GDir.DilWas = UGameplayStatics::GetGlobalTimeDilation(W); UGameplayStatics::SetGlobalTimeDilation(W, 1.f);
+			ADP_LOG(TEXT("CHAIN TEST: camera in the cabin of %s, %d passengers seated"), *Pl->GetName(), Seated);
+		}
+	}
+	if (CabAt > 0.0 && CabShots < 2)
+	{
+		const double T = Now - CabAt; const int32 V = T < 4.0 ? 0 : 1;
+		if (!CabPl.IsValid()) { CabShots = 2; }
+		else
+		{
+			GDir.Cam->GetCameraComponent()->SetFieldOfView(80.f);
+			GDir.Cam->SetActorLocationAndRotation(CabEye[V], (CabLook[V] - CabEye[V]).Rotation());
+			if (PC->GetViewTarget() != GDir.Cam.Get()) PC->SetViewTarget(GDir.Cam.Get());
+			if ((CabShots == 0 && T > 3.0) || (CabShots == 1 && T > 7.0))
+			{
+				FScreenshotRequest::RequestScreenshot(CabShots == 0 ? TEXT("Chain_Cabin_FromBack") : TEXT("Chain_Cabin_FromFront"), false, false);
+				ADP_LOG(TEXT("CHAIN TEST: cabin picture %d taken"), CabShots + 1); ++CabShots;
+			}
+			if (CabShots < 2 || T < 8.0) return;
+		}
+		if (UADPSim* S = UADPSim::Get(W)) S->SetSpeed(GDir.SpeedWas);
+		UGameplayStatics::SetGlobalTimeDilation(W, GDir.DilWas); GDir.Id.Empty(); GDir.bCut = true;
 	}
 	if (GDir.Shot)
 	{

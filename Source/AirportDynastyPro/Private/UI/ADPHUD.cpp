@@ -2468,6 +2468,18 @@ void AADPHUD::Tick(float Dt)
 	TickUpdateDownload(Dt);
 	TickBoards(Dt);
 	if (ResumeNewGameAt >= 0.f && bMenusReady && (ResumeNewGameAt += Dt) > 1.5f) { ResumeNewGameAt = -1.f; bSitePicked = true; OpenWhoAreYou(); }
+	// the menus page sometimes starts without its link to the game (seen 11-30: the page loaded, but none of its messages
+	// arrived and the title never came up): not ready 20 s after it was made = it is loaded again, up to 3 times
+	{
+		static const SWebBrowser* Watched = nullptr; static float Waited = 0.f; static int32 Reloads = 0;
+		if (Browser.Get() != Watched) { Watched = Browser.Get(); Waited = 0.f; Reloads = 0; }
+		if (Browser.IsValid() && !bMenusReady && Reloads < 3 && (Waited += Dt) > 20.f)
+		{
+			Waited = 0.f; ++Reloads;
+			ADP_WARN(TEXT("Menus page: not ready 20 s after it opened (no link to the game) - loaded again (%d of 3)"), Reloads);
+			Browser->Reload();
+		}
+	}
 	// the sun's shadows follow what you do (owner, 2026-11-16): on foot or driving they reach about 2.6 km (the airport,
 	// the town, the hills nearby - inside buildings exactly as before), flying, in the drone or the flight viewer, or
 	// high above the ground, the full 42 km. (r.Shadow.Virtual.Clipmap.LastLevel: 18 = 2^18 cm, 22 = 2^22 cm; changed

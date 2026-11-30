@@ -47,6 +47,13 @@ void APaxFlow::CabinSeats(FRun& R)
 #pragma endregion
 
 #pragma region Aircraft
+ABabylonModel* APaxFlow::CabinBusiest(int32& Seated) const
+{
+	ABabylonModel* Best = nullptr; Seated = 0;
+	for (const FRun& R : Runs) if (!R.bArr && R.CabPlane.IsValid() && R.Aboard > Seated) { Seated = R.Aboard; Best = R.CabPlane.Get(); }
+	return Best;
+}
+
 ABabylonModel* APaxFlow::CabinPlane(FRun& R)
 {
 	// (the flight's own aircraft with a cabin, within 40 m of its jetway's door point - looked for every 2 s, not each frame)

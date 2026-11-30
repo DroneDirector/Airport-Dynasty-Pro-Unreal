@@ -1413,7 +1413,15 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 			// (a tight gap: the shoulders turned - the near one forward - by the spine, the feet going on)
 			if (R < 85.f && Ahead > -10.f && FMath::Abs(Off) > 18.f && FMath::Abs(Off) < 62.f) TurnWant = FMath::Sign(Off) * -38.f;
 			// (someone right in front going the same way, or in the narrow jetway: behind them, never pushed on)
-			if (Ahead > 0.f && FMath::Abs(Off) < 26.f && R < 62.f && (Along > 0.3f || bTunnel)) { P.bQueued = true; bHold = true; }
+			// (11-30 chain run: at the gate's jetway door CHB 102's arrivals and CHB 105's boarders stood face to face, and two
+			//  arrivals side by side - each waiting for the other, for good, 0 aboard. When the other waits for me just the same,
+			//  one goes on, the other waits: those getting off first, else the one who came first; the one going on keeps right)
+			const FVector OFw = FRotator(0.f, OA->GetActorRotation().Yaw + 90.f, 0.f).Vector();
+			const float OAhead = FVector::DotProduct(-Rel, OFw), OOff = FMath::Abs(FVector::DotProduct(-Rel, FVector(-OFw.Y, OFw.X, 0.f)));
+			const bool bMutual = O.bQueued && OAhead > 0.f && OOff < 26.f;
+			const bool bFirst = bMutual && ((P.bArr && !O.bArr) || (P.bArr == O.bArr && &P < &O));
+			if (Ahead > 0.f && FMath::Abs(Off) < 26.f && R < 62.f && (Along > 0.3f || bTunnel) && !bFirst) { P.bQueued = true; bHold = true; }
+			if (bFirst) Lat += Side * Near;
 			// (someone waiting at the gate's shut door: behind them, in the same line)
 			if (O.bDoorWait && O.Run == P.Run && P.bArr == O.bArr && (P.St == EPx::Jetway || P.Do == EDo::ArrIn) && Ahead > 0.f && FMath::Abs(Off) < 45.f && R < 85.f) { P.bQueued = true; bHold = bLine = true; }
 			if (Ahead > 0.f && FMath::Abs(Off) < 45.f && R < 60.f + P.Speed * 0.35f) Slow = FMath::Min(Slow, R < 70.f ? 0.3f : 0.6f);   // (someone right in front: slow down behind them until there is room to pass)
@@ -1426,6 +1434,19 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 		P.Speed *= FMath::Lerp(1.f, Slow, FMath::Min(1.f, Dt * 6.f));
 		if (Slow < 1.f) P.bQueued = true;
 	}
+	// (in a jetway three can hold each other in a ring, none of them two-way: held 8 s there, they ease on slowly for 2 s,
+	//  keeping right, then wait again if they must - logged once a walk)
+	if (bTunnel && bHold)
+	{
+		P.HoldT += Dt;
+		if (P.HoldT > 8.f)
+		{
+			if (P.HoldT - Dt <= 8.f) ADP_LOG(TEXT("PaxFlow: %s held 8 s behind someone in the jetway - eases on past, keeping right"), *P.Id);
+			bHold = false; P.Speed = FMath::Min(P.Speed, 60.f); Dn = (Dn + FVector(-Dn.Y, Dn.X, 0.f) * 0.5f).GetSafeNormal2D();
+			if (P.HoldT > 10.f) P.HoldT = 0.f;
+		}
+	}
+	else if (!bHold) P.HoldT = 0.f;
 	P.TurnYaw = FMath::FInterpTo(P.TurnYaw, TurnWant, Dt, 3.f);
 	float Mv = bHold ? 0.f : FMath::Min(Dist, (bRide ? 50.f : FMath::Max(P.Speed, 25.f)) * Dt);
 	FHitResult H; FCollisionQueryParams Q(SCENE_QUERY_STAT(PaxFloor), false, A);

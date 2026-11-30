@@ -773,6 +773,22 @@ int32 ACoaches::RouteHits(int32 Ci, const FTransform& From, const TArray<FVector
 	return INDEX_NONE;
 }
 
+bool ACoaches::CanPullOut(int32 Ci, bool bToTown) const
+{
+	using namespace CoachLoop;
+	if (!Coaches.IsValidIndex(Ci) || !Coaches[Ci].M.IsValid()) return false;
+	const FTransform From = RootW(Coaches[Ci]); FString Why;
+	for (float Backed = 0.f; Backed <= LoopMaxBack; Backed += 50.f)
+	{
+		FTransform At = From; At.AddToTranslation(-From.GetUnitAxis(EAxis::X).GetSafeNormal2D() * Backed);
+		if (Backed > 0.f) for (int32 j = 0; j < Coaches.Num(); ++j) if (j != Ci && Coaches[j].M.IsValid() && LoopTouch(At, RootW(Coaches[j]), LoopPad)) return false;
+		const TArray<FVector> Path = RoutePath(Ci, bToTown, 0, At, Why);
+		if (Path.Num() < 2) return false;
+		if (RouteHits(Ci, At, Path) == INDEX_NONE) return true;
+	}
+	return false;
+}
+
 bool ACoaches::SendOnRoute(int32 Ci, bool bToTown, int32 Bay, float LimitMs)
 {
 	using namespace CoachLoop;

@@ -365,7 +365,10 @@ void ATownHub::Dispatch()
 		// (a departure run takes a coach already parked at the hub first; an arrival run needs one at the terminal)
 		for (int32 Pass = T.bArr ? 1 : 0; Pass < 2 && Pick == INDEX_NONE; ++Pass)
 			for (int32 c = 0; c < Fleet.Num() && Pick == INDEX_NONE; ++c)
-				if (Fleet[c].Trip == INDEX_NONE && Fleet[c].St == EStage::Idle && Fleet[c].bAtHub == (Pass == 0) && !K->OnRoute(Fleet[c].Ci) && K->Riders(Fleet[c].Ci)) Pick = c;
+				if (Fleet[c].Trip == INDEX_NONE && Fleet[c].St == EStage::Idle && Fleet[c].bAtHub == (Pass == 0) && !K->OnRoute(Fleet[c].Ci) && K->Riders(Fleet[c].Ci)
+					// (one parked in the terminal row: only one that can pull out now - the outer ones first, the next freed as they go;
+					//  11-30 the inner five were picked, boxed in by their neighbours, and gave up with all their passengers)
+					&& (Fleet[c].bAtHub || T.bArr || K->CanPullOut(Fleet[c].Ci, true))) Pick = c;
 		if (Pick == INDEX_NONE) { if (!T.bNoCoachSaid) { T.bNoCoachSaid = true; ADP_WARN(TEXT("TownHub: coach run %d for %s waits for a free coach"), t, *T.Flight); } continue; }
 		FHubCoach& C = Fleet[Pick];
 		if (!C.bAtHub)   // (parked at the hub: it keeps its bay)
