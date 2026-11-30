@@ -1446,7 +1446,11 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	const bool bTunnel = P.TunB > P.TunA && P.Wi >= P.TunA && P.Wi < P.TunB;
 	// (the security lane's own hand-placed steps - beside the X-ray belt, through the arch: narrower than the wall gap and off the
 	//  walking map by design; 11-30 run: the 45 cm wall gap held the first one in the arch and the whole queue piled up behind)
-	const bool bLane = P.Do == EDo::Screened || bGateDoor;   // (and the one-way door just after the arch: a one-way link in the map, never "along" it)
+	// (11-30 run: the line's last 3.4 m up to the jetway door are off the (old) walking map - everyone stopped at its edge, held by
+	//  nothing. The line's places there were checked free by sweeps when the line was laid, so its front walks them as a lane)
+	const bool bLineFront = P.St == EPx::DoorLine && Runs.IsValidIndex(P.Run) && Runs[P.Run].Slots.Num() > 0
+		&& FVector::Dist2D(P.A.Get() ? P.A.Get()->GetActorLocation() : FVector::ZeroVector, Runs[P.Run].Slots[0]) < 600.f;
+	const bool bLane = P.Do == EDo::Screened || bGateDoor || bLineFront;   // (and the one-way door just after the arch: a one-way link in the map, never "along" it)
 	P.bQueued = false; P.bDoorWait = false;
 	const FVector Loc = A->GetActorLocation();
 	FVector D = W.P - Loc; D.Z = 0.f;

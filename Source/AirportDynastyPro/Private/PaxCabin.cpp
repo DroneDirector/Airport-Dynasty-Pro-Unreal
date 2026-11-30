@@ -10,6 +10,7 @@
 // families are not seated together yet.
 
 #include "PaxFlow.h"
+#include "Components/PrimitiveComponent.h"
 #include "ADPLog.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -32,16 +33,18 @@ void APaxFlow::CabinSeats(FRun& R)
 		const TCHAR Lt = FChar::ToUpper(Sn[Sn.Len() - 1]);
 		BySide.FindOrAdd(Sn.LeftChop(1) + (Lt <= TEXT('C') ? TEXT("L") : TEXT("R"))).Add(Sn);
 	}
-	TArray<FString> Sides; BySide.GetKeys(Sides);
-	for (int32 k = Sides.Num() - 1; k > 0; --k) Sides.Swap(k, Rng.RandRange(0, k));
+	// (owner 11-30: real seating - any free seat, so rows fill up and a later passenger may have to get past one already
+	//  sitting nearer the aisle: they step past them (no collision with the seated one while passing - it comes back once
+	//  they sit), one at a time per row side, whoever came first always first)
+	TArray<FString> All = Numbers.FilterByPredicate([](const FString& Sn) { return Sn.Len() >= 2; });
+	for (int32 k = All.Num() - 1; k > 0; --k) All.Swap(k, Rng.RandRange(0, k));
 	int32 Given = 0;
 	for (int32 w = 0; w < R.Visible; ++w)
 	{
-		if (!Sides.IsValidIndex(w)) { R.CabSeats.Add(FString()); continue; }
-		const TArray<FString>& In = BySide[Sides[w]];
-		R.CabSeats.Add(In[Rng.RandRange(0, In.Num() - 1)]); ++Given;
+		if (!All.IsValidIndex(w)) { R.CabSeats.Add(FString()); continue; }
+		R.CabSeats.Add(All[w]); ++Given;
 	}
-	if (Numbers.Num()) ADP_LOG(TEXT("PaxFlow: %s - %d of %d walkers given an A320 seat (one per row side)%s"), *R.Label, Given, R.Visible,
+	if (Numbers.Num()) ADP_LOG(TEXT("PaxFlow: %s - %d of %d walkers given an A320 seat (any free seat; past the seated ones in their row)%s"), *R.Label, Given, R.Visible,
 		Given < R.Visible ? TEXT(", the rest fade in the doorway") : TEXT(""));
 }
 #pragma endregion
@@ -139,7 +142,20 @@ void APaxFlow::StepCabin(int32 i, float Dt)
 		P.Speed = FMath::FInterpTo(P.Speed, 0.f, Dt, 6.f);
 		Turn(FVector(Rt.TransformPosition(P.CabWay[2]) - L).GetSafeNormal2D(), 4.f);
 		Anim(P);
-		if (P.CabT >= P.CabStow) { P.CabPh = 2; P.CabT = 0.f; }
+		if (P.CabT >= P.CabStow)
+		{
+			// (one at a time into a row side: whoever got there first sits down first, the next steps in after)
+			auto Side = [](const FString& Sn) { return Sn.Len() < 2 ? FString() : Sn.LeftChop(1) + (FChar::ToUpper(Sn[Sn.Len() - 1]) <= TEXT('C') ? TEXT("L") : TEXT("R")); };
+			const FString Mine = Side(P.CabSeat);
+			for (const FPx& O : Pax)
+				if (&O != &P && O.St == EPx::Jetway && O.CabPh == 2 && O.FadeT < 0.f && O.CabPlane == P.CabPlane && Side(O.CabSeat) == Mine)
+					return;
+			P.CabPh = 2; P.CabT = 0.f;
+			// (past whoever already sits nearer the aisle in this row: through them, no collision while passing)
+			int32 Past = 0;
+			for (const FCabSat& C : CabSat) if (C.Plane == P.CabPlane && Side(C.Seat) == Mine) if (AActor* Ca = C.A.Get()) { if (UPrimitiveComponent* Rp = Cast<UPrimitiveComponent>(A->GetRootComponent())) Rp->IgnoreActorWhenMoving(Ca, true); ++Past; }
+			if (Past) ADP_LOG(TEXT("PaxFlow: %s steps past %d seated in row %s to %s"), *P.Id, Past, *Mine, *P.CabSeat);
+		}
 		return;
 	}
 	// the one aisle queue: never past nor into whoever went in before them while that one is still in the aisle
@@ -183,6 +199,7 @@ void APaxFlow::StepCabin(int32 i, float Dt)
 	if (!Pe || !ADPA320Cabin::SeatPointWorld(Pl, P.CabSeat, TEXT("Head"), Hd) || !ADPA320Cabin::SeatPointWorld(Pl, P.CabSeat, TEXT("FootL"), Fl)
 		|| !ADPA320Cabin::SeatPointWorld(Pl, P.CabSeat, TEXT("FootR"), Fr) || !Pe->SitInCabin(A, Hp, Bk, Hd, Fl, Fr, FloorW)) { Fade(TEXT("the sitting step would not take them")); return; }
 	P.Speed = 0.f; Anim(P);
+	if (UPrimitiveComponent* Rp = Cast<UPrimitiveComponent>(A->GetRootComponent())) Rp->ClearMoveIgnoreActors();   // (sat: the ones passed are solid again)
 	A->AttachToComponent(Pl->GetModelRoot(), FAttachmentTransformRules::KeepWorldTransform);
 	FCabSat& C = CabSat.AddDefaulted_GetRef(); C.A = A; C.Plane = Pl; C.Reg = R.Reg; C.Seat = P.CabSeat; C.At = Pl->GetActorLocation(); C.Rel = A->GetActorTransform().GetRelativeTransform(Pl->GetModelRoot()->GetComponentTransform());
 	++R.Aboard; ++TotalAboard;
