@@ -37,14 +37,14 @@ def mat(name, rgb, rough=0.6, metal=0.0, emit=0.0, alpha=1.0, tex=None):
     if emit:
         b.inputs['Emission' if 'Emission' in b.inputs else 'Emission Color'].default_value = (*rgb, 1); b.inputs['Emission Strength'].default_value = emit
     if alpha < 1:
-        b.inputs['Alpha'].default_value = alpha; m.blend_method = 'BLEND'; m.shadow_method = 'HASHED'
+        b.inputs['Alpha'].default_value = alpha; m.blend_method = 'BLEND'; (setattr(m, 'shadow_method', 'HASHED') if hasattr(m, 'shadow_method') else None)
     if tex:
         MAT_TILE[name] = TILE[tex]
         ext = 'png' if os.path.exists(os.path.join(TEX, tex + '_Color.png')) else 'jpg'
         ci = nt.nodes.new('ShaderNodeTexImage'); ci.image = bpy.data.images.load(os.path.join(TEX, '%s_Color.%s' % (tex, ext)), check_existing=True)
         nt.links.new(ci.outputs['Color'], b.inputs['Base Color'])
         if ext == 'png':                                      # glazing: the panes see-through, the mullions not
-            nt.links.new(ci.outputs['Alpha'], b.inputs['Alpha']); m.blend_method = 'BLEND'; m.shadow_method = 'HASHED'
+            nt.links.new(ci.outputs['Alpha'], b.inputs['Alpha']); m.blend_method = 'BLEND'; (setattr(m, 'shadow_method', 'HASHED') if hasattr(m, 'shadow_method') else None)
         ni = nt.nodes.new('ShaderNodeTexImage'); ni.image = bpy.data.images.load(os.path.join(TEX, tex + '_Normal.jpg'), check_existing=True)
         ni.image.colorspace_settings.name = 'Non-Color'
         nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(ni.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], b.inputs['Normal'])
@@ -225,6 +225,60 @@ for zk, (x0, x1), h, _ in CL.ZONES:
 for x0, x1, h in ((-0.3, 0.0, H_OFF), (L, L + 0.3, H_SPEC)):
     lo += gapped('y', -0.3, D + 0.3, x0, x1, 'wall', GAPS['e'] if x0 > 0 else []); bd.append(box('OB', x0, -0.3, LOW, x1, D + 0.3, LOW + BAND, 'band'))
     hi.append(box('OW', x0, -0.3, LOW + BAND, x1, D + 0.3, h, 'wall'))
+# window openings cut right through the outer walls (the glass sits in them, see below): the office block's three floors
+# on the airside, landside and west faces, and the high-bay ribbon on both long faces. Same places and sizes as the
+# glazing always had - only now there is a hole behind it.
+#   (face, along-from, along-to, z bottom, z top): face 's' airside (y -0.3..0), 'n' landside (y D..D+0.3), 'w' west (x -0.3..0)
+OPENINGS = []
+for f in range(3):
+    z0 = 1.2 + f * 4.6; z1 = z0 + 2.2
+    OPENINGS += [('s', OFF[0] + 2, OFF[1] - 2, z0, z1), ('n', OFF[0] + 2, 9 if f == 0 else OFF[1] - 2, z0, z1), ('w', 4, D - 4, z0, z1)]
+OPENINGS += [('s', ETV[0] + 3, ETV[1] - 3, H_MAIN + 2, H_ETV - 2), ('n', ETV[0] + 3, ETV[1] - 3, H_MAIN + 2, H_ETV - 2)]
+def _split(ops):
+    """A window never runs across a door (or the exit sign over it) or behind the big lettering: it stops 0.5 m either side."""
+    out = []
+    for face, a, b, z0, z1 in ops:
+        runs = [(a, b)]
+        stops = list(GAPS.get(face, []) if face in ('s', 'n') else [])
+        if face == 's':           # the CARGO TERMINAL lettering on the airside high bay (26.5 m wide) stands on solid wall
+            stops.append(((ETV[0] + ETV[1]) / 2 - 13.5, (ETV[0] + ETV[1]) / 2 + 13.5, H_MAIN, H_ETV))
+        for g0, g1, zb, zt in stops:
+            if zt + 0.6 <= z0 or zb >= z1: continue
+            nr = []
+            for u, v in runs:
+                if g1 + 0.5 <= u or g0 - 0.5 >= v: nr.append((u, v)); continue
+                if g0 - 0.5 - u > 1.0: nr.append((u, g0 - 0.5))
+                if v - (g1 + 0.5) > 1.0: nr.append((g1 + 0.5, v))
+            runs = nr
+        out += [(face, u, v, z0, z1) for u, v in runs]
+    return out
+N_OFFICE = len(_split(OPENINGS[:9])); OPENINGS = _split(OPENINGS)
+def opening_box(face, a, b, z0, z1, grow=0.0, y0=None, y1=None):
+    """The opening's volume (through the wall, a little past both faces), or a slab of it from y0 to y1 across the wall."""
+    if face == 'w':
+        c0, c1 = (-0.5, 0.2) if y0 is None else (y0, y1)
+        return (c0, a - grow, z0 - grow, c1, b + grow, z1 + grow)
+    c0, c1 = ((-0.5, 0.2) if face == 's' else (D - 0.2, D + 0.5)) if y0 is None else (y0, y1)
+    return (a - grow, c0, z0 - grow, b + grow, c1, z1 + grow)
+def cut_openings(objs):
+    """Each wall box that an opening passes through gets the hole cut (exact boolean on the closed box), before joining."""
+    cutters = []
+    for op in OPENINGS:
+        x0, y0, z0, x1, y1, z1 = opening_box(*op)
+        bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0)
+        for v in bm.verts: v.co = Vector(((v.co.x + 0.5) * (x1 - x0) + x0, (v.co.y + 0.5) * (y1 - y0) + y0, (v.co.z + 0.5) * (z1 - z0) + z0))
+        me = bpy.data.meshes.new('cut'); bm.to_mesh(me); bm.free(); c = bpy.data.objects.new('cut', me); COL.objects.link(c)
+        cutters.append((c, (x0, y0, z0, x1, y1, z1)))
+    for o in objs:
+        if not o: continue
+        vs = [v.co for v in o.data.vertices]
+        bx = (min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs), max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs))
+        for c, cb in cutters:
+            if all(bx[i] < cb[i + 3] and cb[i] < bx[i + 3] for i in range(3)):
+                md = o.modifiers.new('open', 'BOOLEAN'); md.operation = 'DIFFERENCE'; md.object = c; md.solver = 'EXACT'
+                bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier=md.name)
+    for c, _ in cutters: bpy.data.objects.remove(c, do_unlink=True)
+cut_openings(lo + bd + hi)
 join('OuterWallsLow', lo); join('CladdingBand', bd); join('OuterWallsHigh', hi)
 join('Roofs', [box('Roof', x0 - 0.3, -0.3, h, x1 + 0.3, D + 0.3, h + 0.6, 'roof') for _, (x0, x1), h, _ in CL.ZONES])
 # step B3: the outer roller doors' guide channels in both reveals, the spring shaft's head box inside over each one,
@@ -265,6 +319,10 @@ for _, (x0, x1), h, _ in CL.ZONES:
         pa, pb = (-0.44, -0.34) if side == 's' else (D + 0.34, D + 0.44)
         for x in [x0 + 4 + 30 * i for i in range(int((x1 - x0 - 6) / 30) + 1)]:
             if not clear(x, GAPS[side]): continue
+            win = [(a - 0.3, b + 0.3, z0, z1) for f_, a, b, z0, z1 in OPENINGS if f_ == side]
+            if not clear(x, win, 0.0):
+                x = next((x_ for x_ in (x - 3, x + 3) if clear(x_, win, 0.0) and clear(x_, GAPS[side]) and x0 < x_ < x1), None)
+                if x is None: continue
             if side == 's': zb = CANOPY_H + 1.0 if EXP[0] - 0.5 <= x <= IMP[1] + 0.5 else 0.0
             else: zb = 6.6 if EXP[0] - 0.5 <= x <= L + 0.5 else 0.0
             dp.append(box('DP', x - 0.05, pa, zb, x + 0.05, pb, h + 0.25, 'steel'))
@@ -294,23 +352,36 @@ join('FireWallsLow', fwl); join('FireShutters', fws)
 join('FireWallsHigh', [box('FW', x - 0.4, -0.5, LOW, x + 0.4, D + 0.5, h + 1.6, 'wall2') for x, h in CL.FIRE_WALLS])
 # the full-height wall between the border control post's animals unit and its animal products unit
 join('BCPSplitWall', [box('BW', CL.BCP_SPLIT - 0.2, 0, 0, CL.BCP_SPLIT + 0.2, D, H_SPEC, 'wall2')])
-# office block windows: the ground floor's apart from the upper floors' so a cutaway can keep it
+# office block windows: the ground floor's apart from the upper floors' so a cutaway can keep it. Each opening gets the
+# glass set in the middle of the wall (the glass texture carries the mullions), an aluminium frame round it on the inside
+# of the reveal, and a pressed-steel sill just proud of the outer face.
+def glazing(face, a, b, z0, z1):
+    out = []
+    mid = {'s': -0.15, 'n': D + 0.15, 'w': -0.15}[face]; sgn = {'s': -1, 'n': 1, 'w': -1}[face]   # sgn: outward
+    def B(name, a0, a1, z0_, z1_, c0, c1, m):
+        c0, c1 = min(c0, c1), max(c0, c1)
+        return box(name, c0, a0, z0_, c1, a1, z1_, m) if face == 'w' else box(name, a0, c0, z0_, a1, c1, z1_, m)
+    fw, fd = 0.07, 0.12                                   # frame width in the opening, frame depth across the wall
+    out.append(B('WinPane', a + fw, b - fw, z0 + fw, z1 - fw, mid - 0.012, mid + 0.012, 'glass'))
+    out += [B('WinFrame', a, b, z0, z0 + fw, mid - fd / 2, mid + fd / 2, 'steel'), B('WinFrame', a, b, z1 - fw, z1, mid - fd / 2, mid + fd / 2, 'steel'),
+            B('WinFrame', a, a + fw, z0 + fw, z1 - fw, mid - fd / 2, mid + fd / 2, 'steel'), B('WinFrame', b - fw, b, z0 + fw, z1 - fw, mid - fd / 2, mid + fd / 2, 'steel')]
+    # mullions every 1.5 m (the frame between panes, so the long ribbons read as real windows)
+    n = max(1, round((b - a) / 1.5)); step = (b - a) / n
+    out += [B('WinMullion', a + k * step - 0.03, a + k * step + 0.03, z0 + fw, z1 - fw, mid - fd / 2, mid + fd / 2, 'steel') for k in range(1, n)]
+    face_out = {'s': -0.3, 'n': D + 0.3, 'w': -0.3}[face]
+    out.append(B('WinSill', a - 0.05, b + 0.05, z0 - 0.04, z0, mid, face_out + sgn * 0.06, 'steel'))   # outer sill, 6 cm proud
+    return out
 wl, wu = [], []
-for f in range(3):
-    z0 = 1.2 + f * 4.6; z1 = z0 + 2.2; tgt = wl if f == 0 else wu
-    tgt.append(box('OW', OFF[0] + 2, -0.45, z0, OFF[1] - 2, -0.25, z1, 'glass'))
-    tgt.append(box('OW', OFF[0] + 2, D + 0.25, z0, 9, D + 0.45, z1, 'glass')) if f == 0 else \
-        tgt.append(box('OW', OFF[0] + 2, D + 0.25, z0, OFF[1] - 2, D + 0.45, z1, 'glass'))
-    tgt.append(box('OW', -0.45, 4, z0, -0.25, D - 4, z1, 'glass'))
+for face, a, b, z0, z1 in OPENINGS[:N_OFFICE]:
+    (wl if z0 < 2 else wu).extend(glazing(face, a, b, z0, z1))
 wu.append(box('ControlRoom', OFF[0] + 3, -3.0, 9.6, OFF[1] - 3, -0.3, 13.2, 'glass'))
-join('OfficeWindowsGround', wl); join('OfficeWindowsUpper', wu)
+joinm('OfficeWindowsGround', wl); joinm('OfficeWindowsUpper', wu)
 lx0, lx1, lh = CD.LOBBY            # a glass vestibule; its sliding doors (D-CARGO-LOBBY-IN/OUT) are built at the end
 join('OfficeEntrance', [box('OE', 12.0, D + 0.3, 0, 12.1, D + 3.95, 4.2, 'glass'), box('OE', 17.9, D + 0.3, 0, 18.0, D + 3.95, 4.2, 'glass'),
                         box('OE', 12.0, D + 3.95, 0, lx0, D + 4.05, 4.2, 'glass'), box('OE', lx1, D + 3.95, 0, 18.0, D + 4.05, 4.2, 'glass'),
                         box('OE', lx0, D + 3.95, lh, lx1, D + 4.05, 4.2, 'glass')])
 box('OfficeEntranceCanopy', 8, D, 4.2, 22, D + 6, 4.7, 'canopy')
-join('HighBayGlazing', [box('HG', ETV[0] + 3, -0.45, H_MAIN + 2, ETV[1] - 3, -0.25, H_ETV - 2, 'glass'),
-                        box('HG', ETV[0] + 3, D + 0.25, H_MAIN + 2, ETV[1] - 3, D + 0.45, H_ETV - 2, 'glass')])
+joinm('HighBayGlazing', [p_ for op in OPENINGS[N_OFFICE:] for p_ in glazing(*op)])
 # #endregion
 
 # #region ── Rooms: coloured floors, aisles with yellow edge lines, partitions with openings, cold-room ceilings ──
@@ -560,6 +631,10 @@ joinm('RefrigerationPlant', cu)
 
 # #region ── Sign on the airside face of the high bay ──
 cu = bpy.data.curves.new('Sign', 'FONT'); cu.body = 'CARGO TERMINAL'; cu.size = 5.0; cu.extrude = 0.15
+# the letters in DejaVu Sans, the font Blender 3.x builds them in; newer Blender has another built-in font, so it is
+# loaded from the system when found (the sign looks the same whichever Blender builds it)
+for _fp in ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', os.path.expanduser('~/AppData/Local/Microsoft/Windows/Fonts/DejaVuSans.ttf'), 'C:/Windows/Fonts/DejaVuSans.ttf'):
+    if bpy.app.version >= (4, 0, 0) and os.path.exists(_fp): cu.font = bpy.data.fonts.load(_fp, check_existing=True); break
 cu.align_x = 'CENTER'; cu.align_y = 'CENTER'
 so = bpy.data.objects.new('SignText', cu); COL.objects.link(so)
 so.location = ((ETV[0] + ETV[1]) / 2, -0.63, H_MAIN + (H_ETV - H_MAIN) / 2 + 0.2)
