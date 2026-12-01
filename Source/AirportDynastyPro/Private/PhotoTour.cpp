@@ -136,6 +136,20 @@ void APhotoTour::PeopleTick()
 		ADP_LOG(TEXT("PhotoTour: %s head at %.0f cm"), *Name, HeadZ);
 	}
 	if (!Cam || !Standing.IsValid()) return;
+	// the head measured again every frame until the face picture: right after the person is placed the skeleton is not
+	// yet in its standing pose (MH_144_police's face shot was framed on the chest, 12-01); the highest head bone wins
+	if (In < FaceAt)
+	{
+		TArray<USkeletalMeshComponent*> Meshes; Standing->GetComponents(Meshes);
+		float Best = -1.f;
+		for (USkeletalMeshComponent* M : Meshes)
+			if (M && M->GetBoneIndex(TEXT("head")) != INDEX_NONE) Best = FMath::Max(Best, float(M->GetBoneLocation(TEXT("head")).Z - Spot.Z + 5.f));
+		if (Best > 100.f && Best < 220.f && !FMath::IsNearlyEqual(Best, HeadZ, 1.f))
+		{
+			if (In >= FullAt) ADP_LOG(TEXT("PhotoTour: %s head now at %.0f cm (was %.0f)"), *Name, Best, HeadZ);
+			HeadZ = Best;
+		}
+	}
 	// the camera: full length (head to shoes, a little floor) first, then face and shoulders
 	const bool bFace = In >= FullAt + 0.5f;
 	FVector From = FTerminalPlan::ToWorld(bFace ? FaceFrom.X : FullFrom.X, bFace ? FaceFrom.Y : FullFrom.Y, bFace ? FaceFrom.Z : FullFrom.Z);
