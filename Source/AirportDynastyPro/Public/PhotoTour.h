@@ -27,6 +27,7 @@ private:
 	TWeakObjectPtr<AActor> Standing;
 	class ACameraActor* Cam = nullptr;
 	class APointLight* Fill = nullptr;
+	class APointLight* Key = nullptr;
 	float HeadZ = 160.f;
 	void Shoot(const FString& Name);
 	void PeopleTick();

@@ -112,18 +112,22 @@ void APhotoTour::PeopleTick()
 		FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (!Cam) Cam = GetWorld()->SpawnActor<ACameraActor>(FVector::ZeroVector, FRotator::ZeroRotator, P);
 		if (Cam) { PC->SetViewTargetWithBlend(Cam, 0.f); Cam->GetCameraComponent()->bConstrainAspectRatio = false; }
-		// a soft light beside the camera: the hall lights are behind the person and left the front dark
-		if (!Fill)
+		// lit from the front, never on the dark side (owner 12-01: test pictures of outfits and vehicles must show every
+		// detail): a soft light beside the camera and a brighter key light 45 degrees to one side, no shadows
+		auto MakeLight = [&](float Candelas) -> APointLight*
 		{
-			Fill = GetWorld()->SpawnActor<APointLight>(FVector::ZeroVector, FRotator::ZeroRotator, P);
-			if (UPointLightComponent* L = Fill ? Fill->PointLightComponent : nullptr)
+			APointLight* A = GetWorld()->SpawnActor<APointLight>(FVector::ZeroVector, FRotator::ZeroRotator, P);
+			if (UPointLightComponent* L = A ? A->PointLightComponent : nullptr)
 			{
 				L->SetMobility(EComponentMobility::Movable);
-				L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(320.f);   // (owner 12-01: the clothing was too dark)
-				L->SetSourceRadius(60.f); L->SetAttenuationRadius(900.f); L->SetCastShadows(false);
+				L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(Candelas);
+				L->SetSourceRadius(80.f); L->SetAttenuationRadius(1200.f); L->SetCastShadows(false);
 				L->SetLightColor(FLinearColor(1.f, 0.96f, 0.9f));
 			}
-		}
+			return A;
+		};
+		if (!Fill) Fill = MakeLight(450.f);
+		if (!Key) Key = MakeLight(700.f);
 		// the head's height from the skeleton (people are 1.55 to 1.95 m tall)
 		HeadZ = 160.f;
 		TArray<USkeletalMeshComponent*> Meshes; Standing->GetComponents(Meshes);
@@ -138,6 +142,7 @@ void APhotoTour::PeopleTick()
 	if (bFace) From.Z = Spot.Z + HeadZ + 5.f;   // eye height (the head bone sits at the jaw), looking at the face
 	const FVector Look = Spot + FVector(0, 0, bFace ? HeadZ - 2.f : 95.f);   // (face: head and shoulders; full length: shoes to the top of the head)
 	if (Fill) Fill->SetActorLocation(From + FVector(0, 0, 60.f) + (From - Spot).GetSafeNormal2D() * 30.f);
+	if (Key) Key->SetActorLocation(Spot + FVector(0, 0, 150.f) + (From - Spot).GetSafeNormal2D().RotateAngleAxis(45.f, FVector::UpVector) * 260.f);
 	Cam->SetActorLocationAndRotation(From, (Look - From).Rotation());
 	Cam->GetCameraComponent()->SetFieldOfView(bFace ? 55.f : 65.f);   // (65: 2.4 m of height at 3.4 m - the tallest, 1.95 m, whole)
 	static int32 Taken = -1;
