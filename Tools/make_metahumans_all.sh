@@ -6,11 +6,11 @@
 # runs past 25 minutes is stopped and the next person goes on.
 R="$(cd "$(dirname "$0")/.." && pwd -W)"
 ED="C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
-LOG="$R/Saved/Logs/AirportDynastyPro.log"
+LOG="$R/Saved/Logs/MH_build.log"   # its own log: with the owner's editor open the default name is taken (_2.log)
 FIRST=${1:-0}; LAST=${2:-119}; MODE=${3:-build}
 for i in $(seq $FIRST $LAST); do
   START=$(date +%s)
-  "$ED" "$R/AirportDynastyPro.uproject" -ExecutePythonScript="$R/Tools/make_metahumans.py $MODE 1 $i" -unattended -nosplash -RenderOffscreen -dx12 > /dev/null 2>&1 &
+  "$ED" "$R/AirportDynastyPro.uproject" -ExecutePythonScript="$R/Tools/make_metahumans.py $MODE 1 $i" -abslog="$LOG" -unattended -nosplash -RenderOffscreen -dx12 > /dev/null 2>&1 &
   PID=$!
   DONE_AT=0
   while kill -0 $PID 2>/dev/null; do

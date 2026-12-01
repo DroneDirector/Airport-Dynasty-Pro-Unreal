@@ -138,6 +138,10 @@ COUNT_ALL = 120
 OBESE = (120, 127)
 TEENS = (127, 137)
 COUNT_ALL = 137
+# ---- the police (owner, 2026-12-01): 8 officers (137-144, women and men) in the police outfit; they drive the police
+# car, patrol the roads and walk security rounds in the terminal
+POLICE = (137, 145)
+COUNT_ALL = 145
 YOUNG_FACES = ('Aera', 'Aoi', 'Etta', 'Zuri', 'Tuya', 'Trey', 'Mateo', 'Orlando', 'Victor', 'Mikel')
 # how much fuller each part of a very overweight body is (matched against the body constraints' names)
 OBESE_PARTS = (('waist', 1.5), ('belly', 1.5), ('stomach', 1.5), ('hip', 1.35), ('chest', 1.3), ('bust', 1.3), ('thigh', 1.32),
@@ -164,6 +168,21 @@ def _extra_person(i):
         'freckles': round(max(0.0, rng.gauss(0.15 if teen else 0.08, 0.12)), 3), 'eyes': rng.choice(['brown', 'brown', 'brown', 'hazel', 'blue', 'green', 'grey']),
         'hair_melanin': round(min(1.0, max(0.0, rng.gauss(0.55, 0.3))), 3), 'grey': 0.0 if teen else round(min(1.0, max(0.0, (age - 40) / 35.0) * rng.uniform(0.5, 1.0)), 3),
         'beard': (not female) and (not teen) and rng.random() < 0.35, 'colours': (rng.choice(PASSENGER_COLOURS), rng.choice(PASSENGER_COLOURS)),
+        'face_seed': rng.randrange(1 << 30), 'pick': rng.randrange(1 << 30),
+    }
+
+
+def _police_person(i):
+    rng = random.Random(20261201 + i * 7919)
+    female = (i - POLICE[0]) % 2 == 1
+    age = rng.randint(24, 56)
+    height = rng.uniform(162, 178) if female else rng.uniform(172, 192)
+    return {
+        'i': i, 'role': 'police', 'female': female, 'age': age, 'height': round(height, 1), 'build': rng.choice(['slim', 'average', 'average', 'sturdy']),
+        'skin_u': round(rng.uniform(0.05, 0.95), 3), 'skin_v': round(rng.uniform(0.15, 0.85), 3),
+        'freckles': round(max(0.0, rng.gauss(0.08, 0.12)), 3), 'eyes': rng.choice(['brown', 'brown', 'brown', 'hazel', 'blue', 'green', 'grey']),
+        'hair_melanin': round(min(1.0, max(0.0, rng.gauss(0.55, 0.3))), 3), 'grey': round(min(1.0, max(0.0, (age - 40) / 35.0) * rng.uniform(0.5, 1.0)), 3),
+        'beard': (not female) and rng.random() < 0.2, 'colours': ((0.03, 0.05, 0.12), (0.03, 0.03, 0.035)),
         'face_seed': rng.randrange(1 << 30), 'pick': rng.randrange(1 << 30),
     }
 
@@ -211,6 +230,8 @@ def person(i):
     global _PLAN
     if i < LEGACY:
         return _legacy_person(i)
+    if POLICE[0] <= i < POLICE[1]:
+        return _police_person(i)
     if i >= OBESE[0]:
         return _extra_person(i)
     if _PLAN is None:
@@ -261,6 +282,19 @@ def masc_fem(ch):
     return 0.0
 
 
+# ---- what each role wears (owner, 2026-12-01: his Fab MetaHuman outfits, unpacked by Tools/unpack_mhpkg.py into
+# Content/Outfits and Content/outfit_67). Each list is one choice per person; a role not listed keeps Epic's default
+# garment until its clothes arrive (pilots: the Business Casual outfit; ground crew incl. cleaners and gate agents:
+# their own clothes with the LevelUp yellow vest on top). Nobody else wears another role's uniform. Taxi and bus
+# drivers are drawn from the passengers.
+ROLE_OUTFITS = {
+    'cabin': ['/Game/Outfits/DW_Vest_Tie_Outfit/WI_DW_Vest_Tie_Outfit'],     # white shirt, dark waistcoat, tie, trousers
+    'police': ['/Game/outfit_67/WI_OA_outfit_67'],
+    'security': ['/Game/outfit_67_Security/WI_OA_outfit_67'],                 # a copy of the police outfit, his to change
+    'passenger': ['/Game/Outfits/techwearOutfit/WI_OA_techwearOutfit'],
+}
+
+
 # ---- the wardrobe: one item in a slot (the preset's own replaced, never added to), or the slot emptied
 def wear_one(ch, slot, item_path, rng=None):
     if item_path is None:
@@ -297,7 +331,11 @@ def dress(ch, spec, info, rng):
     elif tash:
         tash = tashes[mr.randrange(len(tashes))] if tashes else None
     mustache = wear_one(ch, 'Mustache', tash or None)
-    outfit = wear_one(ch, 'Outfits', pick('Outfits'))
+    own = ROLE_OUTFITS.get(spec.get('role'))
+    if own:
+        own = [p for p in own if eal.does_asset_exist(p)]
+        if not own: log('%s: no outfit of the %s role found (%s)' % (ch.get_name(), spec['role'], ROLE_OUTFITS[spec['role']]))
+    outfit = wear_one(ch, 'Outfits', own[rng.randrange(len(own))] if own else pick('Outfits'))
     mhs.assemble_for_preview(character=ch)
     def params(key):
         return ch.internal_collection.default_instance.get_instance_parameters(item_path=unreal.MetaHumanPaletteItemPath(item_key=key)) if key else []
@@ -311,6 +349,7 @@ def dress(ch, spec, info, rng):
         if p.name == 'Melanin': p.set_float(value=spec['hair_melanin'])
         if p.name in ('Greyness', 'Grayness', 'GreyAmount'): p.set_float(value=spec['grey'])
     prim, sec = spec['colours']
+    log('%s outfit parameters: %s' % (ch.get_name(), ', '.join(str(p.name) for p in params(outfit))))
     for p in params(outfit):
         n = str(p.name).lower()
         if 'primarycolor' in n: p.set_color(value=unreal.LinearColor(prim[0], prim[1], prim[2], 1))
@@ -509,7 +548,29 @@ def make(spec, info):
             mhs.remove_object_to_edit(ch)
 
 
+def security_copy():
+    """The security staff's outfit: a copy of the police one (owner: police keep theirs, the copy is his to change).
+    A plain duplicate keeps pointing at the police parts, so the police set is MOVED (a move re-points every link
+    inside it) and the shell then unpacks oa_outfit_67.mhpkg again for the police. Content/outfit_67_Security must be a
+    junction to F:/ADP-Outfits/outfit_67_Security first. Unreal replaces both junctions with plain folders on C:
+    while it moves (seen 2026-12-01): afterwards move Content/outfit_67_Security to F: and mklink /J both again."""
+    src, dst = '/Game/outfit_67', '/Game/outfit_67_Security'
+    if eal.does_directory_exist(dst):
+        eal.delete_directory(dst)
+    ok = eal.rename_directory(src, dst)
+    eal.save_directory(dst, only_if_is_dirty=False, recursive=True)
+    bad = []
+    for a in eal.list_assets(dst, recursive=True):
+        for d in (ar.get_dependencies(a.split('.')[0], unreal.AssetRegistryDependencyOptions()) or []):
+            if str(d).startswith(src + '/'):
+                bad.append('%s -> %s' % (a, d))
+    log('security outfit moved (%s), links still at the police set: %d %s' % (ok, len(bad), bad[:5]))
+
+
 try:
+    if MODE == 'security_copy':
+        security_copy()
+        unreal.SystemLibrary.quit_editor()
     info = inspect()
     if MODE == 'build':
         for i in range(FIRST, FIRST + COUNT):
