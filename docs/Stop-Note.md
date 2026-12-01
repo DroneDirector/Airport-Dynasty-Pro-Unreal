@@ -9,12 +9,12 @@
 - Tools/voice_files_count.sh: file count written every time the voice run stops.
 
 ## Half-done
-- Pass 1 (NPC lines): about 13 % (~3,200 of 24,640). Pass 2 (player lines) and the word check not started.
+- Pass 1 (NPC lines): 16.4 % (4,024 of 24,640). Pass 2 (player lines) and the word check not started.
 - 3 lines not made because of a graphics card error: the scan will lock them and the retry remakes them.
 - Cabin crew: vest poke-through on women (MH_044) and grooming-rule hair/beards not fixed. People rebuild paused at 072.
 
 ## Next
-1. Restart the voice run (it skips finished files): pass 1 ~13 h, then pass 2, then scan + retries + report.
+1. Restart the voice run (it skips finished files): pass 1 ~12 h, then pass 2, then scan + retries + report.
 2. After the voices: cabin crew fixes, then the people rebuild from 072/073 (never beside the GPU voice run).
 3. No publish until the owner says so.
 
