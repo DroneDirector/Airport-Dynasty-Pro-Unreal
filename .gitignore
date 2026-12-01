@@ -94,3 +94,6 @@ Art/Ground/_references/
 Content/Movies/*.bk2
 !Content/Movies/PixelNorma.bk2
 !Content/Movies/PixelNormaBlack.bk2
+# MetaHuman outfits from Fab (owner library), unpacked on F: by Tools/unpack_mhpkg.py and junctioned in
+Content/Outfits
+Content/outfit_67
