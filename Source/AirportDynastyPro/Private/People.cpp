@@ -337,7 +337,7 @@ void AADPPeople::Say(AActor* Who, const FString& Line, ETone T)
 	if (Line == LastSaid && Line.Len() > 0) return;   // (callers re-pick; a line never said twice in a row)
 	LastSaid = Line;
 	FWho* W = Find(Who);
-	const FString Name = W ? (W->Role == TEXT("security") && Who == Scene.Cop.Get() ? FString(TEXT("Police")) : W->Role == TEXT("security") ? FString(TEXT("Security")) : W->First) : FString(TEXT("?"));
+	const FString Name = W ? (W->Role == TEXT("police") || (W->Role == TEXT("security") && Who == Scene.Cop.Get()) ?FString(TEXT("Police")) : W->Role == TEXT("security") ? FString(TEXT("Security")) : W->First) : FString(TEXT("?"));
 	ADP_LOG(TEXT("People: %s says (%s): %s"), *Name, ToneName(T), *Line);
 	if (Who && !Hearing(Who->GetActorLocation())) return;   // (too far off to hear)
 	SubWho = Name; SubLine = Line; SubTone = T; SubT = FMath::Clamp(1.5f + Line.Len() * 0.06f, 2.5f, 7.f);
@@ -685,7 +685,9 @@ void AADPPeople::StepScene(float Dt)
 		{
 			if ((S.Wait -= Dt) > 0.f) break;
 			// (police stand-in: a security MetaHuman until the police have their own people - test only)
-			AActor* A = Spawn(PickBuilt(TEXT("security")), S.CopFrom, 0.f); S.Cop = A; C = Find(A);
+			FString CopName = PickBuilt(TEXT("police"));                      // police uniform (MH_137-144)
+			if (CopName.IsEmpty()) { ADP_WARN(TEXT("People: no police person built yet, a security guard is called")); CopName = PickBuilt(TEXT("security")); }
+			AActor* A = Spawn(CopName, S.CopFrom, 0.f); S.Cop = A; C = Find(A);
 			if (!C) { S.Stage = EStage::None; break; }
 			ADP_LOG(TEXT("People: police on the way from %.0f m off (stand-in: %s)"), FVector::Dist(S.CopFrom, PaxAt) / 100.f, *C->Name);
 		}

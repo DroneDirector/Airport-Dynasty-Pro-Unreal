@@ -322,6 +322,11 @@ def dress(ch, spec, info, rng):
         items = [p for p in info['wardrobe'].get(slot, []) if keyword_ok is None or keyword_ok(p.lower())]
         return items[rng.randrange(len(items))] if items else None
     long_ok = (lambda p: True) if spec['female'] else (lambda p: '_l_' not in p or rng.random() < 0.1)
+    # under a uniform cap (police, security): men short hair only, women tied up or short (real service rule; long or
+    # bob hair stuck out under the cap of MH_137 in the 12-01 pictures)
+    if spec['role'] in ('police', 'security'):
+        capped = ('_s_', 'lowponytail', 'pulledback', 'updo', 'sweptup') if spec['female'] else ('_s_',)
+        long_ok = lambda p: any(k in p for k in capped) and not any(k in p for k in ('bob', 'pixie', 'cornrows', 'ponytail', 'updo')) if not spec['female'] else any(k in p for k in capped) and 'bob' not in p
     hair = wear_one(ch, 'Hair', next((p for p in info['wardrobe'].get('Hair', []) if p.endswith('/' + spec['hair'])), None) if spec.get('hair') else pick('Hair', long_ok))
     brows = wear_one(ch, 'Eyebrows', next((p for p in info['wardrobe'].get('Eyebrows', []) if p.endswith('/' + spec['brows'])), None) if spec.get('brows') else pick('Eyebrows'))
     beard = wear_one(ch, 'Beard', pick('Beard') if spec['beard'] else None)
