@@ -325,12 +325,18 @@ def masc_fem(ch):
 # garment until its clothes arrive (pilots: the Business Casual outfit; ground crew incl. cleaners and gate agents:
 # their own clothes with the LevelUp yellow vest on top). Nobody else wears another role's uniform. Taxi and bus
 # drivers are drawn from the passengers.
+DEFAULT_GARMENT = '/MetaHumanCharacter/Optional/Clothing/WI_DefaultGarment'
 ROLE_OUTFITS = {
     'cabin': ['/Game/Outfits/DW_Vest_Tie_Outfit/WI_DW_Vest_Tie_Outfit'],     # white shirt, dark waistcoat, tie, trousers
     'police': ['/Game/outfit_67/WI_OA_outfit_67'],
     'cleaner': ['/Game/Outfits/CleanerUniform/WI_RelaxedHoodie'],              # (the CleanerUniform's wardrobe item)
     'security': ['/Game/outfit_67_Security/WI_OA_outfit_67'],                 # a copy of the police outfit, his to change
     'passenger': ['/Game/Outfits/techwearOutfit/WI_OA_techwearOutfit'],
+    # (owner, 2026-12-01: pilots in Fab's Business Casual Outfit, shoes included; ground crew in the work clothes with
+    # boots and LevelUp's yellow vest on top). A tuple = items worn together in the Outfits slot (it takes several).
+    'pilot': ['/Game/Outfits/BusinessCasualOutfit/WI_OA_BusinessCasualOutfit'],
+    'ground': [(DEFAULT_GARMENT, '/Game/Outfits/Boots/WI_OA_Boots', '/Game/Outfits/V-Y/WI_V-Y')],
+    'fire': [(DEFAULT_GARMENT, '/Game/Outfits/Boots/WI_OA_Boots')],
 }
 
 
@@ -377,9 +383,16 @@ def dress(ch, spec, info, rng):
     mustache = wear_one(ch, 'Mustache', tash or None)
     own = ROLE_OUTFITS.get(spec.get('role'))
     if own:
-        own = [p for p in own if eal.does_asset_exist(p)]
+        own = [p for p in own if all(eal.does_asset_exist(q) for q in (p if isinstance(p, tuple) else (p,)))]
         if not own: log('%s: no outfit of the %s role found (%s)' % (ch.get_name(), spec['role'], ROLE_OUTFITS[spec['role']]))
-    outfit = wear_one(ch, 'Outfits', own[rng.randrange(len(own))] if own else pick('Outfits'))
+    chosen = own[rng.randrange(len(own))] if own else pick('Outfits')
+    layers = chosen if isinstance(chosen, tuple) else (chosen,)
+    outfit = wear_one(ch, 'Outfits', layers[0])
+    for extra in layers[1:]:   # boots, vest: added on top in the same slot
+        key = ch.internal_collection.try_add_item_from_wardrobe_item('Outfits', unreal.load_asset(extra))
+        sel = unreal.MetaHumanPipelineSlotSelection(); sel.slot_name = 'Outfits'; sel.selected_item = key
+        if not ch.internal_collection.default_instance.try_add_slot_selection(sel):
+            log('%s: could not add %s on top' % (ch.get_name(), extra))
     mhs.assemble_for_preview(character=ch)
     def params(key):
         return ch.internal_collection.default_instance.get_instance_parameters(item_path=unreal.MetaHumanPaletteItemPath(item_key=key)) if key else []
