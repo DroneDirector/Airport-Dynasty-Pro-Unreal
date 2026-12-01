@@ -141,7 +141,10 @@ COUNT_ALL = 137
 # ---- the police (owner, 2026-12-01): 8 officers (137-144, women and men) in the police outfit; they drive the police
 # car, patrol the roads and walk security rounds in the terminal
 POLICE = (137, 145)
-COUNT_ALL = 145
+# ---- the terminal cleaners (owner, 2026-12-01, to-do 394): 8 (145-152, women and men) in the CleanerUniform outfit,
+# with the cleaning cart in the terminal; the aircraft cleaners on the ramp stay ground crew (yellow vest)
+CLEANERS = (145, 153)
+COUNT_ALL = 153
 YOUNG_FACES = ('Aera', 'Aoi', 'Etta', 'Zuri', 'Tuya', 'Trey', 'Mateo', 'Orlando', 'Victor', 'Mikel')
 # how much fuller each part of a very overweight body is (matched against the body constraints' names)
 OBESE_PARTS = (('waist', 1.5), ('belly', 1.5), ('stomach', 1.5), ('hip', 1.35), ('chest', 1.3), ('bust', 1.3), ('thigh', 1.32),
@@ -173,12 +176,15 @@ def _extra_person(i):
 
 
 def _police_person(i):
+    cleaner = CLEANERS[0] <= i < CLEANERS[1]
     rng = random.Random(20261201 + i * 7919)
-    female = (i - POLICE[0]) % 2 == 1
-    age = rng.randint(24, 56)
-    height = rng.uniform(162, 178) if female else rng.uniform(172, 192)
+    female = (i - (CLEANERS[0] if cleaner else POLICE[0])) % 2 == (0 if cleaner else 1)
+    age = rng.randint(20, 62) if cleaner else rng.randint(24, 56)
+    if cleaner: height = rng.uniform(155, 174) if female else rng.uniform(165, 188)
+    else: height = rng.uniform(162, 178) if female else rng.uniform(172, 192)
     return {
-        'i': i, 'role': 'police', 'female': female, 'age': age, 'height': round(height, 1), 'build': rng.choice(['slim', 'average', 'average', 'sturdy']),
+        'i': i, 'role': 'cleaner' if cleaner else 'police', 'female': female, 'age': age, 'height': round(height, 1),
+        'build': rng.choice(['slim', 'average', 'average', 'sturdy', 'sturdy']) if cleaner else rng.choice(['slim', 'average', 'average', 'sturdy']),
         'skin_u': round(rng.uniform(0.05, 0.95), 3), 'skin_v': round(rng.uniform(0.15, 0.85), 3),
         'freckles': round(max(0.0, rng.gauss(0.08, 0.12)), 3), 'eyes': rng.choice(['brown', 'brown', 'brown', 'hazel', 'blue', 'green', 'grey']),
         'hair_melanin': round(min(1.0, max(0.0, rng.gauss(0.55, 0.3))), 3), 'grey': round(min(1.0, max(0.0, (age - 40) / 35.0) * rng.uniform(0.5, 1.0)), 3),
@@ -230,8 +236,8 @@ def person(i):
     global _PLAN
     if i < LEGACY:
         return _legacy_person(i)
-    if POLICE[0] <= i < POLICE[1]:
-        return _police_person(i)
+    if POLICE[0] <= i < CLEANERS[1]:
+        return _police_person(i)   # (the police and the terminal cleaners)
     if i >= OBESE[0]:
         return _extra_person(i)
     if _PLAN is None:
@@ -290,6 +296,7 @@ def masc_fem(ch):
 ROLE_OUTFITS = {
     'cabin': ['/Game/Outfits/DW_Vest_Tie_Outfit/WI_DW_Vest_Tie_Outfit'],     # white shirt, dark waistcoat, tie, trousers
     'police': ['/Game/outfit_67/WI_OA_outfit_67'],
+    'cleaner': ['/Game/Outfits/CleanerUniform/WI_RelaxedHoodie'],              # (the CleanerUniform's wardrobe item)
     'security': ['/Game/outfit_67_Security/WI_OA_outfit_67'],                 # a copy of the police outfit, his to change
     'passenger': ['/Game/Outfits/techwearOutfit/WI_OA_techwearOutfit'],
 }
