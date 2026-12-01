@@ -73,3 +73,34 @@ FString UADPClothTools::DescribeDataflow(UObject* Asset)
 			S += FString::Printf(TEXT(" %s(%s)"), *Desc.Name.ToString(), Desc.CachedProperty ? *Desc.CachedProperty->GetCPPType() : TEXT("?"));
 	return S;
 }
+
+
+FString UADPClothTools::GetPropertyText(UObject* Object, FName Property)
+{
+	FProperty* Prop = Object ? Object->GetClass()->FindPropertyByName(Property) : nullptr;
+	if (!Prop) return FString();
+	FString Out;
+	Prop->ExportTextItem_Direct(Out, Prop->ContainerPtrToValuePtr<void>(Object), nullptr, Object, PPF_None);
+	return Out;
+}
+
+FString UADPClothTools::SetPropertyFromText(UObject* Object, FName Property, const FString& Text)
+{
+	FProperty* Prop = Object ? Object->GetClass()->FindPropertyByName(Property) : nullptr;
+	if (!Prop)
+	{
+		UE_LOG(LogTemp, Error, TEXT("ADP SetPropertyFromText: %s has no %s"), Object ? *Object->GetPathName() : TEXT("(none)"), *Property.ToString());
+		return FString();
+	}
+	Object->Modify();
+	Object->PreEditChange(Prop);
+	if (!Prop->ImportText_Direct(*Text, Prop->ContainerPtrToValuePtr<void>(Object), Object, PPF_None))
+	{
+		UE_LOG(LogTemp, Error, TEXT("ADP SetPropertyFromText: %s.%s did not take '%s'"), *Object->GetPathName(), *Property.ToString(), *Text);
+		return FString();
+	}
+	FPropertyChangedEvent Event(Prop);
+	Object->PostEditChangeProperty(Event);
+	Object->MarkPackageDirty();
+	return GetPropertyText(Object, Property);
+}

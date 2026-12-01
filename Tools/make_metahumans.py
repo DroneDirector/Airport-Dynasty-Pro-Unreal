@@ -80,7 +80,7 @@ ROLES = [
     ('passenger', 18, None),
     ('cabin', 6, ((0.02, 0.05, 0.16), (0.85, 0.85, 0.88))),       # navy jacket, white blouse / shirt
     ('pilot', 5, ((0.92, 0.93, 0.95), (0.02, 0.02, 0.03))),       # white shirt, black trousers
-    ('ground', 5, ((1.0, 0.42, 0.0), (0.05, 0.06, 0.08))),         # hi-vis orange, dark trousers
+    ('ground', 5, ((0.03, 0.05, 0.12), (0.05, 0.06, 0.08))),       # navy t-shirt (the yellow vest on top), dark trousers
     ('security', 3, ((0.03, 0.03, 0.035), (0.6, 0.62, 0.66))),     # black, grey
     ('fire', 3, ((0.04, 0.05, 0.09), (0.9, 0.7, 0.05))),           # dark navy, yellow trim
 ]
@@ -326,6 +326,7 @@ def masc_fem(ch):
 # their own clothes with the LevelUp yellow vest on top). Nobody else wears another role's uniform. Taxi and bus
 # drivers are drawn from the passengers.
 DEFAULT_GARMENT = '/MetaHumanCharacter/Optional/Clothing/WI_DefaultGarment'
+JEANS = '/Game/Outfits/Jeans/WI_OA_Jeans'   # coloured as the role's dark trousers
 ROLE_OUTFITS = {
     'cabin': ['/Game/Outfits/DW_Vest_Tie_Outfit/WI_DW_Vest_Tie_Outfit'],     # white shirt, dark waistcoat, tie, trousers
     'police': ['/Game/outfit_67/WI_OA_outfit_67'],
@@ -335,8 +336,9 @@ ROLE_OUTFITS = {
     # (owner, 2026-12-01: pilots in Fab's Business Casual Outfit, shoes included; ground crew in the work clothes with
     # boots and LevelUp's yellow vest on top). A tuple = items worn together in the Outfits slot (it takes several).
     'pilot': ['/Game/Outfits/BusinessCasualOutfit/WI_OA_BusinessCasualOutfit'],
-    'ground': [(DEFAULT_GARMENT, '/Game/Outfits/Boots/WI_OA_Boots', '/Game/Outfits/V-Y/WI_V-Y')],
-    'fire': [(DEFAULT_GARMENT, '/Game/Outfits/Boots/WI_OA_Boots')],
+    # (12-01 pictures: the default garment alone left bare legs in shorts; long work trousers over it, real ramp wear)
+    'ground': [(DEFAULT_GARMENT, JEANS, '/Game/Outfits/Boots/WI_OA_Boots', '/Game/Outfits/V-Y/WI_V-Y')],
+    'fire': [(DEFAULT_GARMENT, JEANS, '/Game/Outfits/Boots/WI_OA_Boots')],
 }
 
 
@@ -388,11 +390,13 @@ def dress(ch, spec, info, rng):
     chosen = own[rng.randrange(len(own))] if own else pick('Outfits')
     layers = chosen if isinstance(chosen, tuple) else (chosen,)
     outfit = wear_one(ch, 'Outfits', layers[0])
-    for extra in layers[1:]:   # boots, vest: added on top in the same slot
+    trousers = None
+    for extra in layers[1:]:   # trousers, boots, vest: added on top in the same slot
         key = ch.internal_collection.try_add_item_from_wardrobe_item('Outfits', unreal.load_asset(extra))
         sel = unreal.MetaHumanPipelineSlotSelection(); sel.slot_name = 'Outfits'; sel.selected_item = key
         if not ch.internal_collection.default_instance.try_add_slot_selection(sel):
             log('%s: could not add %s on top' % (ch.get_name(), extra))
+        if extra == JEANS: trousers = key
     mhs.assemble_for_preview(character=ch)
     def params(key):
         return ch.internal_collection.default_instance.get_instance_parameters(item_path=unreal.MetaHumanPaletteItemPath(item_key=key)) if key else []
@@ -411,6 +415,8 @@ def dress(ch, spec, info, rng):
         n = str(p.name).lower()
         if 'primarycolor' in n: p.set_color(value=unreal.LinearColor(prim[0], prim[1], prim[2], 1))
         elif 'secondarycolor' in n: p.set_color(value=unreal.LinearColor(sec[0], sec[1], sec[2], 1))
+    for p in params(trousers):
+        if 'primarycolor' in str(p.name).lower(): p.set_color(value=unreal.LinearColor(sec[0], sec[1], sec[2], 1))
     sel = [str(d.selection.slot_name) for d in ch.internal_collection.default_instance.get_slot_selection_data()]
     log('%s wears: %s' % (ch.get_name(), ', '.join(sel)))
 

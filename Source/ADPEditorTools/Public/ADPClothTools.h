@@ -26,4 +26,13 @@ public:
 	/** The asset's variables, as text (to check what the dataflow reads). */
 	UFUNCTION(BlueprintCallable, Category = "ADP|Clothes")
 	static FString DescribeDataflow(UObject* Asset);
+
+	/** Any property of an object set from its text form, as the details panel would (2026-12-01: an outfit's body
+	 *  hidden-face map lives in a struct Python can't reach). Returns the property's text afterwards, or "" on failure. */
+	UFUNCTION(BlueprintCallable, Category = "ADP|Clothes")
+	static FString SetPropertyFromText(UObject* Object, FName Property, const FString& Text);
+
+	/** A property's text form ("" when there is none). */
+	UFUNCTION(BlueprintCallable, Category = "ADP|Clothes")
+	static FString GetPropertyText(UObject* Object, FName Property);
 };
