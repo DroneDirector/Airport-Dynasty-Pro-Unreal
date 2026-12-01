@@ -399,9 +399,9 @@ def dress(ch, spec, info, rng):
     for p in list(params(beard)) + list(params(mustache)):               # facial hair in the same colour and grey as the hair
         if p.name == 'Melanin': p.set_float(value=spec['hair_melanin'])
         if p.name in ('Greyness', 'Grayness', 'GreyAmount'): p.set_float(value=spec['grey'])
-    if spec.get('brows'):   # (only for the one asked for: everyone else's stay as built)
-        for p in params(brows):
-            if p.name == 'Melanin': p.set_float(value=spec['hair_melanin'])
+    for p in params(brows):   # brows always the hair's colour and grey (12-01 pictures: blond brows under dark hair)
+        if p.name == 'Melanin': p.set_float(value=spec['hair_melanin'])
+        if p.name in ('Greyness', 'Grayness', 'GreyAmount'): p.set_float(value=spec['grey'])
     for p in params(hair):
         if p.name == 'Melanin': p.set_float(value=spec['hair_melanin'])
         if p.name in ('Greyness', 'Grayness', 'GreyAmount'): p.set_float(value=spec['grey'])
