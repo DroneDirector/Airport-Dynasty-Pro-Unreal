@@ -17,7 +17,10 @@ OUTFITS = [
 ]
 SET = 'set' in sys.argv[1:]
 # outfits whose own mask leaves the body under the cloth (cabin vest: hands/feet only, 12-01 the chest poked through)
-REPLACE = {'/Game/Outfits/DW_Vest_Tie_Outfit/WI_DW_Vest_Tie_Outfit': MASK}
+# its own mask kept the upper chest, Epic's t-shirt mask keeps the arms: Art/Outfits/T_ADP_CabinBodyMask.png is the two
+# combined (darker of both), so under shirt + waistcoat only head, hands and feet stay
+CABIN_MASK = '/Game/Outfits/DW_Vest_Tie_Outfit/DW_Vest_Tie_Outfit/Textures/T_ADP_CabinBodyMask'
+REPLACE = {'/Game/Outfits/DW_Vest_Tie_Outfit/WI_DW_Vest_Tie_Outfit': CABIN_MASK}
 
 
 def log(m):
@@ -36,6 +39,14 @@ def editor_pipeline(wi):
     return p, ep
 
 
+if SET and not unreal.EditorAssetLibrary.does_asset_exist(CABIN_MASK):
+    import os
+    t = unreal.AssetImportTask()
+    t.filename = os.path.join(unreal.Paths.project_dir(), 'Art/Outfits/T_ADP_CabinBodyMask.png')
+    t.destination_path = CABIN_MASK.rsplit('/', 1)[0]; t.destination_name = 'T_ADP_CabinBodyMask'
+    t.automated = True; t.save = True; t.replace_existing = True
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t])
+    log('cabin mask imported: %s' % unreal.EditorAssetLibrary.does_asset_exist(CABIN_MASK))
 mask = unreal.load_asset(MASK)
 log('mask %s' % ('found' if mask else 'MISSING'))
 for path in OUTFITS:
