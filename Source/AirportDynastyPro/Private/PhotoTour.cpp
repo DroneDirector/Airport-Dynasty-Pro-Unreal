@@ -126,8 +126,8 @@ void APhotoTour::PeopleTick()
 			}
 			return A;
 		};
-		if (!Fill) Fill = MakeLight(450.f);
-		if (!Key) Key = MakeLight(700.f);
+		if (!Fill) Fill = MakeLight(300.f);   // (owner 12-01: lit, but not washed out)
+		if (!Key) Key = MakeLight(450.f);
 		// the head's height from the skeleton (people are 1.55 to 1.95 m tall)
 		HeadZ = 160.f;
 		TArray<USkeletalMeshComponent*> Meshes; Standing->GetComponents(Meshes);
