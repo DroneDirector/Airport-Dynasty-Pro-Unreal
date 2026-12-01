@@ -145,6 +145,36 @@ POLICE = (137, 145)
 # with the cleaning cart in the terminal; the aircraft cleaners on the ramp stay ground crew (yellow vest)
 CLEANERS = (145, 153)
 COUNT_ALL = 153
+# ---- 50 of each airport job (owner, 2026-12-01: "for now, 50 of each"; hiring as often as he has to): every hire
+# candidate is one of these faces, the same on the hire card and in the world. Women and men turn about.
+MORE = [('pilot', 34), ('cabin', 30), ('ground', 34), ('security', 36), ('police', 42), ('cleaner', 42), ('fire', 36)]
+MORE_RANGES = []
+_n = COUNT_ALL
+for _r, _c in MORE:
+    MORE_RANGES.append((_r, _n, _n + _c)); _n += _c
+COUNT_ALL = _n   # 407
+MORE_AGES = {'pilot': (26, 60), 'cabin': (21, 55), 'police': (24, 56), 'cleaner': (20, 62)}
+
+
+def _more_person(i):
+    role, a, b = next(x for x in MORE_RANGES if x[1] <= i < x[2])
+    rng = random.Random(20261202 + i * 7919)
+    female = (i - a) % 2 == 0
+    lo, hi = MORE_AGES.get(role, (21, 58))
+    age = rng.randint(lo, hi)
+    if role == 'cleaner': height = rng.uniform(155, 174) if female else rng.uniform(165, 188)
+    elif role in ('police', 'security', 'fire'): height = rng.uniform(162, 178) if female else rng.uniform(172, 192)
+    else: height = min(181.0, max(152.0, rng.gauss(166, 6.5))) if female else min(196.0, max(162.0, rng.gauss(179, 7)))
+    builds = ['slim', 'average', 'average', 'sturdy', 'sturdy'] if role == 'cleaner' else ['slim', 'average', 'average', 'sturdy']
+    cols = ROLE_COLS.get(role) or ((0.03, 0.05, 0.12), (0.03, 0.03, 0.035))
+    return {
+        'i': i, 'role': role, 'female': female, 'age': age, 'height': round(height, 1), 'build': rng.choice(builds),
+        'skin_u': round(rng.uniform(0.05, 0.95), 3), 'skin_v': round(rng.uniform(0.15, 0.85), 3),
+        'freckles': round(max(0.0, rng.gauss(0.08, 0.12)), 3), 'eyes': rng.choice(['brown', 'brown', 'brown', 'hazel', 'blue', 'green', 'grey']),
+        'hair_melanin': round(min(1.0, max(0.0, rng.gauss(0.55, 0.3))), 3), 'grey': round(min(1.0, max(0.0, (age - 40) / 35.0) * rng.uniform(0.5, 1.0)), 3),
+        'beard': (not female) and rng.random() < (0.2 if role in ('police', 'security', 'cleaner') else 0.3), 'colours': cols,
+        'face_seed': rng.randrange(1 << 30), 'pick': rng.randrange(1 << 30),
+    }
 YOUNG_FACES = ('Aera', 'Aoi', 'Etta', 'Zuri', 'Tuya', 'Trey', 'Mateo', 'Orlando', 'Victor', 'Mikel')
 # how much fuller each part of a very overweight body is (matched against the body constraints' names)
 OBESE_PARTS = (('waist', 1.5), ('belly', 1.5), ('stomach', 1.5), ('hip', 1.35), ('chest', 1.3), ('bust', 1.3), ('thigh', 1.32),
@@ -236,6 +266,8 @@ def person(i):
     global _PLAN
     if i < LEGACY:
         return _legacy_person(i)
+    if i >= MORE_RANGES[0][1]:
+        return _more_person(i)
     if POLICE[0] <= i < CLEANERS[1]:
         return _police_person(i)   # (the police and the terminal cleaners)
     if i >= OBESE[0]:
