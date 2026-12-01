@@ -1,3 +1,23 @@
+# Stop note - 2026-12-01, 19:50
+
+## Done
+- Voice library (Chatterbox, all voices): pass 1 ran 17:34-19:50 on 3 GPU parts, stopped cleanly on the owner's time.
+  4,103 voice files on disk (count in F:/ADP-Logs/voice-files-on-disk.txt, history in voice-files-history.txt).
+- Every take is checked as it is made (silent, too long, too short, never stopped): 11 broken takes remade by itself.
+- Fault lock (Tools/voice_check.py): every line that fails is locked in F:/ADP-VoicePremade/_faults.json and can be
+  retried as often as wanted (scan / retry / report); word check by Whisper. Tested: a dropped word fixed on take 2.
+- Tools/voice_files_count.sh: file count written every time the voice run stops.
+
+## Half-done
+- Pass 1 (NPC lines): about 13 % (~3,200 of 24,640). Pass 2 (player lines) and the word check not started.
+- 3 lines not made because of a graphics card error: the scan will lock them and the retry remakes them.
+- Cabin crew: vest poke-through on women (MH_044) and grooming-rule hair/beards not fixed. People rebuild paused at 072.
+
+## Next
+1. Restart the voice run (it skips finished files): pass 1 ~13 h, then pass 2, then scan + retries + report.
+2. After the voices: cabin crew fixes, then the people rebuild from 072/073 (never beside the GPU voice run).
+3. No publish until the owner says so.
+
 # Stop note - 2026-11-30, evening
 
 ## Done
