@@ -367,9 +367,23 @@ def dress(ch, spec, info, rng):
     if spec['role'] in ('police', 'security'):
         capped = ('_s_', 'lowponytail', 'pulledback', 'updo', 'sweptup') if spec['female'] else ('_s_',)
         long_ok = lambda p: any(k in p for k in capped) and not any(k in p for k in ('bob', 'pixie', 'cornrows', 'ponytail', 'updo')) if not spec['female'] else any(k in p for k in capped) and 'bob' not in p
+    # airline grooming rules (cabin crew and pilots, real uniform standards; MH_051 had a mohawk in the 12-01 pictures):
+    # long hair always tied up (bun, updo, low ponytail, pulled back) or a neat short bob / pixie; men short and neat;
+    # no mohawk, no messy cuts; beards only short and trimmed, moustaches only short and neat
+    groomed = spec['role'] in ('cabin', 'pilot')
+    beard_ok = None
+    if groomed:
+        if spec['female']:
+            tidy = ('updo', 'buns', 'pulledback', 'lowponytail', 'sweptup', 'pixie', 's_boblayered', 'm_bobslick', 'm_bobstraight')
+            long_ok = lambda p: any(k in p for k in tidy)
+        else:
+            neat = ('360waves', 'afrofade', 'baldingstubble', 'brushcut', 'buzzcut', 's_casual', 's_clean', 's_coil',
+                    'curlyfade', 's_sidesweptfringe', 'slickback')
+            long_ok = lambda p: any(k in p for k in neat)
+        beard_ok = lambda p: any(k in p for k in ('beard_s_full', 'beard_s_stubble'))
     hair = wear_one(ch, 'Hair', next((p for p in info['wardrobe'].get('Hair', []) if p.endswith('/' + spec['hair'])), None) if spec.get('hair') else pick('Hair', long_ok))
     brows = wear_one(ch, 'Eyebrows', next((p for p in info['wardrobe'].get('Eyebrows', []) if p.endswith('/' + spec['brows'])), None) if spec.get('brows') else pick('Eyebrows'))
-    beard = wear_one(ch, 'Beard', pick('Beard') if spec['beard'] else None)
+    beard = wear_one(ch, 'Beard', pick('Beard', beard_ok) if spec['beard'] else None)
     # the moustache (owner, 2026-11-13: moustaches too): its own slot in Epic's wardrobe, always emptied before. Drawn
     # from the person's own 'pick' seed, not the plan's random stream, so everyone's face and looks stay as built: half
     # the bearded men add one, about one in eight clean-shaven men wears a moustache alone; a spec may say outright
@@ -378,6 +392,8 @@ def dress(ch, spec, info, rng):
     if tash is None:
         tash = (not spec['female']) and spec.get('age', 30) >= 18 and mr.random() < (0.5 if spec['beard'] else 0.12)
     tashes = info['wardrobe'].get('Mustache', [])
+    if groomed:
+        tashes = [p for p in tashes if any(k in p.lower() for k in ('mustache_s_full', 'mustache_s_pencilthin', 'mustache_s_stubble'))]
     if isinstance(tash, str):
         tash = next((p for p in tashes if p.endswith('/' + tash)), None)
     elif tash:
