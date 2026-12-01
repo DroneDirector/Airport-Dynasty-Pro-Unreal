@@ -32,6 +32,7 @@
 #include "StaffPeople.h"
 #include "Sim/ADPCrew.h"
 #include "CrewVoice.h"
+#include "Chatterbox.h"
 #include "UI/ADPHUD.h"
 #include "OfficeCall.h"
 #include "StaffPeople.h"
@@ -144,6 +145,79 @@ namespace ADPPeopleInternal
 		TEXT("I've just come home from %s. It was great, but nothing beats seeing the Dents du Midi again.")};
 	template<int N> const TCHAR* PickT(const TCHAR* (&A)[N], FRandomStream& R) { return A[R.RandRange(0, N - 1)]; }
 	uint32 Seed(const FString& S) { return GetTypeHash(S) * 2654435761u; }
+
+	/** How a tone sounds (CrewVoice EMood): firm a little raised, aggressive angry, very aggressive furious. */
+	ADPCrewVoice::EMood PpMoodOf(ETone T)
+	{
+		using ADPCrewVoice::EMood;
+		return T == ETone::VeryAggressive ? EMood::Furious : T == ETone::Aggressive ? EMood::Angry : T == ETone::Firm ? EMood::Frustrated : EMood::Calm;
+	}
+
+	/** Where they travel and why (the question "Where are you travelling to?"): the same answer each time they are asked.
+	 *  Parts: the line cut round the place (owner 12-01: joined from pre-made pieces - CrewVoice SayParts). */
+	FString PpTripLine(UWorld* W, const AADPPeople::FWho& Wh, int32 K, TArray<FString>& Parts)
+	{
+		FRandomStream S(int32(GetTypeHash(Wh.First) ^ GetTypeHash(Wh.A.Get()))); FString Place; bool bArr = false;
+		if (!APaxFlow::TripOf(W, Wh.A.Get(), Place, bArr) || Place.IsEmpty())
+		{
+			TArray<FString> Names, Codes; ADPSite::Destinations(Names, Codes);
+			Place = Names.Num() ? Names[S.RandRange(0, Names.Num() - 1)] : FString(TEXT("Geneva")); bArr = false;
+		}
+		const FString T = bArr ? PickT(CameWhy, S) : K == 2 ? PickT(TripGrumpy, S) : K == 1 ? PickT(TripWhy, S) : PickT(TripShort, S);
+		Parts.Reset();
+		const int32 At = T.Find(TEXT("%s"));
+		if (At != INDEX_NONE) { Parts.Add(T.Left(At)); Parts.Add(Place); Parts.Add(T.Mid(At + 2)); }
+		Parts.RemoveAll([](const FString& P) { return P.TrimStartAndEnd().IsEmpty(); });
+		return T.Replace(TEXT("%s"), *Place);
+	}
+
+	/** Their answer to a question (Answer()): K the way they answer; empty when it is drawn by lot (a refusal). */
+	FString PpAnswerFor(UWorld* W, const AADPPeople::FWho& Wh, int32 Topic, TArray<FString>& Parts)
+	{
+		Parts.Reset();
+		if (Questions[Topic].bPersonal && Wh.Open < 0.4f) return FString();
+		const int32 K = Wh.Temper > 0.78f ? 2 : Wh.Chat > 0.5f ? 1 : 0;
+		const FString A = Wh.Role != TEXT("passenger") ? StaffAns[Topic][K] : PaxAns[Topic][K];
+		return A.IsEmpty() ? PpTripLine(W, Wh, K, Parts) : A;
+	}
+
+	// (Say with live parts: AADPPeople::Say takes only the words; the parts for the line about to be said wait here)
+	FString PpPartsFor; TArray<FString> PpParts;
+
+	// the warm-up (owner 12-01: walk up to anyone and talk - the answer is instant): every 0.5 s the two nearest people
+	// within 8 m of you have their likely answers made ahead in their voice (pre-made ones are skipped); once per 90 s each
+	constexpr float PpWarmRadius = 800.f, PpWarmEvery = 0.5f;
+	constexpr double PpWarmAgain = 90.0;
+	float PpWarmIn = 0.f;
+	TMap<TWeakObjectPtr<AActor>, double> PpWarmed;
+
+	void PpWarmUp(UWorld* W, const AADPPeople::FWho& Wh)
+	{
+		AActor* A = Wh.A.Get(); if (!A) return;
+		const FString Voice = ADPCrewVoice::VoiceFor(Wh.Name, Wh.bFemale, Wh.Age);
+		// (the first 6 not made yet go first in the queue, 4 more made ahead after; never more than 10 a person, so a
+		// crowd before the pre-made library is there cannot fill the queue)
+		int32 Urgent = 6, Asked = 0, Ready = 0;
+		auto Line = [&](const FString& L, const TArray<FString>& Parts, ETone T)
+		{
+			if (L.IsEmpty() || Asked >= 10) return;
+			const bool bMade = Parts.Num() > 1 ? ADPCrewVoice::PrepareParts(A, L, Parts, Voice, PpMoodOf(T), Urgent > 0) : ADPCrewVoice::PrepareLine(A, L, Voice, PpMoodOf(T), Urgent > 0);
+			if (bMade) ++Ready; else { ++Asked; --Urgent; }
+		};
+		TArray<FString> Parts;
+		if (Wh.bUnruly)   // (the first thing they say when you come over: shouted, never pre-made)
+			for (const FL& L : PaxAtYou) Line(L.Text, Parts, L.Tone);
+		else
+		{
+			const ETone T = Wh.Temper > 0.78f ? ETone::Firm : ETone::Calm;
+			for (int32 Q = 0; Q < UE_ARRAY_COUNT(Questions); ++Q) { const FString L = PpAnswerFor(W, Wh, Q, Parts); Line(L, Parts, T); }
+			Parts.Reset();
+			for (const TCHAR* L : Refusals) Line(L, Parts, ETone::Calm);
+			for (const TCHAR* L : HireNo) Line(L, Parts, ETone::Calm);
+			for (const TCHAR* L : HireYes) Line(L, Parts, ETone::Mild);
+		}
+		ADP_LOG(TEXT("People: warm-up for %s (within 8 m of you) - %d answers ready, %d being made"), *Wh.First, Ready, Asked);
+	}
 }
 using namespace ADPPeopleInternal;
 
@@ -341,11 +415,17 @@ void AADPPeople::Say(AActor* Who, const FString& Line, ETone T)
 	ADP_LOG(TEXT("People: %s says (%s): %s"), *Name, ToneName(T), *Line);
 	if (Who && !Hearing(Who->GetActorLocation())) return;   // (too far off to hear)
 	SubWho = Name; SubLine = Line; SubTone = T; SubT = FMath::Clamp(1.5f + Line.Len() * 0.06f, 2.5f, 7.f);
-	// (heard aloud too, owner 2026-11-26: each person's own Kokoro voice, from where they stand - CrewVoice.h; Chatterbox later, to-do 223)
+	// (heard aloud too, owner 2026-11-26: each person's own Chatterbox voice, from where they stand - CrewVoice.h)
 	// (the tone is how they sound: firm a little raised, aggressive angry, very aggressive furious - CrewVoice.h EMood)
-	using ADPCrewVoice::EMood;
-	const EMood Mood = T == ETone::VeryAggressive ? EMood::Furious : T == ETone::Aggressive ? EMood::Angry : T == ETone::Firm ? EMood::Frustrated : EMood::Calm;
-	if (Who) ADPCrewVoice::Say(Who, Line, ADPCrewVoice::VoiceFor(W ? W->Name : Name, W && W->bFemale, W ? W->Age : -1), Mood);
+	const ADPCrewVoice::EMood Mood = PpMoodOf(T);
+	// (a line with a live part - a place, a name, a number: joined from pre-made pieces in their voice, CrewVoice SayParts)
+	TArray<FString> Parts;
+	if (PpPartsFor == Line) Parts = MoveTemp(PpParts);
+	PpPartsFor.Reset(); PpParts.Reset();
+	if (!Who) return;
+	const FString Voice = ADPCrewVoice::VoiceFor(W ? W->Name : Name, W && W->bFemale, W ? W->Age : -1);
+	if (Parts.Num() > 1) ADPCrewVoice::SayParts(Who, Line, Parts, Voice, Mood);
+	else ADPCrewVoice::Say(Who, Line, Voice, Mood);
 }
 
 void AADPPeople::Moment(AActor* Who, const TCHAR* Name)
@@ -362,6 +442,7 @@ void AADPPeople::Open(AActor* Who)
 {
 	FWho* W = Find(Who); if (!W) return;
 	bMenu = true; MenuWho = Who; AInteractOutline::Hide = (uint64)(UPTRINT)Who;   // (no outline on them while you talk)
+	ADPCrewVoice::TalkPressed(Who);   // (owner 12-01: E to their first sound is timed - CrewVoice.h)
 	if (W->bUnruly && !SceneOn()) ShowConduct(); else ShowStart();
 	if (!IsHeld(Who)) Face(Who, GetWorld()->GetFirstPlayerController() && GetWorld()->GetFirstPlayerController()->GetPawn() ? GetWorld()->GetFirstPlayerController()->GetPawn()->GetActorLocation() : Who->GetActorLocation());
 	if (bMenu) ADPTalkLook::Begin(Who, W->Body);   // (their head and eyes to yours: TalkLook.h)
@@ -407,32 +488,29 @@ void AADPPeople::ShowQuestions()
 	MenuOptions.Reset();
 	for (const int32 Q : AskOrder) MenuOptions.Add(bStaff ? Questions[Q].Staff : Questions[Q].Pax);
 	MenuOptions.Add(TEXT("Back"));
+	// (owner 12-01: the answer is instant) the five answers that can be asked now, first in Chatterbox's queue if not
+	// made yet (the warm-up within 8 m has normally made them already)
+	const FString Voice = ADPCrewVoice::VoiceFor(W->Name, W->bFemale, W->Age);
+	const ADPCrewVoice::EMood Mood = PpMoodOf(W->Temper > 0.78f ? ETone::Firm : ETone::Calm);
+	for (const int32 Q : AskOrder)
+	{
+		TArray<FString> Parts; const FString L = PpAnswerFor(GetWorld(), *W, Q, Parts);
+		if (L.IsEmpty()) continue;   // (a refusal, drawn by lot: the pre-made library has them)
+		if (Parts.Num() > 1) ADPCrewVoice::PrepareParts(W->A.Get(), L, Parts, Voice, Mood, true);
+		else ADPCrewVoice::PrepareLine(W->A.Get(), L, Voice, Mood, true);
+	}
 }
 
 void AADPPeople::Answer(int32 Topic)
 {
 	FWho* W = Find(MenuWho.Get()); if (!W) { Close(); return; }
 	Mode = EMenu::Answer;
-	const bool bStaff = W->Role != TEXT("passenger");
-	FString A;
-	// personal topics: the private ones keep it to themselves; the others answer in their own way
-	if (Questions[Topic].bPersonal && W->Open < 0.4f) A = PickT(Refusals, Rng);
-	else
-	{
-		const int32 K = W->Temper > 0.78f ? 2 : W->Chat > 0.5f ? 1 : 0;
-		A = bStaff ? StaffAns[Topic][K] : PaxAns[Topic][K];
-		if (A.IsEmpty())
-		{
-			// where they go (their own flight) and why: the same answer each time they are asked
-			FRandomStream S(int32(GetTypeHash(W->First) ^ GetTypeHash(W->A.Get()))); FString Place; bool bArr = false;
-			if (!APaxFlow::TripOf(GetWorld(), W->A.Get(), Place, bArr) || Place.IsEmpty())
-			{
-				TArray<FString> Names, Codes; ADPSite::Destinations(Names, Codes);
-				Place = Names.Num() ? Names[S.RandRange(0, Names.Num() - 1)] : FString(TEXT("Geneva")); bArr = false;
-			}
-			A = FString(bArr ? PickT(CameWhy, S) : K == 2 ? PickT(TripGrumpy, S) : K == 1 ? PickT(TripWhy, S) : PickT(TripShort, S)).Replace(TEXT("%s"), *Place);
-		}
-	}
+	// personal topics: the private ones keep it to themselves; the others answer in their own way (where they go - their
+	// own flight - and why: the same answer each time they are asked, said joined round the place: PpTripLine)
+	TArray<FString> Parts;
+	FString A = PpAnswerFor(GetWorld(), *W, Topic, Parts);
+	if (A.IsEmpty()) A = PickT(Refusals, Rng);
+	if (Parts.Num() > 1) { PpPartsFor = A; PpParts = Parts; }
 	MenuText = FString::Printf(TEXT("\"%s\""), *A);
 	Say(W->A.Get(), A, W->Temper > 0.78f ? ETone::Firm : ETone::Calm);
 	MenuOptions = {TEXT("Ask something else"), TEXT("Goodbye")};
@@ -537,6 +615,7 @@ void AADPPeople::TryCalm(bool bFirm)
 
 void AADPPeople::Choose(int32 I)
 {
+	ADPCrewVoice::TalkPressed(MenuWho.Get());   // (each answer to the player is timed too, and goes first in Chatterbox's queue)
 	switch (Mode)
 	{
 	case EMenu::Start:
@@ -1362,6 +1441,30 @@ void AADPPeople::Tick(float Dt)
 	if (SubT > 0.f) SubT -= Dt;
 	if (SceneOn()) StepScene(Dt);
 	StepStrollers(Dt);
+	// the warm-up (owner 12-01: the answer is instant): the two nearest people within 8 m of you, not warmed in the last
+	// 90 s, have their likely answers made ahead in their voice (PpWarmUp) - over the people list, twice a second
+	if ((PpWarmIn -= Dt) <= 0.f && ADPChatterbox::IsReady())
+	{
+		PpWarmIn = PpWarmEvery;
+		ADP_PERF_SCOPE("people: answers warmed up near you", 1.f);
+		const APlayerController* PC = GetWorld()->GetFirstPlayerController(); const APawn* Me = PC ? PC->GetPawn() : nullptr;
+		if (Me)
+		{
+			const FVector P = Me->GetActorLocation(); const double Now = FPlatformTime::Seconds();
+			int32 Best[2] = {INDEX_NONE, INDEX_NONE}; float BestD[2] = {PpWarmRadius * PpWarmRadius, PpWarmRadius * PpWarmRadius};
+			for (int32 i = 0; i < People.Num(); ++i)
+			{
+				const AActor* A = People[i].A.Get(); if (!A) continue;
+				const FVector L = A->GetActorLocation(); if (FMath::Abs(L.Z - P.Z) > 150.f) continue;
+				const float D = FVector::DistSquared2D(L, P); if (D >= BestD[1]) continue;
+				if (const double* T = PpWarmed.Find(People[i].A); T && Now - *T < PpWarmAgain) continue;
+				if (D < BestD[0]) { Best[1] = Best[0]; BestD[1] = BestD[0]; Best[0] = i; BestD[0] = D; }
+				else { Best[1] = i; BestD[1] = D; }
+			}
+			for (const int32 i : Best) if (i != INDEX_NONE) { PpWarmed.Add(People[i].A, Now); PpWarmUp(GetWorld(), People[i]); }
+			if (PpWarmed.Num() > 256) for (auto It = PpWarmed.CreateIterator(); It; ++It) if (!It.Key().IsValid() || Now - It.Value() > PpWarmAgain) It.RemoveCurrent();
+		}
+	}
 	// the menu closes when you walk away from the person
 	if (bMenu)
 	{

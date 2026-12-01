@@ -6,7 +6,9 @@
 // job, in your talk menu or part of the conduct scene. The lines come from a small table by who is talking
 // (passenger - passenger, passenger - staff, staff - staff); nothing about you, nothing about the airport's business.
 // Only what you could hear is started and kept (AADPPeople::CanHear); out of earshot it ends at once, so no voice is
-// ever synthesised for a conversation you cannot hear, and at most three run together.
+// ever synthesised for a conversation you cannot hear, and at most three run together. Owner 12-01: strict turns (each
+// line starts a short breath after the other one's has ended - CrewVoice SayChat), Chatterbox only, no conversation
+// twice for a person within 15 min, and their schedule wins: the one who has to go says goodbye and the other lets them.
 #pragma once
 
 #include "CoreMinimal.h"

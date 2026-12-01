@@ -149,6 +149,8 @@ public:
 	FTransform RoadFrame() const { return Body ? Body->Road() : FTransform::Identity; }
 	/** Tests: how well a rider's pose meets what it should touch (hands on the wheel, feet, thighs on the seat). */
 	FString Report(const AActor* Who) const;
+	/** Anyone aboard now (driver, seated, or walking the aisle) - the vehicle's lights follow this. */
+	bool AnyAboard() const { for (const TSharedPtr<FRider>& R : Riders) if (R.IsValid() && R->bAboard && R->A.IsValid()) return true; return false; }
 
 private:
 	using FPoseFn = TFunction<FDriverPose(float K, float PH)>;   // (the vehicle's root space, K 0..1)

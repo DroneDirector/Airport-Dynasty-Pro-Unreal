@@ -13,6 +13,11 @@
 #include "Misc/Paths.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/CommandLine.h"
+#include "Decoders/VorbisAudioInfo.h"
+#include "AudioDecompress.h"
+#include "Interfaces/IAudioFormat.h"
+#include "Misc/Parse.h"
 #include "HAL/PlatformMisc.h"
 #include "Async/Async.h"
 #include "Tasks/Task.h"
@@ -33,7 +38,7 @@ namespace Cb
 	static constexpr float RepPenalty = 1.2f;
 
 	static FString Dir() { return FPaths::ProjectContentDir() / TEXT("Voice/Chatterbox"); }
-	static FString CacheDir() { return FPaths::ProjectSavedDir() / TEXT("VoiceCache"); }
+	static FString CacheDir();   // (the voice cache folder: Settings, else Saved/VoiceCache - below)
 
 	// ------------------------------------------------------------------ tokenizer (chatterbox_ref.py Tokenizer)
 	// FString keys compare case-insensitively by default; tokens are case-sensitive ("a" 14 vs "A" 277).
@@ -286,6 +291,7 @@ namespace Cb
 	struct FJob
 	{
 		FString Text, Voice; float Ex = 0.5f; float Dist = 0.f;
+		EPri Pri = EPri::Normal;   // (urgent first, then the nearest ordinary line, then lines made ahead - no callbacks)
 		TFunction<void(TArray<int16>&&)> OnPiece; TFunction<void(bool, int32)> OnDone;
 	};
 
@@ -530,10 +536,145 @@ namespace Cb
 		return Nw > 0;
 	}
 
+	// (owner 2026-12-01: voice files never keep growing) lines made live: Saved/VoiceCache, capped (GameUserSettings
+	// [ADP.Voices] CacheMB, default 5120; folder CacheDir); when full the least recently played go first. One-off lines (anything with a
+	// number in it: a delay, a gate, a time) go to VoiceCache/session, emptied at every start - never kept for good.
+	static FString SessionDir() { return CacheDir() / TEXT("session"); }
+	static bool IsOneOff(const FString& Sentence) { for (const TCHAR C : Sentence) if (FChar::IsDigit(C)) return true; return false; }
+
 	static FString CachePath(const FString& Sentence, const FString& Voice, float Ex)
 	{
 		const FTCHARToUTF8 U(*FString::Printf(TEXT("%s|%s|%.3f|%s"), G().bTurboDec ? TEXT("cb2t") : TEXT("cb1"), *Voice, Ex, *Sentence));
-		return CacheDir() / FString::Printf(TEXT("%016llx.pcm"), (unsigned long long)CityHash64(reinterpret_cast<const char*>(U.Get()), uint32(U.Length())));
+		return (IsOneOff(Sentence) ? SessionDir() : CacheDir()) / FString::Printf(TEXT("%016llx.pcm"), (unsigned long long)CityHash64(reinterpret_cast<const char*>(U.Get()), uint32(U.Length())));
+	}
+
+	static int32 CapMB()
+	{
+		int32 Mb = 5120;   // (owner 12-01: 5 GB unless the player picks another size)
+		if (GConfig) GConfig->GetInt(TEXT("ADP.Voices"), TEXT("CacheMB"), Mb, GGameUserSettingsIni);
+		return FMath::Clamp(Mb, 256, 102400);
+	}
+
+	static int64 CacheCapBytes() { return int64(CapMB()) * 1024 * 1024; }
+
+	static FCriticalSection GCacheLock;
+	static int64 GCacheBytes = -1;   // (the kept cache's size, counted once at start, then kept up to date)
+	static FString GCacheDir;        // (the folder in use; empty until first asked)
+
+	static FString DefaultDir() { return FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("VoiceCache")); }
+
+	/** The folder in use: the one picked in Settings (GameUserSettings [ADP.Voices] CacheDir, kept across updates), or the
+	 *  default when none is picked or its drive is missing (an unplugged USB drive: logged, the setting kept for next time). */
+	static FString CacheDir()
+	{
+		{
+			FScopeLock Guard(&GCacheLock);
+			if (!GCacheDir.IsEmpty()) return GCacheDir;
+		}
+		FString Picked;
+		if (GConfig) GConfig->GetString(TEXT("ADP.Voices"), TEXT("CacheDir"), Picked, GGameUserSettingsIni);
+		FString Use = DefaultDir();
+		if (!Picked.IsEmpty())
+		{
+			const FString Root = Picked.Left(3);   // (C:/ ...)
+			if (IFileManager::Get().DirectoryExists(*Root) && (IFileManager::Get().DirectoryExists(*Picked) || IFileManager::Get().MakeDirectory(*Picked, true))) Use = Picked;
+			else ADP_WARN(TEXT("Chatterbox: the voice cache folder %s isn't there (drive missing?) - using %s this time"), *Picked, *Use);
+		}
+		FScopeLock Guard(&GCacheLock);
+		GCacheDir = Use;
+		return GCacheDir;
+	}
+
+	static int64 UsedBytes() { FScopeLock Guard(&GCacheLock); return FMath::Max<int64>(GCacheBytes, 0); }
+
+	static int64 FreeBytes()
+	{
+		uint64 Total = 0, Free = 0;
+		return FPlatformMisc::GetDiskTotalAndFreeSpace(CacheDir(), Total, Free) ? int64(Free) : -1;
+	}
+
+	/** Deletes the least recently played kept lines until the cache is under 90 % of its cap (worker thread or start). */
+	static void TrimCache()
+	{
+		const int64 Cap = CacheCapBytes();
+		struct FF { FString Path; int64 Size; FDateTime At; };
+		TArray<FF> Files; int64 Total = 0;
+		IFileManager::Get().IterateDirectoryStat(*CacheDir(), [&Files, &Total](const TCHAR* Path, const FFileStatData& St)
+		{
+			if (!St.bIsDirectory && FString(Path).EndsWith(TEXT(".pcm"))) { Files.Add({Path, St.FileSize, St.ModificationTime}); Total += St.FileSize; }
+			return true;
+		});
+		const int64 Before = Total; int32 Gone = 0;
+		if (Total > Cap)
+		{
+			Files.Sort([](const FF& A, const FF& B) { return A.At < B.At; });   // (a read touches the file: oldest = least recently played)
+			for (const FF& F : Files)
+			{
+				if (Total <= Cap * 9 / 10) break;
+				if (IFileManager::Get().Delete(*F.Path, false, false, true)) { Total -= F.Size; ++Gone; }
+			}
+			ADP_LOG(TEXT("Chatterbox: voice cache over its cap (%.0f MB of %.0f MB): %d least recently played lines deleted, %.0f MB now"),
+				Before / 1048576.0, Cap / 1048576.0, Gone, Total / 1048576.0);
+		}
+		FScopeLock Guard(&GCacheLock);
+		GCacheBytes = Total;
+	}
+
+	static void SetCapMB(int32 Mb)
+	{
+		if (!GConfig) return;
+		GConfig->SetInt(TEXT("ADP.Voices"), TEXT("CacheMB"), FMath::Clamp(Mb, 256, 102400), GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+		ADP_LOG(TEXT("Chatterbox: voice cache cap set to %d MB"), CapMB());
+		Async(EAsyncExecution::ThreadPool, []() { TrimCache(); });   // (lowered: the least recently played go right away)
+	}
+
+	static void ClearAll()
+	{
+		const FString D = CacheDir();
+		Async(EAsyncExecution::ThreadPool, [D]()
+		{
+			int32 Gone = 0;
+			TArray<FString> Files; IFileManager::Get().FindFilesRecursive(Files, *D, TEXT("*.pcm"), true, false);
+			for (const FString& F : Files) if (IFileManager::Get().Delete(*F, false, false, true)) ++Gone;
+			ADP_LOG(TEXT("Chatterbox: voice cache cleared (%d lines deleted, %s)"), Gone, *D);
+			TrimCache();   // (recounts)
+		});
+	}
+
+	static bool SetFolder(const FString& Dir0, bool bMove, FString& Why)
+	{
+		const FString Old = CacheDir();
+		FString Dir = Dir0.IsEmpty() ? DefaultDir() : FPaths::ConvertRelativePathToFull(Dir0);
+		FPaths::NormalizeDirectoryName(Dir);
+		if (FPaths::IsSamePath(Dir, Old)) { Why.Reset(); return true; }
+		// can be written to, and has room for what is kept now plus some to grow
+		IFileManager::Get().MakeDirectory(*Dir, true);
+		const FString Probe = Dir / TEXT("adp-write-test.tmp");
+		if (!FFileHelper::SaveStringToFile(TEXT("x"), *Probe)) { Why = FString::Printf(TEXT("%s can't be written to."), *Dir); return false; }
+		IFileManager::Get().Delete(*Probe, false, false, true);
+		uint64 Total = 0, Free = 0;
+		const int64 Used = UsedBytes();
+		if (FPlatformMisc::GetDiskTotalAndFreeSpace(Dir, Total, Free) && int64(Free) < (bMove ? Used : 0) + 256ll * 1048576)
+		{
+			Why = FString::Printf(TEXT("Not enough room on that drive (%.1f GB free)."), Free / 1073741824.0);
+			return false;
+		}
+		TArray<FString> Files; IFileManager::Get().FindFiles(Files, *(Old / TEXT("*.pcm")), true, false);
+		int32 Failed = 0;
+		for (const FString& F : Files)
+		{
+			const bool bOk = bMove && IFileManager::Get().Move(*(Dir / F), *(Old / F), true, true, true, true);
+			if (!bOk) { if (bMove) ++Failed; IFileManager::Get().Delete(*(Old / F), false, false, true); }   // (start empty: the old ones go)
+		}
+		IFileManager::Get().DeleteDirectory(*(Old / TEXT("session")), false, true);
+		const FString Keep = FPaths::IsSamePath(Dir, DefaultDir()) ? FString() : Dir;
+		if (GConfig) { GConfig->SetString(TEXT("ADP.Voices"), TEXT("CacheDir"), *Keep, GGameUserSettingsIni); GConfig->Flush(false, GGameUserSettingsIni); }
+		{ FScopeLock Guard(&GCacheLock); GCacheDir = Dir; }
+		ADP_LOG(TEXT("Chatterbox: voice cache moved %s -> %s (%d lines moved, %d could not be and were deleted)"), *Old, *Dir, Files.Num() - Failed, Failed);
+		Why = Failed ? FString::Printf(TEXT("%d lines could not be moved; they will be made again when needed."), Failed) : FString();
+		Async(EAsyncExecution::ThreadPool, []() { TrimCache(); });
+		return true;
 	}
 
 	static bool ReadCache(const FString& Cp, TArray<int16>& Pcm)
@@ -541,6 +682,7 @@ namespace Cb
 		TArray<uint8> B;
 		if (!FFileHelper::LoadFileToArray(B, *Cp, FILEREAD_Silent) || B.Num() < 2) return false;
 		Pcm.SetNumUninitialized(B.Num() / 2); FMemory::Memcpy(Pcm.GetData(), B.GetData(), Pcm.Num() * 2);
+		IFileManager::Get().SetTimeStamp(*Cp, FDateTime::UtcNow());   // (played now: last to be deleted when the cache is full)
 		return true;
 	}
 
@@ -548,8 +690,71 @@ namespace Cb
 	{
 		Pcm.SetNumUninitialized(W.Num());
 		for (int32 i = 0; i < W.Num(); ++i) Pcm[i] = int16(FMath::Clamp(W[i], -1.f, 1.f) * 32767.f);
-		IFileManager::Get().MakeDirectory(*CacheDir(), true);
+		IFileManager::Get().MakeDirectory(*FPaths::GetPath(Cp), true);
 		FFileHelper::SaveArrayToFile(TArrayView<const uint8>(reinterpret_cast<const uint8*>(Pcm.GetData()), Pcm.Num() * 2), *Cp);
+		if (FPaths::GetPath(Cp) == SessionDir()) return;   // (one-off: gone at the next start)
+		bool bTrim = false;
+		{
+			FScopeLock Guard(&GCacheLock);
+			if (GCacheBytes >= 0) { GCacheBytes += int64(Pcm.Num()) * 2; bTrim = GCacheBytes > CacheCapBytes(); }
+		}
+		if (bTrim) TrimCache();
+	}
+
+	/** A pre-made line: Ogg Vorbis, 24 kHz mono (Tools/pregen_npc_lines.py) -> 16-bit samples. */
+	static bool ReadPremade(const FString& Path, TArray<int16>& Pcm)
+	{
+		TArray<uint8> B;
+		if (!FFileHelper::LoadFileToArray(B, *Path, FILEREAD_Silent) || B.Num() < 64) return false;
+		FVorbisAudioInfo Info; FSoundQualityInfo Q;
+		if (!Info.ReadCompressedInfo(B.GetData(), uint32(B.Num()), &Q) || Q.NumChannels != 1 || Q.SampleDataSize < 2)
+		{ ADP_WARN(TEXT("Chatterbox: pre-made line %s unreadable (%d channels, %d Hz)"), *Path, int32(Q.NumChannels), int32(Q.SampleRate)); return false; }
+		if (Q.SampleRate != uint32(SampleRate)) { ADP_WARN(TEXT("Chatterbox: pre-made line %s is %d Hz, not 24000"), *Path, int32(Q.SampleRate)); return false; }
+		Pcm.SetNumZeroed(int32(Q.SampleDataSize / 2));
+		Info.ExpandFile(reinterpret_cast<uint8*>(Pcm.GetData()), &Q);
+		return true;
+	}
+
+	// ------------------------------------------------------------------ pre-made lines (owner 12-01: nobody waits to speak)
+	// Tools/pregen_npc_lines.py makes every fixed line once per voice: <dir>/<voice>/<key>.ogg (Vorbis 24 kHz mono), key =
+	// FNV-1a 64 of the sentence's UTF-8 with its spaces folded. Dir: -VoicePremade=<dir>, else Content/Voice/Chatterbox/premade,
+	// else F:/ADP-VoicePremade. Made at exaggeration 0.5: used for lines up to PremadeMaxEx (calm and lively, never shouts).
+	static constexpr float PremadeMaxEx = 0.75f;
+	static FString PremadeDir()
+	{
+		static const FString D = []()
+		{
+			FString R;
+			if (!FParse::Value(FCommandLine::Get(), TEXT("VoicePremade="), R))
+			{
+				if (IFileManager::Get().DirectoryExists(*(Dir() / TEXT("premade")))) R = Dir() / TEXT("premade");
+				else if (IFileManager::Get().DirectoryExists(TEXT("F:/ADP-VoicePremade"))) R = TEXT("F:/ADP-VoicePremade");
+			}
+			if (R.Len()) LoadVorbisLibraries();   // (the pre-made lines are Ogg Vorbis)
+			ADP_LOG(TEXT("Chatterbox: pre-made lines %s"), R.IsEmpty() ? TEXT("not found (every line made live)") : *R);
+			return R;
+		}();
+		return D;
+	}
+	static FString PremadeKey(const FString& Sentence)
+	{
+		FString T; bool bSp = false;
+		for (const TCHAR C : Sentence)
+		{
+			if (FChar::IsWhitespace(C)) { bSp = true; continue; }
+			if (bSp && T.Len()) T.AppendChar(TEXT(' '));
+			bSp = false; T.AppendChar(C);
+		}
+		const FTCHARToUTF8 U(*T);
+		uint64 H = 1469598103934665603ull;
+		for (int32 i = 0; i < U.Length(); ++i) { H ^= uint64(uint8(U.Get()[i])); H *= 1099511628211ull; }
+		return FString::Printf(TEXT("%016llx"), (unsigned long long)H);
+	}
+	static FString PremadePath(const FString& Sentence, const FString& VoiceName, float Ex)
+	{
+		const FString D = PremadeDir();
+		if (D.IsEmpty() || Ex > PremadeMaxEx || VoiceName.IsEmpty()) return FString();
+		return D / VoiceName / (PremadeKey(Sentence) + TEXT(".ogg"));
 	}
 
 	static bool LoadAll()
@@ -648,6 +853,8 @@ namespace Cb
 			if (G().bStop || !bOk) break;
 			TSharedRef<FPiece> P = MakeShared<FPiece>();
 			P->Cp = CachePath(Sn, VoiceName, J.Ex);
+			const FString Pm = bUseCache ? PremadePath(Sn, VoiceName, J.Ex) : FString();
+			if (Pm.Len() && ReadPremade(Pm, P->Pcm)) { P->bHit = true; P->St.AudioS = P->Pcm.Num() / double(SampleRate); Queue.Add(P); Flush(false); continue; }
 			if (bUseCache && ReadCache(P->Cp, P->Pcm)) { P->bHit = true; P->St.AudioS = P->Pcm.Num() / double(SampleRate); Queue.Add(P); Flush(false); continue; }
 			if (!VP) { VP = GetVoice(VoiceName); if (!VP) { bOk = false; break; } VCopy = MakeShared<FVoice>(*VP); }
 			if (!Generate(Sn, *VP, J.Ex, P->Sp, P->St)) { ADP_WARN(TEXT("Chatterbox: \"%s\" (%s) failed"), *Sn, *VoiceName); bOk = false; break; }
@@ -683,22 +890,24 @@ namespace Cb
 			FState& S = G();
 			const bool bOk = LoadAll();
 			S.Status = bOk ? 2 : -1;
-			if (!bOk) { ADP_WARN(TEXT("Chatterbox: not available - the crew speak with Kokoro")); ReleaseNets(); S.Exited->Trigger(); return 0; }
+			if (!bOk) { ADP_ERROR(TEXT("Chatterbox: not available - only pre-made lines can be heard")); ReleaseNets(); S.Exited->Trigger(); return 0; }
 			while (!S.bStop)
 			{
 				FJob J; bool bHave = false;
 				{
 					FScopeLock Guard(&S.Lock);
 					int32 Best = INDEX_NONE;
-					for (int32 i = 0; i < S.Queue.Num(); ++i) if (Best < 0 || S.Queue[i].Dist < S.Queue[Best].Dist) Best = i;
+					for (int32 i = 0; i < S.Queue.Num(); ++i)
+						if (Best < 0 || S.Queue[i].Pri < S.Queue[Best].Pri || (S.Queue[i].Pri == S.Queue[Best].Pri && S.Queue[i].Dist < S.Queue[Best].Dist)) Best = i;
 					if (Best >= 0) { J = MoveTemp(S.Queue[Best]); S.Queue.RemoveAt(Best); bHave = true; }
 				}
 				if (!bHave) { S.Wake->Wait(500); continue; }
 				TFunction<void(TArray<int16>&&)> OnPiece = J.OnPiece;
 				int32 Pieces = 0;
-				const bool bLine = SayLine(J, [&OnPiece](TArray<int16>&& Pcm) { AsyncTask(ENamedThreads::GameThread, [OnPiece, Pcm = MoveTemp(Pcm)]() mutable { OnPiece(MoveTemp(Pcm)); }); }, Pieces);
+				const bool bLine = SayLine(J, [&OnPiece](TArray<int16>&& Pcm) { if (OnPiece) AsyncTask(ENamedThreads::GameThread, [OnPiece, Pcm = MoveTemp(Pcm)]() mutable { OnPiece(MoveTemp(Pcm)); }); }, Pieces);
 				TFunction<void(bool, int32)> OnDone = J.OnDone;
-				AsyncTask(ENamedThreads::GameThread, [OnDone, bLine, Pieces]() { OnDone(bLine, Pieces); });
+				if (OnDone) AsyncTask(ENamedThreads::GameThread, [OnDone, bLine, Pieces]() { OnDone(bLine, Pieces); });
+				else if (!bLine) ADP_WARN(TEXT("Chatterbox: a line made ahead failed (%s): \"%s\""), *J.Voice, *J.Text.Left(80));
 			}
 			ReleaseNets();
 			S.Exited->Trigger();
@@ -709,12 +918,23 @@ namespace Cb
 
 	using namespace Cb;
 
+	int32 CacheCapMB() { return CapMB(); }
+	void SetCacheCapMB(int32 Mb) { SetCapMB(Mb); }
+	int64 CacheUsedBytes() { return UsedBytes(); }
+	int64 CacheFreeBytes() { return FreeBytes(); }
+	void ClearCache() { ClearAll(); }
+	FString CacheFolder() { return CacheDir(); }
+	FString DefaultCacheFolder() { return DefaultDir(); }
+	bool SetCacheFolder(const FString& Dir, bool bMove, FString& Why) { return SetFolder(Dir, bMove, Why); }
+
 	void Start()
 	{
 		FState& S = G();
 		if (S.Status != 0 || S.Thread) return;
-		if (!ForPeople() && !ForAnnouncer()) return;   // (both Kokoro in Settings: not loaded at all)
 		S.Status = 1;
+		IFileManager::Get().DeleteDirectory(*SessionDir(), false, true);   // (last session's one-off lines, if it didn't quit cleanly)
+		FCoreDelegates::OnExit.AddLambda([]() { IFileManager::Get().DeleteDirectory(*SessionDir(), false, true); });   // (one-off lines: cleared at quit)
+		Async(EAsyncExecution::ThreadPool, []() { TrimCache(); });     // (counts the kept cache; trims it if the cap was lowered)
 		S.Wake = FPlatformProcess::GetSynchEventFromPool(false);
 		S.Exited = FPlatformProcess::GetSynchEventFromPool(true);
 		S.Thread = FRunnableThread::Create(new FWorker(), TEXT("ADPChatterbox"), 0, TPri_Lowest);
@@ -736,46 +956,6 @@ namespace Cb
 
 	bool IsReady() { return G().Status == 2 && !G().bStop; }
 	bool IsFailed() { return G().Status == -1; }
-
-	// (game thread) the Settings choice, read once from GameUserSettings and kept
-	static int8 GPeople = -1, GAnnouncer = -1;
-	static void ReadUse()
-	{
-		if (GPeople >= 0) return;
-		bool bP = true, bA = true;
-		if (GConfig)
-		{
-			GConfig->GetBool(TEXT("ADP.Voices"), TEXT("PeopleChatterbox"), bP, GGameUserSettingsIni);
-			GConfig->GetBool(TEXT("ADP.Voices"), TEXT("AnnouncerChatterbox"), bA, GGameUserSettingsIni);
-		}
-		GPeople = bP ? 1 : 0; GAnnouncer = bA ? 1 : 0;
-	}
-	bool ForPeople() { ReadUse(); return GPeople == 1; }
-	bool ForAnnouncer() { ReadUse(); return GAnnouncer == 1; }
-
-	void SetUse(bool bPeople, bool bAnnouncer)
-	{
-		ReadUse();
-		GPeople = bPeople ? 1 : 0; GAnnouncer = bAnnouncer ? 1 : 0;
-		if (GConfig)
-		{
-			GConfig->SetBool(TEXT("ADP.Voices"), TEXT("PeopleChatterbox"), bPeople, GGameUserSettingsIni);
-			GConfig->SetBool(TEXT("ADP.Voices"), TEXT("AnnouncerChatterbox"), bAnnouncer, GGameUserSettingsIni);
-			GConfig->Flush(false, GGameUserSettingsIni);
-		}
-		ADP_LOG(TEXT("Chatterbox: Settings - people %s, announcer %s"), bPeople ? TEXT("Chatterbox") : TEXT("Kokoro"), bAnnouncer ? TEXT("Chatterbox") : TEXT("Kokoro"));
-		if (bPeople || bAnnouncer) Start();   // (a model already loaded stays loaded until the game ends: no reload when switched back)
-	}
-
-	FString SpecsHint()
-	{
-		const int32 Cores = FPlatformMisc::NumberOfCores();
-		const double RamGB = double(FPlatformMemory::GetConstants().TotalPhysical) / (1024.0 * 1024.0 * 1024.0);
-		if (IsFailed()) return TEXT("Suggestion: Chatterbox could not load on this PC, so Kokoro speaks for now - Kokoro for both fits it.");
-		if (Cores < 6 || RamGB < 15.0)
-			return FString::Printf(TEXT("Suggestion for this PC (%d cores, %.0f GB memory): Kokoro for the people's voices; Chatterbox for the announcer is fine."), Cores, RamGB);
-		return FString::Printf(TEXT("Suggestion for this PC (%d cores, %.0f GB memory): Chatterbox for both."), Cores, RamGB);
-	}
 
 	FString VoiceByGender(const FString& Key, bool bFemale)
 	{
@@ -819,51 +999,91 @@ namespace Cb
 			FScopeLock Guard(&S.Lock);
 			if (S.Female.Contains(Voice)) return Voice;
 		}
-		// a Kokoro name: af_/bf_ women, am_/bm_ men
+		// an old-style voice name (af_/bf_ women, am_/bm_ men, from saved games): a Chatterbox voice of that gender
 		const bool bF = Voice.Len() > 1 && Voice[1] == TEXT('f');
 		return VoiceByGender(Voice, bF);
 	}
 
-	FString KokoroFallback(const FString& Voice0)
-	{
-		const FString Voice = BaseName(Voice0);
-		ReadVoicesJson();
-		bool bF = false;
-		{
-			FState& S = G();
-			FScopeLock Guard(&S.Lock);
-			const bool* F = S.Female.Find(Voice);
-			if (!F) return Voice;   // already a Kokoro name
-			bF = *F;
-		}
-		static const TCHAR* Men[] = {TEXT("bm_george"), TEXT("bm_lewis"), TEXT("bm_daniel"), TEXT("bm_fable"), TEXT("am_michael"), TEXT("am_adam")};
-		static const TCHAR* Women[] = {TEXT("bf_alice"), TEXT("bf_isabella"), TEXT("bf_lily"), TEXT("af_sarah")};
-		const uint32 H = GetTypeHash(Voice);
-		return bF ? Women[H % UE_ARRAY_COUNT(Women)] : Men[H % UE_ARRAY_COUNT(Men)];
-	}
-
-	bool Enqueue(const FString& Text, const FString& Voice, float Exaggeration, float Distance, TFunction<void(TArray<int16>&&)> OnPiece, TFunction<void(bool, int32)> OnDone)
+	bool Enqueue(const FString& Text, const FString& Voice, float Exaggeration, float Distance, TFunction<void(TArray<int16>&&)> OnPiece, TFunction<void(bool, int32)> OnDone, EPri Pri)
 	{
 		if (!IsReady() || Text.TrimStartAndEnd().IsEmpty()) return false;
 		FState& S = G();
 		TFunction<void(bool, int32)> Dropped;
 		{
 			FScopeLock Guard(&S.Lock);
-			if (S.Queue.Num() >= 2)
+			// the same line already being made ahead: this one takes its place (made once, played at once)
+			for (int32 i = S.Queue.Num() - 1; i >= 0; --i)
+				if (S.Queue[i].Pri == EPri::Ahead && S.Queue[i].Text == Text && S.Queue[i].Voice == Voice && FMath::IsNearlyEqual(S.Queue[i].Ex, FMath::Clamp(Exaggeration, 0.25f, 2.f))) S.Queue.RemoveAt(i);
+			// at most 2 ordinary lines wait (lines made ahead are not counted; urgent ones are never turned away)
+			int32 NWait = 0, Far = INDEX_NONE;
+			for (int32 i = 0; i < S.Queue.Num(); ++i)
+				if (S.Queue[i].Pri == EPri::Normal) { ++NWait; if (Far < 0 || S.Queue[i].Dist > S.Queue[Far].Dist) Far = i; }
+			if (Pri == EPri::Normal && NWait >= 2)
 			{
-				int32 Far = 0;
-				for (int32 i = 1; i < S.Queue.Num(); ++i) if (S.Queue[i].Dist > S.Queue[Far].Dist) Far = i;
-				if (S.Queue[Far].Dist <= Distance) return false;   // (the nearer ones keep their place: this one -> Kokoro)
+				if (S.Queue[Far].Dist <= Distance) return false;   // (the nearer ones keep their place: the caller logs it)
 				Dropped = MoveTemp(S.Queue[Far].OnDone);
 				S.Queue.RemoveAt(Far);
 			}
+			if (Pri == EPri::Ahead && S.Queue.Num() >= 16) return false;
 			FJob& J = S.Queue.AddDefaulted_GetRef();
-			J.Text = Text; J.Voice = Voice; J.Ex = FMath::Clamp(Exaggeration, 0.25f, 2.f); J.Dist = Distance;
+			J.Text = Text; J.Voice = Voice; J.Ex = FMath::Clamp(Exaggeration, 0.25f, 2.f); J.Dist = Distance; J.Pri = Pri;
 			J.OnPiece = MoveTemp(OnPiece); J.OnDone = MoveTemp(OnDone);
 		}
 		S.Wake->Trigger();
-		if (Dropped) Dropped(false, 0);   // (a farther speaker made way: said by Kokoro instead)
+		if (Dropped) Dropped(false, 0);   // (a farther speaker made way for a nearer one: its caller logs it)
 		return true;
+	}
+
+	bool Premade(const FString& Text, const FString& Voice, float Exaggeration, TArray<TArray<int16>>& Pieces)
+	{
+		Pieces.Reset();
+		const FString Vn = Resolve(Voice);
+		const TArray<FString> Ss = Sentences(Text);
+		for (const FString& Sn : Ss)
+		{
+			const FString Pp = PremadePath(Sn, Vn, Exaggeration);
+			TArray<int16>& Pcm = Pieces.AddDefaulted_GetRef();
+			if (Pp.IsEmpty() || !ReadPremade(Pp, Pcm)) { Pieces.Reset(); return false; }
+		}
+		return Pieces.Num() > 0;
+	}
+
+	bool IsMade(const FString& Text, const FString& Voice, float Exaggeration)
+	{
+		const FString Vn = Resolve(Voice);
+		const float Ex = FMath::Clamp(Exaggeration, 0.25f, 2.f);
+		const TArray<FString> Ss = Sentences(Text);
+		for (const FString& Sn : Ss)
+		{
+			const FString Pp = PremadePath(Sn, Vn, Ex);
+			if (Pp.Len() && FPaths::FileExists(Pp)) continue;
+			if (IsReady() && FPaths::FileExists(CachePath(Sn, Vn, Ex))) continue;   // (bTurboDec is only known once loaded)
+			return false;
+		}
+		return Ss.Num() > 0;
+	}
+
+	bool Prepare(const FString& Text, const FString& Voice, float Exaggeration, bool bUrgent)
+	{
+		if (Text.TrimStartAndEnd().IsEmpty()) return false;
+		if (IsMade(Text, Voice, Exaggeration)) return true;
+		if (!IsReady()) return false;
+		{
+			FState& S = G();
+			FScopeLock Guard(&S.Lock);
+			for (FJob& J : S.Queue)
+				if (J.Text == Text && J.Voice == Voice && FMath::IsNearlyEqual(J.Ex, FMath::Clamp(Exaggeration, 0.25f, 2.f)))
+				{ if (bUrgent && J.Pri == EPri::Ahead) J.Pri = EPri::Urgent; return false; }   // (already on its way)
+		}
+		Enqueue(Text, Voice, Exaggeration, bUrgent ? -1.f : 1e9f, nullptr, nullptr, bUrgent ? EPri::Urgent : EPri::Ahead);
+		return false;
+	}
+
+	int32 Waiting()
+	{
+		FState& S = G();
+		FScopeLock Guard(&S.Lock);
+		return S.Queue.Num();
 	}
 
 	bool LoadBlocking(FString& Stats)

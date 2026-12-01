@@ -4,6 +4,7 @@
 #include "BabylonModel.h"
 #include "VehicleRiders.h"
 #include "Seats.h"
+#include "GSE.h"
 #include "ADPWalker.h"
 #include "People.h"
 #include "Unseen.h"
@@ -177,6 +178,7 @@ void ACoaches::Setup(FCoach& C)
 		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(0.f); L->SetAttenuationRadius(3500.f);
 		L->SetInnerConeAngle(14.f); L->SetOuterConeAngle(30.f); L->SetLightColor(FLinearColor(1.f, 0.96f, 0.9f));
 		L->SetCastShadows(false); L->SetVisibility(false);
+		L->MaxDrawDistance = 12000.f; L->MaxDistanceFadeRange = 3000.f;   // (the lamp system's distance limit, as the GSE lamps; no flares)
 		L->RegisterComponent(); M->AddInstanceComponent(L);
 		C.Beams.Add(L); Keep.Add(L);
 	}
@@ -399,12 +401,27 @@ void ACoaches::Lamp(FCoach& C, float Dt)
 	C.Blink += Dt;
 	const bool bBlinkOn = FMath::Fmod(C.Blink, 0.8f) < 0.42f;   // (turn signals: about 75 a minute)
 	auto Glow = [&](uint8 Bit, float G) { if (TArray<UMaterialInstanceDynamic*>* Ds = C.LampMats.Find(Bit)) for (UMaterialInstanceDynamic* D : *Ds) D->SetScalarParameterValue(TEXT("Glow"), G); };
-	const uint8 L = C.Lamps;
+	const uint8 L = LampsLit(C);   // (the one lights switch: nobody in it, all dark)
 	Glow(LowBeam, (L & HighBeam) ? 60.f : (L & LowBeam) ? 30.f : 0.f);
 	Glow(TurnLeft, (L & TurnLeft) && bBlinkOn ? 40.f : 0.f);
 	Glow(TurnRight, (L & TurnRight) && bBlinkOn ? 40.f : 0.f);
 	Glow(Tail, (L & Brake) ? 45.f : (L & Tail) ? 12.f : 0.f);
 	Glow(Reverse, (L & Reverse) ? 35.f : 0.f);
+}
+
+bool ACoaches::RidersIn(int32 Ci, int32 MeIn) const
+{
+	// (the same switch as AGSE::RidersIn, read from the coach's own rider record: its driver aboard, a passenger really sat
+	//  on one of its seats (ASeats), you inside it; and anyone in the shared cab record)
+	if (!Coaches.IsValidIndex(Ci)) return false;
+	const FCoach& C = Coaches[Ci];
+	const ABabylonModel* M = C.M.Get();
+	if (!M) return false;
+	if (MeIn == Ci) return true;
+	if (const UVehicleRiders* R = C.Riders.Get()) if (R->AnyAboard()) return true;   // (driver, seated or in the aisle)
+	TArray<int32> Mine; ASeats::SeatsOf(M, Mine);
+	for (const int32 S : Mine) if (ASeats::IsSatOn(S)) return true;
+	return AGSE::RidersIn(M);
 }
 
 void ACoaches::Mirror(float Dt, const FVector& Me)
@@ -1183,8 +1200,24 @@ void ACoaches::Tick(float Dt)
 		const bool bIn = IsInside(MeAt - FVector(0, 0, Ch->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
 		if (bIn != bCapsuleSmall) { bCapsuleSmall = bIn; Ch->GetCapsuleComponent()->SetCapsuleRadius(bIn ? 20.f : 34.f, true); ADP_LOG(TEXT("Coaches: you %s a coach (capsule %s)"), bIn ? TEXT("in") : TEXT("out of"), bIn ? TEXT("hip-wide") : TEXT("as before")); }
 	}
+	// the one lights switch (AGSE::RidersIn's rule): somebody gets in, its lights on; the last one out, off (4x a second)
+	{
+		ADP_PERF_SCOPE("coaches: who is in them", 0.5f);
+		const float LampNow = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+		int32 MeIn = INDEX_NONE; if (Me && !IsInside(MeAt, &MeIn)) MeIn = INDEX_NONE;
+		for (int32 i = 0; i < Coaches.Num(); ++i)
+		{
+			FCoach& C = Coaches[i];
+			if (!C.M.IsValid() || (LampNow - C.AboardAt <= 0.25f && LampNow >= C.AboardAt)) continue;
+			C.AboardAt = LampNow;
+			const bool bRiders = RidersIn(i, MeIn);
+			if (bRiders == C.bAboard) continue;
+			C.bAboard = bRiders;
+			ADP_LOG(TEXT("Vehicle lights: the coach %d - %s"), i, bRiders ? TEXT("somebody got in, lights on") : TEXT("the last one got out, lights off"));
+		}
+	}
 	int32 NearBeams = INDEX_NONE; float NB = 12000.f;
-	for (int32 i = 0; i < Coaches.Num(); ++i) if (ABabylonModel* M = Coaches[i].M.Get()) if (Coaches[i].Lamps & (LowBeam | HighBeam)) { const float D = FVector::Dist(M->GetActorLocation(), MeAt); if (D < NB) { NB = D; NearBeams = i; } }
+	for (int32 i = 0; i < Coaches.Num(); ++i) if (ABabylonModel* M = Coaches[i].M.Get()) if (LampsLit(Coaches[i]) & (LowBeam | HighBeam)) { const float D = FVector::Dist(M->GetActorLocation(), MeAt); if (D < NB) { NB = D; NearBeams = i; } }
 	for (int32 i = 0; i < Coaches.Num(); ++i)
 	{
 		FCoach& C = Coaches[i];
@@ -1231,7 +1264,7 @@ void ACoaches::Tick(float Dt)
 		{
 			const bool bOn = i == NearBeams && !bNoRealBeams;
 			if (L->IsVisible() != bOn) L->SetVisibility(bOn);
-			if (bOn) L->SetIntensity((C.Lamps & HighBeam) ? 9000.f : 3500.f);
+			if (bOn) L->SetIntensity((LampsLit(C) & HighBeam) ? 9000.f : 3500.f);
 		}
 		// the drive's hum: full outside, muffled inside (walls and floor between you and the motor at the back)
 		if (C.Hum)

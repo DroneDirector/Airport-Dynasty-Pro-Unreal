@@ -18,6 +18,9 @@
 #include "DepartureBelts.h"
 #include "BaggageBelts.h"
 #include "TerminalDoors.h"
+#include "PaxAnimInstance.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "UObject/UObjectIterator.h"
 #include "Sim/ADPBoards.h"
 #include "Sim/ADPSim.h"
 #include "UI/ADPHUD.h"
@@ -75,6 +78,7 @@ namespace
 		bool bCut = true; float Fov = 60.f;
 		float AcYaw = 0.f, AcSide = 40.f;   // (an aircraft: the eye's bearing from it, eased round with its heading, and its side of the nose)
 		ADPSpringCam::FState Arm; FVector ArmOff = FVector::ZeroVector;   // (a moving subject: the spring-arm camera, its offset as chosen)
+		double SwingAt = -1e9, LensT = 0.0, LensIn = 0.0;   // (the last swing or cut round something in the way; someone in the lens: checked 4x a second, for how long)
 		int32 Shot = 0; double ShotAt = 0.0; FString ShotName; float SpeedWas = 1.f, DilWas = 1.f;
 		FVector ShotEye = FVector::ZeroVector, ShotLook = FVector::ZeroVector; int32 Shots = 0;
 	};
@@ -100,6 +104,62 @@ namespace
 			{
 				const FVector P = Feet + Face.GetSafeNormal2D().RotateAngleAxis(An, FVector::UpVector) * D + FVector(0, 0, 185.f);
 				if (CcClear(W, Head, P, Who)) { Eye = P; return true; }
+			}
+		return false;
+	}
+
+	/** The line from the subject out to the lens is open of walls, glass, the fuselage and jetways: every static and dynamic
+	 *  object, not only what blocks the camera channel - glass and the aircraft let ECC_Camera through, and on 11-30 three crew
+	 *  pictures were taken from inside them. The subject, what it rides on or carries, and the player's own body don't count. */
+	bool CcOpen(UWorld* W, const FVector& From, const FVector& To, const AActor* Who, const AActor* Me, float* HitDist = nullptr)
+	{
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(ChainCamOpen), false, Who);
+		if (Me) Q.AddIgnoredActor(Me);
+		if (Who) { TArray<AActor*> On; Who->GetAttachedActors(On, true, true); Q.AddIgnoredActors(On); if (AActor* Par = Who->GetAttachParentActor()) Q.AddIgnoredActor(Par); }
+		FCollisionObjectQueryParams Ob; Ob.AddObjectTypesToQuery(ECC_WorldStatic); Ob.AddObjectTypesToQuery(ECC_WorldDynamic);
+		for (int32 k = 0; k < 4; ++k)
+		{
+			FHitResult H;
+			if (!W->SweepSingleByObjectType(H, From, To, FQuat::Identity, Ob, FCollisionShape::MakeSphere(20.f), Q)) return true;
+			// (the sweep starting inside something at the subject's own middle - a cart beside them, a step they stand on: not
+			//  in the way of the lens; that one is left out and the line looked at again)
+			if (H.bStartPenetrating && H.GetComponent()) { Q.AddIgnoredComponent(H.GetComponent()); continue; }
+			if (HitDist) *HitDist = H.Distance;
+			return false;
+		}
+		return true;
+	}
+
+	/** Someone other than the one filmed stands between the lens and the subject, or the lens is inside them (owner 11-29: a
+	 *  close-up cuts away when someone steps into it; people let the camera's collision through). Each person near the line is
+	 *  an upright body from feet to head (their mesh's bounds) with a hand's width spare. */
+	bool CcPersonInLens(UWorld* W, const FVector& Eye, const FVector& Subject, const AActor* Who, const AActor* Me, FString* Name = nullptr)
+	{
+		const FVector Half = (Eye + Subject) * 0.5; const double Reach = FVector::Dist(Eye, Subject) * 0.5 + 600.0;
+		for (TObjectIterator<UPaxAnimInstance> It; It; ++It)
+		{
+			const USkeletalMeshComponent* C = It->GetSkelMeshComponent(); if (!C || C->GetWorld() != W || !C->IsVisible()) continue;
+			const AActor* A = C->GetOwner(); if (!A || A == Who || A == Me || A->IsHidden()) continue;
+			if (A->GetAttachParentActor() == Who || (Who && Who->GetAttachParentActor() == A)) continue;
+			const FBox B = C->Bounds.GetBox(); const FVector Cn = B.GetCenter();
+			if (FVector::Dist2D(Cn, Half) > Reach) continue;
+			const double R = FMath::Clamp(FMath::Min(B.GetExtent().X, B.GetExtent().Y), 18.0, 34.0) + 9.0 + 8.0;
+			FVector P1, P2; FMath::SegmentDistToSegmentSafe(Subject, Eye, FVector(Cn.X, Cn.Y, B.Min.Z + R), FVector(Cn.X, Cn.Y, B.Max.Z), P1, P2);
+			// (the first 40 cm from the subject's middle are its own: someone close beside them is in the picture, not in the way)
+			if (FVector::Dist(P1, P2) < R && FVector::Dist(P1, Subject) > 40.0) { if (Name) *Name = A->GetName(); return true; }
+		}
+		return false;
+	}
+
+	/** The arm swung round the subject to the nearest bearing whose line is open of solid things and of people, at its length,
+	 *  else shortened to 75 % then 55 % of it. Out: the new offset. */
+	bool CcSwing(UWorld* W, const FVector& Mid, const FVector& Off, const AActor* Who, const AActor* Me, FVector& OutOff)
+	{
+		for (const float Sc : { 1.f, 0.75f, 0.55f })
+			for (const float Yw : { 40.f, -40.f, 80.f, -80.f, 120.f, -120.f, 160.f, -160.f, 180.f })
+			{
+				const FVector O = Off.RotateAngleAxis(Yw, FVector::UpVector) * Sc, E = Mid + O;
+				if (CcOpen(W, Mid, E, Who, Me) && !CcPersonInLens(W, E, Mid, Who, Me)) { OutOff = O; return true; }
 			}
 		return false;
 	}
@@ -352,7 +412,7 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 			//  it is shown - each ground crew member and vehicle its own - 3 s after the cut, once the camera has settled)
 			{ const FString Key = S.Kind == 12 || S.Kind == 13 ? S.Id : FString::FromInt(S.Kind);
 			  if (bShots && GPics.N < 400 && !GPics.Done.Contains(Key)) { GPics.Done.Add(Key); GPics.At = Now + 3.0; GPics.Id = S.Id; } }
-			GDir.ArmOff = Eye - Look; GDir.Arm.Reset(); GDir.AcSide = GDir.Shown.Num() % 2 ? 40.f : -40.f;
+			GDir.ArmOff = Eye - Look; GDir.Arm.Reset(); GDir.SwingAt = -1e9; GDir.LensIn = GDir.LensT = 0.0; GDir.AcSide = GDir.Shown.Num() % 2 ? 40.f : -40.f;
 			GDir.Drift = FVector::CrossProduct((Look - Eye).GetSafeNormal2D(), FVector::UpVector) * (S.Kind >= 20 ? 40.f : 9.f);
 			GDir.Fov = S.Jet != INDEX_NONE ? 70.f : S.Kind >= 20 ? 45.f : 58.f;
 			break;
@@ -407,23 +467,23 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 		// (owner's golden rule 11-29: anything moving that a camera tracks goes through the spring-arm camera - the eye keeps
 		//  its chosen offset from the subject, gliding, pulled in before walls, its slow sideways drift on that offset)
 		GDir.ArmOff += GDir.Drift * Dt;
+		const APawn* Me = PC->GetPawn();
 		// a ground vehicle or the crew member in focus (owner 11-30 "the ground vehicle in frame at all times ... the ground crew
-		//  that is in focus in frame at all times"): aimed at the middle of its own box, and the arm held long enough that all 8
-		//  corners of that box, as turned now, sit inside this window's frame with 15 % to spare
+		//  that is in focus in frame at all times"): aimed at the middle of its own box
 		const bool bWhole = Cur->Kind == 12 || Cur->Kind == 13;
 		static TMap<TWeakObjectPtr<const AActor>, FBox> SubBoxes;
-		FBox Bx(ForceInit); FTransform Tf = Mover->GetActorTransform(); FVector Mid = Cur->At + FVector(0, 0, 110.f);
+		FBox Bx(ForceInit); const FTransform Tf = Mover->GetActorTransform(); FVector Mid = Cur->At + FVector(0, 0, 110.f);
 		if (bWhole)
 		{
 			Bx = SubBoxes.FindRef(Mover); if (!Bx.IsValid) { Bx = Mover->CalculateComponentsBoundingBoxInLocalSpace(true); SubBoxes.Add(Mover, Bx); }
 			if (Bx.IsValid) Mid = Tf.TransformPosition(Bx.GetCenter());
 		}
-		ADPSpringCam::FShot Sh; Sh.AimRaw = Cur->Kind >= 20 ? Cur->At + FVector(0, 0, 250.f) : Mid; Sh.Offset = GDir.ArmOff; Sh.RotSec = 0.3;
-		for (const double T : { 0.0, 30.0, -30.0, 60.0, -60.0 }) Sh.Alts.Add(T);
-		if (ADPSpringCam::Step(GDir.Arm, W, Mover, PC->GetPawn(), Sh, Dt, GDir.Eye, GDir.Rot)) GDir.bCut = true;
-		if (bWhole && Bx.IsValid)
+		// the whole subject (all 8 corners of its box, as turned now, inside this window's frame with 15 % to spare): the ARM is
+		//  made that long BEFORE the spring runs, so the spring's own length spring eases the eye out to it - never a jump
+		//  (12-01: the 11-30 fix set the eye there after the spring, a snap each time a box corner came round)
+		if (bWhole && Bx.IsValid && GDir.ArmOff.Size() > 1.f)
 		{
-			const FVector F = (Mid - GDir.Eye).GetSafeNormal(); const FRotator Dir = F.Rotation();
+			const FVector F = (-GDir.ArmOff).GetSafeNormal(); const FRotator Dir = F.Rotation();
 			const FVector Rt = FRotationMatrix(Dir).GetUnitAxis(EAxis::Y), Up = FRotationMatrix(Dir).GetUnitAxis(EAxis::Z);
 			FIntPoint Vs(16, 9); if (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport) Vs = GEngine->GameViewport->Viewport->GetSizeXY();
 			const float Th = FMath::Tan(FMath::DegreesToRadians(GDir.Fov * 0.5f)), Tv = Th * float(FMath::Max(Vs.Y, 1)) / float(FMath::Max(Vs.X, 1));
@@ -434,35 +494,71 @@ void ADPChainTest::Camera(UWorld* W, float Dt)
 				const FVector Pc = Tf.TransformPosition(L) - Mid; const float X = FVector::DotProduct(Pc, F);
 				D = FMath::Max(D, FMath::Max(1.15f * FMath::Abs(FVector::DotProduct(Pc, Rt)) / Th, 1.15f * FMath::Abs(FVector::DotProduct(Pc, Up)) / Tv) - X);
 			}
-			// the arm itself lengthened to that, so the spring keeps it there; this frame's eye backed off along the same line
 			if (GDir.ArmOff.Size() < D) GDir.ArmOff = GDir.ArmOff.GetSafeNormal() * D;
-			if (FVector::Dist(GDir.Eye, Mid) < D) GDir.Eye = Mid - F * D;
-			// never backed through a jetway, the aircraft, a wall or glass (11-30: three crew pictures were taken from inside them):
-			// the line from the subject to the eye must be open; if not, the arm swings round to the first open bearing at that
-			// length, and failing every one the eye stays on this side of what is in the way
-			FCollisionQueryParams Qo(SCENE_QUERY_STAT(ChainCamWhole), false, Mover);
-			if (APawn* Pp = PC->GetPawn()) Qo.AddIgnoredActor(Pp);
-			FCollisionObjectQueryParams Ob; Ob.AddObjectTypesToQuery(ECC_WorldStatic); Ob.AddObjectTypesToQuery(ECC_WorldDynamic);
-			const FVector Out = (GDir.Eye - Mid).GetSafeNormal(); const float Len = FVector::Dist(GDir.Eye, Mid);
-			FHitResult Hb;
-			if (W->SweepSingleByObjectType(Hb, Mid, GDir.Eye, FQuat::Identity, Ob, FCollisionShape::MakeSphere(20.f), Qo))
+		}
+		// never behind or inside a wall, glass, the fuselage or a jetway, and nobody stepping into the lens of a close-up:
+		//  - the arm's wanted spot behind something: the arm swings round to the nearest open bearing; the spring glides it there
+		//    when the whole way round is open, else (the eye would pass through it) a clean cut to the open side;
+		//  - someone between the lens and the subject for a quarter of a second: a cut to a side where nobody is (owner 11-29);
+		//  at most one such swing or cut in 1.5 s, never a flicker of cuts
+		bool bLens = false; FString Wh;
+		GDir.LensT += Dt;
+		if (GDir.LensT >= 0.25) { GDir.LensIn = FVector::Dist(GDir.Eye, Mid) < 800.f && CcPersonInLens(W, GDir.Eye, Mid, Mover, Me, &Wh) ? GDir.LensIn + GDir.LensT : 0.0; GDir.LensT = 0.0; bLens = GDir.LensIn >= 0.25; }
+		if (Now - GDir.SwingAt > 1.5)   // (also on a new subject: its first eye, found by the static-only test, may be behind glass)
+		{
+			const bool bEyeOpen = CcOpen(W, Mid, GDir.Eye, Mover, Me), bWantOpen = CcOpen(W, Mid, Mid + GDir.ArmOff, Mover, Me);
+			FVector NewOff;
+			if ((bLens || !bWantOpen || !bEyeOpen) && CcSwing(W, Mid, GDir.ArmOff, Mover, Me, NewOff))
 			{
-				bool bFound = false;
-				for (const float Yw : { 40.f, -40.f, 80.f, -80.f, 120.f, -120.f, 160.f, -160.f })
+				bool bGlide = bEyeOpen && !bLens;
+				if (bGlide)
 				{
-					const FVector E = Mid + Out.RotateAngleAxis(Yw, FVector::UpVector) * Len; FHitResult Hy;
-					if (W->SweepSingleByObjectType(Hy, Mid, E, FQuat::Identity, Ob, FCollisionShape::MakeSphere(20.f), Qo)) continue;
-					GDir.ArmOff = GDir.ArmOff.RotateAngleAxis(Yw, FVector::UpVector); GDir.Eye = E; GDir.bCut = true; bFound = true; break;
+					// (the arc from where the eye is to the new bearing: open at every 15 deg, else the eye would cross the wall)
+					const FVector From = GDir.Eye - Mid; const float Turn = FMath::FindDeltaAngleDegrees(From.Rotation().Yaw, NewOff.Rotation().Yaw);
+					const int32 Steps = FMath::Max(1, FMath::CeilToInt(FMath::Abs(Turn) / 15.f));
+					for (int32 s = 1; s <= Steps && bGlide; ++s)
+						bGlide = CcOpen(W, Mid, Mid + From.GetSafeNormal().RotateAngleAxis(Turn * s / Steps, FVector::UpVector) * NewOff.Size(), Mover, Me);
 				}
-				if (!bFound) GDir.Eye = Mid + Out * FMath::Max(80.f, Hb.Distance - 30.f);
+				if (bLens) ADP_LOG(TEXT("CHAIN TEST: %s is in the close-up of %s - cut to a side where nobody is"), *Wh, *Mover->GetName());
+				else ADP_LOG(TEXT("CHAIN TEST: camera on %s blocked by a wall/glass/fuselage - %s round it"), *Mover->GetName(), bGlide ? TEXT("swings") : TEXT("cuts"));
+				GDir.ArmOff = NewOff; GDir.SwingAt = Now; GDir.LensIn = 0.0;
+				if (!bGlide) GDir.Arm.Reset();   // (the spring starts fresh at the open side: Step reports the cut)
 			}
-			GDir.Rot = (Mid - GDir.Eye).GetSafeNormal().Rotation();
+		}
+		ADPSpringCam::FShot Sh; Sh.AimRaw = Mid; Sh.Offset = GDir.ArmOff; Sh.RotSec = 0.3;
+		for (const double T : { 0.0, 30.0, -30.0, 60.0, -60.0 }) Sh.Alts.Add(T);
+		if (ADPSpringCam::Step(GDir.Arm, W, Mover, Me, Sh, Dt, GDir.Eye, GDir.Rot)) GDir.bCut = true;
+		// last guard: the spring's own probe only sees the camera channel; if glass or the fuselage still stands between the
+		//  subject and this frame's eye, the eye stays on the subject's side of it (rare: the swing above has usually moved it)
+		float Hd = 0.f;
+		if (!CcOpen(W, Mid, GDir.Eye, Mover, Me, &Hd))
+		{
+			GDir.Eye = Mid + (GDir.Eye - Mid).GetSafeNormal() * FMath::Max(80.f, Hd - 30.f);
+			GDir.Rot = (Mid - GDir.Eye).Rotation();
 		}
 	}
 	else
 	{
 		const FVector Next = GDir.Eye + GDir.Drift * Dt;
 		if (GDir.Kind >= 20 || CcClear(W, GDir.Eye, Next, nullptr)) GDir.Eye = Next;
+		// a still eye on someone (not a jetway or aircraft view): someone stepping into the lens for a quarter of a second -
+		//  a cut to a side round them where nobody is (owner 11-29), at most one in 1.5 s
+		if (Cur && Cur->Kind < 20 && Cur->Jet == INDEX_NONE)
+		{
+			GDir.LensT += Dt;
+			if (GDir.LensT >= 0.25)
+			{
+				FString Wh; const AActor* Sub = Cur->Who.Get();
+				GDir.LensIn = CcPersonInLens(W, GDir.Eye, GDir.Look, Sub, PC->GetPawn(), &Wh) ? GDir.LensIn + GDir.LensT : 0.0; GDir.LensT = 0.0;
+				FVector NewOff;
+				if (GDir.LensIn >= 0.25 && Now - GDir.SwingAt > 1.5 && CcSwing(W, GDir.Look, GDir.Eye - GDir.Look, Sub, PC->GetPawn(), NewOff))
+				{
+					ADP_LOG(TEXT("CHAIN TEST: %s is in the close-up (%s) - cut to a side where nobody is"), *Wh, *GDir.Line);
+					GDir.Eye = GDir.Look + NewOff; GDir.Drift = FVector::CrossProduct(-NewOff.GetSafeNormal2D(), FVector::UpVector) * 9.f;
+					GDir.SwingAt = Now; GDir.LensIn = 0.0; GDir.bCut = true;
+				}
+			}
+		}
 		const FRotator Want = (GDir.Look - GDir.Eye).Rotation();
 		GDir.Rot = GDir.bCut ? Want : FMath::RInterpTo(GDir.Rot, Want, Dt, 2.5f);
 	}

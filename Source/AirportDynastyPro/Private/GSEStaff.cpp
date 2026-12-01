@@ -174,9 +174,26 @@ int32 AGSE::BorrowHired(const FVector& Near, int32 Boss, EStaffDuty Duty)
 	if (!G || !Sp || !Tractors.IsValidIndex(Boss)) return INDEX_NONE;
 	const FTractor& T = Tractors[Boss];
 	UStaffPeople::FTaken K;
-	if (!Sp->AskExtra(Duty, Near, T.Key + TEXT(" bags"), K)) { ADP_LOG(TEXT("GSE: no %s free for %s - goes on without"), UStaffPeople::DutyName(Duty), *T.Key); return INDEX_NONE; }
+	if (!Sp->AskExtra(Duty, Near, T.Key + TEXT(" bags"), K))
+	{
+		// every refusal with its reason (testing issue 11-30 "no baggage handler free" while handlers were hired): how many of the
+		// role are on shift at all, how many of those are free, and which waiting jobs hold the free ones (an extra pair of hands
+		// comes after every job that waits for its team). Once per job and duty in 20 s: some callers ask again every second.
+		static TMap<FString, double> SaidAt;
+		const FString Said = T.Key + UStaffPeople::DutyName(Duty); const double TNow = GetWorld()->GetTimeSeconds();
+		const double* Last = SaidAt.Find(Said);
+		if (!Last || TNow - *Last > 20.0)
+		{
+			SaidAt.Add(Said, TNow);
+			const FString RoleName = UStaffPeople::RoleOf(Duty); const int32 OnShift = Sp->OnDuty(RoleName), Free = Sp->NumFree(Duty); const FString Held = Sp->Waiting();
+			ADP_WARN(TEXT("GSE: no %s free for %s - goes on without: %s - %d on shift, %d free%s%s"), UStaffPeople::DutyName(Duty), *T.Key, *RoleName, OnShift, Free,
+				OnShift == 0 ? TEXT(" (nobody of the role on shift: hired ones are off duty now)") : Free == 0 ? TEXT(" (all on shift are at work; the off-shift ones are not called in for an extra pair of hands)") : TEXT(" (the free ones are kept for jobs waiting for their team)"),
+				Held.IsEmpty() ? TEXT("") : *(TEXT("; waiting: ") + Held));
+		}
+		return INDEX_NONE;
+	}
 	const int32 Ci = G->Enlist(K.A.Get(), K.Id, UStaffPeople::DutyName(Duty));
-	if (Ci == INDEX_NONE) return Ci;
+	if (Ci == INDEX_NONE) { ADP_WARN(TEXT("GSE: %s (%s) was free for %s but could not join the ramp crew - handed back to the pool"), *K.Id, UStaffPeople::DutyName(Duty), *T.Key); Sp->Release(K.Id); return Ci; }
 	G->Crew[Ci].bGse = true;
 	ADP_LOG(TEXT("GSE: %s (%s) comes for %s's bags"), *G->Crew[Ci].Name, UStaffPeople::DutyName(Duty), *T.Key);
 	HiredWay(Ci, Near, T.StandX);

@@ -17,6 +17,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Engine/ExponentialHeightFog.h"
+#include "Engine/PostProcessVolume.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -72,6 +73,8 @@ ASunClock::ASunClock()
 	Current = this;
 }
 
+namespace ADPSky { static void Exposure(UWorld* W, float El); }
+
 float ASunClock::SunElevation = 30.f;
 
 void ASunClock::SunAt(const FDateTime& Utc, double Lat, double Lon, double& Elevation, double& Azimuth)
@@ -111,13 +114,17 @@ void ASunClock::Update()
 	Sun->SetActorRotation(FRotator(-El, Yaw, 0));
 	if (UDirectionalLightComponent* C = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
 	{
-		// full daylight from a few degrees up, fading through dusk; at night the sky's own light only (the moon later)
-		const float Daylight = FMath::Clamp(float((El + 4.0) / 10.0), 0.f, 1.f);
+		// full daylight while the sun is up, fading as it sinks below the horizon; at night the sky's own light only (the moon
+		// later). (12-01: the fade used to run from -4 to +6 degrees, on top of the atmosphere's own dimming and reddening of a
+		// low sun - and the sky's light is drawn from this light, so a sunset valley got the sky at a third of its real
+		// strength as well: the 11-30 sunset run at 16:15, sun 3.9 degrees up, was near-black in the mountain's shade)
+		const float Daylight = FMath::Clamp(float((El + 4.0) / 4.0), 0.f, 1.f);
 		// clouds and fog let less of the sun through
 		static const float Through[] = {1.f, 0.9f, 0.7f, 0.35f, 0.3f, 0.3f, 0.2f, 0.35f};
 		C->SetIntensity(10.f * Daylight * Daylight * Through[FMath::Clamp(Theme, 0, 7)]);
-		C->SetCastShadows(El > -2.0);
+		C->SetCastShadows(El > -4.0);
 	}
+	ADPSky::Exposure(GetWorld(), float(El));
 }
 
 // (tests: the clouds' coverage and density by hand; they count from the next change of weather)
@@ -176,6 +183,29 @@ namespace ADPSky
 		S->SetIntensity(Now.X);
 		S->SetLightColor(FLinearColor(1.f, 1.f - 0.18f * Now.Y, 1.f - 0.42f * Now.Y));
 		S->MarkRenderStateDirty();
+	}
+}
+
+// ---- the camera's exposure range through the day (12-01) ----
+// The sun here is 10 lux, not 100 000, so the whole scene sits about 13 stops below the real one and so does the camera's
+// exposure range. The darkest scene the camera brightened was -1 EV100: noon in sunshine is about +2, a valley in the
+// mountain's shade at sunset (only the sky, partly hidden by the mountains) about -4 - the camera stopped three stops short
+// and the airfield went near-black, where an eye or a camera there sees a shaded, evening-lit valley under a bright sky.
+// By day (sun up) it may now go down to adp.ExposureMinDay, a little short of the darkest shade, so dusk still reads as dusk
+// and the sunlit peaks stand out bright; through twilight back to the night's -1 (nights keep their look: LightMasts.cpp).
+namespace ADPSky
+{
+	static TAutoConsoleVariable<float> CVarMinDay(TEXT("adp.ExposureMinDay"), -3.5f, TEXT("The darkest scene (EV100) the camera brightens while the sun is up; the night keeps -1"));
+
+	static void Exposure(UWorld* W, float El)
+	{
+		if (!W) return;
+		const float NightMinEv = -1.f;
+		const float MinEvWant = FMath::Lerp(NightMinEv, FMath::Min(CVarMinDay.GetValueOnGameThread(), NightMinEv), FMath::SmoothStep(-6.f, 0.f, El));
+		for (TActorIterator<APostProcessVolume> It(W); It; ++It)
+			if (It->bUnbound && It->Priority < 1.f && It->Settings.bOverride_AutoExposureMinBrightness
+				&& FMath::Abs(It->Settings.AutoExposureMinBrightness - MinEvWant) > 0.02f)
+				It->Settings.AutoExposureMinBrightness = MinEvWant;
 	}
 }
 

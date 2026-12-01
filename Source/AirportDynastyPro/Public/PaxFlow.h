@@ -229,7 +229,7 @@ private:
 
 	bool bReady = false, bTest = false, bTestMade = false;
 	TWeakObjectPtr<AActor> DoorsActor, SeatsActor;   // (ignored by the walkers' wall look: doors open for them, chairs are sat on)
-	int32 NavBudget = 0; float NavSweepIn = 0.f; TSet<uint64> NoWayLogged;   // (the navmesh ways: a few new legs a frame; moving things kept off it; each missing way logged once)
+	int32 NavBudget = 0; float NavSweepIn = 0.f; TSet<uint64> NoWayLogged; TSet<FString> SeamLogged;   // (the navmesh ways: a few new legs a frame; moving things kept off it; each missing way logged once)
 	int32 NAppear = 0, NWaited = 0, NVanish = 0, NWalkOn = 0, NDropped = 0; float HideRetry = 0.f;   // (to-do 294)
 	float ReadyIn = 2.f, PollIn = 0.f, SayIn = 20.f, SpawnGap = 0.f, StuckLog = 0.f;
 	double RealT = 0.0, SimT = 0.0;

@@ -93,6 +93,29 @@ public:
 	/** Their face (one of the built people of their sex, kept in their record; given now if they have none) - for the people of yours
 	 *  that come in 3D outside the ramp: the gate agents, PaxGate.cpp. False when there is no such person or no face. */
 	bool FaceFor(const FString& StaffId, FString& Face);
+	/** Their look on a body made from their face (FaceFor): call right after spawning it, before its parts are made. */
+	void DressAs(AActor* A, const FString& StaffId) const;
+
+	// ---- faces on the hire card = faces in 3D (owner 12-01)
+	/** Everyone looking for work and everyone of yours gets a face now (kept in their record, saved): one nobody on your staff
+	 *  wears while the job's built people last (its own: pilot, cabin, security, fire; the ground people for the other jobs),
+	 *  then a worn one with another look (Look). No two of yours or of the candidates ever share face and look. Called before
+	 *  the Crew screen lists them, so the card shows the face the person then has in 3D. StandIns: faces the handling
+	 *  agent's stand-ins wear now (avoided while others are left). */
+	static void FaceEveryone(FADPWorld& W, const TSet<FString>& StandIns);
+	/** Hiring: keeps the face on their card; another look only if one of yours already wears that very face and look. */
+	static void FaceOnHire(FADPWorld& W, FADPPerson& P);
+	/** A look on a body: 0 as built; more: hair a shade lighter or darker, the beard off (if they have one), clothes lighter
+	 *  or darker (hi-vis stays hi-vis). The same look always looks the same. */
+	static void Dress(AActor* A, int32 Look);
+	/** What a look changes, for the card ("darker hair, clean-shaven, lighter clothes"); empty: as built. */
+	static FString LookText(int32 Look);
+	/** The ready-made portrait of a face (one 512x512 PNG per built person, Content/Data/Portraits/<face>.png, made by
+	 *  Tools/make_portraits.py and shipped as a plain file); empty: none yet (the card shows the initials). It shows the face as
+	 *  built - a Look (hair, beard, clothes shade) is not in it. */
+	static FString PortraitFile(const FString& Face);
+	/** The faces the handling agent's stand-ins wear now. */
+	void StandInFaces(TSet<FString>& Out) const;
 	/** Everyone hired: shift, face, place, job - into the log (adp.CrewList). */
 	void Dump() const;
 
@@ -113,6 +136,7 @@ private:
 	struct FStaff
 	{
 		FString Id, Name, Role, Face, Shift, Job;
+		int32 Look = 0;   // (their face varied: FADPPerson::Look)
 		bool bCalledIn = false, bWanted = true, bInRoom = false, bOvertime = false, bBeginner = false;
 		bool bLand = false;   // (the landside crew - the taxi bus driver: from the car park over the crossing to the kerb, no ramp room)
 		EState State = EState::Load;
@@ -127,6 +151,8 @@ private:
 	TArray<FStaff> Staff;
 	struct FAsk { FString Key, What, Role, Why; EStaffTask Task = EStaffTask::Gpu; int32 Need = 0; FDateTime When, Since; double Last = 0.0; };
 	TArray<FAsk> Asks;                       // the jobs that wait, the earliest departure first
+	struct FExtra { int32 Need = 0; double Last = 0.0, Raised = 0.0; };
+	TMap<FString, FExtra> Extras;            // role -> one more wanted on duty: an extra hand nobody free for (AskExtra) - Roster calls in the next off shift
 	void DropOldAsks();
 	void CheckClaims();
 	mutable TMap<FString, bool> SaidHires;

@@ -276,7 +276,7 @@ void AADPGameMode::SpawnSkyAndLight()
 	{
 		PP->bUnbound = true;
 		PP->Settings.bOverride_AutoExposureMinBrightness = true;
-		PP->Settings.AutoExposureMinBrightness = -1.f;
+		PP->Settings.AutoExposureMinBrightness = -1.f;   // (the night's; by day SunClock.cpp lets it go lower: a shaded valley at dusk)
 		PP->Settings.bOverride_AutoExposureMaxBrightness = true;
 		PP->Settings.AutoExposureMaxBrightness = 12.f;
 		// the darkest shadows lifted a little, nothing brighter touched (owner, 2026-11-11: nowhere pitch black; there is

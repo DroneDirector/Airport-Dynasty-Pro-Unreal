@@ -125,6 +125,7 @@ private:
 		FTransform RootBase;           // the model root's own place (the kneel tilts it)
 		int32 Wheels = INDEX_NONE;     // the wheels, held still while the body kneels
 		uint8 Lamps = 0; uint8 LampsShown = 0xFF; float Blink = 0.f;
+		bool bAboard = false; float AboardAt = -1.f;   // (the one lights switch, as AGSE::RidersIn: the driver, a passenger or you in it; looked at 4x a second)
 		TMap<uint8, TArray<UMaterialInstanceDynamic*>> LampMats;   // (per lamp kind: its lenses' own glow)
 		TArray<USpotLightComponent*> Beams;          // (all of these also held in Keep)
 		TArray<USceneCaptureComponent2D*> Mirrors;
@@ -144,6 +145,12 @@ private:
 
 	void Setup(FCoach& C);
 	void Lamp(FCoach& C, float Dt);
+	/** Somebody in coach Ci now (its driver aboard, a passenger sat on one of its seats, you inside it, or anyone in its cab
+	 *  record - AGSE::RidersIn)? MeIn: the coach you stand in (INDEX_NONE: none). */
+	bool RidersIn(int32 Ci, int32 MeIn) const;
+	/** The lamps it shows: dipped beams and tail lamps (plus what its driver switches) while somebody is in it; none once the
+	 *  last one is out. (A coach without riders - adp.CoachLine off, a staged shot - shows what it was set to.) */
+	uint8 LampsLit(const FCoach& C) const { return C.bAboard ? uint8(C.Lamps | LowBeam | Tail) : C.Riders.IsValid() ? uint8(0) : C.Lamps; }
 	void ApplyBody(FCoach& C);
 	void Mirror(float Dt, const FVector& Me);
 	bool Pick(const FVector& Feet, const FVector& Facing, int32& Ci, int32& Kind, int32& Index) const;

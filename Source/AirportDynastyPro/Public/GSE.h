@@ -120,6 +120,7 @@ public:
 		uint8 YouOn = 0; FVector YouAt = FVector(1e6); float LeftOpen = 0.f; mutable double YouStopAt = -10.; FVector YouHand = FVector::ZeroVector;   // (when it last waited because of you; what you carry of it, root cm)
 		bool bSwHaz = false, bSwNoBeacon = false, bSwWork = false, bSwLight = false;   // (VehicleControls.h: you on one of its floors, your feet in its frame; the switches)
 		// the shared cab controls (CabControls.h): gear 1 D / 0 N / -1 R (by hand: it doesn't change by itself), beam 0 dipped / 1 main / 2 off, signal +1 left / -1 right, wipers 0 by the rain / 1 slow / 2 fast / 3 off
+		bool bAboard = false; float AboardAt = -1.f;   // (the one lights switch, RidersIn: somebody sat in it - crew, a passenger or you; looked at 4x a second)
 		bool bPark = true, bPto = false, bGearHand = false, bSigArmed = false; int8 Gear = 1, Sig = 0; uint8 Beam = 0, WipMode = 0; float PtoT = 0.f, CabStand = 0.f, CabNow[3] = {0.f, 0.f, 0.f}; int32 GCab[3] = {INDEX_NONE, INDEX_NONE, INDEX_NONE};
 		TSharedPtr<FSvcAmbu> Am;          // (the ambulift's: GSEAmbulift.cpp)
 		TSharedPtr<FSvcDeicer> Di;        // (the de-icing truck's: GSEDeicer.cpp)
@@ -382,6 +383,12 @@ private:
 	void TractorParts(FTractor& T, float Dt);
 	void CartParts(FCart& C, float Dt);
 	void Lamps(FTractor& T);
+public:
+	/** The one switch for every vehicle's lights (owner 11-30): a hired crew man, a passenger or you sat in its cab (ASeats' cab
+	 *  record) and its lights are on; the last one out and they go off. Used by the GSE vehicles, vans and buses (Lamps) and the
+	 *  pushback tugs (ATugs::Lamps). */
+	static bool RidersIn(const AActor* Vehicle);
+private:
 	void Motor(FTractor& T, bool bOn);
 	void Sound(const TCHAR* Name, const FVector& At);
 	void Check(const FTractor& T, int32 Index);

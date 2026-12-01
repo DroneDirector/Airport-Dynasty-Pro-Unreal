@@ -26,7 +26,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	/** An airport announcement: the gong, then its words as a caption (the Kokoro voice reads them later). Queued so
+	/** An airport announcement: the gong, then its words as a caption (Chatterbox's announcer voice reads them). Queued so
 	 *  calls never overlap. */
 	/** Kind: 1 flight calls (boarding, final call, gate closed, delays), 2 passenger calls (paging by name), 3 information
 	 *  (general notices). Each kind has its own volume in Settings, under the overall announcements volume. */
@@ -171,6 +171,14 @@ public:
 	void OpenMaint(const FString& Kind);
 	void CloseMaint();
 	bool bMaintPage = false; TSharedPtr<class SBox> MaintBox;
+	/** Hiring (owner 12-01, UI/HirePage.cpp): the native hire cards over the device's screen - everyone looking for work (Area: one
+	 *  area of ADPCrew, empty: all), each with their portrait (Content/Data/Portraits/<face>.png; none: their initials), Interview
+	 *  and Hire through the same simulation calls as the Crew screen (ue.adp.hire). */
+	void OpenHire(const FString& Area);
+	void CloseHire();
+	bool bHirePage = false; TSharedPtr<class SBox> HireBox;
+	/** The simulation calls of the Crew screen (UADPBridge::Sim), for the native pages. */
+	FString SimCall(const FString& Action, const FString& Arg);
 	void OverviewBack();
 	/** G / the pad's Y: no longer the Overview from the 3D world (a note instead); from the menus back into 3D. */
 	void MenusKey();
@@ -344,15 +352,9 @@ public:
 	TMap<FString, double> BoardSought;   // (when a board's screens were last looked for in vain)
 	/** Without the game's voices: Windows' own female voice (SAPI), made off the game thread, then the same loudspeakers. */
 	void SpeechFallback(int32 Id);
-	/** The announcer's line as the voice model's sound numbers (JSON, one list per sentence): Kokoro in Unreal (Kokoro.cpp). */
-	void KokoroSpeak(int32 Id, const FString& IdsJson);
-	/** A crew line to Kokoro's sound numbers (the menus' pronunciation): answered through UADPBridge::KokoroCrew. */
-	bool CrewIds(int32 Id, const FString& Words);
-	/** The announcer's line through the menus' pronunciation - only when the game's own (G2P.cpp) can't. */
-	void SpeakWeb(int32 Id);
+	/** The words as the announcer says them (flight codes letter by letter): the text Chatterbox makes, ahead and at the call. */
+	static FString AnnouncerWords(const FString& Words);
 	void PlayAnnouncer(int32 Id, const TArray<int16>& Pcm);
-	/** The announcer's line through Kokoro (the fallback when Chatterbox isn't ready or fails). */
-	void SpeakKokoro(int32 Id);
 	/** Plays the finished loudspeaker sound (game thread). */
 	void PlayPa(int32 Id, const TArray<int16>& Pa);
 	/** -UIPack: one of each call, as heard in the main hall, to Saved/AnnouncementPack.wav. */

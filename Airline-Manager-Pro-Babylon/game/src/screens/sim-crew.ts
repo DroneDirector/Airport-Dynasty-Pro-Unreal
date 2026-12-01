@@ -118,11 +118,14 @@ function simCrewHtml(): string {
     <div class="crew-list">${staff.map((p, i) => simPersonRow(p, i, false)).join('') || emptyState('Nobody here yet', 'Hire from the people below, or place an advert.')}</div>` : ''}
     <h4 class="grp-h">Looking for work</h4>
     ${adverts(aj)}<p class="fine-print">${icon('info')}A paid advert brings three better candidates. Interview before you hire to see their strong and weak points.</p>
-    <div class="crew-list">${cand.map((p, i) => simPersonRow(p, i, true)).join('') || emptyState('Nobody looking for work right now', 'New people come every few hours, or place an advert.')}</div></div>`;
+    ${simLink() && simLink().hire ? `<div class="sc-adv"><button class="btn primary" data-act="sim-hirecards" data-a="${esc(area ? area.id : '')}">${icon('plus')}See the ${cand.length} candidate${cand.length === 1 ? '' : 's'} with their pictures</button></div>`
+      : `<div class="crew-list">${cand.map((p, i) => simPersonRow(p, i, true)).join('') || emptyState('Nobody looking for work right now', 'New people come every few hours, or place an advert.')}</div>`}</div>`;
 }
 
 ACTIONS['sim-tab'] = el => { SimCrew.tab = el.getAttribute('data-t') || 'pilots'; SimCrew.open = ''; Sound.tick(); refresh(); };
 ACTIONS['sim-open'] = el => { const id = el.getAttribute('data-id') || ''; SimCrew.open = SimCrew.open === id ? '' : id; Sound.tick(); refresh(); };
+// (the hire cards are native in Unreal now - UI/HirePage.cpp, owner 12-01: no web layer; the web list stays outside Unreal)
+ACTIONS['sim-hirecards'] = el => { const U = simLink(); if (U && U.hire) { Sound.tick(); U.hire(el.getAttribute('data-a') || ''); } };
 ACTIONS['sim-hire'] = el => simCrewDo('hire', (el.getAttribute('data-id') || '') + '|', 'Hired');
 ACTIONS['sim-shift'] = el => simCrewDo('shift', (el.getAttribute('data-id') || '') + '|' + (el.getAttribute('data-s') || ''), 'Shift changed');
 /** A direct link from another page to one area of the Crew screen. */

@@ -20,6 +20,7 @@
 #include "Animation/BlendSpace.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Dom/JsonObject.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
@@ -72,7 +73,9 @@ namespace
 	constexpr float SpLandX = -42.5f, SpLandZ = -19.5f;        // (their place: the pavement behind the taxi bus - its rear x -45, the kerb z -21.5)
 	const TCHAR* SpMove = TEXT("/Game/People/Anims/BS_Idle_Walk_Run_MH.BS_Idle_Walk_Run_MH");
 
-	struct FSpFace { FString Name; bool bWoman = false; int32 Group = 0; };   // Group 0: the ground people; 1: the fire people (airside too, not used elsewhere)
+	// the built people a hired one can look like (Data/people-roster.json, read only): Pool is the roster's role (pilot, cabin,
+	// ground, security, fire, police, cleaner; never the passengers). Group 0: ground; 1: fire; 2: the others (NumFaces counts 0+1)
+	struct FSpFace { FString Name, Pool; bool bWoman = false; int32 Group = 0; };
 	const TArray<FSpFace>& SpFaces()
 	{
 		static TArray<FSpFace> F; static bool bRead = false;
@@ -82,16 +85,97 @@ namespace
 		if (FFileHelper::LoadFileToString(Text, *(FPaths::ProjectContentDir() / TEXT("Data/people-roster.json"))) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Rows))
 			for (const TSharedPtr<FJsonValue>& V : Rows)
 			{
-				const TSharedPtr<FJsonObject> O = V->AsObject(); if (!O) continue;
-				const FString R = O->GetStringField(TEXT("role")); FSpFace X; X.Name = O->GetStringField(TEXT("name")); X.bWoman = O->GetBoolField(TEXT("female"));
-				if (R != TEXT("ground") && R != TEXT("fire")) continue;
-				X.Group = R == TEXT("ground") ? 0 : 1;
+				const TSharedPtr<FJsonObject> O = V.IsValid() ? V->AsObject() : nullptr; if (!O) continue;
+				FSpFace X; X.Pool = O->GetStringField(TEXT("role")); X.Name = O->GetStringField(TEXT("name")); X.bWoman = O->GetBoolField(TEXT("female"));
+				if (X.Pool.IsEmpty() || X.Pool == TEXT("passenger")) continue;
+				X.Group = X.Pool == TEXT("ground") ? 0 : X.Pool == TEXT("fire") ? 1 : 2;
 				if (FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/People/Built/%s/BP_%s"), *X.Name, *X.Name))) F.Add(X);
 			}
-		F.Sort([](const FSpFace& A, const FSpFace& B) { return A.Group != B.Group ? A.Group < B.Group : A.Name < B.Name; });
-		ADP_LOG(TEXT("StaffPeople: %d built faces for the ground staff"), F.Num());
+		F.Sort([](const FSpFace& A, const FSpFace& B) { return A.Group != B.Group ? A.Group < B.Group : A.Pool != B.Pool ? A.Pool < B.Pool : A.Name < B.Name; });
+		int32 G = 0; for (const FSpFace& X : F) if (X.Group < 2) ++G;
+		ADP_LOG(TEXT("StaffPeople: %d built faces for the staff (%d of them ground or fire)"), F.Num(), G);
 		return F;
 	}
+	// the roster pools a job takes its faces from, the first preferred: the jobs with their own people theirs; the other
+	// seventeen (mechanic, fuel, catering, aircraft cleaner, water, de-icing, ramp, buses, airside, check-in, gates, lounge, shops,
+	// claim, car park, ops, tower) the ground people, then the fire people (same work clothes look), as before
+	void SpPoolsOf(const FString& Role, TArray<const TCHAR*>& Out)
+	{
+		Out.Reset();
+		if (Role == TEXT("captain") || Role == TEXT("fo")) Out.Add(TEXT("pilot"));
+		else if (Role == TEXT("fa")) Out.Add(TEXT("cabin"));
+		else if (Role == TEXT("security")) Out.Add(TEXT("security"));
+		else if (Role == TEXT("fire")) Out.Add(TEXT("fire"));
+		else if (Role == TEXT("police")) Out.Add(TEXT("police"));
+		else { Out.Add(TEXT("ground")); Out.Add(TEXT("fire")); }
+	}
+	FString SpPair(const FString& Face, int32 Look) { return FString::Printf(TEXT("%s#%d"), *Face, Look); }
+	// who wears which face now: your staff, and the people looking for work (their cards)
+	struct FSpWear { TMap<FString, int32> Staff, Pool; TSet<FString> Pairs; };
+	bool SpMine(const FADPPerson& P) { return P.AirlineId == UADPSim::Me() && P.Status != TEXT("dismissed"); }
+	bool SpLooking(const FADPPerson& P) { return P.AirlineId.IsEmpty() && P.Status == TEXT("pool"); }
+	void SpCount(FSpWear& Wr, const FADPPerson& P, int32 By)
+	{
+		if (P.Face.IsEmpty()) return;
+		const bool bMine = SpMine(P); if (!bMine && !SpLooking(P)) return;
+		int32& N = (bMine ? Wr.Staff : Wr.Pool).FindOrAdd(P.Face); N = FMath::Max(0, N + By);
+		if (By > 0) Wr.Pairs.Add(SpPair(P.Face, P.Look)); else Wr.Pairs.Remove(SpPair(P.Face, P.Look));
+	}
+	void SpWearOf(const FADPWorld& W, FSpWear& Wr, const FADPPerson* Not)
+	{
+		for (const FADPPerson& X : W.People) if (&X != Not) SpCount(Wr, X, 1);
+	}
+	// (the face of a record still exists: a built staff person, or one hired in a talk - a passenger's perhaps)
+	bool SpBuilt(const FString& Face);
+	bool SpFaceOk(const FString& Face) { return !Face.IsEmpty() && (SpFaces().ContainsByPredicate([&](const FSpFace& F) { return F.Name == Face; }) || SpBuilt(Face)); }
+	// the smallest look of a face nobody wears yet (0: as built)
+	int32 SpFreeLook(const FSpWear& Wr, const FString& Face, int32 From = 0)
+	{
+		int32 L = From; while (Wr.Pairs.Contains(SpPair(Face, L)) && L < 4096) ++L;
+		return L;
+	}
+	// a face for one person: nobody on your staff wears it while any of their pools has one left (stand-ins' faces only after
+	// those, the candidates' faces last), the first tried by their id (the same for the same person); then the least worn
+	// one with a look nobody has. False: no built person of their sex in their pools.
+	bool SpPick(FADPPerson& P, const FSpWear& Wr, const TSet<FString>& StandIns)
+	{
+		TArray<const TCHAR*> Pools; SpPoolsOf(P.Role, Pools);
+		TArray<TPair<const FSpFace*, int32>> L;   // (face, its pool's rank)
+		for (int32 r = 0; r < Pools.Num(); ++r) for (const FSpFace& F : SpFaces()) if (F.bWoman == P.bWoman && F.Pool == Pools[r]) L.Add(TPair<const FSpFace*, int32>(&F, r));
+		if (!L.Num()) return false;
+		const int32 First = int32(FCrc::StrCrc32(*P.Id) % uint32(L.Num()));
+		const FSpFace* Best = nullptr; int64 Bs = MAX_int64;
+		for (int32 k = 0; k < L.Num(); ++k)
+		{
+			const TPair<const FSpFace*, int32>& C = L[(First + k) % L.Num()];
+			const int32* S = Wr.Staff.Find(C.Key->Name); const int32* Pl = Wr.Pool.Find(C.Key->Name);
+			const int64 Sc = int64(S ? *S : 0) * 100000 + (StandIns.Contains(C.Key->Name) ? 20000 : 0) + int64(C.Value) * 10000 + int64(Pl ? *Pl : 0) * 10;
+			if (Sc < Bs) { Bs = Sc; Best = C.Key; }
+		}
+		if (!Best) return false;
+		P.Face = Best->Name; P.Look = SpFreeLook(Wr, P.Face);
+		return true;
+	}
+	// a look's three dials: hair (melanin, 0..1) shift, the beard off, the clothes' shade
+	struct FSpLook { float Hair = 0.f, Shade = 1.f; bool bShave = false; };
+	FSpLook SpLookOf(int32 Look)
+	{
+		FSpLook O; if (Look <= 0) return O;
+		static const float HairBy[6] = {0.32f, -0.32f, 0.5f, -0.5f, 0.18f, -0.18f};
+		static const float ShadeBy[6] = {0.7f, 1.3f, 0.55f, 1.5f, 0.82f, 1.16f};
+		const int32 k = Look - 1;
+		O.Hair = HairBy[k % 6];
+		O.Shade = ShadeBy[(k % 6 + k / 6) % 6];   // (the first 36 looks: every hair and shade pair once)
+		O.bShave = ((k / 3) % 2) == 0;
+		return O;
+	}
+	// hi-vis yellow, orange or lime: kept as it is (a vest has to be seen - real rule)
+	bool SpHiVis(const FLinearColor& C)
+	{
+		const FLinearColor H = C.LinearRGBToHSV();   // (R hue 0..360, G saturation, B value)
+		return H.G > 0.55f && H.B > 0.5f && H.R >= 15.f && H.R <= 100.f;
+	}
+	bool SpHairPart(const FString& N) { return N.Contains(TEXT("Hair")) || N.Contains(TEXT("Eyebrow")) || N.Contains(TEXT("Beard")) || N.Contains(TEXT("Mustache")) || N.Contains(TEXT("Moustache")); }
 	// (hired in a talk: their own face, a passenger's perhaps - looked up once)
 	bool SpBuilt(const FString& Face)
 	{
@@ -106,7 +190,7 @@ namespace
 UStaffPeople* UStaffPeople::Get(const UWorld* W) { return W ? W->GetSubsystem<UStaffPeople>() : nullptr; }
 bool UStaffPeople::On() { return CVarHiredCrew.GetValueOnGameThread() != 0; }
 
-void UStaffPeople::Deinitialize() { ADPSchedule::Waiting3D = nullptr; Asks.Reset(); Staff.Reset(); Super::Deinitialize(); }
+void UStaffPeople::Deinitialize() { ADPSchedule::Waiting3D = nullptr; Asks.Reset(); Extras.Reset(); Staff.Reset(); Super::Deinitialize(); }
 
 // ------------------------------------------------------------------ the pool
 
@@ -400,6 +484,7 @@ void UStaffPeople::DropOldAsks()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
 	Asks.RemoveAll([&](const FAsk& A) { return Now - A.Last > 10.0; });
+	for (auto It = Extras.CreateIterator(); It; ++It) if (Now - It.Value().Last > 30.0) It.RemoveCurrent();
 }
 
 bool UStaffPeople::AskTeam(const FString& Key, EStaffTask Task, const FDateTime& When, const FVector& Near, const FString& What, TArray<FTaken>& Out)
@@ -455,7 +540,17 @@ bool UStaffPeople::AskExtra(EStaffDuty Duty, const FVector& Near, const FString&
 	DropOldAsks();
 	int32 Free = NumFree(Duty); const FString Role = RoleOf(Duty); const int32 Num = OnDuty(Role);
 	for (const FAsk& A : Asks) if (A.Role == Role && A.Need <= Num) Free -= A.Need;
-	if (Free < 1) return false;
+	if (Free < 1)
+	{
+		// (nobody free for the extra hand: one more of the role is called in from off shift - Roster; once more a minute later
+		//  if all are still busy then, so one long wait doesn't call the whole next shift in; dropped 30 s after the last ask)
+		const double Now = GetWorld()->GetTimeSeconds();
+		FExtra* E = Extras.Find(Role);
+		if (!E) { E = &Extras.Add(Role); E->Need = Num + 1; E->Raised = Now; ADP_LOG(TEXT("StaffPeople: no %s free for %s - one more called in (%d wanted on duty)"), *ADPCrew::RoleName(Role), *What, E->Need); }
+		else if (Now - E->Raised >= 60.0 && Num >= E->Need) { E->Need = Num + 1; E->Raised = Now; ADP_LOG(TEXT("StaffPeople: still no %s free for %s - another called in (%d wanted on duty)"), *ADPCrew::RoleName(Role), *What, E->Need); }
+		E->Last = Now;
+		return false;
+	}
 	Out = FTaken(); Out.Duty = Duty; Out.Id = FindFree(Duty, Near);
 	if (!Out.Id.IsEmpty()) Out.A = Claim(Out.Id, FString::Printf(TEXT("%s (%s)"), *What, DutyName(Duty)));
 	return Out.A.IsValid();
@@ -516,7 +611,7 @@ bool UStaffPeople::CallIn(const FString& StaffId, FString& Face, FString& Name)
 	return true;
 }
 
-void UStaffPeople::Visitor(const FString& StaffId, AActor* V) { if (FStaff* S = Find(StaffId)) S->Visit = V; }
+void UStaffPeople::Visitor(const FString& StaffId, AActor* V) { if (FStaff* S = Find(StaffId)) { S->Visit = V; Dress(V, S->Look); } }   // (the one walking to your office wears their look too)
 
 void UStaffPeople::CallOver(const FString& StaffId)
 {
@@ -620,32 +715,160 @@ bool UStaffPeople::FaceFor(const FString& Id, FString& Face)
 	return !Face.IsEmpty();
 }
 
+void UStaffPeople::DressAs(AActor* A, const FString& Id) const
+{
+	const UADPSim* Sim = UADPSim::Get(GetWorld());
+	const FADPPerson* P = Sim ? Sim->World.People.FindByPredicate([&](const FADPPerson& X) { return X.Id == Id; }) : nullptr;
+	if (P) Dress(A, P->Look);
+}
+
+void UStaffPeople::StandInFaces(TSet<FString>& Out) const
+{
+	if (Tugs.IsValid()) for (const ATugs::FCrew& C : Tugs->Crew) if (!C.bHired) Out.Add(C.Name);
+}
+
 void UStaffPeople::GiveFace(FADPWorld& W, const FString& Id)
 {
-	// one of the built people of their sex: nobody else's while one is left, the first tried by their id (the same for the
-	// same person always; kept in their record). More people than faces: shared with someone of another shift if possible
+	// (one of yours without a face yet - or one whose built person is gone: the same choice as for the hire card)
 	FADPPerson* P = SpRec(W, Id);
-	const TArray<FSpFace>& All = SpFaces();
-	if (!P || (!P->Face.IsEmpty() && (All.ContainsByPredicate([&](const FSpFace& F) { return F.Name == P->Face; }) || SpBuilt(P->Face)))) return;
-	const FSpFace* Best = nullptr; int32 Bs = MAX_int32;
-	for (int32 Group = 0; Group < 2 && Bs > 0; ++Group)
+	if (!P || SpFaceOk(P->Face)) return;
+	FSpWear Wr; SpWearOf(W, Wr, P);
+	TSet<FString> Si; StandInFaces(Si);
+	const FString Was = P->Face;
+	if (!SpPick(*P, Wr, Si)) return;
+	if (!Was.IsEmpty()) ADP_WARN(TEXT("StaffPeople: %s's face %s isn't built any more - now %s (look %d)"), *P->Name, *Was, *P->Face, P->Look);
+	if (P->Look > 0 && !bSaidReuse) { bSaidReuse = true; ADP_LOG(TEXT("StaffPeople: more hired people than built faces - a face worn again gets another look (first: %s, %s look %d: %s)"), *P->Name, *P->Face, P->Look, *LookText(P->Look)); }
+}
+
+void UStaffPeople::FaceEveryone(FADPWorld& W, const TSet<FString>& StandIns)
+{
+	ADP_PERF_SCOPE("staff: faces for the crew screen", 4.f);
+	const TArray<FSpFace>& All = SpFaces(); if (!All.Num()) return;
+	// your staff first, the first hired first: a face whose built person is gone gets a new one; two wearing the very same
+	// face and look (a career saved before looks, when the shifts shared faces): the later hired gets another look of it
+	TArray<FADPPerson*> Mine, Looking;
+	for (FADPPerson& P : W.People) { if (SpMine(P)) Mine.Add(&P); else if (SpLooking(P)) Looking.Add(&P); }
+	Mine.Sort([](const FADPPerson& A, const FADPPerson& B) { return A.HiredAt != B.HiredAt ? A.HiredAt < B.HiredAt : A.Id < B.Id; });
+	FSpWear Wr; int32 Given = 0, Varied = 0, Moved = 0;
+	for (FADPPerson* P : Mine)
 	{
-		TArray<const FSpFace*> L; for (const FSpFace& F : All) if (F.bWoman == P->bWoman && F.Group == Group) L.Add(&F);
-		const int32 First = L.Num() ? int32(FCrc::StrCrc32(*Id) % uint32(L.Num())) : 0;
-		for (int32 k = 0; k < L.Num(); ++k)
+		if (!SpFaceOk(P->Face)) { P->Face.Reset(); P->Look = 0; continue; }   // (given below, against everyone counted)
+		if (Wr.Pairs.Contains(SpPair(P->Face, P->Look)))
 		{
-			const FSpFace* F = L[(First + k) % L.Num()];
-			int32 Used = 0, Same = 0;
-			for (const FADPPerson& X : W.People) if (X.Id != Id && X.AirlineId == P->AirlineId && X.Face == F->Name) { ++Used; if (X.Shift == P->Shift) ++Same; }
-			// (a stand-in of another airline's handling team wears it: one nobody wears first)
-			bool bStandIn = false; if (Tugs.IsValid()) for (const ATugs::FCrew& C : Tugs->Crew) if (!C.bHired && C.Name == F->Name) bStandIn = true;
-			const int32 Sc = Used * 10 + Same * 100 + (bStandIn ? 5 : 0);
-			if (Sc < Bs) { Bs = Sc; Best = F; }
+			const int32 Was = P->Look; P->Look = SpFreeLook(Wr, P->Face, 1); ++Varied;
+			ADP_LOG(TEXT("StaffPeople: %s wore the same face and look as another of yours (%s look %d) - now look %d (%s)"), *P->Name, *P->Face, Was, P->Look, *LookText(P->Look));
+		}
+		SpCount(Wr, *P, 1);
+	}
+	for (FADPPerson* P : Mine) if (P->Face.IsEmpty() && SpPick(*P, Wr, StandIns)) { SpCount(Wr, *P, 1); ++Given; }
+	// the people looking for work: theirs kept while nobody of yours wears it; a card whose face one of yours has got since
+	// takes a new one while a face nobody of yours wears is left for their job (a fresh hire brings a new face when one exists)
+	Looking.Sort([](const FADPPerson& A, const FADPPerson& B) { return A.Id < B.Id; });
+	for (FADPPerson* P : Looking) { if (SpFaceOk(P->Face) && !Wr.Pairs.Contains(SpPair(P->Face, P->Look))) SpCount(Wr, *P, 1); else { P->Face.Reset(); P->Look = 0; } }
+	for (FADPPerson* P : Looking)
+	{
+		if (!P->Face.IsEmpty())
+		{
+			const int32* S = Wr.Staff.Find(P->Face);
+			if (!S || *S == 0) continue;
+			TArray<const TCHAR*> Pools; SpPoolsOf(P->Role, Pools); bool bFresh = false;
+			for (const FSpFace& F : All)
+				if (F.bWoman == P->bWoman && Pools.ContainsByPredicate([&](const TCHAR* X) { return F.Pool == X; })) { const int32* N = Wr.Staff.Find(F.Name); if (!N || *N == 0) { bFresh = true; break; } }
+			if (!bFresh) continue;
+			SpCount(Wr, *P, -1); P->Face.Reset(); P->Look = 0; ++Moved;
+		}
+		if (SpPick(*P, Wr, StandIns)) { SpCount(Wr, *P, 1); ++Given; }
+	}
+	if (Given || Varied || Moved) ADP_LOG(TEXT("StaffPeople: faces given to %d people (%d of yours another look, %d cards a fresh face) - %d of yours, %d looking for work"), Given, Varied, Moved, Mine.Num(), Looking.Num());
+}
+
+void UStaffPeople::FaceOnHire(FADPWorld& W, FADPPerson& P)
+{
+	FSpWear Wr; SpWearOf(W, Wr, &P);
+	if (!SpFaceOk(P.Face))
+	{
+		if (SpPick(P, Wr, TSet<FString>())) ADP_LOG(TEXT("StaffPeople: %s hired - face %s, look %d %s"), *P.Name, *P.Face, P.Look, *LookText(P.Look));
+		return;
+	}
+	// (the face on their card; only if one of yours has the very same face and look now - another look of it, said)
+	for (const FADPPerson& X : W.People)
+		if (&X != &P && SpMine(X) && X.Face == P.Face && X.Look == P.Look)
+		{
+			const int32 Was = P.Look; P.Look = SpFreeLook(Wr, P.Face, 1);
+			ADP_LOG(TEXT("StaffPeople: %s hired with %s look %d, which %s wears already - look %d (%s)"), *P.Name, *P.Face, Was, *X.Name, P.Look, *LookText(P.Look));
+			break;
+		}
+}
+
+FString UStaffPeople::PortraitFile(const FString& Face)
+{
+	if (Face.IsEmpty() || Face.Contains(TEXT("/")) || Face.Contains(TEXT("\\")) || Face.Contains(TEXT(".."))) return FString();
+	// (looked up once per face; a picture added while the game runs is seen after a restart)
+	static TMap<FString, FString> Known;
+	if (const FString* F = Known.Find(Face)) return *F;
+	const FString Path = FPaths::ProjectContentDir() / TEXT("Data/Portraits") / (Face + TEXT(".png"));
+	const FString Got = FPaths::FileExists(Path) ? Path : FString();
+	Known.Add(Face, Got);
+	if (Got.IsEmpty()) ADP_LOG(TEXT("StaffPeople: no portrait for %s yet (%s) - the card shows the initials"), *Face, *Path);
+	return Got;
+}
+
+FString UStaffPeople::LookText(int32 Look)
+{
+	if (Look <= 0) return FString();
+	const FSpLook L = SpLookOf(Look);
+	return FString::Printf(TEXT("%s hair%s, %s clothes"), L.Hair > 0.f ? TEXT("darker") : TEXT("lighter"), L.bShave ? TEXT(", clean-shaven") : TEXT(""), L.Shade < 1.f ? TEXT("darker") : TEXT("lighter"));
+}
+
+void UStaffPeople::Dress(AActor* A, int32 Look)
+{
+	// (on the body as made: hair, brows and facial hair one colour, darker or lighter by melanin; the beard and moustache
+	//  hidden for a clean-shaven look; every colour of the clothes but hi-vis darker or lighter. Dynamic materials of the
+	//  part itself, so a later one asked for it is the same; the far light mesh takes the clothes' ones - PeopleLayers.cpp
+	//  MakePart - but keeps its baked hair and beard)
+	if (!A || Look <= 0) return;
+	const FSpLook L = SpLookOf(Look);
+	int32 NHair = 0, NShaved = 0, NClothes = 0;
+	TInlineComponentArray<UMeshComponent*> Ms(A);
+	for (UMeshComponent* M : Ms)
+	{
+		if (!M || ADPLayers::IsLight(M)) continue;
+		const FString N = M->GetName();
+		if (N.StartsWith(TEXT("Body")) || N.StartsWith(TEXT("Face"))) continue;
+		const bool bHair = SpHairPart(N);
+		if (bHair && L.bShave && (N.Contains(TEXT("Beard")) || N.Contains(TEXT("Mustache")) || N.Contains(TEXT("Moustache")))) { M->SetVisibility(false, true); M->SetHiddenInGame(true, true); ++NShaved; continue; }
+		if (!bHair && !M->IsA<USkeletalMeshComponent>()) continue;
+		for (int32 k = 0; k < M->GetNumMaterials(); ++k)
+		{
+			UMaterialInterface* Mi = M->GetMaterial(k); if (!Mi) continue;
+			TArray<FMaterialParameterInfo> Info; TArray<FGuid> Ids;
+			if (bHair)
+			{
+				Mi->GetAllScalarParameterInfo(Info, Ids);
+				TArray<TPair<FName, float>> Want;
+				for (const FMaterialParameterInfo& I : Info)
+					if (I.Name.ToString().Contains(TEXT("Melanin"))) { float V = 0.f; if (Mi->GetScalarParameterValue(FHashedMaterialParameterInfo(I), V)) Want.Add(TPair<FName, float>(I.Name, FMath::Clamp(V + L.Hair, 0.02f, 0.98f))); }
+				if (!Want.Num()) continue;
+				if (UMaterialInstanceDynamic* D = M->CreateDynamicMaterialInstance(k)) { for (const TPair<FName, float>& X : Want) D->SetScalarParameterValue(X.Key, X.Value); ++NHair; }
+			}
+			else
+			{
+				Mi->GetAllVectorParameterInfo(Info, Ids);
+				TArray<TPair<FName, FLinearColor>> Want;
+				for (const FMaterialParameterInfo& I : Info)
+				{
+					const FString Pn = I.Name.ToString();
+					if (!(Pn.Contains(TEXT("Color")) || Pn.Contains(TEXT("Colour")) || Pn.Contains(TEXT("Tint"))) || Pn.Contains(TEXT("Skin")) || Pn.Contains(TEXT("Emissive"))) continue;
+					FLinearColor V; if (!Mi->GetVectorParameterValue(FHashedMaterialParameterInfo(I), V) || SpHiVis(V)) continue;
+					Want.Add(TPair<FName, FLinearColor>(I.Name, FLinearColor(FMath::Clamp(V.R * L.Shade, 0.f, 1.f), FMath::Clamp(V.G * L.Shade, 0.f, 1.f), FMath::Clamp(V.B * L.Shade, 0.f, 1.f), V.A)));
+				}
+				if (!Want.Num()) continue;
+				if (UMaterialInstanceDynamic* D = M->CreateDynamicMaterialInstance(k)) { for (const TPair<FName, FLinearColor>& X : Want) D->SetVectorParameterValue(X.Key, X.Value); ++NClothes; }
+			}
 		}
 	}
-	if (!Best) return;
-	P->Face = Best->Name;
-	if (Bs >= 10 && !bSaidReuse) { bSaidReuse = true; ADP_LOG(TEXT("StaffPeople: more hired people than built faces - some share a face (first: %s, %s)"), *P->Name, *P->Face); }
+	ADP_LOG(TEXT("StaffPeople: %s dressed in look %d (%s) - %d hair materials, %d beard parts off, %d clothes materials"), *A->GetName(), Look, *LookText(Look), NHair, NShaved, NClothes);
+	if (!NHair && !NClothes && !NShaved) ADP_WARN(TEXT("StaffPeople: look %d changed nothing on %s - no Melanin or colour parameter found, so it looks like the others of its face"), Look, *A->GetName());
 }
 
 void UStaffPeople::Roster(FADPWorld& W, const FDateTime& Now)
@@ -674,6 +897,7 @@ void UStaffPeople::Roster(FADPWorld& W, const FDateTime& Now)
 		// (a job that waits for more people than are on duty at all: the next ones are called in for it - a small team still flies)
 		int32 Count = ADPSchedule::OnShift(W, Role, Now);
 		for (const FAsk& A : Asks) if (A.Role == Role) Count = FMath::Max(Count, A.Need);
+		if (const FExtra* E = Extras.Find(Role)) Count = FMath::Max(Count, E->Need);   // (an extra hand nobody free for - AskExtra)
 		for (int32 k = 0; k < Others.Num() && N < Count; ++k, ++N) Want.Add(Others[k].Value, true);
 	}
 	for (FStaff& S : Staff)
@@ -689,7 +913,7 @@ void UStaffPeople::Roster(FADPWorld& W, const FDateTime& Now)
 		const FADPPerson* P = SpRec(W, X.Key);
 		if (!P) continue;
 		if (P->Face.IsEmpty()) { NeverCame(*P, TEXT("no built person of the ground or fire staff is left for them")); continue; }
-		FStaff S; S.Id = P->Id; S.Name = P->Name; S.Role = P->Role; S.Face = P->Face; S.Shift = P->Shift; S.bCalledIn = X.Value; S.bBeginner = P->bBeginner;
+		FStaff S; S.Id = P->Id; S.Name = P->Name; S.Role = P->Role; S.Face = P->Face; S.Look = P->Look; S.Shift = P->Shift; S.bCalledIn = X.Value; S.bBeginner = P->bBeginner;
 		if (S.Role == TEXT("taxi"))
 		{
 			// (landside: no ramp room - from the car park; the first free place on the pavement)
@@ -825,6 +1049,7 @@ void UStaffPeople::Body(FStaff& S)
 	AActor* A = P->Spawn(S.Face, At, FVector(0.f, -1.f, 0.f).Rotation().Yaw);   // (its class is in memory already: the load above)
 	if (!A) { S.Role.Reset(); return; }
 	A->SetActorLocation(At);
+	Dress(A, S.Look);   // (the look on their card: another of the same face looks different - FADPPerson::Look)
 	if (AADPPeople::FWho* W = P->Find(A)) { FString First, Rest; W->First = S.Name.Split(TEXT(" "), &First, &Rest) ? First : S.Name; }
 	// (far away their animation updates only while seen, and less often - as the passengers)
 	TArray<USkeletalMeshComponent*> Sk; A->GetComponents<USkeletalMeshComponent>(Sk);

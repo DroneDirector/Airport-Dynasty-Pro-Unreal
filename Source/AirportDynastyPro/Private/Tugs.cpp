@@ -297,6 +297,9 @@ void ATugs::Lamps(FTug& T)
 {
 	// running: low beams, tail lamps and markers; backing: the reversing lamps; the beacons flash as the jetway beacons do
 	const bool bRun = T.Engine != nullptr, bBack = bRun && (T.State == EState::You ? T.bYouBack : T.bReverse && T.Path.Num() > 0);
+	// the one lights switch for every vehicle (AGSE::RidersIn): its driver or you sat in it and the lights are on, engine running
+	// or not; the last one out, off (the beacon and brake lamps still go with the engine)
+	const bool bIn = bRun || T.State == EState::You || AGSE::RidersIn(T.M.Get());
 	const float F = FMath::Fmod(Flash, 1.f);
 	const bool bFlash = bRun && (F < 0.08f || (F > 0.18f && F < 0.26f));
 	// (owner 2026-11-21: the lights animated as on a real tug) brake lamps: bright while it slows down and at a standstill with
@@ -311,10 +314,10 @@ void ATugs::Lamps(FTug& T)
 		float V = 0.f;
 		switch (L.Kind)
 		{
-		case Low: V = bRun && !(bYou && T.YouBeam == 2) ? (bYou && T.YouBeam == 1 ? 1.f : 0.8f) : 0.f; break;
-		case Tail: V = bBrake ? 1.f : bRun ? 0.3f : 0.f; break;
+		case Low: V = bIn && !(bYou && T.YouBeam == 2) ? (bYou && T.YouBeam == 1 ? 1.f : 0.8f) : 0.f; break;
+		case Tail: V = bBrake ? 1.f : bIn ? 0.3f : 0.f; break;
 		case Indicator: V = ((bHaz || (Turn != 0 && L.Side == Turn)) && bBlink) ? 1.f : 0.f; break;
-		case Marker: V = bRun ? 0.5f : 0.f; break;
+		case Marker: V = bIn ? 0.5f : 0.f; break;
 		case Reverse: V = bBack ? 1.f : 0.f; break;
 		case Beacon: V = bFlash && !(bYou && T.bYouNoBeacon) ? 1.f : 0.f; break;
 		default: V = 0.f;

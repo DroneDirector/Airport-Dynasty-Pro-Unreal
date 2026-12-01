@@ -217,6 +217,7 @@ void APaxFlow::AgentsTick(float Dt)
 			AActor* A = People->Spawn(Ag.Face, At, Dir.Rotation().Yaw - 90.f);
 			if (!A) { Ag.RetryT = RealT + 10.0; ADP_WARN(TEXT("PaxGate: %s's body could not be made"), *Ag.Name); continue; }
 			A->SetActorLocation(At);
+			if (UStaffPeople* Sp = UStaffPeople::Get(W)) Sp->DressAs(A, Ag.Id);   // (the hire's own Look: hair, beard, clothes shade)
 			const int32 i = NewPx(); FPx& P = Pax[i];
 			P.Run = INDEX_NONE; P.bAgent = true; P.St = EPx::Coach; P.Id = FString::Printf(TEXT("agent-%s"), *Ag.Id); P.Name = Ag.Face; P.Who = Ag.Name; P.bFemale = Ag.bWoman;
 			P.Stage = TEXT("your gate agent"); P.A = A;

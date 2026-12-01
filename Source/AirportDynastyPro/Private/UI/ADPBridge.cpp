@@ -118,16 +118,6 @@ void UADPBridge::Board(const FString& Key, const FString& B64)
 	if (AADPHUD* H = Hud.Get()) H->OnBoard(Key, B64);
 }
 
-void UADPBridge::KokoroCrew(int32 Id, const FString& IdsJson)
-{
-	ADPCrewVoice::OnIds(Id, IdsJson);
-}
-
-void UADPBridge::Kokoro(int32 Id, const FString& IdsJson)
-{
-	if (AADPHUD* H = Hud.Get()) H->KokoroSpeak(Id, IdsJson);
-}
-
 void UADPBridge::SpeechFail(int32 Id)
 {
 	if (AADPHUD* H = Hud.Get()) H->SpeechFallback(Id);
@@ -142,6 +132,7 @@ void UADPBridge::Overview(const FString& Kind) { if (AADPHUD* H = Hud.Get()) H->
 void UADPBridge::OverviewBack(const FString& Kind) { if (AADPHUD* H = Hud.Get()) H->OverviewBack(); }
 void UADPBridge::Vehicles(const FString& Kind) { if (AADPHUD* H = Hud.Get()) H->OpenVehicles(Kind); }
 void UADPBridge::Maintenance(const FString& Kind) { if (AADPHUD* H = Hud.Get()) H->OpenMaint(Kind); }
+void UADPBridge::Hire(const FString& Area) { if (AADPHUD* H = Hud.Get()) H->OpenHire(Area); }
 void UADPBridge::Wallpaper(const FString& Kind, const FString& DataUrl) { if (AADPHUD* H = Hud.Get()) if (Kind == TEXT("tablet")) H->TabletScreen(DataUrl); }
 void UADPBridge::Back3D() { if (AADPHUD* H = Hud.Get()) H->Back3D(); }
 

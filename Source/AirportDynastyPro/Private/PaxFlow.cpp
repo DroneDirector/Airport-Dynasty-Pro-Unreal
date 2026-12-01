@@ -1017,7 +1017,16 @@ bool APaxFlow::HubWalk(AActor* A, const FVector& To)
 	const int32 i = Pax.IndexOfByPredicate([A](const FPx& X) { return X.St == EPx::Coach && X.A.Get() == A; });
 	if (i == INDEX_NONE || !A) return false;
 	FPx& P = Pax[i];
-	P.Way.Reset(); P.Wi = 0; FWp W; W.P = To; W.bGround = true; P.Way.Add(W);   // (bNav false: Follow makes it a walking-map path)
+	// (12-01: the 11-30 run held two at the town coach's waiting spot - it lies 5-6 m past the walking map's edge (the stop's
+	//  kerb), the map's edge cut every step to nothing. They walk to the nearest point of the map to it; the coach's riders
+	//  (WaitAtStop) walk them the last metres to the door)
+	FVector Tw = To, OnT;
+	if (PaxNav::Ready(GetWorld()) && !(PaxNav::Nearest(GetWorld(), To, 30.f, OnT) && FVector::Dist2D(OnT, To) < 30.f) && PaxNav::Nearest(GetWorld(), To, 1200.f, OnT))
+	{
+		ADP_LOG(TEXT("PaxFlow: %s - the coach's waiting spot is %.0f cm off the walking map; walks to its nearest point on it"), *P.Id, FVector::Dist2D(OnT, To));
+		Tw = FVector(OnT.X, OnT.Y, To.Z);
+	}
+	P.Way.Reset(); P.Wi = 0; P.TunA = P.TunB = 0; FWp W; W.P = Tw; W.bGround = true; P.Way.Add(W);   // (bNav false: Follow makes it a walking-map path)
 	P.bHubWalk = true; P.bHubAt = false; P.StuckAt = A->GetActorLocation(); P.StuckT = 0.f;
 	return true;
 }
@@ -1432,7 +1441,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	//  navmesh - round the walls, through the real doorways - its corners put in before it. Not the escalator rides and
 	//  not the jetways (they move; off the navmesh: straight as before), not the short hand-placed steps in the security
 	//  lane, not the queues (their spot moves). No way at all: logged, and straight to the waypoint as before)
-	if (!P.Way[P.Wi].bNav && P.Way[P.Wi].Mode != 2 && P.Way[P.Wi].Mode != 3 && (P.St == EPx::Walk || P.St == EPx::DoorLine || (P.St == EPx::Jetway && P.Wi < P.TunA)) && !(P.Do == EDo::Screened && P.Wi < 5) && NavBudget > 0 && PaxNav::Ready(GetWorld()))
+	if (!P.Way[P.Wi].bNav && P.Way[P.Wi].Mode != 2 && P.Way[P.Wi].Mode != 3 && (P.St == EPx::Walk || P.St == EPx::DoorLine || (P.St == EPx::Coach && P.bHubWalk) || (P.St == EPx::Jetway && P.Wi < P.TunA)) && !(P.Do == EDo::Screened && P.Wi < 5) && NavBudget > 0 && PaxNav::Ready(GetWorld()))
 	{
 		--NavBudget;
 		FWp& To = P.Way[P.Wi]; To.bNav = true;
@@ -1738,7 +1747,7 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 	if (!bRide && !bTunnel && !bLane && W.Mode == 0 && FVector::Dist2D(N, Loc) > 0.5f && PaxNav::Ready(GetWorld()) && PaxNav::Covers(GetWorld(), Loc))
 	{
 		const bool bAtIt = !P.Way.IsValidIndex(P.Wi + 1) && Dist < 140.f && (P.St == EPx::ToBag || P.St == EPx::Desk || P.St == EPx::DeskQ || P.Do == EDo::AtSeat || P.Do == EDo::AtWall);
-		FVector On;
+		FVector On; const FVector N0 = N;
 		if (!bAtIt)
 		{
 			if (PaxNav::Along(GetWorld(), Loc, N, On)) { if (FVector::Dist2D(On, N) > 3.f) N = FVector(On.X, On.Y, N.Z); }
@@ -1746,8 +1755,28 @@ bool APaxFlow::Follow(FPx& P, AActor* A, float Dt)
 			{ N = Loc + (On - Loc).GetSafeNormal2D() * FMath::Min(FVector::Dist2D(On, Loc), FMath::Max(Mv, 1.f)); N.Z = Loc.Z; P.HeldBy = TEXT("off the walking map - back onto it"); }
 			// (11-30 gate test: 17 held 12 s and more with nothing named - the map's edge cut every step to nothing, straight at a
 			//  cut-out (a belt's, a chair row's) the next point lay behind. Named, and the way looked up again from where they stand)
+			// (12-01: six of those at the gate 9 / 11 rooms on the way to the arrivals escalators, all on one spot and the way looked
+			//  up again straight on: a seam in the walking map, no wall. When nothing solid stands there (knee and chest clear to
+			//  60 cm past the step), the floor goes on at their height and the map goes on 1.5 m ahead, the step goes through - logged)
 			if (Mv > 1.f && Dist > 80.f && FVector::Dist2D(N, Loc) < Mv * 0.25f && P.Way.IsValidIndex(P.Wi))
-			{ P.HeldBy = TEXT("the walking map's edge - a cut-out between them and the next point"); if (P.ReplanT <= 0.f) { P.ReplanT = 1.5f; P.Way[P.Wi].bNav = false; } }
+			{
+				const FVector Sd = (N0 - Loc).GetSafeNormal2D(); bool bSeam = !Sd.IsNearlyZero();
+				FCollisionQueryParams Qs(SCENE_QUERY_STAT(PaxSeam), false, A);
+				FCollisionObjectQueryParams Os; Os.AddObjectTypesToQuery(ECC_WorldStatic); Os.AddObjectTypesToQuery(ECC_WorldDynamic);
+				for (const float Hs : { 45.f, 120.f }) if (bSeam && GetWorld()->LineTraceTestByObjectType(Loc + FVector(0, 0, Hs), N0 + Sd * 60.f + FVector(0, 0, Hs), Os, Qs)) bSeam = false;
+				FHitResult Fa, Fb; const FCollisionObjectQueryParams Of(ECC_WorldStatic);
+				if (bSeam) bSeam = GetWorld()->LineTraceSingleByObjectType(Fa, Loc + FVector(0, 0, 50.f), Loc - FVector(0, 0, 200.f), Of, Qs)
+					&& GetWorld()->LineTraceSingleByObjectType(Fb, N0 + Sd * 30.f + FVector(0, 0, 50.f), N0 + Sd * 30.f - FVector(0, 0, 200.f), Of, Qs)
+					&& FMath::Abs(Fa.ImpactPoint.Z - Fb.ImpactPoint.Z) < 25.f;
+				FVector Ahead;
+				if (bSeam) bSeam = PaxNav::Nearest(GetWorld(), Loc + Sd * FMath::Min(150.f, Dist), 40.f, Ahead);
+				if (bSeam)
+				{
+					N = N0;
+					if (!SeamLogged.Contains(P.Id)) { SeamLogged.Add(P.Id); const FVector Ps = PlanOf(Loc); ADP_LOG(TEXT("PaxFlow: %s crosses a seam in the walking map at plan (%.1f, %.1f) - nothing solid there, the floor and the map go on: %s"), *P.Id, Ps.X, Ps.Z, *P.Stage); }
+				}
+				else { P.HeldBy = TEXT("the walking map's edge - a cut-out between them and the next point"); if (P.ReplanT <= 0.f) { P.ReplanT = 1.5f; P.Way[P.Wi].bNav = false; } }
+			}
 		}
 	}
 	// (owner 11-30: "keep clear of walls at a safe distance so they don't get stuck in the wall". The walking map's edge is 30 cm
@@ -2659,7 +2688,7 @@ void APaxFlow::Held(int32 i, float Dt)
 		//  that close is reached: they stop where they are, by the counter, instead of pressing into it)
 		if (P.HeldN >= 2 && P.St == EPx::Walk && P.Do == EDo::LateSpot && P.Way.Num() && FVector::Dist2D(P.Way.Last().P, L) < 150.f)
 		{ ADP_LOG(TEXT("PaxFlow: %s is held %.0f cm short of the spot - close enough, stops there"), *P.Id, FVector::Dist2D(P.Way.Last().P, L)); P.Wi = P.Way.Num(); bOk = false; Aside = FVector::ZeroVector; }
-		if (P.St != EPx::Walk && P.St != EPx::DoorLine) bOk = false;   // (11-30: the line to the jetway door too - it walked straight through the gate's chairs, never rescued)
+		if (P.St != EPx::Walk && P.St != EPx::DoorLine && !(P.St == EPx::Coach && P.bHubWalk)) bOk = false;   // (12-01: hub walkers to the coach too - two never freed in the 11-30 run) (11-30: the line to the jetway door too - it walked straight through the gate's chairs, never rescued)
 		else if (!Aside.IsZero()) { FWp Q; Q.P = Aside; if (P.Way.IsValidIndex(P.Wi)) { Q.Mode = P.Way[P.Wi].Mode; Q.bGround = P.Way[P.Wi].bGround; } Q.bNav = true; P.Way.Insert(Q, FMath::Min(P.Wi, P.Way.Num())); if (P.TunB > P.TunA && P.Wi <= P.TunA) { ++P.TunA; ++P.TunB; if (P.FadeFrom != INDEX_NONE) ++P.FadeFrom; } P.StuckAt = L; }   // (walked there)
 	}
 	++(bTunnel ? StuckJet : StuckElse);

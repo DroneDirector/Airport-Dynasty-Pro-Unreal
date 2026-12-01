@@ -97,6 +97,12 @@ static bool GTourTracking = false;   // (the tug tour's tracking camera has a su
 #include "OpsMonitors.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Widgets/SWindow.h"
+#if PLATFORM_WINDOWS
+#include "Windows/AllowWindowsPlatformTypes.h"
+#include <shobjidl.h>
+#include "Windows/HideWindowsPlatformTypes.h"
+#endif
 #include "GameFramework/GameUserSettings.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
@@ -282,6 +288,63 @@ namespace
 	{
 		if (GNeonUI) return NeonCaptionW(Words);
 		return SNew(STextBlock).Text(FText::FromString(Words)).Font(Font(10)).ColorAndOpacity(Ink);
+	}
+
+	// ---- the voice cache (Settings > Sound; owner 12-01: capped, its folder chosen, Chatterbox.h)
+	FString GVoiceCacheMsg;       // (the last change's result, shown under the setting)
+	FString GVoiceCachePending;   // (a folder the cache could not be moved to: "Start empty there" offered)
+
+	FString GbText(int64 Bytes)
+	{
+		if (Bytes < 0) return TEXT("?");
+		if (Bytes < 1024ll * 1048576) return FString::Printf(TEXT("%.0f MB"), Bytes / 1048576.0);
+		return FString::Printf(TEXT("%.1f GB"), Bytes / 1073741824.0).Replace(TEXT(".0 GB"), TEXT(" GB"));
+	}
+
+	/** Windows' own folder picker (the game's window its owner); false = cancelled or not on Windows. */
+	bool PickFolder(const FString& Start, FString& Out)
+	{
+#if PLATFORM_WINDOWS
+		bool bOk = false;
+		const HRESULT Hc = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+		IFileOpenDialog* Dlg = nullptr;
+		if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&Dlg))) && Dlg)
+		{
+			DWORD Opt = 0; Dlg->GetOptions(&Opt);
+			Dlg->SetOptions(Opt | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+			Dlg->SetTitle(TEXT("Voice cache folder"));
+			IShellItem* At = nullptr;
+			if (SUCCEEDED(SHCreateItemFromParsingName(*FPaths::ConvertRelativePathToFull(Start).Replace(TEXT("/"), TEXT("\\")), nullptr, IID_PPV_ARGS(&At))) && At) { Dlg->SetFolder(At); At->Release(); }
+			HWND Owner = nullptr;
+			if (GEngine && GEngine->GameViewport)
+				if (TSharedPtr<SWindow> Win = GEngine->GameViewport->GetWindow())
+					if (Win->GetNativeWindow().IsValid()) Owner = (HWND)Win->GetNativeWindow()->GetOSWindowHandle();
+			if (SUCCEEDED(Dlg->Show(Owner)))
+			{
+				IShellItem* It = nullptr;
+				if (SUCCEEDED(Dlg->GetResult(&It)) && It)
+				{
+					PWSTR Path = nullptr;
+					if (SUCCEEDED(It->GetDisplayName(SIGDN_FILESYSPATH, &Path)) && Path) { Out = Path; CoTaskMemFree(Path); bOk = true; }
+					It->Release();
+				}
+			}
+			Dlg->Release();
+		}
+		if (SUCCEEDED(Hc)) CoUninitialize();
+		return bOk;
+#else
+		return false;
+#endif
+	}
+
+	void MoveVoiceCache(const FString& Dir, bool bMove)
+	{
+		FString Why;
+		if (ADPChatterbox::SetCacheFolder(Dir, bMove, Why)) { GVoiceCacheMsg = Why; GVoiceCachePending.Reset(); return; }
+		GVoiceCacheMsg = FString::Printf(TEXT("Could not move the cache: %s"), *Why);
+		GVoiceCachePending = bMove ? Dir : FString();   // (moving failed: starting empty there is offered)
+		ADP_WARN(TEXT("Settings: voice cache not moved to %s - %s"), *Dir, *Why);
 	}
 	// the title screen's own look (Content/Web/styles.css, owner 2026-11-12): dark purple glass, a faint blue edge, cyan and
 	// pink neon, the Audiowide lettering (Content/Fonts, OFL)
@@ -814,6 +877,8 @@ void AADPHUD::BeginPlay()
 		+ SOverlay::Slot()[HudLayer]
 		// the Maintenance page over the device's screen (to-do 311, UI/MaintPage.cpp)
 		+ SOverlay::Slot().Padding(48.f)[SAssignNew(MaintBox, SBox).Visibility_Lambda([this]() { return bMaintPage && bDevice ? EVisibility::Visible : EVisibility::Collapsed; })]
+		// the hire cards over the device's screen (owner 12-01, UI/HirePage.cpp)
+		+ SOverlay::Slot().Padding(48.f)[SAssignNew(HireBox, SBox).Visibility_Lambda([this]() { return bHirePage && bDevice ? EVisibility::Visible : EVisibility::Collapsed; })]
 		// the Vehicles page over the device's screen (to-do 318, UI/VehiclesPage.cpp)
 		+ SOverlay::Slot().Padding(48.f)[SAssignNew(VehiclesBox, SBox).Visibility_Lambda([this]() { return bVehiclesPage && bDevice ? EVisibility::Visible : EVisibility::Collapsed; })]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
@@ -1239,24 +1304,52 @@ TSharedRef<SWidget> AADPHUD::MakeSettings()
 			+ SVerticalBox::Slot().AutoHeight()[Caption(TEXT("Passenger calls (passengers asked to the gate or the information desk)"))]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 6)[VolumeSlider(2)]
 			+ SVerticalBox::Slot().AutoHeight()[Caption(TEXT("Information (notices for everyone)"))]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 10)[VolumeSlider(3)]
-			// (owner 2026-11-29) which voice engine speaks: Chatterbox (natural) or Kokoro (lighter), for the people and
-			// for the announcer; applied at once and kept; the line under them is only a suggestion from this PC
-			+ SVerticalBox::Slot().AutoHeight()[Caption(TEXT("People's voices"))]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 6)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 10)[VolumeSlider(3)]   // (owner 2026-12-01: every voice is Chatterbox - no engine choice)
+			// the voice cache (owner 12-01): its size cap, what is in use, the drive's free space, its folder, and why it is there
+			+ SVerticalBox::Slot().AutoHeight()[Caption(TEXT("Voice cache"))]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 2)
 			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)[ChoiceButton(TEXT("CHATTERBOX (NATURAL, USES THE GPU/CPU)"), []() { ADPChatterbox::SetUse(true, ADPChatterbox::ForAnnouncer()); }, []() { return ADPChatterbox::ForPeople(); })]
-				+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)[ChoiceButton(TEXT("KOKORO (LIGHTER)"), []() { ADPChatterbox::SetUse(false, ADPChatterbox::ForAnnouncer()); }, []() { return !ADPChatterbox::ForPeople(); })]
+				SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(4, 4))
+				+ SWrapBox::Slot()[Button(TEXT("1 GB"), []() { ADPChatterbox::SetCacheCapMB(1024); })]
+				+ SWrapBox::Slot()[Button(TEXT("2 GB"), []() { ADPChatterbox::SetCacheCapMB(2048); })]
+				+ SWrapBox::Slot()[Button(TEXT("5 GB"), []() { ADPChatterbox::SetCacheCapMB(5120); })]
+				+ SWrapBox::Slot()[Button(TEXT("10 GB"), []() { ADPChatterbox::SetCacheCapMB(10240); })]
+				+ SWrapBox::Slot()[Button(TEXT("20 GB"), []() { ADPChatterbox::SetCacheCapMB(20480); })]
+				+ SWrapBox::Slot()[Button(TEXT("50 GB"), []() { ADPChatterbox::SetCacheCapMB(51200); })]
+				+ SWrapBox::Slot()[Button(TEXT("CLEAR CACHE"), []() { ADPChatterbox::ClearCache(); GVoiceCacheMsg = TEXT("Cache cleared."); })]
 			]
-			+ SVerticalBox::Slot().AutoHeight()[Caption(TEXT("Announcer"))]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 6)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 2)[SNew(STextBlock).Font(Font(9, "Regular")).ColorAndOpacity(Ink).AutoWrapText(true).Text_Lambda([]()
+			{
+				return FText::FromString(FString::Printf(TEXT("Used: %s of %s    Free on this drive: %s"), *GbText(ADPChatterbox::CacheUsedBytes()),
+					*GbText(int64(ADPChatterbox::CacheCapMB()) * 1048576), *GbText(ADPChatterbox::CacheFreeBytes())));
+			})]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 2)[SNew(STextBlock).Font(Font(9, "Regular")).ColorAndOpacity(Ink).AutoWrapText(true).Text_Lambda([]()
+			{
+				return FText::FromString(TEXT("Cache location: ") + ADPChatterbox::CacheFolder());
+			})]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 2)
 			[
-				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)[ChoiceButton(TEXT("CHATTERBOX"), []() { ADPChatterbox::SetUse(ADPChatterbox::ForPeople(), true); }, []() { return ADPChatterbox::ForAnnouncer(); })]
-				+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 4, 0)[ChoiceButton(TEXT("KOKORO"), []() { ADPChatterbox::SetUse(ADPChatterbox::ForPeople(), false); }, []() { return !ADPChatterbox::ForAnnouncer(); })]
+				SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(4, 4))
+				+ SWrapBox::Slot()[Button(TEXT("BROWSE..."), []()
+				{
+					FString Dir;
+					if (PickFolder(ADPChatterbox::CacheFolder(), Dir)) MoveVoiceCache(Dir, true);
+				})]
+				+ SWrapBox::Slot()[Button(TEXT("DEFAULT"), []() { MoveVoiceCache(FString(), true); })]
+				+ SWrapBox::Slot()
+				[
+					SNew(SBox).Visibility_Lambda([]() { return GVoiceCachePending.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible; })
+					[Button(TEXT("START EMPTY THERE"), []() { MoveVoiceCache(GVoiceCachePending, false); })]
+				]
 			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 10)[SNew(STextBlock).Font(Font(9, "Regular")).ColorAndOpacity(Ink).AutoWrapText(true).Text_Lambda([]() { return FText::FromString(ADPChatterbox::SpecsHint()); })];
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 2)[SNew(STextBlock).Font(Font(9, "Regular")).ColorAndOpacity(Ink).AutoWrapText(true)
+				.Visibility_Lambda([]() { return GVoiceCacheMsg.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible; })
+				.Text_Lambda([]() { return FText::FromString(GVoiceCacheMsg); })]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2, 0, 10)[SNew(STextBlock).Font(Font(9, "Regular")).ColorAndOpacity(Ink).AutoWrapText(true).Text(FText::FromString(TEXT(
+				"Voice cache: lines spoken by characters that aren't in the game's built-in voice library (for example a passenger's name "
+				"or a specific delay) are made on your PC the first time they are needed and stored here, so the next time they play "
+				"instantly. When the cache is full, the lines played least recently are deleted. A smaller cache saves disk space; a "
+				"larger one means fewer lines need to be made again. One-off lines are cleared when you quit.")))];
 	GNeonLastHead.Reset(); GNeonNoDividers = false;
 	TSharedRef<SVerticalBox> CatWorld = SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[Caption(TEXT("Satellite pictures on the globe (free sources, the whole Earth)"))]
@@ -1949,6 +2042,7 @@ void AADPHUD::OnEscape()
 	if (bStartLoad) return;   // (a career is being loaded: it goes on)
 	if (bLoading) { StopLoading(); if (!bGame) ToggleGame(); return; }
 	// the phone or a computer up: put away (the page handles its own Esc while it has the keys)
+	if (bHirePage) { CloseHire(); return; }   // (the hire cards likewise)
 	if (bMaintPage) { CloseMaint(); return; }   // (the Maintenance page likewise)
 	if (bVehiclesPage) { CloseVehicles(); return; }   // (the Vehicles page first: back to the device's desktop)
 	if (bDevice || PhoneDir != 0) { PutDeviceAway(); return; }
@@ -2029,6 +2123,8 @@ void AADPHUD::Announce(const FString& Words, uint8 Kind, bool bFirst)
 	{
 		if (bFirst) Calls.Insert(TPair<FString, uint8>(Words, Kind), 0);
 		else Calls.Add(TPair<FString, uint8>(Words, Kind));
+		// (owner 2026-12-01) made ahead at once, first in Chatterbox's queue: ready by the time the call is due
+		ADPChatterbox::Prepare(AnnouncerWords(Words), TEXT("ljspeech"), 0.4f, true);
 	}
 	// the same words, as text, in the game's messages on the Overview (heard only in the 3D view, read anywhere)
 	if (AADPHUD* H = Current.Get())
@@ -2812,8 +2908,8 @@ void AADPHUD::Tick(float Dt)
 	{
 		CallText = Calls[0].Key; CallKind = Calls[0].Value; Calls.RemoveAt(0);
 		// (owner 2026-11-29) Chatterbox's announcer: made first, then the chime and her words together through the speakers
-		if (ADPChatterbox::ForAnnouncer() && ADPChatterbox::IsReady()) { MakingFor = 60.f; Speak(CallText); }
-		else { CaptionTime = 12.f; PlayGong(); SpeakIn = 1.7f; }
+		// (owner 2026-12-01: Chatterbox for every voice) made ahead in Announce; Speak shows it as text only if Chatterbox can't
+		MakingFor = 60.f; Speak(CallText);
 	}
 	if (Dt > 0) FpsSmooth = FMath::Lerp(FpsSmooth, 1.f / Dt, 0.05f);
 	const APawn* P = GetOwningPawn();

@@ -1,7 +1,6 @@
 #include "CrewVoice.h"
 #include "ADPLog.h"
 #include "UI/ADPHUD.h"
-#include "G2P.h"
 #include "Chatterbox.h"
 #include "LipSync.h"
 #include "TimerManager.h"
@@ -9,6 +8,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/WorldSettings.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundWaveProcedural.h"
 #include "Sound/SoundAttenuation.h"
@@ -21,11 +21,9 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
-bool ADPKokoroSay(const TArray<TArray<int64>>& Sentences, const FString& VoiceName, float Speed, TArray<int16>& Pcm);
 
 namespace ADPCrewVoice
 {
-	struct FAsk { TWeakObjectPtr<AActor> Who; FString Voice, Person; EMood Mood = EMood::Calm; FString Words; };
 #pragma region What is being said
 	struct FSpeechPend { TWeakObjectPtr<const AActor> Who; bool bPa = false; double T = 0.0; };
 	struct FSpeechAsk { TWeakObjectPtr<AActor> Who; bool bPa = false; int32 N = 0; };
@@ -53,6 +51,13 @@ namespace ADPCrewVoice
 		if (GSpeechEndOf.Num() > 64) for (auto It = GSpeechEndOf.CreateIterator(); It; ++It) if (!It->Key.IsValid()) It.RemoveCurrent();
 		double& E = GSpeechEndOf.FindOrAdd(TWeakObjectPtr<const AActor>(Who), 0.0); E = FMath::Max(E, End);
 	}
+	/** A piece of a speaker's line set to play later (its timer is running): their line ends no sooner than End (real s).
+	 *  Booked before it plays, so a reply waiting for them never slips into the 0.18 s between two of their sentences. */
+	static void SpeechBooked(const AActor* Who, double End)
+	{
+		if (!Who) return;
+		double& E = GSpeechEndOf.FindOrAdd(TWeakObjectPtr<const AActor>(Who), 0.0); E = FMath::Max(E, End);
+	}
 	void SpeechOf(const AActor* Who, bool& bWaiting, double& EndsAt)
 	{
 		const double Now = FPlatformTime::Seconds();
@@ -73,9 +78,6 @@ namespace ADPCrewVoice
 		return false;
 	}
 #pragma endregion
-	static TMap<int32, FAsk> Asks;
-	static int32 NextId = 100000;
-	void Speak(const FAsk& Ask, TArray<TArray<int64>>&& Sentences);   // (on a worker thread)
 
 	/** What each mood does to the sound: louder (dB), brighter (the highs over ~1.8 kHz lifted), compressed (ratio), and
 	 *  how far it carries (the falloff, cm; the full-volume shape round the head, cm). */
@@ -340,9 +342,21 @@ namespace ADPCrewVoice
 #pragma endregion
 
 	/** A finished (shaped) piece of voice, played from the speaker's head: as loud and as far as the mood. */
+	/** Player talk (owner 12-01): when E was pressed on this person - the delay to their first sound is logged in Play. */
+	static TWeakObjectPtr<AActor> GTalkWho;
+	static double GTalkAt = 0.0;
+	static bool GTalkTimed = true;
+
 	static void Play(AActor* Who, const TArray<int16>& Pcm, const FString& Voice, const TCHAR* Engine, EMood M, const FString& Words)
 	{
 		if (!Who || !Pcm.Num()) return;
+		if (!GTalkTimed && GTalkWho.Get() == Who)   // (the first sound after E: warn above 0.3 s)
+		{
+			GTalkTimed = true;
+			const double Ms = (FPlatformTime::Seconds() - GTalkAt) * 1000.0;
+			if (Ms > 300.0) ADP_WARN(TEXT("Voice: player talk - %s answered %.0f ms after E (over 0.3 s): \"%s\""), *Who->GetName(), Ms, *Words);
+			else ADP_LOG(TEXT("Voice: player talk - %s answered %.0f ms after E"), *Who->GetName(), Ms);
+		}
 		USoundWaveProcedural* W = NewObject<USoundWaveProcedural>(Who);
 		W->SetSampleRate(24000); W->NumChannels = 1; W->Duration = Pcm.Num() / 24000.f; W->SoundGroup = SOUNDGROUP_Voice; W->bLooping = false;
 		W->QueueAudio(reinterpret_cast<const uint8*>(Pcm.GetData()), Pcm.Num() * sizeof(int16));
@@ -353,7 +367,6 @@ namespace ADPCrewVoice
 		ADP_LOG(TEXT("Voice: %s says %.1f s (%s, %s, %s)"), *Who->GetName(), Pcm.Num() / 24000.f, *Voice, Engine, MoodName(M));
 	}
 
-	static void SayKokoro(AActor* Speaker, const FString& Words, const FString& Voice, const FString& Person, EMood Mood);
 	static void SayAs(AActor* Speaker, const FString& Words0, const FString& Voice, float Exaggeration, EMood Mood, const AActor* After = nullptr, float Gap = 0.f);
 
 	void Say(AActor* Speaker, const FString& Words, const FString& Voice, float Exaggeration) { SayAs(Speaker, Words, Voice, Exaggeration, EMood::Calm); }
@@ -418,9 +431,20 @@ namespace ADPCrewVoice
 	}
 
 	/** One line's pieces in order: shaped on pool threads (they may finish out of turn), played on the game thread in
-	 *  the order they came, each after the one before has ended (0.18 s apart). Game thread only, but Got. */
-	struct FLine { double FreeAt = 0.0; int32 Got = 0, Next = 0; TMap<int32, TArray<int16>> Done;
+	 *  the order they came, each after the one before has ended (0.18 s apart, real seconds - the game's speed never
+	 *  squeezes a voice). Game thread only, but Got. Total: how many pieces the line has (-1 until Chatterbox is done);
+	 *  the speaker counts as still being made (SpeechOf bWaiting) until every piece is set to play (11-30: a reply came
+	 *  1 s into the line it answered - "made" was signalled before the last piece had even been shaped). */
+	struct FLine { double FreeAt = 0.0; int32 Got = 0, Next = 0, Total = -1; bool bMade = false; TMap<int32, TArray<int16>> Done;
 		TWeakObjectPtr<const AActor> After; float Gap = 0.f; double AskedAt = 0.0; bool bTimer = false; };   // (a reply: its first piece waits for After's line)
+
+	/** A timer's delay (game seconds) for a wait of this many real seconds: timers run on the game's dilated clock. */
+	static float GameDelay(const UWorld* W, double RealSeconds)
+	{
+		const AWorldSettings* Ws = W ? W->GetWorldSettings() : nullptr;
+		const float Dil = Ws ? FMath::Max(Ws->GetEffectiveTimeDilation(), 0.0001f) : 1.f;
+		return FMath::Max(0.001f, float(RealSeconds) * Dil);
+	}
 
 	// (a reply made and waiting for the other one to finish - the test camera cuts to them just before they speak, owner 11-29)
 	static TMap<TWeakObjectPtr<const AActor>, double> GSpeechReadyOf;
@@ -428,6 +452,13 @@ namespace ADPCrewVoice
 	{
 		const double* T = Who ? GSpeechReadyOf.Find(TWeakObjectPtr<const AActor>(Who)) : nullptr;
 		return T && FPlatformTime::Seconds() - *T < 20.0;
+	}
+	/** The whole line is set to play: the speaker is no longer "being made" (a reply to them now goes by their end). */
+	static void LineMade(const TWeakObjectPtr<AActor>& Who, const TSharedRef<FLine>& L)
+	{
+		if (L->bMade || L->Total < 0 || L->Next < L->Total) return;
+		L->bMade = true;
+		if (Who.IsValid()) SpeechMade(Who.Get());
 	}
 	static void PlayInTurn(const TWeakObjectPtr<AActor>& Who, const TSharedRef<FLine>& L, const FString& Voice, EMood Mood, const FString& Words)
 	{
@@ -445,7 +476,7 @@ namespace ADPCrewVoice
 				if (!L->bTimer)
 				{
 					L->bTimer = true; FTimerHandle Th;
-					W->GetTimerManager().SetTimer(Th, FTimerDelegate::CreateLambda([Who, L, Voice, Mood, Words]() { L->bTimer = false; PlayInTurn(Who, L, Voice, Mood, Words); }), 0.04f, false);
+					W->GetTimerManager().SetTimer(Th, FTimerDelegate::CreateLambda([Who, L, Voice, Mood, Words]() { L->bTimer = false; PlayInTurn(Who, L, Voice, Mood, Words); }), GameDelay(W, 0.04), false);
 				}
 				return;
 			}
@@ -458,34 +489,32 @@ namespace ADPCrewVoice
 			TArray<int16> Pcm = MoveTemp(*P);
 			const FString Piece = ADPLipSync::PieceWords(Words, L->Next);   // (this sentence's words)
 			L->Done.Remove(L->Next); ++L->Next;
-			const double Now = W->GetTimeSeconds(), At = FMath::Max(Now, L->FreeAt);
-			L->FreeAt = At + Pcm.Num() / 24000.0 + 0.18;
+			const double Now = FPlatformTime::Seconds(), At = FMath::Max(Now, L->FreeAt), Len = Pcm.Num() / 24000.0;
+			L->FreeAt = At + Len + 0.18;
+			SpeechBooked(A, At + Len);   // (their line runs at least this long: a reply waits for it)
 			if (At - Now < 0.02) { Play(A, Pcm, Voice, TEXT("Chatterbox"), Mood, Piece); continue; }
 			FTimerHandle Th;
-			W->GetTimerManager().SetTimer(Th, FTimerDelegate::CreateLambda([Who, Pcm = MoveTemp(Pcm), Voice, Mood, Piece]() { Play(Who.Get(), Pcm, Voice, TEXT("Chatterbox"), Mood, Piece); }), float(At - Now), false);
+			W->GetTimerManager().SetTimer(Th, FTimerDelegate::CreateLambda([Who, Pcm = MoveTemp(Pcm), Voice, Mood, Piece]() { Play(Who.Get(), Pcm, Voice, TEXT("Chatterbox"), Mood, Piece); }), GameDelay(W, At - Now), false);
 		}
+		LineMade(Who, L);
 	}
 
-	static void SayAs(AActor* Speaker, const FString& Words0, const FString& Voice0, float Exaggeration, EMood Mood, const AActor* After, float Gap)
+	/** A line on its way to Chatterbox (owner 12-01: nobody visibly waits to speak - no retries, no 15 s wait): pre-made
+	 *  lines play at once (loaded or not); the rest is made live with its priority. A line that cannot start now is not
+	 *  said, and the reason is logged. */
+	struct FTry { TWeakObjectPtr<AActor> Who; FString Words, Voice; float Ex = 0.5f; EMood Mood = EMood::Calm;
+		TWeakObjectPtr<const AActor> After; float Gap = 0.f; double AskedAt = 0.0; ADPChatterbox::EPri Pri = ADPChatterbox::EPri::Normal; };
+
+	/** Where a line's sound goes once there: shaped off the game thread, then played in turn (PlayInTurn). */
+	struct FSinks { TFunction<void(TArray<int16>&&)> OnPiece; TFunction<void(bool, int32)> OnDone; };
+	static FSinks MakeSinks(const FTry& T)
 	{
-		if (!Speaker || !Speaker->GetWorld()) return;
-		SpeechAsked(Speaker);
-		const FString Words = Mood >= EMood::Angry ? Shouted(Words0) : Words0;
-		const FString Voice = Spread(Speaker, Voice0);
-		const FString Kv = ADPChatterbox::KokoroFallback(Voice);
-		// (Settings - Sound: Kokoro for the people's voices = Chatterbox is never asked)
-		if (!ADPChatterbox::ForPeople()) { SayKokoro(Speaker, Words, Kv, Voice, Mood); return; }
-		ADPChatterbox::Start();   // (normally started after the loading screen; here if a line comes first)
-		const APlayerController* PC = Speaker->GetWorld()->GetFirstPlayerController();
-		if (!ADPChatterbox::IsReady() || !PC) { SayKokoro(Speaker, Words, Kv, Voice, Mood); return; }
-		const FVector Ear = PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : Speaker->GetActorLocation();
-		const float Dist = float(FVector::Dist(Ear, Speaker->GetActorLocation()));
-		// sentence by sentence: each piece shaped off the game thread, then played in turn
-		TWeakObjectPtr<AActor> Who(Speaker);
+		const TWeakObjectPtr<AActor> Who = T.Who;
+		const FString Voice = T.Voice, Words = T.Words; const EMood Mood = T.Mood;
 		TSharedRef<FLine> L = MakeShared<FLine>();
-		L->After = After; L->Gap = Gap; L->AskedAt = FPlatformTime::Seconds();
-		const FString Cb = ADPChatterbox::Resolve(Voice);
-		auto OnPiece = [Who, L, Voice, Mood, Words](TArray<int16>&& Pcm0)
+		L->After = T.After; L->Gap = T.Gap; L->AskedAt = T.AskedAt;
+		FSinks K;
+		K.OnPiece = [Who, L, Voice, Mood, Words](TArray<int16>&& Pcm0)
 		{
 			if (!Who.IsValid()) return;
 			const int32 Idx = L->Got++;
@@ -499,57 +528,294 @@ namespace ADPCrewVoice
 				});
 			});
 		};
-		auto OnDone = [Who, Words, Kv, Voice, Mood](bool bOk, int32 Pieces)
+		K.OnDone = [Who, L, Words](bool bOk, int32 Pieces)
 		{
-			if (!bOk && !Pieces && Who.IsValid()) SayKokoro(Who.Get(), Words, Kv, Voice, Mood);   // (Chatterbox failed or made way: Kokoro)
-			else AsyncTask(ENamedThreads::GameThread, [Who]() { if (Who.IsValid()) SpeechMade(Who.Get()); });   // (all its pieces made)
+			AsyncTask(ENamedThreads::GameThread, [Who, L, Words, bOk, Pieces]()
+			{
+				if (!bOk && !Pieces)   // (Chatterbox failed, or made way for a nearer speaker)
+				{
+					ADP_WARN(TEXT("Voice: %s's line not said - Chatterbox %s: \"%s\""), Who.IsValid() ? *Who->GetName() : TEXT("?"),
+						ADPChatterbox::IsReady() ? TEXT("failed or made way for a nearer speaker") : TEXT("stopped"), *Words);
+					if (Who.IsValid()) SpeechMade(Who.Get());
+					return;
+				}
+				L->Total = Pieces;   // (pieces still being shaped are counted: made once the last is set to play)
+				LineMade(Who, L);
+			});
 		};
-		if (!ADPChatterbox::Enqueue(Words, Cb, Exaggeration, Dist, OnPiece, OnDone)) SayKokoro(Speaker, Words, Kv, Voice, Mood);
+		return K;
 	}
 
-	static void SayKokoro(AActor* Speaker, const FString& Words, const FString& Voice, const FString& Person, EMood Mood)
+	/** Warm-up (owner 12-01: talking to anyone is instant): lines asked ahead for someone the player walks up to, by
+	 *  "words|voice" -> when (real s). Only to say why a line was not ready in time. */
+	static TMap<FString, double> GWarm;
+	static void WarmAsked(const FString& Words, const FString& Cb)
+	{
+		if (GWarm.Num() > 512) { const double Now = FPlatformTime::Seconds(); for (auto It = GWarm.CreateIterator(); It; ++It) if (Now - It->Value > 300.0) It.RemoveCurrent(); }
+		GWarm.FindOrAdd(Words + TEXT("|") + Cb) = FPlatformTime::Seconds();
+	}
+	static constexpr float CvPremadeMaxEx = 0.75f;   // (Chatterbox.cpp: the pre-made take serves lines up to this exaggeration)
+	/** Why a line that has to be made (or read through the queue) was not ready at once. */
+	static FString NotReadyWhy(const FString& Words, const FString& Cb, float Ex)
+	{
+		if (Ex > CvPremadeMaxEx) return FString::Printf(TEXT("too worked up for the pre-made take (exaggeration %.2f) - made live"), Ex);
+		if (ADPChatterbox::IsMade(Words, Cb, Ex)) return FString::Printf(TEXT("in the voice cache, read through Chatterbox's queue (%d waiting)"), ADPChatterbox::Waiting());
+		if (const double* At = GWarm.Find(Words + TEXT("|") + Cb)) return FString::Printf(TEXT("warm-up asked %.1f s ago, still being made (%d waiting)"), FPlatformTime::Seconds() - *At, ADPChatterbox::Waiting());
+		return TEXT("not in the pre-made library and no warm-up asked - made live");
+	}
+
+	static bool TryChatterbox(const FTry& T)
+	{
+		AActor* Speaker = T.Who.Get();
+		if (!Speaker || !Speaker->GetWorld()) return false;
+		UWorld* W = Speaker->GetWorld();
+		const APlayerController* PC = W->GetFirstPlayerController();
+		const FVector Ear = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : Speaker->GetActorLocation();
+		const float Dist = float(FVector::Dist(Ear, Speaker->GetActorLocation()));
+		// sentence by sentence: each piece shaped off the game thread, then played in turn
+		const FString& Words = T.Words;
+		const FString Cb = ADPChatterbox::Resolve(T.Voice);
+		TArray<TArray<int16>> Pre;
+		if (ADPChatterbox::Premade(Words, Cb, T.Ex, Pre))
+		{
+			const FSinks K = MakeSinks(T);
+			const int32 N = Pre.Num();
+			for (TArray<int16>& Pc : Pre) K.OnPiece(MoveTemp(Pc));
+			K.OnDone(true, N);
+			return true;
+		}
+		const bool bPlayerTalk = GTalkWho.Get() == Speaker && FPlatformTime::Seconds() - GTalkAt < 60.0;
+		if (!ADPChatterbox::IsReady())
+		{
+			ADP_WARN(TEXT("Voice: %s's line not ready when due%s - not pre-made and Chatterbox %s: \"%s\""), *Speaker->GetName(), bPlayerTalk ? TEXT(" (player talk)") : TEXT(""),
+				ADPChatterbox::IsFailed() ? TEXT("could not load") : TEXT("still loading"), *Words);
+			return false;
+		}
+		if (bPlayerTalk) ADP_WARN(TEXT("Voice: player talk - %s's answer not ready in time: %s: \"%s\""), *Speaker->GetName(), *NotReadyWhy(Words, Cb, T.Ex), *Words);
+		const FSinks K = MakeSinks(T);
+		if (!ADPChatterbox::Enqueue(Words, Cb, T.Ex, Dist, K.OnPiece, K.OnDone, T.Pri))
+		{
+			ADP_WARN(TEXT("Voice: %s's line not ready when due - Chatterbox's queue is full of nearer speakers (%d waiting): \"%s\""),
+				*Speaker->GetName(), ADPChatterbox::Waiting(), *Words);
+			return false;
+		}
+		return true;
+	}
+
+	void TalkPressed(AActor* Npc) { GTalkWho = Npc; GTalkAt = FPlatformTime::Seconds(); GTalkTimed = false; }
+	static bool TalkingToPlayer(const AActor* A) { return A && GTalkWho.Get() == A && FPlatformTime::Seconds() - GTalkAt < 60.0; }
+
+	static void SayAs(AActor* Speaker, const FString& Words0, const FString& Voice0, float Exaggeration, EMood Mood, const AActor* After, float Gap)
 	{
 		if (!Speaker || !Speaker->GetWorld()) return;
-		const APlayerController* PC = Speaker->GetWorld()->GetFirstPlayerController();
-		AADPHUD* H = PC ? Cast<AADPHUD>(PC->GetHUD()) : nullptr;
-		if (!H) return;
-		// (the words to sound numbers in Unreal itself - G2P.cpp; the menus' pronunciation only if ours can't)
-		const FAsk Ask{Speaker, Voice, Person, Mood, Words};
-		TWeakObjectPtr<AADPHUD> Hw(H);
-		Async(EAsyncExecution::Thread, [Ask, Words, Hw]()
-		{
-			TArray<TArray<int64>> Sn = ADPG2P::Ready() ? ADPG2P::Ids(Words) : TArray<TArray<int64>>();
-			if (!Sn.Num()) return;   // (no voice pack: the subtitle only - never the web layer, owner 2026-11-21)
-			Speak(Ask, MoveTemp(Sn));
-		});
+		SpeechAsked(Speaker);
+		const FString Words = Mood >= EMood::Angry ? Shouted(Words0) : Words0;
+		const FString Voice = Spread(Speaker, Voice0);
+		ADPChatterbox::Start();   // (normally started after the loading screen; here if a line comes first)
+		FTry T; T.Who = Speaker; T.Words = Words; T.Voice = Voice; T.Ex = Exaggeration; T.Mood = Mood; T.After = After; T.Gap = Gap;
+		T.AskedAt = FPlatformTime::Seconds();
+		// answers to the player, shouts and replies go to the front of the queue; everything else by distance
+		T.Pri = TalkingToPlayer(Speaker) || Mood >= EMood::Angry || After ? ADPChatterbox::EPri::Urgent : ADPChatterbox::EPri::Normal;
+		if (!TryChatterbox(T)) SpeechMade(Speaker);
 	}
 
-	void OnIds(int32 Id, const FString& IdsJson)
+	bool SayChat(AActor* Speaker, const AActor* After, const FString& Words, const FString& Voice0, EMood Mood, float Gap)
 	{
-		FAsk Ask0; if (!Asks.RemoveAndCopyValue(Id, Ask0) || !Ask0.Who.IsValid()) return;
-		TArray<TSharedPtr<FJsonValue>> Lines;
-		if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(IdsJson), Lines) || !Lines.Num()) return;
-		TArray<TArray<int64>> Sentences;
-		for (const TSharedPtr<FJsonValue>& L : Lines)
+		if (!Speaker || !Speaker->GetWorld()) return false;
+		const FString Voice = Spread(Speaker, Voice0);
+		const float Ex = MoodExaggeration(Voice, Mood);
+		// (owner 12-01) a conversation line starts only once its sound is there (pre-made or made ahead): the pause comes
+		// before anyone opens their mouth
+		if (!ADPChatterbox::IsMade(Words, ADPChatterbox::Resolve(Voice), Ex))
 		{
-			const TArray<TSharedPtr<FJsonValue>>* A; if (!L.IsValid() || !L->TryGetArray(A)) continue;
-			TArray<int64>& S = Sentences.AddDefaulted_GetRef(); for (const TSharedPtr<FJsonValue>& V : *A) S.Add(int64(V->AsNumber()));
-		}
-		Async(EAsyncExecution::Thread, [Ask0, Sentences = MoveTemp(Sentences)]() mutable { Speak(Ask0, MoveTemp(Sentences)); });
-	}
-
-	void Speak(const FAsk& Ask, TArray<TArray<int64>>&& Sentences)
-	{
-		{
-			TArray<int16> Pcm;
-			const bool bOk = ADPKokoroSay(Sentences, Ask.Voice, 1.0f, Pcm);
-			if (bOk) Shape(Pcm, Ask.Person, Ask.Mood, false);   // (the person's own offset and the mood; Kokoro's voices have no voices.json pitch)
-			AsyncTask(ENamedThreads::GameThread, [Ask, bOk, Pcm = MoveTemp(Pcm)]()
+			ADPChatterbox::Prepare(Words, ADPChatterbox::Resolve(Voice), Ex, false);
+			static TMap<FString, double> Told;
+			double& At = Told.FindOrAdd(Words);
+			if (FPlatformTime::Seconds() - At > 5.0)
 			{
-				AActor* Who = Ask.Who.Get(); if (Who) SpeechMade(Who);
-				if (!bOk || !Who || !Pcm.Num()) return;
-				Play(Who, Pcm, Ask.Person, TEXT("Kokoro"), Ask.Mood, Ask.Words);
-			});
+				At = FPlatformTime::Seconds();
+				ADP_LOG(TEXT("Voice: %s's conversation line not ready yet (%s, %d waiting) - they wait before speaking: \"%s\""), *Speaker->GetName(),
+					ADPChatterbox::IsReady() ? TEXT("being made") : ADPChatterbox::IsFailed() ? TEXT("Chatterbox could not load") : TEXT("Chatterbox still loading"),
+					ADPChatterbox::Waiting(), *Words);
+			}
+			return false;
+		}
+		SpeechAsked(Speaker);
+		FTry T; T.Who = Speaker; T.Words = Words; T.Voice = Voice; T.Ex = Ex; T.Mood = Mood; T.After = After; T.Gap = Gap;
+		T.AskedAt = FPlatformTime::Seconds(); T.Pri = ADPChatterbox::EPri::Normal;
+		if (TryChatterbox(T)) return true;
+		SpeechMade(Speaker);   // (nothing was queued: not being made after all)
+		return false;
+	}
+
+	bool PrepareLine(const AActor* Speaker, const FString& Words, const FString& Voice0, EMood Mood, bool bUrgent)
+	{
+		if (!Speaker || Words.TrimStartAndEnd().IsEmpty()) return false;
+		const FString Voice = Spread(Speaker, Voice0);
+		const FString Said = Mood >= EMood::Angry ? Shouted(Words) : Words;
+		const FString Cb = ADPChatterbox::Resolve(Voice);
+		const bool bMade = ADPChatterbox::Prepare(Said, Cb, MoodExaggeration(Voice, Mood), bUrgent);
+		if (!bMade && bUrgent) WarmAsked(Said, Cb);
+		return bMade;
+	}
+
+#pragma region Lines with live parts
+	FString SpeakablePart(const FString& Part)
+	{
+		// (Tools/make_player_lines.py speakable(): the same rule, or the pre-made pieces are never found)
+		const FString R = Part.TrimStartAndEnd();
+		int32 i = 0;
+		while (i < R.Len() && (R[i] == TEXT(' ') || R[i] == TEXT(',') || R[i] == TEXT('.') || R[i] == TEXT(';') || R[i] == TEXT(':') || R[i] == TEXT('-') || R[i] == TCHAR(0x2013) || R[i] == TCHAR(0x2014))) ++i;
+		return R.Mid(i).TrimStartAndEnd();
+	}
+
+	FString NumberWords(int32 N)
+	{
+		static const TCHAR* Ones[] = {TEXT("zero"), TEXT("one"), TEXT("two"), TEXT("three"), TEXT("four"), TEXT("five"), TEXT("six"), TEXT("seven"), TEXT("eight"), TEXT("nine"), TEXT("ten"),
+			TEXT("eleven"), TEXT("twelve"), TEXT("thirteen"), TEXT("fourteen"), TEXT("fifteen"), TEXT("sixteen"), TEXT("seventeen"), TEXT("eighteen"), TEXT("nineteen")};
+		static const TCHAR* Tens[] = {TEXT(""), TEXT(""), TEXT("twenty"), TEXT("thirty"), TEXT("forty"), TEXT("fifty"), TEXT("sixty"), TEXT("seventy"), TEXT("eighty"), TEXT("ninety")};
+		if (N < 0) return FString(TEXT("minus ")) + NumberWords(-N);
+		if (N < 20) return Ones[N];
+		if (N < 100) return N % 10 ? FString::Printf(TEXT("%s-%s"), Tens[N / 10], Ones[N % 10]) : FString(Tens[N / 10]);
+		if (N < 1000) return FString::Printf(TEXT("%s hundred"), Ones[N / 100]) + (N % 100 ? FString(TEXT(" ")) + NumberWords(N % 100) : FString());
+		// (flight numbers and the like: digit by digit)
+		FString R; const FString D = FString::FromInt(N);
+		for (int32 i = 0; i < D.Len(); ++i) { if (i) R += TEXT(" "); R += Ones[D[i] - TEXT('0')]; }
+		return R;
+	}
+
+	/** A line joined from its parts, the sound of each part as it comes (pre-made at once, the rest through Chatterbox). */
+	struct FJoin { TArray<TArray<int16>> Pcm; TArray<bool> bHave; TArray<FString> Parts; int32 Left = 0; bool bFailed = false; FTry T; };
+
+	/** Chatterbox's sound starts and ends in a little silence: trimmed to a short breath (30 ms) so the parts flow. */
+	static void TrimEdges(TArray<int16>& P)
+	{
+		const int32 Pad = 720, Thr = 330;   // (30 ms at 24 kHz; about -40 dBFS)
+		int32 A = 0, B = P.Num() - 1;
+		while (A < P.Num() && FMath::Abs(int32(P[A])) < Thr) ++A;
+		while (B > A && FMath::Abs(int32(P[B])) < Thr) --B;
+		if (A >= B) return;
+		A = FMath::Max(0, A - Pad); B = FMath::Min(P.Num() - 1, B + Pad);
+		P = TArray<int16>(P.GetData() + A, B - A + 1);
+	}
+
+	static void PlayJoined(const TSharedRef<FJoin>& J)
+	{
+		AActor* A = J->T.Who.Get();
+		if (!A) return;
+		if (J->bFailed)
+		{
+			ADP_WARN(TEXT("Voice: %s's line not said - a live part could not be made (Chatterbox %s): \"%s\""), *A->GetName(),
+				ADPChatterbox::IsReady() ? TEXT("failed or made way") : TEXT("stopped"), *J->T.Words);
+			SpeechMade(A);
+			return;
+		}
+		// the parts one after the other: a breath where the words have a stop or a comma, a touch between the others
+		TArray<int16> Out;
+		for (int32 i = 0; i < J->Pcm.Num(); ++i)
+		{
+			if (i > 0)
+			{
+				const FString Prev = J->Parts[i - 1].TrimEnd(), Next = J->Parts[i].TrimStart();
+				const TCHAR E = Prev.Len() ? Prev[Prev.Len() - 1] : TEXT(' '), S = Next.Len() ? Next[0] : TEXT(' ');
+				const bool bStop = E == TEXT('.') || E == TEXT('!') || E == TEXT('?');
+				const bool bComma = S == TEXT(',') || S == TEXT('-') || S == TEXT('.') || S == TCHAR(0x2013) || S == TCHAR(0x2014);
+				Out.AddZeroed(int32(24000 * (bStop ? 0.18f : bComma ? 0.14f : 0.04f)));
+			}
+			Out.Append(J->Pcm[i]);
+		}
+		ADP_LOG(TEXT("Voice: %s's line joined from %d parts (%.1f s): \"%s\""), *A->GetName(), J->Parts.Num(), Out.Num() / 24000.f, *J->T.Words);
+		const FSinks K = MakeSinks(J->T);
+		K.OnPiece(MoveTemp(Out));
+		K.OnDone(true, 1);
+	}
+
+	void SayParts(AActor* Speaker, const FString& Words, const TArray<FString>& Parts0, const FString& Voice0, EMood Mood)
+	{
+		if (!Speaker || !Speaker->GetWorld()) return;
+		const FString Voice = Spread(Speaker, Voice0);
+		const float Ex = MoodExaggeration(Voice, Mood);
+		const FString Cb = ADPChatterbox::Resolve(Voice);
+		TArray<FString> Parts;
+		for (const FString& P : Parts0) if (!SpeakablePart(P).IsEmpty()) Parts.Add(P);
+		// the whole line already made (pre-made or cached - best: one take), too worked up for the pre-made pieces, or
+		// nothing to join: said as a whole line
+		if (Parts.Num() < 2 || Ex > CvPremadeMaxEx || ADPChatterbox::IsMade(Words, Cb, Ex)) { SayAs(Speaker, Words, Voice0, Ex, Mood); return; }
+		SpeechAsked(Speaker);
+		ADPChatterbox::Start();
+		TSharedRef<FJoin> J = MakeShared<FJoin>();
+		J->Parts = Parts; J->Pcm.SetNum(Parts.Num()); J->bHave.Init(false, Parts.Num());
+		J->T.Who = Speaker; J->T.Words = Words; J->T.Voice = Voice; J->T.Ex = Ex; J->T.Mood = Mood; J->T.AskedAt = FPlatformTime::Seconds();
+		J->T.Pri = ADPChatterbox::EPri::Urgent;
+		const bool bPlayerTalk = GTalkWho.Get() == Speaker && FPlatformTime::Seconds() - GTalkAt < 60.0;
+		TArray<int32> Missing;
+		for (int32 i = 0; i < Parts.Num(); ++i)
+		{
+			TArray<TArray<int16>> Pre;
+			if (ADPChatterbox::Premade(SpeakablePart(Parts[i]), Cb, Ex, Pre))
+			{
+				for (int32 k = 0; k < Pre.Num(); ++k) { TrimEdges(Pre[k]); if (k) J->Pcm[i].AddZeroed(int32(24000 * 0.18f)); J->Pcm[i].Append(Pre[k]); }
+				J->bHave[i] = true;
+			}
+			else Missing.Add(i);
+		}
+		if (!Missing.Num()) { PlayJoined(J); return; }
+		if (!ADPChatterbox::IsReady())
+		{
+			ADP_WARN(TEXT("Voice: %s's line not ready when due%s - part \"%s\" not pre-made and Chatterbox %s: \"%s\""), *Speaker->GetName(), bPlayerTalk ? TEXT(" (player talk)") : TEXT(""),
+				*SpeakablePart(Parts[Missing[0]]), ADPChatterbox::IsFailed() ? TEXT("could not load") : TEXT("still loading"), *Words);
+			SpeechMade(Speaker);
+			return;
+		}
+		// only the missing parts, made live first in the queue (a part is a reusable piece - a name, a place, a number -
+		// never a one-off line; lines with digits go to the session cache, Chatterbox.cpp IsOneOff)
+		const APlayerController* PC = Speaker->GetWorld()->GetFirstPlayerController();
+		const FVector Ear = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : Speaker->GetActorLocation();
+		const float Dist = float(FVector::Dist(Ear, Speaker->GetActorLocation()));
+		J->Left = Missing.Num();
+		for (const int32 i : Missing)
+		{
+			const FString Sp = SpeakablePart(Parts[i]);
+			ADP_WARN(TEXT("Voice: %s%s - part \"%s\" of \"%s\" not ready in time: %s"), *Speaker->GetName(), bPlayerTalk ? TEXT(" (player talk)") : TEXT(""), *Sp, *Words, *NotReadyWhy(Sp, Cb, Ex));
+			auto OnPiece = [J, i](TArray<int16>&& P) { TrimEdges(P); if (J->Pcm[i].Num()) J->Pcm[i].AddZeroed(int32(24000 * 0.18f)); J->Pcm[i].Append(P); };
+			auto OnDone = [J, i](bool bOk, int32 Pieces)
+			{
+				AsyncTask(ENamedThreads::GameThread, [J, i, bOk, Pieces]()
+				{
+					if (J->bHave[i]) return;
+					J->bHave[i] = true;
+					if (!bOk && !Pieces) J->bFailed = true;
+					if (--J->Left == 0) PlayJoined(J);
+				});
+			};
+			if (!ADPChatterbox::Enqueue(Sp, Cb, Ex, Dist, OnPiece, OnDone, ADPChatterbox::EPri::Urgent))
+			{
+				ADP_WARN(TEXT("Voice: %s - Chatterbox would not take part \"%s\" (%d waiting): \"%s\""), *Speaker->GetName(), *Sp, ADPChatterbox::Waiting(), *Words);
+				J->bHave[i] = true; J->bFailed = true;
+				if (--J->Left == 0) PlayJoined(J);
+			}
 		}
 	}
+
+	bool PrepareParts(const AActor* Speaker, const FString& Words, const TArray<FString>& Parts, const FString& Voice0, EMood Mood, bool bUrgent)
+	{
+		if (!Speaker) return false;
+		const FString Voice = Spread(Speaker, Voice0);
+		const float Ex = MoodExaggeration(Voice, Mood);
+		const FString Cb = ADPChatterbox::Resolve(Voice);
+		if (ADPChatterbox::IsMade(Words, Cb, Ex)) return true;
+		if (Ex > CvPremadeMaxEx) return PrepareLine(Speaker, Words, Voice0, Mood, bUrgent);   // (no pre-made pieces at this mood: the whole line)
+		bool bAll = true;
+		for (const FString& P : Parts)
+		{
+			const FString Sp = SpeakablePart(P);
+			if (Sp.IsEmpty()) continue;
+			if (ADPChatterbox::Prepare(Sp, Cb, Ex, bUrgent)) continue;   // (pre-made or cached already)
+			bAll = false;
+			if (bUrgent) WarmAsked(Sp, Cb);
+		}
+		return bAll;
+	}
+#pragma endregion
+
 }

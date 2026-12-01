@@ -3,6 +3,7 @@
 #include "Sim/ADPCrew.h"
 #include "Sim/ADPEconomy.h"
 #include "Sim/ADPWorldData.h"
+#include "StaffPeople.h"
 
 namespace
 {
@@ -77,6 +78,7 @@ bool ADPStaff::Hire(FADPWorld& W, const FString& PersonId, const FString& Airlin
 	P->AirlineId = AirlineId; P->Base = Base; P->Status = TEXT("on"); P->HiredAt = At; P->Location = Base;
 	if (P->Asks > 0.0) P->Salary = P->Asks;
 	if (const ADPCrew::FRole* R = ADPCrew::Role(P->Role); R && R->bShift) ADPCrew::GiveShift(W, *P);
+	if (AirlineId == UADPSim::Me()) UStaffPeople::FaceOnHire(W, *P);   // (the face on their card into the world; another look of it if one of yours wears it already)
 	ADPEconomy::Pay(W, AirlineId, At, TEXT("training"), -P->Salary * (P->Role == TEXT("captain") ? 1.5 : 1.0), FString::Printf(TEXT("Hiring %s (%s)"), *P->Name, *ADPCrew::RoleName(P->Role)), P->Id);
 	return true;
 }

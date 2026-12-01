@@ -493,6 +493,13 @@ int32 ADepartureBelts::PassengerDrop(AActor* Passenger, int32 Desk, const FStrin
 	else if (Passenger && Passenger->GetRootComponent()) { B->Holder = Passenger->GetRootComponent(); B->Offset = FTransform(FRotator(0, 90.f, 0), FVector(22.f, 30.f, -62.f)); }
 	else B->World = FTransform(FRotator(0, -90.f, 0), W(Desks[Desk - 1].At.X, 0.55f, DESKZ - 0.9f));   // (no passenger: held just in front of the belt)
 	B->Wait = bAutoSetDown ? 0.9f : -1.f;   // (Held with Wait >= 0: set down by itself when it runs out)
+	// (testing issue 11-30: an arriving bag ("ARR <flight>", lifted out of the hold onto the loader) only borrows this bag model -
+	//  it never goes near a check-in desk: no make-up carousel kept for it, not counted as checked in; ArrUnloadBy hands it to the claim belt)
+	if (Flight.StartsWith(TEXT("ARR ")))
+	{
+		ADP_LOG(TEXT("DepBelts: arriving bag #%d (%s, %s, %.1f kg) out of the hold - for the claim belt, not a check-in desk"), Id, *Pax, *Flight, B->Tag.Kg);
+		return Id;
+	}
 	AssignCarousel(Flight); ++Checked;
 	ADP_LOG(TEXT("DepBelts: %s lifts bag #%d onto desk %d's belt (%s, %.1f kg)"), *Pax, Id, Desk, *Flight, B->Tag.Kg);
 	return Id;

@@ -17,7 +17,6 @@
 #include "Sim/ADPSim.h"
 #include "UI/ADPHUD.h"
 #include "UI/AirportCalls.h"
-#include "G2P.h"
 #include "Chatterbox.h"
 #include "CrewVoice.h"
 #include "ADPLog.h"
@@ -516,79 +515,51 @@ void AADPHUD::UpdatePaSpeakers(float Dt)
 }
 #pragma endregion
 
-bool AADPHUD::CrewIds(int32 Id, const FString& Words)
+FString AADPHUD::AnnouncerWords(const FString& Words)
 {
-	if (!Browser.IsValid()) return false;
-	FString Safe = Words.Replace(TEXT("\\"), TEXT(" ")).Replace(TEXT("'"), TEXT("\\'")).Replace(TEXT("\n"), TEXT(" "));
-	Browser->ExecuteJavascript(FString::Printf(TEXT("try { window.__ueCrewIds && window.__ueCrewIds(%d, '%s'); } catch (e) {}"), Id, *Safe));
-	return true;
+	// flight numbers as announcers say them: letter by letter, digit by digit (ATN201: "A T N 2 0 1")
+	FString Said = Words;
+	FRegexMatcher M(FRegexPattern(TEXT("\\b([A-Z]{2,3} ?\\d{1,4})\\b")), Words);
+	TArray<FString> Codes;
+	while (M.FindNext()) Codes.AddUnique(M.GetCaptureGroup(1));
+	for (const FString& C : Codes)
+	{
+		FString Sp;
+		for (const TCHAR Ch : C) if (Ch != TEXT(' ')) { Sp.AppendChar(Ch); Sp.AppendChar(TEXT(' ')); }
+		Said = Said.Replace(*C, *Sp.TrimEnd(), ESearchCase::CaseSensitive);
+	}
+	return Said;
 }
 
 void AADPHUD::Speak(const FString& Words)
 {
 	++SpeechId;
 	ADPCrewVoice::SpeechAsked(nullptr);   // (the test videos wait for it - PerfViews waitspeech)
-	ADP_LOG(TEXT("Announcer: line %d asked for"), SpeechId);
-	// flight numbers as announcers say them: letter by letter, digit by digit (ATN201: "A T N 2 0 1")
-	FString Said = Words;
-	{
-		FRegexMatcher M(FRegexPattern(TEXT("\\b([A-Z]{2,3} ?\\d{1,4})\\b")), Words);
-		TArray<FString> Codes;
-		while (M.FindNext()) Codes.AddUnique(M.GetCaptureGroup(1));
-		for (const FString& C : Codes)
-		{
-			FString Sp;
-			for (const TCHAR Ch : C) if (Ch != TEXT(' ')) { Sp.AppendChar(Ch); Sp.AppendChar(TEXT(' ')); }
-			Said = Said.Replace(*C, *Sp.TrimEnd(), ESearchCase::CaseSensitive);
-		}
-	}
+	const FString Said = AnnouncerWords(Words);
 	SpokenText = Said;
-	// (owner 2026-11-29) the announcer is Chatterbox's US-1 voice (ljspeech) for every call: made sentence by sentence,
-	// a breath between, then played through the loudspeakers; Kokoro only if Chatterbox can't
-	if (ADPChatterbox::ForAnnouncer() && ADPChatterbox::IsReady())   // (Settings - Sound: the announcer Kokoro = never asked)
-	{
-		TWeakObjectPtr<AADPHUD> Me(this); const int32 Id = SpeechId;
-		TSharedPtr<TArray<int16>> Acc = MakeShared<TArray<int16>>();
-		const bool bQueued = ADPChatterbox::Enqueue(Said, TEXT("ljspeech"), 0.4f, 0.f,
-			[Acc](TArray<int16>&& Piece) { if (Acc->Num()) Acc->AddZeroed(int32(24000 * 0.45f)); Acc->Append(Piece); },
-			[Me, Id, Acc](bool bOk, int32 Pieces)
+	const bool bMade = ADPChatterbox::IsMade(Said, TEXT("ljspeech"), 0.4f);
+	ADP_LOG(TEXT("Announcer: line %d asked for (%s, %d lines waiting for Chatterbox)"), SpeechId, bMade ? TEXT("made ahead") : TEXT("made now"), ADPChatterbox::Waiting());
+	// (owner 2026-12-01) every call is Chatterbox's US-1 voice (ljspeech), made sentence by sentence - normally ahead, when
+	// the call was queued (Announce) - a breath between, then the chime and her words through the loudspeakers. No other voice.
+	TWeakObjectPtr<AADPHUD> Me(this); const int32 Id = SpeechId;
+	TSharedPtr<TArray<int16>> Acc = MakeShared<TArray<int16>>();
+	const double Asked = FPlatformTime::Seconds();
+	const bool bQueued = ADPChatterbox::Enqueue(Said, TEXT("ljspeech"), 0.4f, -1.f,
+		[Acc](TArray<int16>&& Piece) { if (Acc->Num()) Acc->AddZeroed(int32(24000 * 0.45f)); Acc->Append(Piece); },
+		[Me, Id, Acc, Asked](bool bOk, int32 Pieces)
+		{
+			AsyncTask(ENamedThreads::GameThread, [Me, Id, Acc, bOk, Pieces, Asked]()
 			{
-				AsyncTask(ENamedThreads::GameThread, [Me, Id, Acc, bOk, Pieces]()
-				{
-					if (!Me.IsValid()) return;
-					if (bOk && Pieces > 0 && Acc->Num()) Me->PlayAnnouncer(Id, *Acc);
-					else { ADP_WARN(TEXT("Announcer: Chatterbox made nothing for line %d - Kokoro speaks it"), Id); Me->SpeakKokoro(Id); }
-				});
+				if (!Me.IsValid()) return;
+				const double Took = FPlatformTime::Seconds() - Asked;
+				if (Took > 1.0) ADP_WARN(TEXT("Announcer: line %d was not ready at its time - %.1f s to make it (not made ahead)"), Id, Took);
+				if (bOk && Pieces > 0 && Acc->Num()) Me->PlayAnnouncer(Id, *Acc);
+				else { ADP_WARN(TEXT("Announcer: Chatterbox made nothing for line %d - shown as text only"), Id); Me->MakingFor = 0; Me->CaptionTime = 12.f; Me->PlayGong(); }
 			});
-		if (bQueued) return;
-		ADP_WARN(TEXT("Announcer: Chatterbox's queue is full - Kokoro speaks line %d"), SpeechId);
-	}
-	SpeakKokoro(SpeechId);
-}
-
-void AADPHUD::SpeakKokoro(int32 Id)
-{
-	if (Id != SpeechId) return;
-	const FString Said = SpokenText;
-	// (owner 2026-11-21: the voices in Unreal itself, no web layer - the pronunciation is ours in C++ now, G2P.cpp)
-	TWeakObjectPtr<AADPHUD> Me(this);
-	Async(EAsyncExecution::Thread, [Me, Id, Said]()
-	{
-		const TArray<TArray<int64>> S = ADPG2P::Ready() ? ADPG2P::Ids(Said) : TArray<TArray<int64>>();
-		FString Json = TEXT("[");
-		for (int32 i = 0; i < S.Num(); ++i) { Json += i ? TEXT(",[") : TEXT("["); for (int32 k = 0; k < S[i].Num(); ++k) { if (k) Json += TEXT(","); Json += FString::Printf(TEXT("%lld"), S[i][k]); } Json += TEXT("]"); }
-		Json += TEXT("]");
-		AsyncTask(ENamedThreads::GameThread, [Me, Id, Json, bOk = S.Num() > 0]() { if (Me.IsValid() && bOk) Me->KokoroSpeak(Id, Json); else if (Me.IsValid()) Me->SpeakWeb(Id); });
-	});
-}
-
-void AADPHUD::SpeakWeb(int32 Id)
-{
-	if (Id != SpeechId || !Browser.IsValid()) return;
-	const FString Said = SpokenText;
-	FString Safe = Said.Replace(TEXT("\\"), TEXT(" ")).Replace(TEXT("'"), TEXT("\\'"));
-	// the menus make the voice; if their speech code isn't there (or fails at once), Windows' voice is asked for
-	Browser->ExecuteJavascript(FString::Printf(TEXT("try { if (window.__ueSay) window.__ueSay(%d, '%s', %.2f); else window.ue.adp.speechfail(%d); } catch (e) { window.ue.adp.speechfail(%d); }"), SpeechId, *Safe, ZoneGain(), SpeechId, SpeechId));
+		}, ADPChatterbox::EPri::Urgent);
+	if (bQueued) return;
+	ADP_WARN(TEXT("Announcer: Chatterbox %s - line %d shown as text only"), ADPChatterbox::IsFailed() ? TEXT("could not load") : TEXT("is not loaded yet"), SpeechId);
+	MakingFor = 0; CaptionTime = 12.f; PlayGong();
 }
 #pragma endregion
 

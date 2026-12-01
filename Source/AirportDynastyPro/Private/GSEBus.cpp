@@ -308,7 +308,7 @@ void AGSE::BusParts(FTractor& T, float Dt)
 		const float On = bMove[s] && FMath::Fmod(GetWorld()->GetTimeSeconds(), 0.7f) < 0.35f ? 1.f : 0.f;
 		if (On != B.Warn[s]) { B.Warn[s] = On; Bs->SetLamps(*Lk, EApronBusLamp::DoorWarn, On, s ? -1 : 1); }
 	}
-	const float Run = T.bOn ? 1.f : 0.f, In = T.bOn || bOpenAny ? 1.f : 0.f;
+	const float Run = T.bOn || T.bAboard ? 1.f : 0.f, In = T.bOn || T.bAboard || bOpenAny ? 1.f : 0.f;   // (the one lights switch: AGSE::Lamps, RidersIn)
 	if (Run != B.Run) { B.Run = Run; Bs->SetLamps(*Lk, EApronBusLamp::Drl, Run); Bs->SetLamps(*Lk, EApronBusLamp::Destination, Run); }
 	if (In != B.In) { B.In = In; Bs->SetLamps(*Lk, EApronBusLamp::Inside, In); }
 }

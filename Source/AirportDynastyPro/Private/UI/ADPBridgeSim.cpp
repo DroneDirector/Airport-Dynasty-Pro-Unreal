@@ -47,6 +47,7 @@ namespace
 		O->SetNumberField(TEXT("rating"), P.Rating); O->SetNumberField(TEXT("level"), P.Level); O->SetNumberField(TEXT("mood"), FMath::RoundToDouble(P.Mood));
 		O->SetStringField(TEXT("status"), P.Status); O->SetStringField(TEXT("home"), P.Home); O->SetStringField(TEXT("shift"), P.Shift);
 		O->SetNumberField(TEXT("warnings"), P.Warnings);
+		O->SetStringField(TEXT("face"), P.Face); O->SetNumberField(TEXT("look"), P.Look); O->SetStringField(TEXT("lookText"), UStaffPeople::LookText(P.Look)); O->SetBoolField(TEXT("portrait"), !UStaffPeople::PortraitFile(P.Face).IsEmpty());   // (the face they wear in the 3D airport - the same from the card on)
 		TArray<TSharedPtr<FJsonValue>> T; for (const FString& X : P.Types) T.Add(MakeShared<FJsonValueString>(X)); O->SetArrayField(TEXT("types"), T);
 		if (!P.Training.IsEmpty()) { O->SetStringField(TEXT("training"), P.Training); O->SetStringField(TEXT("trainingUntil"), P.TrainingUntil.ToIso8601()); }
 		if (P.Status != TEXT("on") && P.RestUntil != FDateTime()) O->SetStringField(TEXT("until"), P.RestUntil.ToIso8601());
@@ -95,6 +96,7 @@ FString UADPBridge::Sim(const FString& Action, const FString& Arg)
 	if (Action == TEXT("crew"))
 	{
 		const FDateTime At = S->Now();
+		{ TSet<FString> Si; if (UStaffPeople* Sp = H ? UStaffPeople::Get(H->GetWorld()) : nullptr) Sp->StandInFaces(Si); UStaffPeople::FaceEveryone(W, Si); }   // (every card a face nobody of yours wears while one is left; yours never twins)
 		TSharedRef<FJsonObject> O = MakeShared<FJsonObject>(); O->SetBoolField(TEXT("ok"), true);
 		const FADPAirline* My = W.Airlines.FindByPredicate([&](const FADPAirline& X) { return X.Id == Me; });
 		if (My) { O->SetStringField(TEXT("airline"), My->Name); O->SetStringField(TEXT("hub"), My->Hub); O->SetNumberField(TEXT("balance"), FMath::RoundToDouble(My->Balance)); }

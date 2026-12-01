@@ -3,6 +3,7 @@
 #include "GSEDeicer.h"
 #include "RollerDoor.h"
 #include "Tugs.h"
+#include "Seats.h"
 #include "ADPLog.h"
 #include "PerfLog.h"
 #include "ADPKeep.h"
@@ -384,15 +385,39 @@ void AGSE::Motor(FTractor& T, bool bOn)
 	else { if (T.Motor) T.Motor->Stop(); T.Motor = nullptr; if (!T.SndStop.IsEmpty()) Sound(*T.SndStop, T.At); }
 }
 
+bool AGSE::RidersIn(const AActor* Vehicle)
+{
+	// (the cab record: 0 the driver's seat, 1.. the crew's and passengers'; only those really sat, not a claim walked towards)
+	if (!Vehicle) return false;
+	for (int32 CabSeat = 0; CabSeat < 16; ++CabSeat) if (ASeats::CabBy(Vehicle, CabSeat, true)) return true;
+	return false;
+}
+
 void AGSE::Lamps(FTractor& T)
 {
 	// switched on: low beams, tail lamps, the side markers, the amber beacon flashing (airside: always while it moves);
 	// brake lamps bright while slowing and at a standstill with the motor on; the indicators on the side it turns to;
 	// reversing lamps and the beeper backing
-	const bool bRun = T.bOn, bBack = bRun && T.bReverse && (T.Path.Num() > 0 || T.Player.IsValid());
+	// the one lights switch (RidersIn): somebody in it and its lights are on, motor running or not; the last one out, off
+	if (const UWorld* LampWorld = GetWorld())
+	{
+		const float LampNow = LampWorld->GetTimeSeconds();
+		if (LampNow - T.AboardAt > 0.25f || LampNow < T.AboardAt)
+		{
+			T.AboardAt = LampNow;
+			const bool bRiders = T.Player.IsValid() || RidersIn(T.M.Get());
+			if (bRiders != T.bAboard)
+			{
+				T.bAboard = bRiders;
+				if (bRiders && !CabMine(T) && T.Beam == 2) T.Beam = 0;   // (a hired driver: dipped beams, whatever was left switched)
+				ADP_LOG(TEXT("Vehicle lights: the %s - %s"), *T.Name, bRiders ? TEXT("somebody got in, lights on") : TEXT("the last one got out, lights off"));
+			}
+		}
+	}
+	const bool bRun = T.bOn, bPower = bRun || T.bAboard, bBack = bRun && T.bReverse && (T.Path.Num() > 0 || T.Player.IsValid());
 	const float F = FMath::Frac(Flash + FMath::Abs(T.Home.X) * 0.0013f);
 	const bool bFlash = bRun && (F < 0.08f || (F > 0.18f && F < 0.26f));
-	const bool bMine = CabMine(T), bLit = bRun && T.Beam < 2;   // (a service vehicle with you at its wheel: its lights as you switch them)
+	const bool bMine = CabMine(T), bLit = bPower && T.Beam < 2;   // (a service vehicle with you at its wheel: its lights as you switch them)
 	const bool bBrake = bRun && (T.BrakeHold > 0.f || (T.MeasSpeed < 0.05f && !(bMine && T.bPark)));
 	const int8 Turn = !bRun ? 0 : bMine ? T.Sig : T.Steer > 8.f ? -1 : T.Steer < -8.f ? 1 : 0;
 	const bool bBlink = FMath::Fmod(Flash * 1.5f, 1.f) < 0.5f;
