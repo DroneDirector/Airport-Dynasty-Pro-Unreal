@@ -10,7 +10,7 @@ LOG="$R/Saved/Logs/MH_build.log"   # its own log: with the owner's editor open t
 FIRST=${1:-0}; LAST=${2:-119}; MODE=${3:-build}
 for i in $(seq $FIRST $LAST); do
   START=$(date +%s)
-  "$ED" "$R/AirportDynastyPro.uproject" -ExecutePythonScript="$R/Tools/make_metahumans.py $MODE 1 $i" -abslog="$LOG" -unattended -nosplash -RenderOffscreen -dx12 > /dev/null 2>&1 &
+  "$ED" "$R/AirportDynastyPro.uproject" -ExecutePythonScript="$R/Tools/make_metahumans.py $MODE 1 $i" -abslog="$LOG" -unattended -handleensurepercent=0 -nosplash -RenderOffscreen -dx12 > /dev/null 2>&1 &
   PID=$!
   DONE_AT=0
   while kill -0 $PID 2>/dev/null; do
