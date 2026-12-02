@@ -25,7 +25,7 @@ M_GLS = mat('HS_GlossBlack', 'PushbackTug', 'Plastic006', .10, None, 1.0, .3)
 M_LEA = mat('HS_Cushion', 'BaggageTractor', 'Leather026', .06, (.55, .55, .55), 1.0, .9)
 M_FOAM = mat('HS_Foam', 'BaggageCart', 'Fabric074', .025, (.10, .06, .03), 1.0, 1.2)
 M_RUB = mat('HS_Rubber', 'PushbackTug', 'Rubber004', .05, (.45, .45, .45), .9, .5)
-M_MET = mat('HS_JackMetal', 'PushbackTug', 'Metal027', .05, (1.6, 1.6, 1.6), .35, .2, 1.0)
+M_MET = K.pmat('HS_JackChrome', (0.88, 0.89, 0.91), metal=1.0, rough=0.06)   # polished chrome (owner 12-02), plain like the fire truck's
 
 # ---------------------------------------------------------------- mesh helpers (every piece a closed body)
 PIECES = []
