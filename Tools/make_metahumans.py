@@ -486,7 +486,7 @@ def dress(ch, spec, info, rng):
     log('%s wears: %s' % (ch.get_name(), ', '.join(sel)))
 
 
-QUALITY = os.environ.get('ADP_MH_QUALITY', 'LOW')   # owner 12-01: HIGH for everyone (strand hair); a test may set MEDIUM
+QUALITY = os.environ.get('ADP_MH_QUALITY', 'HIGH')   # owner 12-01/12-02: HIGH for everyone (strand hair), best quality only, never lower
 
 
 def build_and_save(ch, name):

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Pictures of people in the game (owner, 2026-12-01: every new airport worker as it becomes available, and some
 # passengers; the entire body in frame): each stands in turn in the Grand Hall, a full-length picture and one of the
-# face (PhotoTour.cpp, -PeopleShots). The game window is on his screen; it closes itself.
+# face (PhotoTour.cpp, -PeopleShots). The game runs FULL SCREEN on his screen (owner 12-02: he watches); it closes itself.
 # Usage: bash Tools/people_shots.sh MH_137_police MH_138_police ...      Pictures: F:/ADP-Pictures/people/
 R="$(cd "$(dirname "$0")/.." && pwd)"; cd "$R"
 [ $# -eq 0 ] && { echo "usage: people_shots.sh MH_nnn_role ..."; exit 1; }
@@ -14,7 +14,7 @@ S="$R/Saved"; GUS="$S/Config/WindowsEditor/GameUserSettings.ini"; KEEP=$(mktemp)
 trap '[ -s "$KEEP" ] && cp -p "$KEEP" "$GUS"; rm -f "$KEEP"' EXIT
 SHOTS="$S/Screenshots/WindowsEditor"; mkdir -p "$SHOTS"; START=$(date +%s)
 LIST=$(IFS=,; echo "$*"); LIM=$((180 + 10 * $#))
-ADP_LOG=1 timeout $LIM "/c/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe" "$(cygpath -w "$R/AirportDynastyPro.uproject")" -game -PhotoTour -PeopleShots=$LIST -windowed -ResX=1920 -ResY=1080 -ForceRes -Site=chablais -LocalTerrain -nosplash -log=PeopleShots.log > /dev/null 2>&1
+ADP_LOG=1 timeout $LIM "/c/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe" "$(cygpath -w "$R/AirportDynastyPro.uproject")" -game -PhotoTour -PeopleShots=$LIST -fullscreen -ResX=$SW -ResY=$SH -ForceRes -Site=chablais -LocalTerrain -nosplash -log=PeopleShots.log > /dev/null 2>&1
 echo "game ended ($?) after $(( $(date +%s) - START )) s"
 OUT=/f/ADP-Pictures/people; mkdir -p "$OUT"; N=0
 for f in "$SHOTS"/MH_*.png; do [ -f "$f" ] && [ $(stat -c %Y "$f") -ge $START ] && { cp -p "$f" "$OUT/"; N=$((N + 1)); }; done
