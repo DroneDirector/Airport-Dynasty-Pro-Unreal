@@ -44,8 +44,8 @@ namespace
 	const TCHAR* const PhotoStands[] = {TEXT("STAND-9"), TEXT("STAND-10"), TEXT("STAND-11"), TEXT("STAND-12")};
 	constexpr float PhotoFullBack = 3.4f, PhotoCamUp = 1.05f, PhotoFaceBack = 0.95f;   // (m: the camera's distance and height)
 	constexpr float PhotoSwingMax = 30.f;   // (degrees the camera may swing round the person towards the sun, the terminal still behind)
-	constexpr float PersonEach = 13.f, FullAt = 6.f, FaceAt = 9.f, FarAt = 12.5f;   // (owner 12-02: a far one too, the whole body with the apron round it)
-	constexpr float PhotoFarBack = 9.f, PhotoFarUp = 1.6f;
+	constexpr float PersonEach = 16.5f, FullAt = 6.f, FaceAt = 9.f, MidAt = 12.5f, FarAt = 16.f;   // (owner 12-02: a bit of everything - close, full, a medium one from the side, far)
+	constexpr float PhotoFarBack = 9.f, PhotoFarUp = 1.6f, PhotoMidBack = 6.f, PhotoMidUp = 1.3f, PhotoMidTurn = 40.f;
 }
 #pragma endregion
 
@@ -250,8 +250,9 @@ void APhotoTour::PeopleTick()
 		}
 	}
 	// the camera: full length (head to shoes, a little floor) first, then face and shoulders
-	const bool bFar = In >= FaceAt + 0.5f, bFace = !bFar && In >= FullAt + 0.5f;
-	FVector From = Spot + CamWay * ((bFar ? PhotoFarBack : bFace ? PhotoFaceBack : PhotoFullBack) * 100.f) + FVector(0, 0, (bFar ? PhotoFarUp : PhotoCamUp) * 100.f);
+	const bool bFar = In >= MidAt + 0.5f, bMid = !bFar && In >= FaceAt + 0.5f, bFace = !bFar && !bMid && In >= FullAt + 0.5f;
+	const FVector Way = bMid ? CamWay.RotateAngleAxis(PhotoMidTurn, FVector::UpVector) : CamWay;   // (the medium one from three-quarters)
+	FVector From = Spot + Way * ((bFar ? PhotoFarBack : bMid ? PhotoMidBack : bFace ? PhotoFaceBack : PhotoFullBack) * 100.f) + FVector(0, 0, (bFar ? PhotoFarUp : bMid ? PhotoMidUp : PhotoCamUp) * 100.f);
 	if (bFace) From.Z = Spot.Z + HeadZ + 5.f;   // eye height (the head bone sits at the jaw), looking at the face
 	const FVector Look = Spot + FVector(0, 0, bFace ? HeadZ - 2.f : 95.f);   // (face: head and shoulders; full length: shoes to the top of the head)
 	if (Fill)
@@ -264,10 +265,11 @@ void APhotoTour::PeopleTick()
 		if (UPointLightComponent* L = Fill->PointLightComponent) L->SetIntensity(WantLux * Metres * Metres);
 	}
 	Cam->SetActorLocationAndRotation(From, (Look - From).Rotation());
-	Cam->GetCameraComponent()->SetFieldOfView(bFar ? 50.f : bFace ? 55.f : 65.f);   // (65: 2.4 m of height at 3.4 m - the tallest, 1.95 m, whole)
+	Cam->GetCameraComponent()->SetFieldOfView(bFar || bMid ? 50.f : bFace ? 55.f : 65.f);   // (65: 2.4 m of height at 3.4 m - the tallest, 1.95 m, whole)
 	static int32 Taken = -1;
-	const int32 Pic = In < FullAt ? -1 : I * 3 + (In >= FarAt ? 2 : In >= FaceAt ? 1 : 0);
-	if (Pic >= 0 && Pic != Taken) { Taken = Pic; Shoot(Name + (Pic % 3 == 2 ? TEXT("_far") : Pic % 3 ? TEXT("_face") : TEXT("_full"))); }
+	const int32 Pic = In < FullAt ? -1 : I * 4 + (In >= FarAt ? 3 : In >= MidAt ? 2 : In >= FaceAt ? 1 : 0);
+	static const TCHAR* const Kind[] = {TEXT("_full"), TEXT("_face"), TEXT("_medium"), TEXT("_far")};
+	if (Pic >= 0 && Pic != Taken) { Taken = Pic; Shoot(Name + Kind[Pic % 4]); }
 }
 
 #pragma endregion
