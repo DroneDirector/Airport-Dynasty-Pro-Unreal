@@ -337,9 +337,11 @@ ROLE_OUTFITS = {
     # (owner, 2026-12-01: pilots in Fab's Business Casual Outfit, shoes included; ground crew in the work clothes with
     # boots and LevelUp's yellow vest on top). A tuple = items worn together in the Outfits slot (it takes several).
     'pilot': ['/Game/Outfits/BusinessCasualOutfit/WI_OA_BusinessCasualOutfit'],
-    # (12-01 pictures: the default garment alone left bare legs in shorts; long work trousers over it, real ramp wear)
-    'ground': [(DEFAULT_GARMENT, JEANS, '/Game/Outfits/Boots/WI_OA_Boots', '/Game/Outfits/V-Y/WI_V-Y')],
-    'fire': [(DEFAULT_GARMENT, JEANS, '/Game/Outfits/Boots/WI_OA_Boots')],
+    # (owner 12-02, no clothing glitches: a person wears ONLY the clothes he assigned, nothing under them; the MetaHuman
+    #  default t-shirt + shorts only for a role he has given no clothes. Ground: his boots and yellow vest, no shirt or
+    #  trousers for now (he changes it later). Fire: nothing assigned yet -> the default garment alone)
+    'ground': [('/Game/Outfits/Boots/WI_OA_Boots', '/Game/Outfits/V-Y/WI_V-Y')],
+    'fire': [DEFAULT_GARMENT],
 }
 
 
