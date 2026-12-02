@@ -406,8 +406,14 @@ def wear_one(ch, slot, item_path, rng=None):
     return key
 
 
+PAX_GREY_MAX, PAX_MELANIN_MIN = 0.55, 0.15
+
 def dress(ch, spec, info, rng):
     """Hair, brows, beard (or none), the outfit: one of each, in this person's colours."""
+    # (owner 12-02: no passenger with all-white hair, it doesn't look good: grey only part of the way, and no near-white
+    #  platinum either; brows and beard follow the same values)
+    if spec.get('role') == 'passenger':
+        spec = dict(spec, grey=min(spec['grey'], PAX_GREY_MAX), hair_melanin=max(spec['hair_melanin'], PAX_MELANIN_MIN))
     def pick(slot, keyword_ok=None):
         items = [p for p in info['wardrobe'].get(slot, []) if keyword_ok is None or keyword_ok(p.lower())]
         return items[rng.randrange(len(items))] if items else None
