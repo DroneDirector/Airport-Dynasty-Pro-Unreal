@@ -33,7 +33,7 @@ class View:
             tw = d.textlength(text, font=F3); d.text(((x0 + x1) / 2 - tw / 2, y + 6), text, font=F3, fill=DIM)
 
 def ovl(n=96, k=1.0, ay=CUP_AY, az=CUP_AZ): return [oval(2 * math.pi * i / n, ay * k, az * k) for i in range(n)]
-band = [band_pt(-math.pi / 2 + math.pi * i / 80) for i in range(81)]
+band = [(-X_YOKE, BAND_END)] + [band_pt(-math.pi / 2 + math.pi * i / 80) for i in range(81)] + [(X_YOKE, BAND_END)]
 def offs(pts, r):   # offset a polyline in its plane
     out = []
     for i, (x, z) in enumerate(pts):
@@ -60,7 +60,7 @@ f.dim((fx(X_CUSH), -0.055), (fx(-X_CUSH), -0.055), 0, 'cushion span %d mm (adjus
 f.dim((fx(X_OUT), CUP_AZ), (fx(X_OUT), -CUP_AZ), -110, '%d' % round(2 * CUP_AZ * 1000), True)
 f.dim((fx(X_CUSH), -CUP_AZ - .01), (fx(X_SHELL), -CUP_AZ - .01), 80, '22')
 f.dim((fx(X_SHELL), -CUP_AZ - .01), (fx(X_OUT), -CUP_AZ - .01), 160, '%d' % round(CUP_D * 1000))
-f.dim((fx(-X_OUT), 0), (fx(-X_OUT), BAND_TOP), 140, 'band top %d above cup centres' % round(BAND_TOP * 1000), True)
+f.dim((fx(-X_OUT), 0), (fx(-X_OUT), BAND_TOP), 140, 'band top %d, pad face 130 above cup centres; band slides +-20' % round(BAND_TOP * 1000), True)
 f.poly([(-0.004, 0), (0.004, 0)], DIM, 1, close=False); f.poly([(0, -0.004), (0, 0.004)], DIM, 1, close=False)
 d.text(f.p(0.006, 0.012), 'origin', font=F3, fill=DIM)
 
@@ -100,7 +100,7 @@ d.text(t.p(-0.16, -0.17), 'mic ~20 mm before the left mouth corner', font=F3, fi
 d.text((80, 50), 'APRON CREW RADIO HEADSET  -  ear defenders, radio, boom mic   (Airport Dynasty Pro, own design, no brand)', font=F1, fill=TXT)
 notes = ['Shells: fluorescent safety yellow as the hi-vis vest (sRGB #DFFF00, EN ISO 20471 yellow), fine plastic grain, gloss 0.4.',
          'Black: headband + padded top (PU leather), yokes and pivots, cushions (PU leather), boom arm, foam windscreen, volume knob, push-to-talk, strain relief, coiled cable, jack.',
-         'Joins: yoke pins in bosses on each cup (front/back), yoke stalk slides in the band sleeve, boom hub sits in a collar on the left cup, cable in a strain relief.',
+         'Joins: yoke pins in bosses on each cup (front/back), band legs slide +-20 mm in the yoke sleeves, boom hub sits in a collar on the left cup, cable in a strain relief.',
          'Parts (own pivots): Headband, YokeL/R (pin axis y), CupL/R (origin = cushion face centre), Boom (hub, axis x), VolumeKnob, PTT, Cable.',
          'Origin: midpoint between the ear-cup centres, +z up, +y = wearer\'s front, +x = wearer\'s right. Metres in the model, mm here.',
          'References viewed 12-02 (shape only, nothing copied): Wikimedia Commons "GRAS Type 45CB ... with Aviation Headset - NIOSH Acoustics Laboratory" (band, yoke, cushion);',

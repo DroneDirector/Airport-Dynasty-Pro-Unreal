@@ -50,9 +50,9 @@
    "size": [
     0.0144,
     0.0932,
-    0.1152
+    0.1082
    ],
-   "tris": 4304,
+   "tris": 4316,
    "materials": [
     "HS_BlackPlastic",
     "HS_GlossBlack"
@@ -67,9 +67,9 @@
    "size": [
     0.0144,
     0.0932,
-    0.1152
+    0.1082
    ],
-   "tris": 4304,
+   "tris": 4316,
    "materials": [
     "HS_BlackPlastic",
     "HS_GlossBlack"
@@ -82,14 +82,13 @@
     0.0
    ],
    "size": [
-    0.2328,
+    0.2245,
     0.034,
-    0.135
+    0.074
    ],
-   "tris": 12072,
+   "tris": 11368,
    "materials": [
     "HS_BlackPlastic",
-    "HS_GlossBlack",
     "HS_Cushion"
    ]
   },
@@ -166,11 +165,12 @@
  "fit": {
   "cups_move_along_x": "CupL/CupR (+YokeL/YokeR, Boom, VolumeKnob, PTT, Cable with the left/right cup) move out in x for a wider head; cushion span 150 mm at rest",
   "yoke_pivot_axis": "y through the yoke pivot (cup tilt)",
-  "yoke_slide": "z (height, the stalk slides in the band sleeve, about +-15 mm)",
+  "band_slide": "z (head height: the whole Headband slides +-20 mm along +z of the yokes, its legs in the yoke sleeves)",
   "boom_axis": "x through the Boom pivot (swing up/down)",
   "knob_axis": "its own z (normal of the cup)",
   "ptt_press": "-normal 1.5 mm",
-  "band_top_above_cup_centre": 0.2,
+  "band_top_above_cup_centre": 0.148,
+  "pad_face_above_cup_centre": 0.1299,
   "boom_length": 0.169,
   "mic": [
    -0.033,

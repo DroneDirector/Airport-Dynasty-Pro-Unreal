@@ -2,7 +2,7 @@
 # apron crew member (pushback, belt loader, baggage, fuel, catering, marshaller). Own design from reference photos, no brand.
 # Numbers: headset_dims.py (shared with the blueprint). Shells in hi-vis yellow (sRGB #DFFF00); black plastic band, yokes,
 # pivots, knob, push-to-talk; black PU-leather cushions and band pad; black foam windscreen; rubber coiled cable, metal jack.
-# Every part sits in a real mount: yoke pins in bosses on the cups, yoke stalks in the band's sleeves, the boom hub in a
+# Every part sits in a real mount: yoke pins in bosses on the cups, the band's legs in the yoke sleeves, the boom hub in a
 # collar on the left cup, the knob and the button in their bezels, the cable in its strain relief.
 # Parts (each one mesh, own origin = its pivot): Headband, YokeL, YokeR, CupL, CupR, Boom, VolumeKnob, PTT, Cable.
 # Origin of the set: midpoint between the ear-cup centres, +z up, +y = the wearer's front, +x = the wearer's right.
@@ -170,7 +170,7 @@ cup(1, 'R'); pttTop, pttN = collar('PTTBezelR', 1, PTT_YZ, .0125, .0025, .005, M
 lathe('PTTWellR', [(0, .0016), (.0095, .0016), (.0095, .0030), (0, .0030)], frame(surf(1, *PTT_YZ)[0], pttN), M_BLK, 48)   # (cover of the bezel's inner floor)
 join('CupR', (X_CUSH, 0, 0))
 
-# ---------------------------------------------------------------- yokes: a forked arch round the cup, pins in the bosses, a stalk up into the band
+# ---------------------------------------------------------------- yokes: a forked arch round the cup, pins in the bosses, a sleeve for the band's leg
 def yoke(sx, tag):
     R = CUP_AY + .0075
     arch = [(R * math.cos(a), .014 + (FORK_TOP - .014) * math.sin(a)) for a in [math.pi * k / 48 for k in range(49)]]
@@ -182,21 +182,16 @@ def yoke(sx, tag):
         lathe('Cap%s%d' % (tag, sy), [(0, 0), (.0032, 0), (.0032, .0006), (.0026, .0013), (0, .0015)],
               frame(Vector((sx * X_YOKE, sy * (R + .0026), 0)), Vector((0, sy, 0)), Vector((1, 0, 0))), M_GLS, 24)
     K_hub = K.box('YHub' + tag, (sx * X_YOKE, 0, FORK_TOP + .002), (.0100, .016, .011), M_BLK, .0025, 3); PIECES.append(K.ALL.pop())
-    # the height stalk: a flat bar with adjustment notches, rising into the band's sleeve
-    for k in range(9):
-        z0 = FORK_TOP + .006 + k * .0045
-        K.box('Stalk%s%d' % (tag, k), (sx * X_YOKE, 0, z0 + .0019 if k < 8 else z0 + .004), (.0020, .0100 if k % 2 == 0 else .0092, .0045 if k < 8 else .012), M_BLK, .0006, 1)
-        PIECES.append(K.ALL.pop())
+    # the height sleeve on top of the hub: the band's straight leg slides in it (+-20 mm), a gloss lip round the mouth
+    K.box('Sleeve' + tag, (sx * X_YOKE, 0, sum(SLEEVE_Z) / 2), (.0115, BAND_W + .004, SLEEVE_Z[1] - SLEEVE_Z[0]), M_BLK, .0035, 4); PIECES.append(K.ALL.pop())
+    K.box('SleeveLip' + tag, (sx * X_YOKE, 0, SLEEVE_Z[1] - .0005), (.0128, BAND_W + .0052, .003), M_GLS, .0012, 2); PIECES.append(K.ALL.pop())
     join('Yoke' + tag, (sx * X_YOKE, 0, 0))
 yoke(-1, 'L'); yoke(1, 'R')
 
-# ---------------------------------------------------------------- headband: spring band, end sleeves, padded top
+# ---------------------------------------------------------------- headband: one spring band with straight legs (they slide in the yoke sleeves), padded top
 band = [band_pt(-math.pi / 2 + math.pi * k / 120) for k in range(121)]
-path = [Vector((-X_YOKE, 0, SLEEVE_Z[0] + .012))] + [Vector((x, 0, z)) for x, z in band] + [Vector((X_YOKE, 0, SLEEVE_Z[0] + .012))]
+path = [Vector((-X_YOKE, 0, BAND_END)), Vector((-X_YOKE, 0, (BAND_END + BAND_ZC) / 2))] + [Vector((x, 0, z)) for x, z in band] + [Vector((X_YOKE, 0, (BAND_END + BAND_ZC) / 2)), Vector((X_YOKE, 0, BAND_END))]
 sweep('Band', path, [(a, b) for a, b in rrect(BAND_W, BAND_T, .0019)], M_BLK, ref=(0, 1, 0))
-for sx in (-1, 1):                                           # sleeves: the band's ends ride in them; the yoke stalk slides inside
-    K.box('Sleeve%d' % sx, (sx * X_YOKE, 0, sum(SLEEVE_Z) / 2), (.0115, BAND_W + .004, SLEEVE_Z[1] - SLEEVE_Z[0]), M_BLK, .0035, 4); PIECES.append(K.ALL.pop())
-    K.box('SleeveLip%d' % sx, (sx * X_YOKE, 0, SLEEVE_Z[0] + .0005), (.0128, BAND_W + .0052, .003), M_GLS, .0012, 2); PIECES.append(K.ALL.pop())
 pad = [band_pt(-0.80 + 1.60 * k / 90) for k in range(91)]
 # pad: centre line 7.5 mm inside the band's centre line (its back 0.5 mm into the band), 34 x 14 mm, ends rounded off
 padp = []
@@ -282,9 +277,9 @@ info = {'note': 'metres, Blender axes: origin = midpoint between the ear-cup cen
                            'materials': [m.name for m in o.data.materials]} for o in K.ALL},
         'fit': {'cups_move_along_x': 'CupL/CupR (+YokeL/YokeR, Boom, VolumeKnob, PTT, Cable with the left/right cup) move out in x for a wider head; '
                                      'cushion span %d mm at rest' % round(INNER * 1000),
-                'yoke_pivot_axis': 'y through the yoke pivot (cup tilt)', 'yoke_slide': 'z (height, the stalk slides in the band sleeve, about +-15 mm)',
+                'yoke_pivot_axis': 'y through the yoke pivot (cup tilt)', 'band_slide': 'z (head height: the whole Headband slides +-20 mm along +z of the yokes, its legs in the yoke sleeves)',
                 'boom_axis': 'x through the Boom pivot (swing up/down)', 'knob_axis': 'its own z (normal of the cup)', 'ptt_press': '-normal 1.5 mm',
-                'band_top_above_cup_centre': BAND_TOP, 'boom_length': round(boom_len(), 3), 'mic': MIC},
+                'band_top_above_cup_centre': BAND_TOP, 'pad_face_above_cup_centre': round(BAND_TOP - BAND_T + .00045 - .014, 4), 'boom_length': round(boom_len(), 3), 'mic': MIC},
         'mirror_note': 'built true-handed (boom on the wearer\'s LEFT = -x). If the game\'s loader mirrors x (Tools/import_model.py note), the boom '
                        'lands on the right: then build with the parts mirrored, not by a negative scale.',
         'flicker': zres}
