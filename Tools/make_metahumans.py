@@ -342,6 +342,53 @@ ROLE_OUTFITS = {
 }
 
 
+# ---- skin under a uniform removed at build time (hidden-face maps on the outfit's editor pipeline; black = removed,
+# grey = pulled in under the cloth's edge). Owner 12-02: the skin of MH_044 (a woman) came through the waistcoat. Its
+# BODY was already cut away under the shirt + waistcoat (Tools/outfit_body_masks.py), but the HEAD mesh carries the
+# neck and the top of the chest and shoulders down to the collarbones, and the cabin outfit had no head map: that skin
+# stayed under the collar and the top of the waistcoat and came out through it (68 points, up to ~2 cm). The head map
+# is drawn from the built person's meshes by Tools/cabin_head_mask.py (head UVs are the same for every MetaHuman).
+OUTFIT_MASKS = {
+    '/Game/Outfits/DW_Vest_Tie_Outfit/WI_DW_Vest_Tie_Outfit': {
+        'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_CabinHeadMask.png', '/Game/Outfits/DW_Vest_Tie_Outfit/DW_Vest_Tie_Outfit/Textures/T_ADP_CabinHeadMask', 2.0),
+        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_CabinBodyMask.png', '/Game/Outfits/DW_Vest_Tie_Outfit/DW_Vest_Tie_Outfit/Textures/T_ADP_CabinBodyMask', 0.0),
+    },
+}
+
+
+def outfit_masks(item_path):
+    """The outfit's head and body hidden-face maps set (texture imported once from Art/), before the person is built."""
+    want = OUTFIT_MASKS.get(item_path)
+    if not want: return
+    wi = unreal.load_asset(item_path)
+    p = wi.get_editor_property('pipeline') if wi else None
+    if p is None:
+        log('%s: no pipeline, masks not set' % item_path); return
+    ep = p.get_editor_property('editor_pipeline')
+    if ep is None:
+        ep = unreal.new_object(unreal.MetaHumanOutfitEditorPipeline, outer=p); p.set_editor_property('editor_pipeline', ep)
+    changed = False
+    for prop, (png, tex, shrink) in want.items():
+        if not eal.does_asset_exist(tex):
+            t = unreal.AssetImportTask()
+            t.filename = os.path.join(unreal.Paths.project_dir(), png)
+            t.destination_path = tex.rsplit('/', 1)[0]; t.destination_name = tex.rsplit('/', 1)[1]
+            t.automated = True; t.save = True; t.replace_existing = True
+            unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t])
+        texture = unreal.load_asset(tex)
+        if texture is None:
+            unreal.log_error('ADP_MH: mask %s could not be imported' % tex); continue
+        new = '(Texture="%s",Settings=(MaxCullValue=0.100000,MinKeepValue=0.900000,MaxShrinkDistance=%f))' % (texture.get_path_name(), shrink)
+        cur = unreal.ADPClothTools.get_property_text(ep, prop)
+        if texture.get_name() in cur and ('MaxShrinkDistance=%f' % shrink) in cur:
+            continue
+        got = unreal.ADPClothTools.set_property_from_text(ep, prop, new)
+        log('%s %s: %s' % (item_path.rsplit('/', 1)[1], prop, got or 'NOT SET'))
+        changed = changed or bool(got)
+    if changed:
+        eal.save_loaded_asset(wi, False)
+
+
 # ---- the wardrobe: one item in a slot (the preset's own replaced, never added to), or the slot emptied
 def wear_one(ch, slot, item_path, rng=None):
     if item_path is None:
@@ -406,6 +453,7 @@ def dress(ch, spec, info, rng):
         if not own: log('%s: no outfit of the %s role found (%s)' % (ch.get_name(), spec['role'], ROLE_OUTFITS[spec['role']]))
     chosen = own[rng.randrange(len(own))] if own else pick('Outfits')
     layers = chosen if isinstance(chosen, tuple) else (chosen,)
+    for item in layers: outfit_masks(item)   # (skin under the uniform removed: set on the item before it is worn)
     outfit = wear_one(ch, 'Outfits', layers[0])
     trousers = None
     for extra in layers[1:]:   # trousers, boots, vest: added on top in the same slot
