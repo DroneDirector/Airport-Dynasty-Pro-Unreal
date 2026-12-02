@@ -16,13 +16,13 @@ X_SHELL = X_CUSH + CUSH_T          # shell base
 X_OUT = X_SHELL + CUP_D            # shell outer face
 X_YOKE = X_SHELL + 0.013           # yoke pivot pins on the shell's front and back
 BAND_TOP = 0.148                   # outer top of the headband above the cup centres (pad face about 130 mm up = an adult crown)
-BAND_ZC = 0.120                    # band ellipse centre height (straight vertical legs below it)
+BAND_ZC = 0.092                    # band arch springs right above the sleeve tops (an elliptic arch 220 x 54 mm, round, no flat top)
 BAND_W = 0.028                     # band width (front-back)
 BAND_T = 0.0045                    # band thickness
 BAND_B = BAND_TOP - BAND_ZC - BAND_T / 2
 FORK_TOP = 0.056                   # yoke arch top (centre line) above the cup centre
-SLEEVE_Z = (0.050, 0.100)          # yoke sleeve (height adjust) bottom/top: the band's straight legs slide in it
-BAND_END = 0.074                   # bottom of the band's legs (inside the sleeves)
+SLEEVE_Z = (0.045, 0.091)          # yoke sleeve (height adjust) bottom/top: the band's straight legs slide in it
+BAND_END = 0.066                   # bottom of the band's legs (inside the sleeves)
 BAND_SLIDE = 0.020                 # the whole band slides +-20 mm along +z in the sleeves (head height fitting)
 BOOM_SIDE = -1                     # boom on the wearer's left cup
 HUB_YZ = (0.022, -0.016)           # boom hub on the left cup's dome (y front, z)
