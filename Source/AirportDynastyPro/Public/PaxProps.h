@@ -39,6 +39,11 @@ public:
 	static bool IsUsing(const AActor* Passenger);
 	/** The passenger has gone (despawned): their devices go too. */
 	static void Forget(AActor* Passenger);
+	/** An apron crew member (ground, fuel, catering, marshaller): wears the radio headset (Art/ApronHeadset), fitted to
+	 *  their head (cups over the ears, band on the crown), drawn from the body's head bone every frame. No phone props. */
+	static void Headset(AActor* Worker, USkeletalMeshComponent* Body);
+	/** The jobs whose people wear it on the apron. */
+	static bool ApronRole(const FString& RoleId);
 	/** Tests: where a device is in use now, for the camera (false when none is out). */
 	bool UsingPoint(const AActor* Passenger, FVector& Out) const;
 
@@ -46,8 +51,9 @@ public:
 
 
 private:
-	enum : int32 { KPhone = 0, KTablet = 1 };
-	struct FPart { TObjectPtr<UInstancedStaticMeshComponent> List = nullptr; FTransform Rel; };
+	enum : int32 { KPhone = 0, KTablet = 1, KHeadset = 2 };
+	// (Group, the headset's: 0 the band, 1 the boom's cup and what rides on it, 2 the other cup and what rides on it)
+	struct FPart { TObjectPtr<UInstancedStaticMeshComponent> List = nullptr; FTransform Rel; FString Name; int32 Group = 0; };
 	struct FKit { TArray<FPart> Parts; int32 Slots = 0; TArray<int32> Free; bool bTried = false, bOk = false; };
 	struct FWho
 	{
@@ -57,8 +63,16 @@ private:
 		float K[2] = {0.f, 0.f};
 		int32 Slot[2] = {INDEX_NONE, INDEX_NONE};
 		mutable FVector Center = FVector::ZeroVector;   // (the device in use, world - for the tests' camera)
+		// the headset (apron crew): its slot and the fit to this head, measured once (head-bone local, cm)
+		bool bHeadset = false, bHsFit = false; int32 HsSlot = INDEX_NONE;
+		FVector HsEar = FVector::ZeroVector, HsUp = FVector::UpVector, HsFwd = FVector::ForwardVector;
+		float HsHalfW = 7.5f, HsCrown = 13.f, HsDx = 0.f, HsSlide = 0.f, HsRise = 0.f, HsStretch = 1.f;
 	};
-	FKit Kits[2];
+	FKit Kits[3];
+	// the headset in its own frame (the placed model's, cm): the cups' midpoint, up, front (where the boom points), the side
+	// of the boom's cup; bHsTrue: the boom lands on the wearer's left with front and up matched (no mirroring by the loader)
+	FVector HsO = FVector::ZeroVector, HsUpK = FVector::UpVector, HsFrontK = FVector::ForwardVector, HsBoomK = FVector::RightVector;
+	float HsScaleK = 1.f; int32 HsBandAxis = INDEX_NONE; bool bHsTrue = true;
 	TArray<FWho> Who;
 	TMap<const AActor*, int32> ByActor;
 	TArray<int32> FreeWho;
@@ -72,4 +86,7 @@ private:
 	void Hold(AActor* Passenger, int32 Kind, bool bOn);
 	void Anim(FWho& W);
 	bool DeviceAt(const FWho& W, int32 Kind, float K, FTransform& Out) const;
+	bool MeasureHeadsetKit();
+	bool FitHead(FWho& W);
+	void PutHeadset(const FWho& W, bool bShow);
 };

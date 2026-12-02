@@ -28,6 +28,7 @@
 #include "StaffPeople.h"
 #include "Misc/PackageName.h"
 #include "People.h"
+#include "PaxProps.h"
 #include "CrewVoice.h"
 #include "TruckDriverRig.h"
 #include "CrewPose.h"
@@ -162,6 +163,7 @@ void ATugs::SetupCrew()
 			C.Spot = GateT(T.StandX, T.StandX - 17.5f - Rl * 1.2f, 86.f + Rl * 1.4f); C.SpotYaw = CrewYaw(T.StandX);
 			AActor* A = P->Spawn(C.Name, C.Spot, C.SpotYaw);
 			if (!A) continue;
+			if (AADPPeople::FWho* Hw = P->Find(A)) APaxProps::Headset(A, Hw->Body);   // (ground crew: the radio headset)
 			C.A = A; C.Anchor = C.Spot; C.AnchorYaw = C.SpotYaw;
 			(Rl == 0 ? T.Driver : T.Handler) = Crew.Add(C); T.StandInDriver = T.Driver; T.StandInHandler = T.Handler;
 		}
@@ -176,6 +178,7 @@ void ATugs::SetupCrew()
 		FCrew C; C.Name = WalkerNames[Wn]; C.bWalker = true; C.FollowMax = 330.f;
 		C.Spot = GateT(T.StandX, T.StandX - 20.5f, 86.f + (NumW / Tugs.Num() + (Wt != NumW % Tugs.Num() ? 1 : 0)) * 1.4f); C.SpotYaw = CrewYaw(T.StandX);
 		AActor* A = P->Spawn(C.Name, C.Spot, C.SpotYaw); if (!A) continue;
+		if (AADPPeople::FWho* Hw = P->Find(A)) APaxProps::Headset(A, Hw->Body);   // (wing / tail walkers: the radio headset)
 		C.A = A; C.Anchor = C.Spot; C.AnchorYaw = C.SpotYaw; C.IdleT = FMath::FRandRange(2.f, 9.f); Crew.Add(C); ++NumW;
 	}
 	ADP_LOG(TEXT("Tugs: crew of %d (%s, %d wing / tail walkers) at the gates"), Crew.Num(), bSolo ? TEXT("drivers alone") : TEXT("drivers and pushback handlers"), NumW);

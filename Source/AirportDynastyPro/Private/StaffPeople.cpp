@@ -3,6 +3,7 @@
 #include "PeopleLayers.h"
 #include "PaxAnimInstance.h"
 #include "People.h"
+#include "PaxProps.h"
 #include "PaxNav.h"
 #include "Tugs.h"
 #include "Airfield.h"
@@ -1050,6 +1051,7 @@ void UStaffPeople::Body(FStaff& S)
 	if (!A) { S.Role.Reset(); return; }
 	A->SetActorLocation(At);
 	Dress(A, S.Look);   // (the look on their card: another of the same face looks different - FADPPerson::Look)
+	if (APaxProps::ApronRole(S.Role)) APaxProps::Headset(A, SpBodyOf(GetWorld(), A));   // (the apron crew's radio headset, fitted to their head)
 	if (AADPPeople::FWho* W = P->Find(A)) { FString First, Rest; W->First = S.Name.Split(TEXT(" "), &First, &Rest) ? First : S.Name; }
 	// (far away their animation updates only while seen, and less often - as the passengers)
 	TArray<USkeletalMeshComponent*> Sk; A->GetComponents<USkeletalMeshComponent>(Sk);

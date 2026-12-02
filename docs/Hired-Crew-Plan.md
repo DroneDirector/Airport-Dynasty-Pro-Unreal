@@ -1254,3 +1254,12 @@ Not built yet: reversing into the bays, the crew getting out again, hired fire p
 - End: full bag moved to the right hand so the left takes the stair rail (SvcCabin). Carried vacuum now held by the wand (KitGrip).
 - Hold: 0 right hand, 1 left, 2 laid/worked (W, WQ), 3 hip clip. Empty bag = its own model (2026-11-30): `Stock_BagEmpty_0..1` (items 6, 7; spec `Liner` = {6,-1,-1,7}; never shown at home), an open 55 x 90 cm bin liner held at one rim point (origin), 0.14 x 0.50 x 0.66 m hanging; shown folded at the tear and shaken open, filled per seat by scaling to (1.9, 0.9, 0.86) at 60 seats, swapped for the full bag where the hands meet to tie it (SvcKitHand's Swap).
 - Not verified: baked kit rotations vs Blender mirror, vacuum head on the floor, hand-to-handle fit, bag look.
+
+## Apron crew radio headset worn (2026-12-02, compiled, NOT run)
+- Model Art/ApronHeadset imported (/Game/Babylon/ApronHeadset, Nanite, 9 meshes, 0 flicker pairs). Mesh bounds in Unreal: CupL extends to -x, boom forward (-y): (x,-y,z), not mirrored.
+- Worn by ground, fuel, catering, marshaller (`APaxProps::ApronRole`): StaffPeople::Body, TugCrew drivers/handlers and walkers call `APaxProps::Headset`.
+- Same prop system as the passengers' phones (PaxProps.cpp, kind KHeadset): one instanced list per part, placed from the body's `head` bone every tick; no phone props for them.
+- Fit per face asset (reference pose): FACIAL_L/R_Ear bones give the head width and ear line, the face mesh's top the crown (+6 mm hair). Cups slide out (-1..+3 cm), band spreads with them, band slides +-2 cm; the rest moves the cups off the ear line (warned past 1.5 cm).
+- Kit measured at load: cups, band, boom centres give up/front/boom side; logs "boom on the wearer's LEFT" or warns MIRRORED.
+- Cable not drawn: no belt radio yet (a radio + cable to it is the next piece).
+- Not verified: real fit on heads (picture run), ear bone names in our MetaHumans (log says "no ear bones" otherwise), band contact over hair.

@@ -7,7 +7,9 @@
 #include "People.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "PerfLog.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
@@ -16,7 +18,7 @@
 namespace PaxPropsInternal
 {
 	TWeakObjectPtr<APaxProps> GProps;
-	const TCHAR* KitModel[2] = {TEXT("Smartphone"), TEXT("Tablet")};
+	const TCHAR* KitModel[3] = {TEXT("Smartphone"), TEXT("Tablet"), TEXT("ApronHeadset")};
 	constexpr float TabletShare = 0.10f, BackpackShare = 0.f, EarphoneShare = 0.f;   // (out of 1; backpack / earphones 0 until to-do 204's models exist)
 	constexpr float PropLiftS = 0.7f;   // seconds out of the pocket into the hands (and back)
 	float PropEase(float K) { return FMath::SmoothStep(0.f, 1.f, K); }
@@ -80,6 +82,13 @@ bool APaxProps::MakeKit(int32 Kind)
 	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Tablet/M_DeviceScreen.M_DeviceScreen")))
 	{ Lit = UMaterialInstanceDynamic::Create(Base, this); Lit->SetScalarParameterValue(TEXT("Bright"), 0.8f); }
 	const FTransform Frame = Tpl->GetActorTransform();
+	const bool bHs = Kind == KHeadset;
+	TMap<TPair<const UInstancedStaticMeshComponent*, int32>, FString> Names;
+	if (bHs)
+	{
+		TArray<TTuple<UInstancedStaticMeshComponent*, int32, FString>> L; Tpl->InstancesNamed(FString(), true, L);
+		for (const auto& T : L) Names.Add({T.Get<0>(), T.Get<1>()}, T.Get<2>());
+	}
 	TArray<UInstancedStaticMeshComponent*> Src; Tpl->Parts(Src);
 	for (UInstancedStaticMeshComponent* S : Src)
 	{
@@ -87,23 +96,36 @@ bool APaxProps::MakeKit(int32 Kind)
 		for (int32 i = 0; i < S->GetInstanceCount(); ++i)
 		{
 			FTransform T; if (!S->GetInstanceTransform(i, T, true)) continue;
+			// the headset's parts by their names: the band; the boom's cup with its yoke, boom and volume knob; the other cup
+			// with its yoke and press-to-talk. Its cable is not drawn: the radio on the belt it plugs into is not made yet
+			// (a cable ending in the air is worse than none)
+			FString Nm; int32 Group = 0;
+			if (bHs)
+			{
+				const FString* F = Names.Find({S, i}); Nm = F ? *F : FString();
+				if (Nm.StartsWith(TEXT("Cable"))) continue;
+				Group = Nm.StartsWith(TEXT("Headband")) ? 0 : (Nm.StartsWith(TEXT("CupL")) || Nm.StartsWith(TEXT("YokeL")) || Nm.StartsWith(TEXT("Boom")) || Nm.StartsWith(TEXT("VolumeKnob"))) ? 1
+					: (Nm.StartsWith(TEXT("CupR")) || Nm.StartsWith(TEXT("YokeR")) || Nm.StartsWith(TEXT("PTT"))) ? 2 : -1;
+				if (Group < 0) { ADP_WARN(TEXT("PaxProps: headset part '%s' is none the fit knows - not drawn"), *Nm); continue; }
+			}
 			UInstancedStaticMeshComponent* M = NewObject<UInstancedStaticMeshComponent>(this);
 			M->SetMobility(EComponentMobility::Movable);
 			M->SetStaticMesh(S->GetStaticMesh());
 			const bool bScreen = ScreenLists.Contains(S);
 			for (int32 m = 0; m < S->GetNumMaterials(); ++m) M->SetMaterial(m, bScreen && Lit ? Lit : S->GetMaterial(m));
 			M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->SetGenerateOverlapEvents(false);
-			M->SetCastShadow(Shadowed.Contains(S));   // (one part's shadow is plenty for a phone)
+			M->SetCastShadow(bHs ? (Group == 0 || Nm.StartsWith(TEXT("Cup"))) : Shadowed.Contains(S));   // (one part's shadow is plenty for a phone)
 			M->bAffectDistanceFieldLighting = false;
-			M->SetCullDistances(2500, 3500);           // (a phone in a hand is gone from sight well before 35 m)
+			if (bHs) M->SetCullDistances(4500, 6000);   // (hi-vis cups on the apron are seen further than a phone)
+			else M->SetCullDistances(2500, 3500);       // (a phone in a hand is gone from sight well before 35 m)
 			M->SetupAttachment(GetRootComponent());
 			M->RegisterComponent();
 			Lists.Add(M);
-			K.Parts.Add({M, T.GetRelativeTransform(Frame)});
+			K.Parts.Add({M, T.GetRelativeTransform(Frame), Nm, Group});
 		}
 	}
 	Tpl->Destroy();
-	K.bOk = K.Parts.Num() > 0;
+	K.bOk = K.Parts.Num() > 0 && (!bHs || MeasureHeadsetKit());
 	ADP_LOG(TEXT("PaxProps: the %s for the passengers - %d parts, one instanced list each"), KitModel[Kind], K.Parts.Num());
 	return K.bOk;
 }
@@ -198,6 +220,7 @@ void APaxProps::Forget(AActor* Passenger)
 	FWho& W = M->Who[Ix];
 	const FTransform None = PaxPropsNone;
 	for (int32 k = 0; k < 2; ++k) if (W.Slot[k] != INDEX_NONE) { M->PutSlot(k, W.Slot[k], None); M->Kits[k].Free.Add(W.Slot[k]); }
+	if (W.HsSlot != INDEX_NONE) { M->PutSlot(KHeadset, W.HsSlot, None); M->Kits[KHeadset].Free.Add(W.HsSlot); }
 	W = FWho(); M->FreeWho.Add(Ix);
 }
 
@@ -267,10 +290,19 @@ void APaxProps::Tick(float Dt)
 		if (!W.A.IsValid())
 		{
 			// (gone without a word: its devices go too)
-			if (W.Slot[0] == INDEX_NONE && W.Slot[1] == INDEX_NONE && !W.Body.IsValid()) continue;
+			if (W.Slot[0] == INDEX_NONE && W.Slot[1] == INDEX_NONE && W.HsSlot == INDEX_NONE && !W.Body.IsValid()) continue;
 			for (int32 k = 0; k < 2; ++k) if (W.Slot[k] != INDEX_NONE) { PutSlot(k, W.Slot[k], None); Kits[k].Free.Add(W.Slot[k]); }
+			if (W.HsSlot != INDEX_NONE) { PutSlot(KHeadset, W.HsSlot, None); Kits[KHeadset].Free.Add(W.HsSlot); }
 			for (auto It = ByActor.CreateIterator(); It; ++It) if (It.Value() == i) It.RemoveCurrent();
 			W = FWho(); FreeWho.Add(i);
+			continue;
+		}
+		// (apron crew: the headset on the head, no phone or tablet props)
+		if (W.bHeadset)
+		{
+			ADP_PERF_SCOPE("PaxProps headsets", 1.0);
+			const AActor* Ac = W.A.Get(); const USkeletalMeshComponent* B = W.Body.Get();
+			PutHeadset(W, W.HsSlot != INDEX_NONE && B && B->IsVisible() && !Ac->IsHidden());
 			continue;
 		}
 		// (the idle movements' own phone / tablet check - UPaxAnimInstance's, or the seated one in AADPPeople - shows the
@@ -306,4 +338,189 @@ void APaxProps::Tick(float Dt)
 	}
 	for (UInstancedStaticMeshComponent* L : Dirty) if (L) L->MarkRenderStateDirty();
 	Dirty.Reset();
+}
+
+// ------------------------------------------------------------------ the apron crew's radio headset (Art/ApronHeadset)
+
+bool APaxProps::ApronRole(const FString& RoleId)
+{
+	// (pushback, belt loader, baggage and the rest of the stand crew are "ground"; the marshaller has no 3D job yet)
+	return RoleId == TEXT("ground") || RoleId == TEXT("fuel") || RoleId == TEXT("catering") || RoleId == TEXT("marshaller");
+}
+
+namespace PaxPropsInternal
+{
+	// the headset's own numbers (Art/ApronHeadset/headset_dims.py, metres there, cm here)
+	constexpr float HsCushion = 7.5f;    // the cushion face from the cups' midpoint at rest (inner span 150 mm)
+	constexpr float HsYoke = 11.f;       // the yoke sleeves (the band's legs) from the midpoint
+	constexpr float HsPad = 12.99f;      // the band's pad face above the cup centres, the band in the middle of its slide
+	constexpr float HsSlideMax = 2.f;    // the band slides +-20 mm in the yoke sleeves
+	constexpr float HsCupSpan = 21.94f;  // the two cups' box centres apart (to read the kit's scale)
+	constexpr float HsHair = 0.6f;       // short or tied-up hair under the pad, pressed
+	/** The ear line and the crown of one face asset, in its head bone's frame (reference pose). */
+	struct FHeadSize { FVector Ear = FVector::ZeroVector, Up = FVector::UpVector, Fwd = FVector::ForwardVector; float HalfW = 7.5f, Crown = 12.5f; bool bEars = false, bCrown = false; };
+	TMap<const UObject*, FHeadSize> GHeads;
+	FTransform RefComp(const FReferenceSkeleton& R, int32 I)
+	{
+		FTransform T = R.GetRefBonePose()[I];
+		for (int32 P = R.GetParentIndex(I); P != INDEX_NONE; P = R.GetParentIndex(P)) T = T * R.GetRefBonePose()[P];
+		return T;
+	}
+	int32 EarBone(const FReferenceSkeleton& R, const TCHAR* Side)
+	{
+		const int32 Exact = R.FindBoneIndex(FName(FString::Printf(TEXT("FACIAL_%s_Ear"), Side)));
+		if (Exact != INDEX_NONE) return Exact;
+		const FString Want = FString::Printf(TEXT("_%s_Ear"), Side);
+		for (int32 i = 0; i < R.GetNum(); ++i) if (R.GetBoneName(i).ToString().Contains(Want, ESearchCase::CaseSensitive)) return i;
+		return INDEX_NONE;
+	}
+	const FHeadSize& HeadOf(const USkeletalMeshComponent* Face, const USkeletalMeshComponent* Body)
+	{
+		const USkeletalMeshComponent* C = Face ? Face : Body;
+		const USkeletalMesh* M = C ? Cast<USkeletalMesh>(C->GetSkinnedAsset()) : nullptr;
+		if (const FHeadSize* Had = GHeads.Find(M)) return *Had;
+		FHeadSize H;
+		if (M)
+		{
+			const FReferenceSkeleton& R = M->GetRefSkeleton();
+			const int32 Hd = R.FindBoneIndex(TEXT("head"));
+			const int32 L = EarBone(R, TEXT("L")), Rt = EarBone(R, TEXT("R"));
+			if (Hd != INDEX_NONE)
+			{
+				// (MetaHumans: component +z up, +y the face's front; the face mesh's top is the crown's skin)
+				const FTransform HeadRef = RefComp(R, Hd);
+				FVector Ear = HeadRef.TransformPosition(FVector(0.f, 0.5f, 3.f));   // (no ear bones: the ear canal about there)
+				if (L != INDEX_NONE && Rt != INDEX_NONE)
+				{
+					const FVector El = RefComp(R, L).GetLocation(), Er = RefComp(R, Rt).GetLocation();
+					Ear = (El + Er) * 0.5f; H.HalfW = float(FVector::Dist(El, Er)) * 0.5f; H.bEars = true;
+				}
+				if (Face)
+				{
+					const FBoxSphereBounds B = M->GetImportedBounds();
+					const float Top = float(B.Origin.Z + B.BoxExtent.Z);
+					if (Top > Ear.Z + 8.f && Top < Ear.Z + 18.f) { H.Crown = Top - float(Ear.Z); H.bCrown = true; }
+				}
+				H.Ear = HeadRef.InverseTransformPosition(Ear);
+				H.Up = HeadRef.InverseTransformVectorNoScale(FVector::UpVector);
+				H.Fwd = HeadRef.InverseTransformVectorNoScale(FVector(0.f, 1.f, 0.f));
+			}
+		}
+		return GHeads.Add(M, H);
+	}
+}
+
+bool APaxProps::MeasureHeadsetKit()
+{
+	// where the parts really are in the model's frame (whatever the loader did to the axes): the cups' midpoint, the side
+	// of the boom's cup, up (to the band), front (where the boom reaches)
+	FVector Cup[2] = {FVector::ZeroVector, FVector::ZeroVector}, Band = FVector::ZeroVector, Boom = FVector::ZeroVector;
+	bool bHave[4] = {false, false, false, false};
+	int32 BandPart = INDEX_NONE;
+	const FKit& K = Kits[KHeadset];
+	for (int32 i = 0; i < K.Parts.Num(); ++i)
+	{
+		const FPart& P = K.Parts[i];
+		const UStaticMesh* Mh = P.List ? P.List->GetStaticMesh() : nullptr; if (!Mh) continue;
+		const FVector C = P.Rel.TransformPosition(Mh->GetBounds().Origin);
+		if (P.Name.StartsWith(TEXT("CupL"))) { Cup[0] = C; bHave[0] = true; }
+		else if (P.Name.StartsWith(TEXT("CupR"))) { Cup[1] = C; bHave[1] = true; }
+		else if (P.Name.StartsWith(TEXT("Headband"))) { Band = C; bHave[2] = true; BandPart = i; }
+		else if (P.Name.StartsWith(TEXT("Boom"))) { Boom = C; bHave[3] = true; }
+	}
+	if (!bHave[0] || !bHave[1] || !bHave[2] || !bHave[3]) { ADP_WARN(TEXT("PaxProps: the headset misses a cup, the band or the boom (%d%d%d%d) - not worn"), bHave[0], bHave[1], bHave[2], bHave[3]); return false; }
+	HsO = (Cup[0] + Cup[1]) * 0.5f;
+	HsScaleK = float(FVector::Dist(Cup[0], Cup[1])) / HsCupSpan;
+	HsBoomK = (Cup[0] - HsO).GetSafeNormal();
+	HsUpK = FVector::VectorPlaneProject(Band - HsO, HsBoomK).GetSafeNormal();
+	const FVector Bo = Boom - HsO;
+	HsFrontK = (Bo - HsBoomK * FVector::DotProduct(Bo, HsBoomK) - HsUpK * FVector::DotProduct(Bo, HsUpK)).GetSafeNormal();
+	const bool bBoomOnL = FVector::DotProduct(Bo, HsBoomK) > 0.f;
+	// (Unreal: the left = front ^ up; front and up matched to the head, the boom's cup lands on the wearer's left, or the
+	//  model came in mirrored - then it is built mirrored in Blender, never drawn with a negative scale)
+	bHsTrue = FVector::DotProduct(HsBoomK, FVector::CrossProduct(HsFrontK, HsUpK)) > 0.f;
+	// the band spreads over a wider head (spring steel): its stretch along the cups' line, in the band mesh's own axes
+	HsBandAxis = INDEX_NONE;
+	if (BandPart != INDEX_NONE)
+	{
+		const FVector Ax = K.Parts[BandPart].Rel.InverseTransformVectorNoScale(HsBoomK).GetAbs();
+		const int32 A = Ax.X >= Ax.Y && Ax.X >= Ax.Z ? 0 : Ax.Y >= Ax.Z ? 1 : 2;
+		if (Ax[A] > 0.98) HsBandAxis = A;
+	}
+	ADP_LOG(TEXT("PaxProps: headset kit - %d parts (cable not drawn), scale %.3f, boom on the %s cup, %s, band stretch axis %d"), K.Parts.Num(), HsScaleK, bBoomOnL ? TEXT("CupL") : TEXT("CupR (unexpected)"),
+		bHsTrue ? TEXT("boom on the wearer's LEFT") : TEXT("MIRRORED: boom would sit on the wearer's right"), HsBandAxis);
+	if (!bHsTrue) ADP_WARN(TEXT("PaxProps: the headset came in mirrored - rebuild it mirrored in Art/ApronHeadset/make_apronheadset.py"));
+	if (FMath::Abs(HsScaleK - 1.f) > 0.05f) ADP_WARN(TEXT("PaxProps: the headset's cups are %.1f cm apart, %.1f expected"), HsScaleK * HsCupSpan, HsCupSpan);
+	return true;
+}
+
+void APaxProps::Headset(AActor* Worker, USkeletalMeshComponent* Body)
+{
+	if (!Worker || !Body) { ADP_WARN(TEXT("PaxProps: no headset for %s - %s"), Worker ? *Worker->GetName() : TEXT("nobody"), Body ? TEXT("?") : TEXT("no body")); return; }
+	APaxProps* M = Get(Worker->GetWorld()); if (!M) return;
+	int32 Ix;
+	if (const int32* Have = M->ByActor.Find(Worker)) Ix = *Have;
+	else { Ix = M->FreeWho.Num() ? M->FreeWho.Pop() : M->Who.AddDefaulted(); M->Who[Ix] = FWho(); M->ByActor.Add(Worker, Ix); }
+	FWho& W = M->Who[Ix];
+	W.A = Worker; W.Body = Body; W.bHeadset = true; W.bWant[0] = W.bWant[1] = false;
+	if (W.HsSlot == INDEX_NONE) W.HsSlot = M->TakeSlot(KHeadset);
+	if (W.HsSlot == INDEX_NONE) { ADP_WARN(TEXT("PaxProps: %s gets no headset - the model is not there (/Game/Babylon/ApronHeadset)"), *Worker->GetName()); return; }
+	M->FitHead(W);
+}
+
+bool APaxProps::FitHead(FWho& W)
+{
+	USkeletalMeshComponent* B = W.Body.Get(); AActor* A = W.A.Get(); if (!B || !A) return false;
+	USkeletalMeshComponent* Face = nullptr;
+	TArray<USkeletalMeshComponent*> Sk; A->GetComponents<USkeletalMeshComponent>(Sk);
+	for (USkeletalMeshComponent* S : Sk) if (S && S != B && S->GetName().StartsWith(TEXT("Face"))) { Face = S; break; }
+	const FHeadSize& H = HeadOf(Face, B);
+	const float Sc = float(B->GetComponentScale().Z), Kc = HsScaleK;
+	W.HsEar = H.Ear; W.HsUp = H.Up; W.HsFwd = H.Fwd;
+	W.HsHalfW = FMath::Clamp(H.HalfW * Sc, 6.5f, 9.f); W.HsCrown = H.Crown * Sc;
+	// the cups out to the head (the cushions on the skin round the ear; a narrow head: the band's spring holds them in)
+	W.HsDx = FMath::Clamp(W.HsHalfW - HsCushion * Kc, -1.f, 3.f);
+	W.HsStretch = (HsYoke * Kc + W.HsDx) / (HsYoke * Kc);
+	// the band down onto the crown: its slide first, the rest moves the cups off the ear line (a warning past 1.5 cm)
+	const float Need = W.HsCrown + HsHair - HsPad * Kc;
+	W.HsSlide = FMath::Clamp(Need, -HsSlideMax, HsSlideMax);
+	W.HsRise = Need - W.HsSlide;
+	W.bHsFit = true;
+	const USkeletalMeshComponent* Src = Face ? Face : B;
+	const FString Asset = Src->GetSkinnedAsset() ? Src->GetSkinnedAsset()->GetName() : FString(TEXT("?"));
+	ADP_LOG(TEXT("PaxProps: headset on %s (%s): head %.1f cm wide at the ears%s, crown %.1f cm above them%s; cups %+.1f cm each side (cushions %.1f apart, band spread x%.3f), band slide %+.1f cm, cups %+.1f cm off the ear line, boom %s"),
+		*A->GetName(), *Asset, W.HsHalfW * 2.f, H.bEars ? TEXT("") : TEXT(" (no ear bones: a standard head)"), W.HsCrown, H.bCrown ? TEXT("") : TEXT(" (no face mesh: a standard crown)"),
+		W.HsDx, (HsCushion * Kc + W.HsDx) * 2.f, W.HsStretch, W.HsSlide, W.HsRise, bHsTrue ? TEXT("left") : TEXT("RIGHT (mirrored model)"));
+	if (FMath::Abs(W.HsRise) > 1.5f) ADP_WARN(TEXT("PaxProps: %s's head is past the band's slide - the cups sit %.1f cm %s the ears"), *A->GetName(), FMath::Abs(W.HsRise), W.HsRise > 0.f ? TEXT("above") : TEXT("below"));
+	return true;
+}
+
+void APaxProps::PutHeadset(const FWho& W, bool bShow)
+{
+	const FKit& K = Kits[KHeadset];
+	if (W.HsSlot == INDEX_NONE || !K.bOk) return;
+	const USkeletalMeshComponent* B = W.Body.Get();
+	if (!bShow || !B || !W.bHsFit) { PutSlot(KHeadset, W.HsSlot, PaxPropsNone); return; }
+	// the head as animated this frame: its ear line, up and front
+	const FTransform Hd = B->GetSocketTransform(TEXT("head"));
+	const FVector Up = Hd.TransformVectorNoScale(W.HsUp).GetSafeNormal();
+	const FVector Fwd = FVector::VectorPlaneProject(Hd.TransformVectorNoScale(W.HsFwd), Up).GetSafeNormal();
+	if (Up.IsNearlyZero() || Fwd.IsNearlyZero()) { PutSlot(KHeadset, W.HsSlot, PaxPropsNone); return; }
+	const FQuat Q = FRotationMatrix::MakeFromXZ(Fwd, Up).ToQuat() * FRotationMatrix::MakeFromXZ(HsFrontK, HsUpK).ToQuat().Inverse();
+	const FTransform At(Q, Hd.TransformPosition(W.HsEar) + Up * W.HsRise - Q.RotateVector(HsO));
+	for (const FPart& P : K.Parts)
+	{
+		FTransform Rel = P.Rel;
+		if (P.Group == 1 || P.Group == 2) Rel.AddToTranslation(HsBoomK * (P.Group == 1 ? W.HsDx : -W.HsDx));
+		else
+		{
+			// the band: up its slide, spread about the midpoint along the cups' line
+			FVector Sl = Rel.GetScale3D(), Sk(1.f);
+			if (HsBandAxis != INDEX_NONE) { Sl[HsBandAxis] *= W.HsStretch; Sk += HsBoomK.GetAbs() * (W.HsStretch - 1.f); }
+			Rel.SetScale3D(Sl);
+			Rel.SetTranslation(HsO + (Rel.GetTranslation() - HsO) * Sk + HsUpK * W.HsSlide);
+		}
+		P.List->UpdateInstanceTransform(W.HsSlot, Rel * At, true, false, true);
+		Dirty.Add(P.List.Get());
+	}
 }
