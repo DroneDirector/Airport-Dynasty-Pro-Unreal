@@ -23,6 +23,8 @@
 #include "Engine/DirectionalLight.h"
 #include "Components/LightComponent.h"
 #include "SunClock.h"
+#include "RoadNetwork.h"
+#include "CollisionQueryParams.h"
 
 #pragma region Views
 namespace
@@ -45,13 +47,12 @@ namespace
 	constexpr float PhotoFullBack = 3.4f, PhotoCamUp = 1.05f, PhotoFaceBack = 0.95f;   // (m: the camera's distance and height)
 	constexpr float PhotoSwingMax = 30.f;   // (degrees the camera may swing round the person towards the sun, the terminal still behind)
 	constexpr float PersonEach = 16.5f, FullAt = 6.f, FaceAt = 9.f, MidAt = 12.5f, FarAt = 16.f;   // (owner 12-02: a bit of everything - close, full, a medium one from the side, far)
-	// passengers (owner 12-02) stand outside on the passenger side instead: in the landside car park's west end by the
-	// forecourt (roads.json lots[0]: x -93..367, z -54.2..-247; its first row from z -61), the camera looking back
-	// along the whole terminal front (its middle at plan x 75 on z 0). At 13:00 the sun stands on the apron side
-	// (south-south-west, behind the terminal seen from the car park), so from the west end the camera can swing far
-	// enough round to have the sun on their faces and still keep most of the terminal behind them.
-	const FVector2f PaxAt(-80.f, -57.5f), TerminalMid(75.f, 0.f);
-	constexpr float PaxSwingMax = 45.f;
+	// passengers (owner 12-02 evening) stand outside on the passenger side instead: in the car park just behind the
+	// forecourt's zebra crossing by the main entrance, the camera behind them looking straight at the terminal, so
+	// the crossing and the whole main block with its curved roof are behind them (framed per shot in PeopleTick). At
+	// 13:00 the sun stands behind the terminal from there; the fill beside the camera lights the faces.
+	const FVector2f PaxAt(75.f, -56.f);   // (only when no crossing is found)
+	constexpr float PaxMidTurn = 20.f;   // (the passengers' medium shot turns less, the terminal still square behind)
 	constexpr float PhotoFarBack = 9.f, PhotoFarUp = 1.6f, PhotoMidBack = 6.f, PhotoMidUp = 1.3f, PhotoMidTurn = 40.f;
 }
 #pragma endregion
@@ -163,17 +164,46 @@ void APhotoTour::PeopleTick()
 		if (AActor* Old = Standing.Get()) Old->Destroy();
 		// the ground's own surface under the spot (a look straight down; the grade where nothing is met): crew on the
 		// apron, passengers in the landside car park
-		const FVector2f At = bPax ? PaxAt : PersonAt;
+		FVector2f At = bPax ? PaxAt : PersonAt;
+		if (bPax)
+		{
+			// owner 12-02 evening: in the car park right behind the forecourt's zebra crossing, the crossing and the whole
+			// terminal behind them: the crossing nearest the main entrance, its car-park end (the larger world y; a
+			// crossing over a median is two parts, the one furthest out wins), then 2.5 m on into the car park
+			const FVector Main = FTerminalPlan::ToWorld(75.f, 0.f, -47.f);
+			const TPair<FVector, FVector>* Near = nullptr; double NearD = 1e12;
+			for (const TPair<FVector, FVector>& Z : ARoadNetwork::ZebraCrossings)
+			{
+				const double D = FVector::Dist2D((Z.Key + Z.Value) * 0.5, Main);
+				if (D < NearD) { NearD = D; Near = &Z; }
+			}
+			if (Near && NearD < 6000.0)
+			{
+				const double MidX = (Near->Key.X + Near->Value.X) * 0.5;
+				FVector End = Near->Key.Y > Near->Value.Y ? Near->Key : Near->Value;
+				for (const TPair<FVector, FVector>& Z : ARoadNetwork::ZebraCrossings)
+					if (FMath::Abs((Z.Key.X + Z.Value.X) * 0.5 - MidX) < 800.0)
+					{
+						if (Z.Key.Y > End.Y) End = Z.Key;
+						if (Z.Value.Y > End.Y) End = Z.Value;
+					}
+				At = FVector2f(float(End.X) / 100.f, -float(End.Y) / 100.f - 2.5f);   // (plan z is minus world y)
+				ADP_LOG(TEXT("PhotoTour: the crossing's car-park end at plan (%.1f, %.1f)"), End.X / 100.0, -End.Y / 100.0);
+			}
+			else { At = FVector2f(75.f, -56.f); ADP_WARN(TEXT("PhotoTour: no zebra crossing near the main entrance (%d known), the spot by the plan"), ARoadNetwork::ZebraCrossings.Num()); }
+		}
 		const float H = AAirfield::SurfaceAt(GetWorld(), At.X, At.Y);
 		Spot = FTerminalPlan::ToWorld(At.X, H, At.Y);
 		ADP_LOG(TEXT("PhotoTour: %s spot plan (%.1f, %.1f), ground %.2f m"), bPax ? TEXT("car park") : TEXT("apron"), At.X, At.Y, H);
 		// the camera's side: crew from the taxilane towards the terminal (plan +y is world -y); passengers from the
 		// car park with the terminal's middle straight behind them; then swung round towards the sun (30 degrees on the
 		// apron, 45 in the car park) so the sun lights the face and clothes rather than the back
-		CamWay = bPax ? (Spot - FTerminalPlan::ToWorld(TerminalMid.X, H, TerminalMid.Y)).GetSafeNormal2D() : FVector(0.f, -1.f, 0.f);
-		const float SwingMax = bPax ? PaxSwingMax : PhotoSwingMax;
+		// passengers: the camera in the car park looking straight across the crossing at the terminal (world -y), no
+		// swing - the terminal and its roof stay square behind them
+		CamWay = bPax ? FVector(0.f, 1.f, 0.f) : FVector(0.f, -1.f, 0.f);
+		const float SwingMax = PhotoSwingMax;
 		ADirectionalLight* SunNow = Cast<ADirectionalLight>(UGameplayStatics::GetActorOfClass(this, ADirectionalLight::StaticClass()));
-		if (SunNow)
+		if (SunNow && !bPax)
 		{
 			const FVector ToSun = (-SunNow->GetActorForwardVector()).GetSafeNormal2D();
 			if (!ToSun.IsNearlyZero())
@@ -239,6 +269,27 @@ void APhotoTour::PeopleTick()
 			const FVector ToSun2 = (-SunNow->GetActorForwardVector()).GetSafeNormal2D();
 			if (bPax && FVector::CrossProduct(CamWay, ToSun2).Z < 0.f) MidSide = -1.f;
 		}
+		// the terminal's main block as seen from the car park, measured once by looks straight down along plan z 10
+		// (x -20..170): where it stands taller than 8 m, and the curved roof's highest point
+		if (bPax && !bTermMeasured)
+		{
+			bTermMeasured = true;
+			FCollisionQueryParams Q(TEXT("PhotoTerminal"), false, Standing.Get());
+			float X0 = 1e6f, X1 = -1e6f; TermTop = FVector::ZeroVector;
+			for (float X = -20.f; X <= 170.f; X += 3.f)
+			{
+				FHitResult Hit;
+				const FVector A = FTerminalPlan::ToWorld(X, 120.f, 10.f), B = FTerminalPlan::ToWorld(X, -20.f, 10.f);
+				if (!GetWorld()->LineTraceSingleByChannel(Hit, A, B, ECC_Visibility, Q)) continue;
+				if (Hit.ImpactPoint.Z - Spot.Z > 800.f) { X0 = FMath::Min(X0, X); X1 = FMath::Max(X1, X); }
+				if (TermTop.IsZero() || Hit.ImpactPoint.Z > TermTop.Z) TermTop = Hit.ImpactPoint;
+			}
+			if (X1 < X0) { X0 = 0.f; X1 = 156.f; }
+			if (TermTop.IsZero() || TermTop.Z - Spot.Z < 800.f) TermTop = FTerminalPlan::ToWorld(78.f, 18.f, 10.f) + FVector(0, 0, Spot.Z);
+			TermL = FTerminalPlan::ToWorld(X0, 0.f, -2.f); TermR = FTerminalPlan::ToWorld(X1, 0.f, -2.f);
+			TermL.Z = TermR.Z = Spot.Z + 800.f;
+			ADP_LOG(TEXT("PhotoTour: the terminal from x %.0f to %.0f, its roof %.1f m above the car park at x %.0f"), X0, X1, (TermTop.Z - Spot.Z) / 100.f, TermTop.X / 100.f);
+		}
 		// the head's height from the skeleton (people are 1.55 to 1.95 m tall)
 		HeadZ = 160.f;
 		TArray<USkeletalMeshComponent*> Meshes; Standing->GetComponents(Meshes);
@@ -263,7 +314,7 @@ void APhotoTour::PeopleTick()
 	}
 	// the camera: full length (head to shoes, a little floor) first, then face and shoulders
 	const bool bFar = In >= MidAt + 0.5f, bMid = !bFar && In >= FaceAt + 0.5f, bFace = !bFar && !bMid && In >= FullAt + 0.5f;
-	const FVector Way = bMid ? CamWay.RotateAngleAxis(PhotoMidTurn * MidSide, FVector::UpVector) : CamWay;   // (the medium one from three-quarters)
+	const FVector Way = bMid ? CamWay.RotateAngleAxis((bPax ? PaxMidTurn : PhotoMidTurn) * MidSide, FVector::UpVector) : CamWay;   // (the medium one from three-quarters)
 	FVector From = Spot + Way * ((bFar ? PhotoFarBack : bMid ? PhotoMidBack : bFace ? PhotoFaceBack : PhotoFullBack) * 100.f) + FVector(0, 0, (bFar ? PhotoFarUp : bMid ? PhotoMidUp : PhotoCamUp) * 100.f);
 	if (bFace) From.Z = Spot.Z + HeadZ + 5.f;   // eye height (the head bone sits at the jaw), looking at the face
 	const FVector Look = Spot + FVector(0, 0, bFace ? HeadZ - 2.f : 95.f);   // (face: head and shoulders; full length: shoes to the top of the head)
@@ -272,12 +323,41 @@ void APhotoTour::PeopleTick()
 		const FVector LightAt = From + FVector(0, 0, 60.f) + CamWay * 30.f;
 		Fill->SetActorLocation(LightAt);
 		// the light wanted on the face: 0.15 of the sun's when the sun lights the face, up to 0.4 when it is behind
-		const float WantLux = SunLux * FMath::Lerp(0.4f, 0.15f, FMath::Clamp(SunOnFace * 0.5f + 0.5f, 0.f, 1.f));
+		const float WantLux = SunLux * FMath::Lerp(bPax ? 0.5f : 0.4f, 0.15f, FMath::Clamp(SunOnFace * 0.5f + 0.5f, 0.f, 1.f));
 		const float Metres = float(FVector::Dist(LightAt, Spot + FVector(0, 0, HeadZ))) / 100.f;
 		if (UPointLightComponent* L = Fill->PointLightComponent) L->SetIntensity(WantLux * Metres * Metres);
 	}
-	Cam->SetActorLocationAndRotation(From, (Look - From).Rotation());
-	Cam->GetCameraComponent()->SetFieldOfView(bFar || bMid ? 50.f : bFace ? 55.f : 65.f);   // (65: 2.4 m of height at 3.4 m - the tallest, 1.95 m, whole)
+	float Fov = bFar || bMid ? 50.f : bFace ? 55.f : 65.f;
+	FRotator Aim = (Look - From).Rotation();
+	if (bPax)
+	{
+		// the person and the whole terminal with its curved roof (owner 12-02 evening): the angles of the person (feet
+		// to the top of the head; the face shot chin up) and of the terminal (both ends, the roof's top) from the
+		// camera, the aim at their middle and the field of view wide enough for all of them, a margin round them
+		const FVector Fw = FVector(Aim.Vector().X, Aim.Vector().Y, 0.f).GetSafeNormal(), Rt(-Fw.Y, Fw.X, 0.f);
+		TArray<FVector, TInlineAllocator<6>> Pts;
+		Pts.Add(Spot + FVector(0, 0, HeadZ + 15.f)); Pts.Add(TermTop);
+		Pts.Add(bFace ? Spot + FVector(0, 0, HeadZ - 30.f) : Spot);
+		if (!bFace) { Pts.Add(TermL); Pts.Add(TermR); }
+		float H0 = 1e3f, H1 = -1e3f, V0 = 1e3f, V1 = -1e3f;
+		for (const FVector& Pt : Pts)
+		{
+			const FVector D = Pt - From;
+			const float Ahead = FMath::Max(float(FVector::DotProduct(D, Fw)), 1.f), Side = float(FVector::DotProduct(D, Rt));
+			const float Ah = FMath::RadiansToDegrees(FMath::Atan2(Side, Ahead));
+			const float Av = FMath::RadiansToDegrees(FMath::Atan2(float(D.Z), FMath::Sqrt(Ahead * Ahead + Side * Side)));
+			H0 = FMath::Min(H0, Ah); H1 = FMath::Max(H1, Ah); V0 = FMath::Min(V0, Av); V1 = FMath::Max(V1, Av);
+		}
+		Aim = FRotator((V0 + V1) * 0.5f, Fw.Rotation().Yaw + (H0 + H1) * 0.5f, 0.f);
+		const float VHalf = FMath::DegreesToRadians((V1 - V0) * 0.5f * 1.12f);
+		const float FromV = 2.f * FMath::RadiansToDegrees(FMath::Atan(FMath::Tan(VHalf) * 16.f / 9.f));
+		Fov = FMath::Clamp(FMath::Max3(Fov, FromV, (H1 - H0) * 1.08f), 30.f, 100.f);
+		static int32 Said = -1;
+		const int32 Key = I * 4 + (bFar ? 3 : bMid ? 2 : bFace ? 1 : 0);
+		if (Said != Key) { Said = Key; ADP_LOG(TEXT("PhotoTour: %s framed with the terminal: pitch %.1f, field of view %.0f"), *Name, Aim.Pitch, Fov); }
+	}
+	Cam->SetActorLocationAndRotation(From, Aim);
+	Cam->GetCameraComponent()->SetFieldOfView(Fov);   // (65: 2.4 m of height at 3.4 m - the tallest, 1.95 m, whole)
 	static int32 Taken = -1;
 	const int32 Pic = In < FullAt ? -1 : I * 4 + (In >= FarAt ? 3 : In >= MidAt ? 2 : In >= FaceAt ? 1 : 0);
 	static const TCHAR* const Kind[] = {TEXT("_full"), TEXT("_face"), TEXT("_medium"), TEXT("_far")};
