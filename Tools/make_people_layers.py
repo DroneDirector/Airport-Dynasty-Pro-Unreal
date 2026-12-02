@@ -573,11 +573,14 @@ def bake(name):
         raise Fail('materials in a wrong order')
     if sk.get_editor_property('skeleton') != bsk.get_editor_property('skeleton'):
         raise Fail('another skeleton')
-    a, b = sk.get_bounds(), bsk.get_bounds()
-    # (the body ends at the neck: the soles have to fit, and a head with its hair on top, 15 to 75 cm)
-    low, high = (a.origin.z - a.box_extent.z) - (b.origin.z - b.box_extent.z), (a.origin.z + a.box_extent.z) - (b.origin.z + b.box_extent.z)
-    if abs(low) > 12 or not 15 < high < 75:
-        raise Fail("soles %.1f cm, head %.1f cm off the ends of the body" % (low, high))
+    a = sk.get_bounds()
+    # the soles on the body's zero (the floor it stands on; soles sit ~3 cm under it) and the top of the head with its
+    # hair 8 to 60 cm above the head bone. Measured against the skeleton, not the body mesh's bounds: under a full
+    # uniform the build cuts the hidden body away (ground crew 12-02: jeans + boots + shirt + vest left only 95-141 cm of
+    # the body, "soles -80 cm, head 40 cm off the ends of the body" for all 16 although the layer was right)
+    low, high = a.origin.z - a.box_extent.z, (a.origin.z + a.box_extent.z) - head_z
+    if abs(low) > 12 or not 8 < high < 60:
+        raise Fail("soles %.1f cm off the floor, top %.1f cm above the head bone" % (low, high))
     if not eal.save_asset(path, False):
         raise Fail('cannot be saved')
     flags = sorted({base_of(m).get_name() for m in pal.mats if not base_of(m).get_editor_property('used_with_skeletal_mesh')})

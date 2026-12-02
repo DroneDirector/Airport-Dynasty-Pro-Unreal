@@ -19,6 +19,7 @@
 import json
 import os
 import random
+import re
 import sys
 import unreal
 
@@ -475,6 +476,7 @@ def dress(ch, spec, info, rng):
         if p.name == 'Melanin': p.set_float(value=spec['hair_melanin'])
         if p.name in ('Greyness', 'Grayness', 'GreyAmount'): p.set_float(value=spec['grey'])
     prim, sec = spec['colours']
+    _WORN[ch.get_name()] = (spec.get('role'), spec['colours'], layers)   # (read by after_build)
     log('%s outfit parameters: %s' % (ch.get_name(), ', '.join(str(p.name) for p in params(outfit))))
     for p in params(outfit):
         n = str(p.name).lower()
@@ -500,7 +502,107 @@ def build_and_save(ch, name):
     eal.save_loaded_asset(ch, False)
     eal.save_directory(OUT + '/Built/' + name, only_if_is_dirty=False, recursive=True)
     eal.save_directory(OUT + '/Common', only_if_is_dirty=False, recursive=True)
+    try:
+        after_build(name)
+    except Exception as e:
+        unreal.log_error('ADP_MH: %s after-build fixes failed: %s' % (name, e))
 
+
+
+# ---- fixes on the built files (12-02 ground-crew pictures MH_080/085/090):
+#  * hair vanished at ~4 m: the HIGH grooms switch LOD 2 and 4 to cards and LOD 6 to meshes, but the build makes cards only
+#    for LOD 1 and 3 and helmet meshes only for LOD 5 and 7 (GroomAsset.cpp picks the source whose LODIndex is exactly the
+#    LOD; none = nothing drawn). Every level without its own cards or meshes is set to strands: always drawn, never lower.
+#  * ground: the V-Y vest is built with the WorldGridMaterial (grey checker) -> the vest's own Material_010 (hi-vis yellow);
+#    the default garment's shorts came through the jeans -> the shorts' slot drawn with the jeans' material; the t-shirt's
+#    B_diffuse_color_1 kept the garment's light blue -> the role's navy on both colour layers.
+_WORN = {}
+VEST = '/Game/Outfits/V-Y/WI_V-Y'
+VEST_MATERIAL = '/Game/Outfits/V-Y/V-Y/Material/Material_010'
+
+
+def _top_level(text):
+    """'((a),(b,(c)))' -> ['a', 'b,(c)']: the items of the outer list, each without its own brackets"""
+    out, depth, cur = [], 0, ''
+    for c in text:
+        if c == '(':
+            depth += 1
+            if depth == 1: continue
+        elif c == ')':
+            depth -= 1
+            if depth == 0: break
+        if depth == 1 and c == ',':
+            out.append(cur); cur = ''
+        else:
+            cur += c
+    if cur or out: out.append(cur)
+    return [x[1:-1] if x.startswith('(') and x.endswith(')') else x for x in (y.strip() for y in out)]
+
+
+def fix_hair_lods(groom):
+    tools = unreal.ADPClothTools
+    have = {}
+    for prop, kind in (('HairGroupsCards', 'Cards'), ('HairGroupsMeshes', 'Meshes')):
+        for e in _top_level(tools.get_property_text(groom, prop) or ''):
+            li = re.search(r'LODIndex=(-?\d+)', e); gi = re.search(r'GroupIndex=(\d+)', e)
+            have.setdefault(kind, set()).add((int(gi.group(1)) if gi else 0, int(li.group(1)) if li else 0))
+    text = tools.get_property_text(groom, 'HairGroupsLOD') or ''
+    groups, changed = [], []
+    for g, grp in enumerate(_top_level(text)):
+        m = re.match(r'\s*LODs=\((.*)\)\s*$', grp, re.S)
+        if not m:
+            groups.append(grp); continue
+        lods = _top_level('(' + m.group(1) + ')')
+        for i, lod in enumerate(lods):
+            t = re.search(r'GeometryType=(\w+)', lod)
+            if t and t.group(1) in ('Cards', 'Meshes') and (g, i) not in have.get(t.group(1), set()):
+                lods[i] = re.sub(r',?GeometryType=\w+', '', lod).lstrip(',')
+                changed.append('%d:%d %s' % (g, i, t.group(1)))
+        groups.append('LODs=(' + ','.join('(' + l + ')' for l in lods) + ')')
+    if changed:
+        got = tools.set_property_from_text(groom, 'HairGroupsLOD', '(' + ','.join('(' + x + ')' for x in groups) + ')')
+        log('%s: hair levels without their own geometry set to strands: %s%s' % (groom.get_name(), ', '.join(changed), '' if got else ' (NOT TAKEN)'))
+
+
+def after_build(name):
+    base = OUT + '/Built/' + name
+    for p in eal.list_assets(base + '/Grooms', recursive=True, include_folder=False):
+        a = unreal.load_asset(p.split('.')[0])
+        if isinstance(a, unreal.GroomAsset):
+            fix_hair_lods(a)
+    role, cols, layers = _WORN.get(name, (None, None, ()))
+    if role == 'ground':
+        prim = unreal.LinearColor(cols[0][0], cols[0][1], cols[0][2], 1)
+        mel = unreal.MaterialEditingLibrary
+        mis = {}
+        for p in eal.list_assets(base + '/Clothing', recursive=False, include_folder=False):
+            a = unreal.load_asset(p.split('.')[0])
+            if isinstance(a, unreal.MaterialInstance): mis[a.get_name()] = a
+        jeans = next((a for n, a in mis.items() if 'jeans' in n.lower()), None)
+        for n, a in mis.items():
+            if '_Shirt_' in n:
+                for k in ('diffuse_color_1', 'B_diffuse_color_1'): mel.set_material_instance_vector_parameter_value(a, k, prim)
+                mel.update_material_instance(a)   # (the call always answers False: read back instead)
+                log('%s: t-shirt colour now %s' % (name, [str(mel.get_material_instance_vector_parameter_value(a, k)) for k in ('diffuse_color_1', 'B_diffuse_color_1')]))
+        vest = unreal.load_asset(VEST_MATERIAL) if VEST in layers else None
+        for p in eal.list_assets(base + '/Clothing', recursive=False, include_folder=False):
+            sk = unreal.load_asset(p.split('.')[0])
+            if not isinstance(sk, unreal.SkeletalMesh): continue
+            mats, hit = sk.get_editor_property('materials'), []
+            for i in range(len(mats)):
+                m = mats[i]   # (a copy: written back below)
+                mi = m.get_editor_property('material_interface')
+                mn = mi.get_name() if mi else ''
+                if '_Short_' in mn and jeans:
+                    m.set_editor_property('material_interface', jeans); hit.append('shorts -> ' + jeans.get_name())
+                elif (mi is None or mn == 'WorldGridMaterial') and vest:
+                    m.set_editor_property('material_interface', vest); hit.append('vest -> ' + vest.get_name())
+                mats[i] = m
+            if hit:
+                sk.set_editor_property('materials', mats)
+                now = [m.get_editor_property('material_interface') for m in sk.get_editor_property('materials')]
+                log('%s: %s; slots now %s' % (sk.get_name(), ', '.join(hit), sorted({x.get_name() if x else 'None' for x in now})))
+    eal.save_directory(base, only_if_is_dirty=True, recursive=True)
 
 def refit(spec, info):
     name = 'MH_%03d_%s' % (spec['i'], spec['role'])

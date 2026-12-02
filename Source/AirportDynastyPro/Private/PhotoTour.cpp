@@ -9,6 +9,7 @@
 #include "UnrealClient.h"
 #include "ShaderCompiler.h"
 #include "People.h"
+#include "PaxProps.h"
 #include "ADPLog.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -109,6 +110,17 @@ void APhotoTour::PeopleTick()
 		Standing = People->Spawn(Name, Spot, (Toward - Spot).Rotation().Yaw);
 		if (!Standing.IsValid()) { ADP_WARN(TEXT("PhotoTour: %s could not be placed, skipped"), *Name); return; }
 		ADP_LOG(TEXT("PhotoTour: %s standing in the Grand Hall"), *Name);
+		// apron roles wear their radio headset in the pictures too, as on duty (StaffPeople, TugCrew): the role is the
+		// name's last part (MH_080_ground)
+		{
+			FString Role; Name.Split(TEXT("_"), nullptr, &Role, ESearchCase::IgnoreCase, ESearchDir::FromEnd);
+			if (APaxProps::ApronRole(Role))
+			{
+				AADPPeople::FWho* Hw = People->Find(Standing.Get());
+				if (Hw && Hw->Body) APaxProps::Headset(Standing.Get(), Hw->Body);
+				else ADP_WARN(TEXT("PhotoTour: %s has no body to fit the headset to"), *Name);
+			}
+		}
 		FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (!Cam) Cam = GetWorld()->SpawnActor<ACameraActor>(FVector::ZeroVector, FRotator::ZeroRotator, P);
 		if (Cam) { PC->SetViewTargetWithBlend(Cam, 0.f); Cam->GetCameraComponent()->bConstrainAspectRatio = false; }
