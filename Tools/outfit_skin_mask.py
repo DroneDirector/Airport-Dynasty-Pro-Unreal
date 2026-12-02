@@ -8,6 +8,10 @@
 # default-garment one) so nothing it already removed comes back. UVs are the same for every MetaHuman: one map per outfit.
 #   python Tools/outfit_skin_mask.py <probe.json> <head.png> <body.png> [base_body_mask.png]
 #   python Tools/outfit_skin_mask.py <probe.json> --check     (after a rebuild: skin points still outside the cloth)
+#   python Tools/outfit_skin_mask.py <probe.json> --sim <head.png> <body.png>   (Unreal's removal replayed, then the check)
+# 12-02 lesson: Unreal removes a triangle only if EVERY pixel it touches (corner pixels included) is <= 0.1, and reads the
+# body's u 1-2 one pixel to the right; plain polygon fills at 2048 px removed nothing. The outfit's own body map is the
+# base (Epic's default-garment map does not line up with the techwear body). Draw from an UNCUT person (full meshes).
 import json, sys
 import numpy as np
 from scipy.spatial import cKDTree
@@ -52,28 +56,73 @@ def skin(part, near, front):
     for i in used[dd[used] < near]:
         through[i] = hit(F[i], -n[i], 3.0)
         under[i] = through[i] or hit(F[i], n[i], front)
-    return F, Ft, np.array(d[part]['uv'], float) % 1.0, used, under, through   # (the body's UVs sit in the 2nd UDIM tile: u 1-2)
+    return F, Ft, np.array(d[part]['uv'], float), used, under, through   # (the body's UVs sit in the 2nd UDIM tile: u 1-2)
 
 
-def draw(Ft, UV, hidden, out, base=None):
-    img = Image.new('L', (SIZE, SIZE), 255); dr = ImageDraw.Draw(img); full = part = 0
-    for pass_ in (0, 1):   # grey edge band first, then black on top
-        for tri in Ft:
-            h = hidden[tri].sum()
-            if h == 0: continue
-            pts = [(UV[k][0] * SIZE, UV[k][1] * SIZE) for k in tri]
-            if pass_ == 0 and h < 3: part += 1; dr.polygon(pts, fill=77)
-            if pass_ == 1 and h == 3: full += 1; dr.polygon(pts, fill=0)
-    a = np.array(img); holes = binary_fill_holes(a < 128) & (a >= 128); a[holes] = 0
-    if base:
-        b = np.array(Image.open(base).convert('L').resize((SIZE, SIZE), Image.BILINEAR)); a = np.minimum(a, b)
+def ue_pixels(UV, res):
+    """UV -> the corner coordinates Unreal's geometry removal uses (MetaHumanGeometryRemoval.cpp ShouldStripTriangle:
+    floor(FMath::Wrap(uv * res + tiny, 0, res - 1))). The body's u 1-2 lands ONE pixel right of u - 1 (Wrap's range is
+    res - 1, not res): drawn without that, every map is off by a pixel."""
+    X = (np.asarray(UV, float) + 1e-4) * res; hi = res - 1.0
+    over = X > hi; X = np.where(over, np.mod(X - hi, hi), X); X = np.where(over & (X == 0), hi, X)
+    return np.floor(X).astype(int)
+
+
+def cells(P):
+    """The pixels Unreal tests for one triangle (corner coordinates P 3x2): every pixel x in [minx, maxx), y in
+    [miny, maxy) whose closed square touches the closed triangle (touching counts); a triangle thinner than a pixel
+    tests only its corner pixel. Removed only if ALL of them are <= MaxCullValue."""
+    mn, mx = P.min(0), P.max(0)
+    if mn[0] == mx[0] or mn[1] == mx[1]: return [(mn[0], mn[1])]
+    xs, ys = np.meshgrid(np.arange(mn[0], mx[0]), np.arange(mn[1], mx[1])); xs, ys = xs.ravel(), ys.ravel()
+    ok = np.ones(len(xs), bool)
+    for k in range(3):   # separating axis: each triangle edge normal (x and y axes are the bbox itself)
+        a, b, c = P[k], P[(k + 1) % 3], P[(k + 2) % 3]; nrm = np.array([a[1] - b[1], b[0] - a[0]], float)
+        side = np.dot(c - a, nrm); lim = np.dot(a, nrm)
+        corners = np.stack([np.dot(np.stack([xs + dx, ys + dy], 1), nrm) for dx in (0, 1) for dy in (0, 1)], 1)
+        ok &= ~((corners < lim).all(1) if side > 0 else (corners > lim).all(1)) if side != 0 else ok
+    return list(zip(xs[ok], ys[ok]))
+
+
+def draw(Ft, UV, hidden, out, base=None, size=SIZE):
+    """Black = removed: every pixel Unreal tests for a fully hidden triangle; grey = partly hidden (pulled in)."""
+    P = ue_pixels(UV, size)
+    a = np.full((size, size), 255, np.uint8); full = part = 0
+    hs = hidden[Ft].sum(1)
+    for tri in Ft[(hs > 0) & (hs < 3)]:
+        part += 1
+        for x, y in cells(P[tri]): a[y, x] = min(a[y, x], 77)
+    for tri in Ft[hs == 3]:
+        full += 1
+        for x, y in cells(P[tri]): a[y, x] = 0
+    holes = binary_fill_holes(a < 26) & (a >= 26); a[holes] = 0
+    if base:   # the outfit's own map (any size), re-sampled so each pixel holds what Unreal read at that UV
+        b = np.array(Image.open(base).convert('L')); bh, bw = b.shape
+        body = UV[:, 0].min() >= 1.0; px = np.arange(size)
+        u = (px - (1 if body else 0) + 0.5) / size + (1.0 if body else 0.0); v = (px + 0.5) / size
+        ix = ue_pixels(u, bw); iy = ue_pixels(v, bh)
+        a = np.minimum(a, b[np.ix_(iy.clip(0, bh - 1), ix.clip(0, bw - 1))])
     Image.fromarray(a).save(out)
     return full, part, int(holes.sum())
 
 
-if sys.argv[2] == '--check':
+def simulate(Ft, UV, img, cull=0.1):
+    """Unreal's removal on these triangles with this map: the triangles kept."""
+    a = np.array(Image.open(img).convert('L')).astype(float) / 255.0; res = a.shape[1]
+    P = ue_pixels(UV, res); keep = np.ones(len(Ft), bool)
+    dark = a[P[:, 1].clip(0, res - 1), P[:, 0].clip(0, res - 1)] <= cull
+    for n in np.nonzero(dark[Ft].any(1))[0]:
+        keep[n] = not all(a[y, x] <= cull for x, y in cells(P[Ft[n]]))
+    return keep
+
+
+if sys.argv[2] in ('--check', '--sim'):
+    # --sim <head.png> <body.png>: first Unreal's removal is replayed on the probe's meshes, then the check runs on what is left
     bad = 0
-    for part in ('face', 'body'):
+    for part, img in (('face', sys.argv[3] if sys.argv[2] == '--sim' else None), ('body', sys.argv[4] if sys.argv[2] == '--sim' else None)):
+        if img:
+            Ft0 = np.array(d[part]['t'], int); keep = simulate(Ft0, np.array(d[part]['uv'], float), img)
+            print('%s: map removes %d of %d triangles' % (part, (~keep).sum(), len(Ft0))); d[part]['t'] = Ft0[keep].tolist()
         F, Ft, UV, used, under, through = skin(part, 4.0, 6.0)
         print('%s: %d skin points in use, %d OUTSIDE the cloth (through it), %d under it (within 6 cm)' % (part, len(used), through.sum(), under.sum()))
         if through.sum():
@@ -83,6 +132,9 @@ if sys.argv[2] == '--check':
     sys.exit(0)
 for part, out, near, front, base in (('face', sys.argv[2], 4.0, 6.0, None), ('body', sys.argv[3], 6.0, 8.0, sys.argv[4] if len(sys.argv) > 4 else None)):
     F, Ft, UV, used, under, through = skin(part, near, front)
-    full, band, filled = draw(Ft, UV, under, out, base)
+    # a triangle with a corner through the cloth and the rest of it under the cloth goes whole (the grey band's pull-in
+    # alone left ~14 neck points out): its corners are all marked hidden
+    hid = under.copy(); poke = (through[Ft].any(1)) & (under[Ft].sum(1) >= 2); hid[Ft[poke].ravel()] = True
+    full, band, filled = draw(Ft, UV, hid, out, base)
     print('%s: %d skin points hidden (%d through the cloth); triangles removed %d, edge band %d, enclosed pixels filled %d -> %s'
           % (part, under.sum(), through.sum(), full, band, filled, out))

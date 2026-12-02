@@ -356,6 +356,13 @@ OUTFIT_MASKS = {
         'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_CabinHeadMask.png', '/Game/Outfits/DW_Vest_Tie_Outfit/DW_Vest_Tie_Outfit/Textures/T_ADP_CabinHeadMask', 2.0),
         'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_CabinBodyMask.png', '/Game/Outfits/DW_Vest_Tie_Outfit/DW_Vest_Tie_Outfit/Textures/T_ADP_CabinBodyMask', 0.0),
     },
+    # passengers' techwear (12-02: skin came through the yellow top at the collar, neck and wrists): drawn from MH_009's
+    # full meshes by Tools/outfit_skin_probe.py + Tools/outfit_skin_mask.py, pixel for pixel the way Unreal tests a
+    # triangle (all pixels it touches must be black); the body map keeps the outfit's own techwear_Body_Mask under it
+    '/Game/Outfits/techwearOutfit/WI_OA_techwearOutfit': {
+        'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_TechwearHeadMask.png', '/Game/Outfits/techwearOutfit/Textures/T_ADP_TechwearHeadMask', 2.0),
+        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_TechwearBodyMask.png', '/Game/Outfits/techwearOutfit/Textures/T_ADP_TechwearBodyMask', 0.0),
+    },
 }
 
 
@@ -372,7 +379,9 @@ def outfit_masks(item_path):
         ep = unreal.new_object(unreal.MetaHumanOutfitEditorPipeline, outer=p); p.set_editor_property('editor_pipeline', ep)
     changed = False
     for prop, (png, tex, shrink) in want.items():
-        if not eal.does_asset_exist(tex):
+        src = os.path.join(unreal.Paths.project_dir(), png)
+        upk = os.path.join(unreal.Paths.project_content_dir(), tex[len('/Game/'):] + '.uasset')
+        if not eal.does_asset_exist(tex) or (os.path.exists(upk) and os.path.getmtime(src) > os.path.getmtime(upk)):   # (a redrawn map is re-imported)
             t = unreal.AssetImportTask()
             t.filename = os.path.join(unreal.Paths.project_dir(), png)
             t.destination_path = tex.rsplit('/', 1)[0]; t.destination_name = tex.rsplit('/', 1)[1]
