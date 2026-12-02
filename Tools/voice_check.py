@@ -1,7 +1,7 @@
 """Every pre-made voice line proven whole, word for word (owner 2026-12-01: "make sure that every word is accounted for
 fully, audio spoken ... lock every single mistake and fault ... so it can be retried as often as I even want to").
 
-  python Tools/voice_check.py scan  [--part i/n] [--threads N]   every line of both passes: file there, whole (length,
+  python Tools/voice_check.py scan  [--parts 4] [--part i/n] [--threads N]   every line of both passes: file there, whole (length,
                                                                  silence), and every word heard (Whisper base.en)
   python Tools/voice_check.py retry [--gpu] [--takes N]           remake every locked line with new takes until one is
                                                                  proven; run it as often as wanted
@@ -178,6 +178,22 @@ def save(p, d):
     os.replace(tmp, p)
 
 
+def merge_save(p, mine, gone):
+    """Several scan parts side by side (12-02): each writes only its own keys into the file as it is now, under a lock
+    file, so no part wipes out another's results (a lock left by a killed part is taken over after 60 s)."""
+    lk = p + '.lock'
+    for _ in range(600):
+        try: os.close(os.open(lk, os.O_CREAT | os.O_EXCL)); break
+        except FileExistsError: time.sleep(0.1)
+    try:
+        cur = load(p, {})
+        for k in gone: cur.pop(k, None)
+        cur.update(mine); save(p, cur)
+    finally:
+        try: os.remove(lk)
+        except OSError: pass
+
+
 def fold_inbox(faults):
     """The generators' failures (_faults_new.jsonl) into the fault list; the inbox emptied."""
     try:
@@ -225,19 +241,39 @@ def path_of(v, sn):
 
 
 # ---------- scan ----------
+def scan_parts(a):
+    """scan without --part: the inbox folded once, then --parts runs side by side (12-02: Whisper on the CPU, 16
+    threads), each its own lines, results merged (merge_save); then the report."""
+    import subprocess
+    faults = load(FAULTS, {}); fold_inbox(faults)
+    th = max(1, (os.cpu_count() or a.threads) // a.parts)   # (the whole processor: nothing else runs by then)
+    ps = [subprocess.Popen([sys.executable, '-I', os.path.abspath(__file__), 'scan', '--part', f'{i}/{a.parts}',
+                            '--threads', str(th)]) for i in range(a.parts)]
+    rc = max(p.wait() for p in ps)
+    report()
+    p1.log(f'voice check finished: {a.parts} parts, exit {rc}')
+
+
 def scan(a):
+    if not a.part and a.parts > 1:
+        return scan_parts(a)
     import soundfile as sf
     jobs = all_jobs()
     if a.part:
         i, n = (int(x) for x in a.part.split('/')); jobs = jobs[i::n]
     faults, checked = load(FAULTS, {}), load(CHECKED, {})
-    fold_inbox(faults)
+    if not a.part:
+        fold_inbox(faults)
+    f_set, f_gone, c_set, c_gone = {}, set(), {}, set()   # (this part's own changes, for merge_save)
+    def keep():
+        if a.part: merge_save(FAULTS, f_set, f_gone); merge_save(CHECKED, c_set, c_gone)
+        else: save(FAULTS, faults); save(CHECKED, checked)
     ear = Ear(a.threads)
     todo, missing, t0 = [], 0, time.time()
     for sn, v in jobs:
         p, k = path_of(v, sn), f'{v}/{p1.key(sn)}'
         if not os.path.exists(p):
-            lock(faults, v, sn, 'missing', ''); missing += 1; continue
+            lock(faults, v, sn, 'missing', ''); missing += 1; f_set[k] = faults[k]; f_gone.discard(k); continue
         st = os.stat(p)
         if checked.get(k) == [st.st_size, int(st.st_mtime)]:
             continue
@@ -254,14 +290,17 @@ def scan(a):
             why = p1.bad_take(sn, w, True, sr) or word_check(sn, h)
             if why:
                 lock(faults, v, sn, why, h.strip()); checked.pop(k, None); bad += 1
+                f_set[k] = faults[k]; f_gone.discard(k); c_gone.add(k); c_set.pop(k, None)
             else:
                 checked[k] = [st.st_size, int(st.st_mtime)]; faults.pop(k, None)
+                c_set[k] = checked[k]; c_gone.discard(k); f_gone.add(k); f_set.pop(k, None)
         if (b // 16) % 25 == 0 or b + 16 >= len(todo):
-            save(FAULTS, faults); save(CHECKED, checked)
+            keep()
             el = time.time() - t0; dn = min(b + 16, len(todo))
             p1.log(f'voice check: {dn}/{len(todo)} heard, {bad} faulty, ~{(len(todo) - dn) * el / max(dn, 1) / 3600:.1f} h left')
-    save(FAULTS, faults); save(CHECKED, checked); report()
-    p1.log(f'voice check finished: {len(todo)} heard, {bad} faulty, {missing} missing, {len(faults)} locked in all')
+    keep()
+    if not a.part: report()
+    p1.log(f'voice check {a.part + " " if a.part else ""}finished: {len(todo)} heard, {bad} faulty, {missing} missing, {len(faults)} locked in all')
 
 
 # ---------- retry ----------
@@ -343,6 +382,7 @@ def main():
     ap.add_argument('mode', choices=['scan', 'retry', 'report', 'ear', 'test'])
     ap.add_argument('--part', default='')
     ap.add_argument('--threads', type=int, default=2)
+    ap.add_argument('--parts', type=int, default=4, help='scan: runs side by side (threads shared between them)')
     ap.add_argument('--gpu', action='store_true')
     ap.add_argument('--takes', type=int, default=8)
     a = ap.parse_args()
