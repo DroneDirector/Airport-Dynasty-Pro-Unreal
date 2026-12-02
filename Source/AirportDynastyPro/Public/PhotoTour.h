@@ -29,7 +29,7 @@ private:
 	class APointLight* Fill = nullptr;
 	float HeadZ = 160.f;
 	// the apron spot (world, on the measured surface), the way from the person to the camera, the sun on the face
-	bool bSpotSet = false, bParked = false;
+	bool bSpotSet = false, bParked = false, bSunSet = false;
 	FVector Spot = FVector::ZeroVector, CamWay = FVector(0.f, -1.f, 0.f);
 	float SunLux = 10.f, SunOnFace = 0.f;
 	void Shoot(const FString& Name);

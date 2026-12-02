@@ -22,6 +22,7 @@
 #include "EngineUtils.h"
 #include "Engine/DirectionalLight.h"
 #include "Components/LightComponent.h"
+#include "SunClock.h"
 
 #pragma region Views
 namespace
@@ -65,6 +66,15 @@ void APhotoTour::Tick(float Dt)
 		FString List;
 		if (FParse::Value(FCommandLine::Get(), TEXT("PeopleShots="), List, false)) List.ParseIntoArray(Who, TEXT(","), true);
 		if (Who.Num()) ADP_LOG(TEXT("PhotoTour: pictures of %d people"), Who.Num());
+	}
+	// daylight for every picture (owner 12-02: dark at 18:00 in December, the person must be clearly seen): the sun held at
+	// 13:00 site time unless -SunHour= says otherwise
+	if (!bSunSet)
+	{
+		bSunSet = true;
+		float H = 13.f; FParse::Value(FCommandLine::Get(), TEXT("SunHour="), H);
+		ASunClock::HourOverride = FMath::Clamp(H, 0.f, 23.99f); ASunClock::Refresh();
+		ADP_LOG(TEXT("PhotoTour: the sun held at %.2f h"), ASunClock::HourOverride);
 	}
 	if (Who.Num()) { PeopleTick(); return; }
 	const int32 Want = Clock < Settle ? -1 : FMath::FloorToInt((Clock - Settle) / Each);
