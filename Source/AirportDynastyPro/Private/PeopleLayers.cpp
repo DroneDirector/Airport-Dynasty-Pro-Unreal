@@ -29,7 +29,7 @@ namespace
 		TWeakObjectPtr<AActor> A; TWeakObjectPtr<USkeletalMeshComponent> Body, Light; TWeakObjectPtr<ULODSyncComponent> Sync;
 		TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts;
 		float Full = 0.f;                 // (the distance set on all of it; 1: only the light one is drawn)
-		bool bFade = false, bFar = false, bWholeSeen = false, bSharp = false;
+		bool bFade = false, bFar = false, bWholeSeen = false, bSharp = false, bClose = false;
 	};
 	TArray<FOne> Ones;
 
@@ -196,6 +196,14 @@ void ADPLayers::Tick(UWorld* W, float Dt)
 			O.bSharp = bSharp;
 			TInlineComponentArray<USkeletalMeshComponent*> Sks(A);
 			for (USkeletalMeshComponent* S : Sks) if (S != Light) S->bEnableUpdateRateOptimizations = !bSharp;
+		}
+		// close up (owner 12-02: no jagged chin or jaw line): within a few metres face, body and clothes keep their finest
+		// model whatever the screen size says, so the outline stays round; let go again beyond it (crowds stay cheap)
+		if (const bool bClose = D < 600.f; bClose != O.bClose)
+		{
+			O.bClose = bClose;
+			TInlineComponentArray<USkeletalMeshComponent*> Sks(A);
+			for (USkeletalMeshComponent* S : Sks) if (S != Light && (S != Body || !O.bFar)) S->SetForcedLOD(bClose ? 1 : 0);
 		}
 		if (!Light) continue;
 		// (let go only when far and not seen for a while: a camera cut back to them must not show the light one close up)

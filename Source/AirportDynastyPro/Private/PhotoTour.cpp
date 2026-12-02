@@ -16,6 +16,12 @@
 #include "Engine/PointLight.h"
 #include "Engine/GameViewportClient.h"
 #include "HighResScreenshot.h"
+#include "Airfield.h"
+#include "ParkedAircraft.h"
+#include "BabylonModel.h"
+#include "EngineUtils.h"
+#include "Engine/DirectionalLight.h"
+#include "Components/LightComponent.h"
 
 #pragma region Views
 namespace
@@ -27,9 +33,16 @@ namespace
 		{TEXT("Jetways"),        FVector(58, 12, 120),   FVector(28, 4, 95)},
 	};
 	constexpr float Settle = 25.f, Each = 6.f;
-	// the people pictures: a person 15 m into the Grand Hall, facing the main entrance; each gets 10 s (clothes, hair
-	// and textures follow a frame at a time), the full-length picture at 6 s, the face at 9 s
-	const FVector PersonAt(78.f, 0.f, 16.f), FullFrom(78.f, 1.05f, 12.6f), FaceFrom(78.f, 1.62f, 15.05f);
+	// the people pictures (owner 12-02: outside on the apron, airliners and the terminal behind): a person on the apron
+	// behind the tails of stands 10 and 11, halfway between their centre lines (airfield plan x, y; the stands' boxes
+	// end at y 164.5, taxilane T's edge is at 205.5), clear of both A320s' tailplanes (14 m to either side) and of the
+	// jetways (at the noses, y 120); the camera on the taxilane side looking back at the terminal, so the two aircraft
+	// and the terminal between them fill the background. Each gets 10 s (clothes, hair and textures follow a frame at a
+	// time), the full-length picture at 6 s, the face at 9 s.
+	const FVector2f PersonAt(-164.1f, 172.f);
+	const TCHAR* const PhotoStands[] = {TEXT("STAND-9"), TEXT("STAND-10"), TEXT("STAND-11"), TEXT("STAND-12")};
+	constexpr float PhotoFullBack = 3.4f, PhotoCamUp = 1.05f, PhotoFaceBack = 0.95f;   // (m: the camera's distance and height)
+	constexpr float PhotoSwingMax = 30.f;   // (degrees the camera may swing round the person towards the sun, the terminal still behind)
 	constexpr float PersonEach = 10.f, FullAt = 6.f, FaceAt = 9.f;
 }
 #pragma endregion
@@ -94,27 +107,70 @@ void APhotoTour::PeopleTick()
 {
 	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
 	AADPPeople* People = AADPPeople::Get(GetWorld());
+	// the airliners behind the person: no career runs here, so the stands stand empty; his A320 parked on stands 9 to 12
+	// the way the game parks it (ParkedAircraft: nose tyre on the stop bar), once the airfield is built, any stand that
+	// already has one left out (as the Views test's "park"). The settle clock starts again so their shaders and
+	// textures are in before the first picture.
+	if (!bParked)
+	{
+		TActorIterator<AAirfield> F(GetWorld());
+		if (!F) return;
+		bParked = true;
+		TSet<FName> Taken;
+		for (TActorIterator<ABabylonModel> It(GetWorld()); It; ++It) Taken.Append(It->Tags);
+		FAirfieldData Some = F->Data();
+		Some.Stands.RemoveAll([&](const FAirfieldData::FStand& St)
+		{
+			bool bWanted = false;
+			for (const TCHAR* Id : PhotoStands) bWanted |= St.Id == Id;
+			return !bWanted || Taken.Contains(FName(*(St.Id + TEXT("/A320"))));
+		});
+		const int32 N = ADPParked::Place(GetWorld(), Some);
+		ADP_LOG(TEXT("PhotoTour: %d A320s parked behind the people's spot (%d stands free of %d)"), N, Some.Stands.Num(), int32(UE_ARRAY_COUNT(PhotoStands)));
+		if (N < Some.Stands.Num()) ADP_WARN(TEXT("PhotoTour: only %d of %d aircraft parked (model missing?): the background shows empty stands"), N, Some.Stands.Num());
+		Clock = 0.f;
+		return;
+	}
 	if (!PC || !People || Clock < Settle) return;
 	const float T = Clock - Settle;
 	const int32 I = FMath::FloorToInt(T / PersonEach);
 	const float In = T - I * PersonEach;
 	if (I >= Who.Num()) { ADP_LOG(TEXT("PhotoTour: people pictures done")); FGenericPlatformMisc::RequestExit(false); return; }
 	const FString Name = Who[I].TrimStartAndEnd();
-	const FVector Spot = FTerminalPlan::ToWorld(PersonAt.X, PersonAt.Y, PersonAt.Z);
+	// the apron's own surface under the spot (a look straight down; the grade where nothing is met), measured once
+	if (!bSpotSet)
+	{
+		bSpotSet = true;
+		const float H = AAirfield::SurfaceAt(GetWorld(), PersonAt.X, PersonAt.Y);
+		Spot = FTerminalPlan::ToWorld(PersonAt.X, H, PersonAt.Y);
+		ADP_LOG(TEXT("PhotoTour: apron spot plan (%.1f, %.1f), ground %.2f m"), PersonAt.X, PersonAt.Y, H);
+	}
 	if (I != Shot)
 	{
 		Shot = I;
 		if (AActor* Old = Standing.Get()) Old->Destroy();
-		// facing the camera (towards the entrance: plan -z)
-		const FVector Toward = FTerminalPlan::ToWorld(FullFrom.X, 0.f, FullFrom.Z);
-		Standing = People->Spawn(Name, Spot, (Toward - Spot).Rotation().Yaw);
+		// the camera's side: from the taxilane towards the terminal (plan +y is world -y), swung up to 30 degrees round
+		// towards the sun so the sun lights the face and clothes rather than the back
+		CamWay = FVector(0.f, -1.f, 0.f);
+		ADirectionalLight* SunNow = Cast<ADirectionalLight>(UGameplayStatics::GetActorOfClass(this, ADirectionalLight::StaticClass()));
+		if (SunNow)
+		{
+			const FVector ToSun = (-SunNow->GetActorForwardVector()).GetSafeNormal2D();
+			if (!ToSun.IsNearlyZero())
+			{
+				const float Turn = FMath::RadiansToDegrees(FMath::Atan2(FVector::CrossProduct(CamWay, ToSun).Z, FVector::DotProduct(CamWay, ToSun)));
+				CamWay = CamWay.RotateAngleAxis(FMath::Clamp(Turn, -PhotoSwingMax, PhotoSwingMax), FVector::UpVector);
+			}
+		}
+		// facing the camera
+		Standing = People->Spawn(Name, Spot, CamWay.Rotation().Yaw);
 		if (!Standing.IsValid()) { ADP_WARN(TEXT("PhotoTour: %s could not be placed, skipped"), *Name); return; }
-		ADP_LOG(TEXT("PhotoTour: %s standing in the Grand Hall"), *Name);
+		ADP_LOG(TEXT("PhotoTour: %s standing on the apron behind stands 10 and 11, camera looking at yaw %.0f"), *Name, (-CamWay).Rotation().Yaw);
 		// apron roles wear their radio headset in the pictures too, as on duty (StaffPeople, TugCrew): the role is the
 		// name's last part (MH_080_ground)
 		{
-			FString Role; Name.Split(TEXT("_"), nullptr, &Role, ESearchCase::IgnoreCase, ESearchDir::FromEnd);
-			if (APaxProps::ApronRole(Role))
+			FString JobName; Name.Split(TEXT("_"), nullptr, &JobName, ESearchCase::IgnoreCase, ESearchDir::FromEnd);
+			if (APaxProps::ApronRole(JobName))
 			{
 				AADPPeople::FWho* Hw = People->Find(Standing.Get());
 				if (Hw && Hw->Body) APaxProps::Headset(Standing.Get(), Hw->Body);
@@ -123,23 +179,43 @@ void APhotoTour::PeopleTick()
 		}
 		FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		if (!Cam) Cam = GetWorld()->SpawnActor<ACameraActor>(FVector::ZeroVector, FRotator::ZeroRotator, P);
-		if (Cam) { PC->SetViewTargetWithBlend(Cam, 0.f); Cam->GetCameraComponent()->bConstrainAspectRatio = false; }
-		// lit from the front, never on the dark side (owner 12-01: test pictures of outfits and vehicles must show every
-		// detail): a soft light beside the camera and a brighter key light 45 degrees to one side, no shadows
-		auto MakeLight = [&](float Candelas) -> APointLight*
+		if (Cam)
 		{
-			APointLight* A = GetWorld()->SpawnActor<APointLight>(FVector::ZeroVector, FRotator::ZeroRotator, P);
-			if (UPointLightComponent* L = A ? A->PointLightComponent : nullptr)
+			PC->SetViewTargetWithBlend(Cam, 0.f);
+			UCameraComponent* CC = Cam->GetCameraComponent();
+			CC->bConstrainAspectRatio = false;
+			// daylight, not washed out (owner 12-02): the exposure held in a narrow band round noon sunshine (our sun is
+			// 10 lux, noon in sunshine about +2 EV100: SunClock.cpp), a little darker than the auto value and settling
+			// fast, so the bright apron and sky neither push the person into shadow nor burn the clothes white
+			FPostProcessSettings& PPS = CC->PostProcessSettings;
+			CC->PostProcessBlendWeight = 1.f;
+			PPS.bOverride_AutoExposureMethod = true; PPS.AutoExposureMethod = AEM_Histogram;
+			PPS.bOverride_AutoExposureMinBrightness = true; PPS.AutoExposureMinBrightness = 1.5f;
+			PPS.bOverride_AutoExposureMaxBrightness = true; PPS.AutoExposureMaxBrightness = 3.f;
+			PPS.bOverride_AutoExposureBias = true; PPS.AutoExposureBias = -0.3f;
+			PPS.bOverride_AutoExposureSpeedUp = true; PPS.AutoExposureSpeedUp = 10.f;
+			PPS.bOverride_AutoExposureSpeedDown = true; PPS.AutoExposureSpeedDown = 10.f;
+		}
+		// the sun is the light; one soft fill beside the camera only lifts the shadowed side of the face (set each frame
+		// against the sun's own strength: a few tenths of it, more when the sun is behind the person), no shadows. The
+		// indoor key (450 cd) and fill (300 cd) are gone: at a metre they were 30 to 45 times our 10 lux sun.
+		if (!Fill)
+		{
+			Fill = GetWorld()->SpawnActor<APointLight>(FVector::ZeroVector, FRotator::ZeroRotator, P);
+			if (UPointLightComponent* L = Fill ? Fill->PointLightComponent : nullptr)
 			{
 				L->SetMobility(EComponentMobility::Movable);
-				L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(Candelas);
-				L->SetSourceRadius(80.f); L->SetAttenuationRadius(1200.f); L->SetCastShadows(false);
-				L->SetLightColor(FLinearColor(1.f, 0.96f, 0.9f));
+				L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(0.f);
+				L->SetSourceRadius(80.f); L->SetAttenuationRadius(800.f); L->SetCastShadows(false);
+				L->SetLightColor(FLinearColor(1.f, 0.97f, 0.93f));
 			}
-			return A;
-		};
-		if (!Fill) Fill = MakeLight(300.f);   // (owner 12-01: lit, but not washed out)
-		if (!Key) Key = MakeLight(450.f);
+		}
+		SunLux = 10.f; SunOnFace = 0.f;
+		if (SunNow && SunNow->GetLightComponent())
+		{
+			SunLux = FMath::Max(SunNow->GetLightComponent()->Intensity, 0.f);
+			SunOnFace = FVector::DotProduct(-SunNow->GetActorForwardVector(), CamWay);   // (1: the sun straight on the face)
+		}
 		// the head's height from the skeleton (people are 1.55 to 1.95 m tall)
 		HeadZ = 160.f;
 		TArray<USkeletalMeshComponent*> Meshes; Standing->GetComponents(Meshes);
@@ -164,11 +240,18 @@ void APhotoTour::PeopleTick()
 	}
 	// the camera: full length (head to shoes, a little floor) first, then face and shoulders
 	const bool bFace = In >= FullAt + 0.5f;
-	FVector From = FTerminalPlan::ToWorld(bFace ? FaceFrom.X : FullFrom.X, bFace ? FaceFrom.Y : FullFrom.Y, bFace ? FaceFrom.Z : FullFrom.Z);
+	FVector From = Spot + CamWay * ((bFace ? PhotoFaceBack : PhotoFullBack) * 100.f) + FVector(0, 0, PhotoCamUp * 100.f);
 	if (bFace) From.Z = Spot.Z + HeadZ + 5.f;   // eye height (the head bone sits at the jaw), looking at the face
 	const FVector Look = Spot + FVector(0, 0, bFace ? HeadZ - 2.f : 95.f);   // (face: head and shoulders; full length: shoes to the top of the head)
-	if (Fill) Fill->SetActorLocation(From + FVector(0, 0, 60.f) + (From - Spot).GetSafeNormal2D() * 30.f);
-	if (Key) Key->SetActorLocation(Spot + FVector(0, 0, 150.f) + (From - Spot).GetSafeNormal2D().RotateAngleAxis(45.f, FVector::UpVector) * 260.f);
+	if (Fill)
+	{
+		const FVector LightAt = From + FVector(0, 0, 60.f) + CamWay * 30.f;
+		Fill->SetActorLocation(LightAt);
+		// the light wanted on the face: 0.15 of the sun's when the sun lights the face, up to 0.4 when it is behind
+		const float WantLux = SunLux * FMath::Lerp(0.4f, 0.15f, FMath::Clamp(SunOnFace * 0.5f + 0.5f, 0.f, 1.f));
+		const float Metres = float(FVector::Dist(LightAt, Spot + FVector(0, 0, HeadZ))) / 100.f;
+		if (UPointLightComponent* L = Fill->PointLightComponent) L->SetIntensity(WantLux * Metres * Metres);
+	}
 	Cam->SetActorLocationAndRotation(From, (Look - From).Rotation());
 	Cam->GetCameraComponent()->SetFieldOfView(bFace ? 55.f : 65.f);   // (65: 2.4 m of height at 3.4 m - the tallest, 1.95 m, whole)
 	static int32 Taken = -1;

@@ -2,7 +2,7 @@
 // at each set view in turn (the terminal from behind at an angle, from the front at an angle, close to the jetways),
 // takes a picture without the interface into Saved/Screenshots, and closes the game.
 // -PeopleShots=MH_137_police,MH_138_police,... (owner, 2026-12-01: a picture of every new airport worker and some
-// passengers): instead of the views, each person stands in turn in the Grand Hall, a full-length picture and one of the
+// passengers): instead of the views, each person stands in turn on the apron behind stands 10 and 11 (12-02), a full-length picture and one of the
 // face and shoulders, then the next; the files are named after the person.
 #pragma once
 
@@ -27,8 +27,11 @@ private:
 	TWeakObjectPtr<AActor> Standing;
 	class ACameraActor* Cam = nullptr;
 	class APointLight* Fill = nullptr;
-	class APointLight* Key = nullptr;
 	float HeadZ = 160.f;
+	// the apron spot (world, on the measured surface), the way from the person to the camera, the sun on the face
+	bool bSpotSet = false, bParked = false;
+	FVector Spot = FVector::ZeroVector, CamWay = FVector(0.f, -1.f, 0.f);
+	float SunLux = 10.f, SunOnFace = 0.f;
 	void Shoot(const FString& Name);
 	void PeopleTick();
 };

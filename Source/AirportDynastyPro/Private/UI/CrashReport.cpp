@@ -3,6 +3,7 @@
 // what you were doing (the breadcrumb the game keeps on disk), with a button that writes it as an e-mail to
 // crashlog@airportdynasty.com in your own mail program, where you see it and send it yourself.
 #include "UI/ADPHUD.h"
+#include "ADPLog.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
@@ -83,7 +84,11 @@ bool AADPHUD::FindNewCrash()
 		*(NewestAt + (FDateTime::Now() - FDateTime::UtcNow())).ToString(TEXT("%Y-%m-%d %H:%M")), *UpdaterVersion(),
 		*Unxml(Between(Xml, TEXT("<BuildVersion>"), TEXT("</BuildVersion>"))), Crumb.IsEmpty() ? TEXT("(not known)") : *Crumb,
 		Error.IsEmpty() ? TEXT("(no message)") : *Error, Stack.IsEmpty() ? TEXT("(not recorded)\n") : *Stack);
-	return true;
+	// (owner 12-02: never over the screen unless he asks for it - the report goes to a file and the log instead;
+	//  -ShowCrashReport on the command line shows the box as before)
+	FFileHelper::SaveStringToFile(CrashText, *(FPaths::ProjectSavedDir() / TEXT("LastCrash-Report.txt")));
+	ADP_WARN(TEXT("Crash last time (%s), report in Saved/LastCrash-Report.txt: %s"), *Newest, *Error.Left(300));
+	return FParse::Param(FCommandLine::Get(), TEXT("ShowCrashReport"));
 }
 
 void AADPHUD::SendCrashMail()
