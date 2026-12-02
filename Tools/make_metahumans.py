@@ -341,7 +341,7 @@ ROLE_OUTFITS = {
     #  default t-shirt + shorts only for a role he has given no clothes. Ground: his boots and yellow vest, no shirt or
     #  trousers for now (he changes it later). Fire: nothing assigned yet -> the default garment alone)
     'ground': [('/Game/Outfits/Boots/WI_OA_Boots', '/Game/Outfits/V-Y/WI_V-Y')],
-    'fire': [DEFAULT_GARMENT],
+    'fire': [('/Game/Outfits/FireFighter_Cloth/WI_FireFighter_Cloth',)],   # (owner's own firefighter outfit 12-02, nothing under it)
 }
 
 
@@ -566,6 +566,47 @@ def fix_hair_lods(groom):
         log('%s: hair levels without their own geometry set to strands: %s%s' % (groom.get_name(), ', '.join(changed), '' if got else ' (NOT TAKEN)'))
 
 
+# fire (owner 12-02): his firefighter outfit comes in Red / DarkBlue / Black / Bege; its materials have no parameters
+# and use Bege. Airport fire services in Switzerland wear dark navy turnout gear: navy copies of the jacket and trousers
+# materials (base colour texture swapped) and black boots, made once and put on every firefighter's slots.
+FF = '/Game/Outfits/FireFighter_Cloth/FireFighter_Cloth/'
+FF_SWAP = {'M_Jacket_Fire': ('T_Jacket_Fire_DarkBlue_BaseColor', 'M_Jacket_Fire_Navy'),
+           'M_Pants_Fire': ('T_Pants_Fire_DarkBlue_BaseColor', 'M_Pants_Fire_Navy'),
+           'M_Boots_Fire': ('T_Boots_Black_BaseColor', 'M_Boots_Fire_Black')}
+
+def fire_material(src):
+    tex, dst = FF_SWAP[src]
+    path = FF + 'Materials/' + dst
+    if eal.does_asset_exist(path): return unreal.load_asset(path)
+    m = eal.duplicate_asset(FF + 'Materials/' + src, path)
+    mel = unreal.MaterialEditingLibrary
+    node = mel.get_material_property_input_node(m, unreal.MaterialProperty.MP_BASE_COLOR) if m else None
+    if not isinstance(node, unreal.MaterialExpressionTextureBase):
+        log('fire colour: %s base colour is not a plain texture (%s), kept as it is' % (src, type(node).__name__))
+        return None
+    node.set_editor_property('texture', unreal.load_asset(FF + 'Textures/' + tex))
+    mel.recompile_material(m); eal.save_asset(path)
+    log('fire colour: %s made from %s with %s' % (dst, src, tex))
+    return m
+
+def fire_colours(name, base):
+    for p in eal.list_assets(base + '/Clothing', recursive=False, include_folder=False):
+        sk = unreal.load_asset(p.split('.')[0])
+        if not isinstance(sk, unreal.SkeletalMesh): continue
+        mats, hit = sk.get_editor_property('materials'), []
+        for i in range(len(mats)):
+            m = mats[i]
+            mi = m.get_editor_property('material_interface')
+            src = mi.get_name() if mi else ''
+            if src in FF_SWAP:
+                new = fire_material(src)
+                if new: m.set_editor_property('material_interface', new); hit.append(src + ' -> ' + new.get_name())
+            mats[i] = m
+        if hit:
+            sk.set_editor_property('materials', mats)
+            log('%s %s: %s' % (name, sk.get_name(), ', '.join(hit)))
+
+
 def after_build(name):
     base = OUT + '/Built/' + name
     for p in eal.list_assets(base + '/Grooms', recursive=True, include_folder=False):
@@ -573,7 +614,8 @@ def after_build(name):
         if isinstance(a, unreal.GroomAsset):
             fix_hair_lods(a)
     role, cols, layers = _WORN.get(name, (None, None, ()))
-    if role in ('ground', 'fire'):   # (fire wear the same garment + jeans: same shorts and t-shirt fault)
+    if role == 'fire': fire_colours(name, base)
+    if role == 'ground':
         prim = unreal.LinearColor(cols[0][0], cols[0][1], cols[0][2], 1)
         mel = unreal.MaterialEditingLibrary
         mis = {}
