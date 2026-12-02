@@ -15,7 +15,7 @@ import make_metahumans as mm
 out = []
 for name in sorted(os.listdir(os.path.join(ROOT, 'Content', 'People', 'Built'))):
     m = re.match(r'^MH_(\d+)_([a-z]+)$', name)
-    if not m or int(m.group(1)) >= 910: continue   # (MH_91n: built from another person (she), not in the crowd)
+    if not m or int(m.group(1)) >= 900: continue   # (MH_900: the player, MH_91n: built from another person (she); not in the crowd)
     p = mm.person(int(m.group(1)))
     out.append({'name': name, 'i': p['i'], 'role': p['role'], 'female': bool(p['female']), 'age': int(p['age']), 'teen': bool(p.get('teen', False)),
                 'build': p['build'], 'skin': p['skin_u']})
