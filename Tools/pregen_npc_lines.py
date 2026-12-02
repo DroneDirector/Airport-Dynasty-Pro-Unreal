@@ -161,7 +161,7 @@ def setup_gpu(cb, log_fn):
         if k not in cb._sessions:
             so = ort.SessionOptions(); so.enable_mem_pattern = False; so.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
             try:
-                cb._sessions[k] = ort.InferenceSession(os.path.join(cb.MODEL_DIR, name + '.onnx'), so,
+                cb._sessions[k] = ort.InferenceSession(cb.model_path(name), so,
                                                        providers=['DmlExecutionProvider', 'CPUExecutionProvider'])
                 log_fn(f'GPU: {name} on {cb._sessions[k].get_providers()}')
             except Exception as e:
@@ -270,6 +270,7 @@ def add_common_args(ap):
     ap.add_argument('--spread', default='1', help="voices past a person's own Spread() may take (Tools/voice_roles.py): 0, 1, 2, band, all")
     ap.add_argument('--gpu', action='store_true', help='DirectML (venv-dml), CPU fallback')
     ap.add_argument('--part', default='', help='i/n: make only every n-th file starting at i (several runs side by side)')
+    ap.add_argument('--decoder', default='turbo', help="turbo (the game's default, ~5x faster) or full")
     ap.add_argument('--lm', default='', help='language model variant: q4 (CPU default) or fp16 (GPU default)')
 
 
@@ -293,9 +294,11 @@ def run_jobs(a, jobs, tag=''):
     if a.part:   # (12-01: the GPU idles while one run's small model works on the CPU - 3 runs side by side, own files each)
         i, n = (int(x) for x in a.part.split('/'))
         jobs = jobs[i::n]; tag = f'{tag}part {i}/{n} '
+    import chatterbox_ref
+    chatterbox_ref.DECODER = a.decoder
     mk = Maker(a.gpu, a.lm, a.threads, log)
     done, made, t0, mb = 0, 0, time.time(), 0.0
-    log(f'{tag}start: {len(jobs)} files ({"GPU " + mk.lm if mk.gpu_off else "CPU q4"}) -> {a.out}')
+    log(f'{tag}start: {len(jobs)} files ({"GPU " + mk.lm if mk.gpu_off else "CPU q4"}, decoder {a.decoder}) -> {a.out}')
     for sn, v in jobs:
         done += 1
         path = os.path.join(a.out, v, key(sn) + '.ogg')

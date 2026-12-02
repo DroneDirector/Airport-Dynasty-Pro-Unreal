@@ -278,6 +278,16 @@ def make_voices():
 _sessions = {}
 
 
+# the decoder: 'turbo' (12-02: the game's default, Chatterbox.cpp; distilled, few flow steps: 4.3 s against 21.6 s for the
+# same 22.9 s of speech on DirectML, same machine-checked word error rate, Tools/chatterbox_compare.py) or 'full'
+DECODER = 'turbo'
+TURBO = 'F:/ADP-Voice/chatterbox-turbo/single/conditional_decoder_turbo.onnx'
+
+
+def model_path(name):
+    return TURBO if name == 'conditional_decoder_turbo' else os.path.join(MODEL_DIR, name + '.onnx')
+
+
 def session(name, threads=4):
     import onnxruntime as ort
     key = (name, threads)
@@ -285,7 +295,7 @@ def session(name, threads=4):
         so = ort.SessionOptions()
         so.intra_op_num_threads = threads
         so.inter_op_num_threads = 1
-        _sessions[key] = ort.InferenceSession(os.path.join(MODEL_DIR, name + '.onnx'), so,
+        _sessions[key] = ort.InferenceSession(model_path(name), so,
                                               providers=['CPUExecutionProvider'])
     return _sessions[key]
 
@@ -341,7 +351,10 @@ def speech_tokens(text, voice, exaggeration=0.5, lm='q4', threads=4, max_new_tok
 def decode(speech, voice, threads=4):
     """The decoder half: speech tokens -> wav float32 24 kHz (new speech only), seconds taken."""
     t = time.perf_counter()
-    wav = session('conditional_decoder', threads).run(None, {
+    turbo = DECODER == 'turbo' and os.path.exists(TURBO)
+    if turbo:   # (the turbo decoder wants 3 silence tokens (4299) at the end, its model card; Chatterbox.cpp does the same)
+        speech = np.concatenate([speech, np.full((1, 3), 4299, np.int64)], axis=1)
+    wav = session('conditional_decoder_turbo' if turbo else 'conditional_decoder', threads).run(None, {
         'speech_tokens': speech.astype(np.int64), 'speaker_embeddings': voice[2].astype(np.float32),
         'speaker_features': voice[3].astype(np.float32)})[0][0]
     return wav, time.perf_counter() - t
