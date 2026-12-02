@@ -363,8 +363,9 @@ def dress(ch, spec, info, rng):
         return items[rng.randrange(len(items))] if items else None
     long_ok = (lambda p: True) if spec['female'] else (lambda p: '_l_' not in p or rng.random() < 0.1)
     # under a uniform cap (police, security): men short hair only, women tied up or short (real service rule; long or
-    # bob hair stuck out under the cap of MH_137 in the 12-01 pictures)
-    if spec['role'] in ('police', 'security'):
+    # bob hair stuck out under the cap of MH_137 in the 12-01 pictures). Apron crew too (owner 12-02): the radio headset's
+    # band crosses the head, and long hair is tied up near engines and propellers (real ramp safety rule)
+    if spec['role'] in ('police', 'security', 'ground'):
         capped = ('_s_', 'lowponytail', 'pulledback', 'updo', 'sweptup') if spec['female'] else ('_s_',)
         long_ok = lambda p: any(k in p for k in capped) and not any(k in p for k in ('bob', 'pixie', 'cornrows', 'ponytail', 'updo')) if not spec['female'] else any(k in p for k in capped) and 'bob' not in p
     # airline grooming rules (cabin crew and pilots, real uniform standards; MH_051 had a mohawk in the 12-01 pictures):
