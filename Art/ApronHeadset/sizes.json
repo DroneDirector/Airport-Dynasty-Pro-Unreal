@@ -1,0 +1,183 @@
+{
+ "note": "metres, Blender axes: origin = midpoint between the ear-cup centres, +z up, +y = the wearer's front, +x = the wearer's right; Unreal (x, -y, z) * 100. Each part's location = its pivot.",
+ "parts": {
+  "CupL": {
+   "pivot": [
+    -0.075,
+    0.0,
+    0.0
+   ],
+   "size": [
+    0.0693,
+    0.082,
+    0.085
+   ],
+   "tris": 21776,
+   "materials": [
+    "HS_HiVisShell",
+    "HS_BlackPlastic",
+    "HS_Foam",
+    "HS_Cushion",
+    "HS_GlossBlack"
+   ]
+  },
+  "CupR": {
+   "pivot": [
+    0.075,
+    0.0,
+    0.0
+   ],
+   "size": [
+    0.0706,
+    0.082,
+    0.085
+   ],
+   "tris": 21776,
+   "materials": [
+    "HS_HiVisShell",
+    "HS_BlackPlastic",
+    "HS_Foam",
+    "HS_Cushion",
+    "HS_GlossBlack"
+   ]
+  },
+  "YokeL": {
+   "pivot": [
+    -0.11,
+    0.0,
+    0.0
+   ],
+   "size": [
+    0.0144,
+    0.0932,
+    0.1152
+   ],
+   "tris": 4304,
+   "materials": [
+    "HS_BlackPlastic",
+    "HS_GlossBlack"
+   ]
+  },
+  "YokeR": {
+   "pivot": [
+    0.11,
+    0.0,
+    0.0
+   ],
+   "size": [
+    0.0144,
+    0.0932,
+    0.1152
+   ],
+   "tris": 4304,
+   "materials": [
+    "HS_BlackPlastic",
+    "HS_GlossBlack"
+   ]
+  },
+  "Headband": {
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "size": [
+    0.2328,
+    0.034,
+    0.135
+   ],
+   "tris": 12072,
+   "materials": [
+    "HS_BlackPlastic",
+    "HS_GlossBlack",
+    "HS_Cushion"
+   ]
+  },
+  "Boom": {
+   "pivot": [
+    -0.1402,
+    0.022,
+    -0.016
+   ],
+   "size": [
+    0.1241,
+    0.1165,
+    0.0713
+   ],
+   "tris": 4464,
+   "materials": [
+    "HS_BlackPlastic",
+    "HS_GlossBlack",
+    "HS_Foam"
+   ]
+  },
+  "VolumeKnob": {
+   "pivot": [
+    -0.1414,
+    -0.0149,
+    -0.0188
+   ],
+   "size": [
+    0.0142,
+    0.0163,
+    0.0162
+   ],
+   "tris": 640,
+   "materials": [
+    "HS_GlossBlack",
+    "HS_HiVisShell"
+   ]
+  },
+  "PTT": {
+   "pivot": [
+    0.1413,
+    0.008,
+    -0.01
+   ],
+   "size": [
+    0.0102,
+    0.0166,
+    0.0165
+   ],
+   "tris": 672,
+   "materials": [
+    "HS_Rubber"
+   ]
+  },
+  "Cable": {
+   "pivot": [
+    -0.111,
+    -0.008,
+    -0.03
+   ],
+   "size": [
+    0.0158,
+    0.0158,
+    0.2768
+   ],
+   "tris": 15720,
+   "materials": [
+    "HS_Rubber",
+    "HS_JackMetal",
+    "HS_BlackPlastic"
+   ]
+  }
+ },
+ "fit": {
+  "cups_move_along_x": "CupL/CupR (+YokeL/YokeR, Boom, VolumeKnob, PTT, Cable with the left/right cup) move out in x for a wider head; cushion span 150 mm at rest",
+  "yoke_pivot_axis": "y through the yoke pivot (cup tilt)",
+  "yoke_slide": "z (height, the stalk slides in the band sleeve, about +-15 mm)",
+  "boom_axis": "x through the Boom pivot (swing up/down)",
+  "knob_axis": "its own z (normal of the cup)",
+  "ptt_press": "-normal 1.5 mm",
+  "band_top_above_cup_centre": 0.2,
+  "boom_length": 0.169,
+  "mic": [
+   -0.033,
+   0.1205,
+   -0.0695
+  ]
+ },
+ "mirror_note": "built true-handed (boom on the wearer's LEFT = -x). If the game's loader mirrors x (Tools/import_model.py note), the boom lands on the right: then build with the parts mirrored, not by a negative scale.",
+ "flicker": "0 pairs fight"
+}
