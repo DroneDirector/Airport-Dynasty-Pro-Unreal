@@ -5,6 +5,8 @@
 # Usage: bash Tools/people_shots.sh MH_137_police MH_138_police ...      Pictures: F:/ADP-Pictures/people/
 R="$(cd "$(dirname "$0")/.." && pwd)"; cd "$R"
 [ $# -eq 0 ] && { echo "usage: people_shots.sh MH_nnn_role ..."; exit 1; }
+# (owner 12-02 evening: no more pictures for now) while F:/ADP-Logs/no-people-shots exists, nothing is taken
+[ -f /f/ADP-Logs/no-people-shots ] && { echo "pictures skipped: F:/ADP-Logs/no-people-shots is set (owner: none for now)"; exit 0; }
 powershell -NoProfile -Command "if (Get-CimInstance Win32_Process -Filter \"Name='UnrealEditor.exe'\" | Where-Object { \$_.CommandLine -match '-game' }) { exit 1 }" || { echo "STOP: a game copy is running"; exit 1; }
 read SW SH < <(powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$R/Tools/screen_size.ps1")" | tr -d '\r')
 [ -z "$SW" ] && { SW=3840; SH=2160; }

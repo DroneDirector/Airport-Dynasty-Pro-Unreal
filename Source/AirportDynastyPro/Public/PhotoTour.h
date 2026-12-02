@@ -31,6 +31,7 @@ private:
 	// the apron spot (world, on the measured surface), the way from the person to the camera, the sun on the face
 	bool bSpotSet = false, bParked = false, bSunSet = false;
 	FVector Spot = FVector::ZeroVector, CamWay = FVector(0.f, -1.f, 0.f);
+	float MidSide = 1.f;   // (the medium shot's turn: +1 or -1, towards the sun for passengers)
 	float SunLux = 10.f, SunOnFace = 0.f;
 	void Shoot(const FString& Name);
 	void PeopleTick();

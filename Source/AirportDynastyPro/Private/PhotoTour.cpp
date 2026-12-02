@@ -45,6 +45,13 @@ namespace
 	constexpr float PhotoFullBack = 3.4f, PhotoCamUp = 1.05f, PhotoFaceBack = 0.95f;   // (m: the camera's distance and height)
 	constexpr float PhotoSwingMax = 30.f;   // (degrees the camera may swing round the person towards the sun, the terminal still behind)
 	constexpr float PersonEach = 16.5f, FullAt = 6.f, FaceAt = 9.f, MidAt = 12.5f, FarAt = 16.f;   // (owner 12-02: a bit of everything - close, full, a medium one from the side, far)
+	// passengers (owner 12-02) stand outside on the passenger side instead: in the landside car park's west end by the
+	// forecourt (roads.json lots[0]: x -93..367, z -54.2..-247; its first row from z -61), the camera looking back
+	// along the whole terminal front (its middle at plan x 75 on z 0). At 13:00 the sun stands on the apron side
+	// (south-south-west, behind the terminal seen from the car park), so from the west end the camera can swing far
+	// enough round to have the sun on their faces and still keep most of the terminal behind them.
+	const FVector2f PaxAt(-80.f, -57.5f), TerminalMid(75.f, 0.f);
+	constexpr float PaxSwingMax = 45.f;
 	constexpr float PhotoFarBack = 9.f, PhotoFarUp = 1.6f, PhotoMidBack = 6.f, PhotoMidUp = 1.3f, PhotoMidTurn = 40.f;
 }
 #pragma endregion
@@ -148,21 +155,23 @@ void APhotoTour::PeopleTick()
 	const float In = T - I * PersonEach;
 	if (I >= Who.Num()) { ADP_LOG(TEXT("PhotoTour: people pictures done")); FGenericPlatformMisc::RequestExit(false); return; }
 	const FString Name = Who[I].TrimStartAndEnd();
-	// the apron's own surface under the spot (a look straight down; the grade where nothing is met), measured once
-	if (!bSpotSet)
-	{
-		bSpotSet = true;
-		const float H = AAirfield::SurfaceAt(GetWorld(), PersonAt.X, PersonAt.Y);
-		Spot = FTerminalPlan::ToWorld(PersonAt.X, H, PersonAt.Y);
-		ADP_LOG(TEXT("PhotoTour: apron spot plan (%.1f, %.1f), ground %.2f m"), PersonAt.X, PersonAt.Y, H);
-	}
+	FString JobName; Name.Split(TEXT("_"), nullptr, &JobName, ESearchCase::IgnoreCase, ESearchDir::FromEnd);
+	const bool bPax = JobName.Equals(TEXT("passenger"), ESearchCase::IgnoreCase);
 	if (I != Shot)
 	{
 		Shot = I;
 		if (AActor* Old = Standing.Get()) Old->Destroy();
-		// the camera's side: from the taxilane towards the terminal (plan +y is world -y), swung up to 30 degrees round
-		// towards the sun so the sun lights the face and clothes rather than the back
-		CamWay = FVector(0.f, -1.f, 0.f);
+		// the ground's own surface under the spot (a look straight down; the grade where nothing is met): crew on the
+		// apron, passengers in the landside car park
+		const FVector2f At = bPax ? PaxAt : PersonAt;
+		const float H = AAirfield::SurfaceAt(GetWorld(), At.X, At.Y);
+		Spot = FTerminalPlan::ToWorld(At.X, H, At.Y);
+		ADP_LOG(TEXT("PhotoTour: %s spot plan (%.1f, %.1f), ground %.2f m"), bPax ? TEXT("car park") : TEXT("apron"), At.X, At.Y, H);
+		// the camera's side: crew from the taxilane towards the terminal (plan +y is world -y); passengers from the
+		// car park with the terminal's middle straight behind them; then swung round towards the sun (30 degrees on the
+		// apron, 45 in the car park) so the sun lights the face and clothes rather than the back
+		CamWay = bPax ? (Spot - FTerminalPlan::ToWorld(TerminalMid.X, H, TerminalMid.Y)).GetSafeNormal2D() : FVector(0.f, -1.f, 0.f);
+		const float SwingMax = bPax ? PaxSwingMax : PhotoSwingMax;
 		ADirectionalLight* SunNow = Cast<ADirectionalLight>(UGameplayStatics::GetActorOfClass(this, ADirectionalLight::StaticClass()));
 		if (SunNow)
 		{
@@ -170,17 +179,17 @@ void APhotoTour::PeopleTick()
 			if (!ToSun.IsNearlyZero())
 			{
 				const float Turn = FMath::RadiansToDegrees(FMath::Atan2(FVector::CrossProduct(CamWay, ToSun).Z, FVector::DotProduct(CamWay, ToSun)));
-				CamWay = CamWay.RotateAngleAxis(FMath::Clamp(Turn, -PhotoSwingMax, PhotoSwingMax), FVector::UpVector);
+				CamWay = CamWay.RotateAngleAxis(FMath::Clamp(Turn, -SwingMax, SwingMax), FVector::UpVector);
+				ADP_LOG(TEXT("PhotoTour: the sun %.0f degrees off the camera's line before the swing, %.0f after"), FMath::Abs(Turn), FMath::Max(FMath::Abs(Turn) - SwingMax, 0.f));
 			}
 		}
 		// facing the camera
 		Standing = People->Spawn(Name, Spot, CamWay.Rotation().Yaw);
 		if (!Standing.IsValid()) { ADP_WARN(TEXT("PhotoTour: %s could not be placed, skipped"), *Name); return; }
-		ADP_LOG(TEXT("PhotoTour: %s standing on the apron behind stands 10 and 11, camera looking at yaw %.0f"), *Name, (-CamWay).Rotation().Yaw);
+		ADP_LOG(TEXT("PhotoTour: %s standing %s, camera looking at yaw %.0f"), *Name, bPax ? TEXT("in the car park in front of the terminal") : TEXT("on the apron behind stands 10 and 11"), (-CamWay).Rotation().Yaw);
 		// apron roles wear their radio headset in the pictures too, as on duty (StaffPeople, TugCrew): the role is the
 		// name's last part (MH_080_ground)
 		{
-			FString JobName; Name.Split(TEXT("_"), nullptr, &JobName, ESearchCase::IgnoreCase, ESearchDir::FromEnd);
 			if (APaxProps::ApronRole(JobName))
 			{
 				AADPPeople::FWho* Hw = People->Find(Standing.Get());
@@ -221,11 +230,14 @@ void APhotoTour::PeopleTick()
 				L->SetLightColor(FLinearColor(1.f, 0.97f, 0.93f));
 			}
 		}
-		SunLux = 10.f; SunOnFace = 0.f;
+		SunLux = 10.f; SunOnFace = 0.f; MidSide = 1.f;
 		if (SunNow && SunNow->GetLightComponent())
 		{
 			SunLux = FMath::Max(SunNow->GetLightComponent()->Intensity, 0.f);
 			SunOnFace = FVector::DotProduct(-SunNow->GetActorForwardVector(), CamWay);   // (1: the sun straight on the face)
+			// the three-quarter view from the side the sun is on, so the face stays in the light
+			const FVector ToSun2 = (-SunNow->GetActorForwardVector()).GetSafeNormal2D();
+			if (bPax && FVector::CrossProduct(CamWay, ToSun2).Z < 0.f) MidSide = -1.f;
 		}
 		// the head's height from the skeleton (people are 1.55 to 1.95 m tall)
 		HeadZ = 160.f;
@@ -251,7 +263,7 @@ void APhotoTour::PeopleTick()
 	}
 	// the camera: full length (head to shoes, a little floor) first, then face and shoulders
 	const bool bFar = In >= MidAt + 0.5f, bMid = !bFar && In >= FaceAt + 0.5f, bFace = !bFar && !bMid && In >= FullAt + 0.5f;
-	const FVector Way = bMid ? CamWay.RotateAngleAxis(PhotoMidTurn, FVector::UpVector) : CamWay;   // (the medium one from three-quarters)
+	const FVector Way = bMid ? CamWay.RotateAngleAxis(PhotoMidTurn * MidSide, FVector::UpVector) : CamWay;   // (the medium one from three-quarters)
 	FVector From = Spot + Way * ((bFar ? PhotoFarBack : bMid ? PhotoMidBack : bFace ? PhotoFaceBack : PhotoFullBack) * 100.f) + FVector(0, 0, (bFar ? PhotoFarUp : bMid ? PhotoMidUp : PhotoCamUp) * 100.f);
 	if (bFace) From.Z = Spot.Z + HeadZ + 5.f;   // eye height (the head bone sits at the jaw), looking at the face
 	const FVector Look = Spot + FVector(0, 0, bFace ? HeadZ - 2.f : 95.f);   // (face: head and shoulders; full length: shoes to the top of the head)

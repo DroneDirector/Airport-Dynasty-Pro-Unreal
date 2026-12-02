@@ -407,6 +407,18 @@ def wear_one(ch, slot, item_path, rng=None):
 
 
 PAX_GREY_MAX, PAX_MELANIN_MIN = 0.55, 0.15
+# (owner 12-02) people of African descent wear African-style hair - coils, afro, fades, waves, cornrows, braids - never
+# long straight hair, in dark brown to black; some women with a big afro a lighter brown. Who: the darkest skin tones
+# (MetaHuman skin u: 0.86-0.9 read as the darkest outdoors, MH_093, MH_002), or a face preset of African descent with
+# medium-dark skin (a light skin on those faces does not read as African)
+AFRO_SKIN_U = 0.7
+AFRO_FACES = ('Ada', 'Isaiah', 'Kelvin', 'Omari', 'Zuri', 'Trey', 'Etta')
+AFRO_MEN = ('360waves', 'afrofade', 's_coil', 'coilbuzzcut', 'curlyfade', 'cornrows', 'twistedbraids', 'buzzcut', 'afrocurly', 'baldingstubble')
+AFRO_WOMEN = ('afrocurly', 'bobcurly', 'twistedbraids', 'cornrows', 's_coil', 'updobraids', 'afrofade', 'coilbuzzcut', 'updobuns')
+
+
+def african(spec):
+    return spec['skin_u'] >= AFRO_SKIN_U or (spec['skin_u'] >= 0.55 and spec.get('_face') in AFRO_FACES)
 
 def dress(ch, spec, info, rng):
     """Hair, brows, beard (or none), the outfit: one of each, in this person's colours."""
@@ -438,7 +450,22 @@ def dress(ch, spec, info, rng):
                     'curlyfade', 's_sidesweptfringe', 'slickback')
             long_ok = lambda p: any(k in p for k in neat)
         beard_ok = lambda p: any(k in p for k in ('beard_s_full', 'beard_s_stubble'))
-    hair = wear_one(ch, 'Hair', next((p for p in info['wardrobe'].get('Hair', []) if p.endswith('/' + spec['hair'])), None) if spec.get('hair') else pick('Hair', long_ok))
+    afro = african(spec) and not spec.get('hair')
+    if afro:
+        styles = AFRO_WOMEN if spec['female'] else AFRO_MEN
+        is_afro = lambda p: any(k in p for k in styles)
+        role_ok = long_ok
+        both = [p for p in info['wardrobe'].get('Hair', []) if is_afro(p.lower()) and role_ok(p.lower())]
+        long_ok = (lambda p: is_afro(p) and role_ok(p)) if both else is_afro   # (the role's rule as well where one fits)
+    hair_path = next((p for p in info['wardrobe'].get('Hair', []) if p.endswith('/' + spec['hair'])), None) if spec.get('hair') else pick('Hair', long_ok)
+    if afro:
+        ar = random.Random(spec['pick'] ^ 0xAF20)
+        mel = ar.uniform(0.78, 1.0)   # dark brown to black
+        if spec['female'] and hair_path and 'afrocurly' in hair_path.lower() and ar.random() < 0.35:
+            mel = ar.uniform(0.5, 0.62)   # a big afro in a lighter brown
+        spec = dict(spec, hair_melanin=round(mel, 3))
+        log('%s: African-style hair %s, melanin %.2f' % (ch.get_name(), os.path.basename(hair_path or '-'), mel))
+    hair = wear_one(ch, 'Hair', hair_path)
     brows = wear_one(ch, 'Eyebrows', next((p for p in info['wardrobe'].get('Eyebrows', []) if p.endswith('/' + spec['brows'])), None) if spec.get('brows') else pick('Eyebrows'))
     beard = wear_one(ch, 'Beard', pick('Beard', beard_ok) if spec['beard'] else None)
     # the moustache (owner, 2026-11-13: moustaches too): its own slot in Epic's wardrobe, always emptied before. Drawn
@@ -811,7 +838,7 @@ def make(spec, info):
         sk.freckles = fr
         mhs.commit_skin_settings(ch, sk)
         # hair, brows, beard (or none), the outfit: one of each in place of the preset's own, in this person's colours
-        dress(ch, spec, info, rng)
+        dress(ch, dict(spec, _face=os.path.basename(src).split('.')[0]), info, rng)
         # Epic's cloud: the face rig (joints only: lighter, for crowds) and the skin textures
         rq = unreal.MetaHumanCharacterAutoRiggingRequestParams(); rq.blocking = True; rq.report_progress = False
         rq.rig_type = unreal.MetaHumanRigType.JOINTS_ONLY
