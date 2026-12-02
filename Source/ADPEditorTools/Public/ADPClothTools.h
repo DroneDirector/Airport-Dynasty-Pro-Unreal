@@ -35,4 +35,10 @@ public:
 	/** A property's text form ("" when there is none). */
 	UFUNCTION(BlueprintCallable, Category = "ADP|Clothes")
 	static FString GetPropertyText(UObject* Object, FName Property);
+
+	/** A mesh's LOD0 in its bind pose as json {"v":[[x,y,z]..],"t":[[a,b,c]..],"uv":[[u,v]..] (per vertex, UV0)}, for the
+	 *  skin-under-cloth probe (Tools/outfit_skin_probe.py, 12-02). A skeletal mesh (head, body) or a cloth / outfit
+	 *  asset (every piece's LOD0 render mesh, joined). "" when the asset has no mesh. */
+	UFUNCTION(BlueprintCallable, Category = "ADP|Clothes")
+	static FString DumpMeshLOD0(UObject* Asset);
 };

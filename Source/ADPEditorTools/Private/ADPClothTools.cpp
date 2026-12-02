@@ -104,3 +104,74 @@ FString UADPClothTools::SetPropertyFromText(UObject* Object, FName Property, con
 	Object->MarkPackageDirty();
 	return GetPropertyText(Object, Property);
 }
+
+// ---- the skin-under-cloth probe (12-02): a mesh's LOD0 in bind pose, as json, for Tools/outfit_skin_mask.py
+#include "Engine/SkeletalMesh.h"
+#include "Rendering/SkeletalMeshModel.h"
+#include "Rendering/SkeletalMeshLODModel.h"
+#include "Rendering/SkeletalMeshRenderData.h"
+#include "ChaosClothAsset/ClothAssetBase.h"
+#include "ChaosClothAsset/CollectionClothFacade.h"
+
+static FString MeshJson(const TArray<FVector3f>& V, const TArray<FVector2f>& UV, const TArray<FIntVector3>& T)
+{
+	FString S; S.Reserve(V.Num() * 60 + T.Num() * 24);
+	S += TEXT("{\"v\":[");
+	for (int32 i = 0; i < V.Num(); ++i) S += FString::Printf(TEXT("%s[%.4f,%.4f,%.4f]"), i ? TEXT(",") : TEXT(""), V[i].X, V[i].Y, V[i].Z);
+	S += TEXT("],\"uv\":[");
+	for (int32 i = 0; i < UV.Num(); ++i) S += FString::Printf(TEXT("%s[%.6f,%.6f]"), i ? TEXT(",") : TEXT(""), UV[i].X, UV[i].Y);
+	S += TEXT("],\"t\":[");
+	for (int32 i = 0; i < T.Num(); ++i) S += FString::Printf(TEXT("%s[%d,%d,%d]"), i ? TEXT(",") : TEXT(""), T[i].X, T[i].Y, T[i].Z);
+	S += TEXT("]}");
+	return S;
+}
+
+FString UADPClothTools::DumpMeshLOD0(UObject* Asset)
+{
+	TArray<FVector3f> V; TArray<FVector2f> UV; TArray<FIntVector3> T;
+	if (const UChaosClothAssetBase* Cloth = Cast<UChaosClothAssetBase>(Asset))
+	{
+		for (int32 M = 0; M < Cloth->GetNumClothSimulationModels(); ++M)
+		{
+			const TArray<TSharedRef<const FManagedArrayCollection>>& Lods = Cloth->GetCollections(M);
+			if (Lods.Num() == 0) continue;
+			UE::Chaos::ClothAsset::FCollectionClothConstFacade F(Lods[0]);
+			if (!F.IsValid()) continue;
+			const int32 Base = V.Num();
+			TConstArrayView<FVector3f> P = F.GetRenderPosition();
+			TConstArrayView<TArray<FVector2f>> U = F.GetRenderUVs();
+			for (int32 i = 0; i < P.Num(); ++i) { V.Add(P[i]); UV.Add(U.IsValidIndex(i) && U[i].Num() ? U[i][0] : FVector2f::ZeroVector); }
+			for (const FIntVector3& I : F.GetRenderIndices())
+				if (I.X >= 0 && I.Y >= 0 && I.Z >= 0 && I.X < P.Num() && I.Y < P.Num() && I.Z < P.Num())
+					T.Add(FIntVector3(I.X + Base, I.Y + Base, I.Z + Base));
+		}
+		return V.Num() ? MeshJson(V, UV, T) : FString();
+	}
+	const USkeletalMesh* Mesh = Cast<USkeletalMesh>(Asset);
+	if (!Mesh) return FString();
+	const FSkeletalMeshModel* Model = Mesh->GetImportedModel();
+	if (Model && Model->LODModels.Num() > 0 && Model->LODModels[0].Sections.Num() > 0)
+	{
+		const FSkeletalMeshLODModel& L = Model->LODModels[0];
+		V.SetNumZeroed(L.NumVertices); UV.SetNumZeroed(L.NumVertices);
+		for (const FSkelMeshSection& Sec : L.Sections)
+			for (int32 i = 0; i < Sec.SoftVertices.Num(); ++i)
+			{
+				const int32 k = (int32)Sec.BaseVertexIndex + i;
+				if (k >= V.Num()) { V.SetNumZeroed(k + 1); UV.SetNumZeroed(k + 1); }
+				V[k] = Sec.SoftVertices[i].Position; UV[k] = Sec.SoftVertices[i].UVs[0];
+			}
+		for (int32 i = 0; i + 2 < L.IndexBuffer.Num(); i += 3)
+			T.Add(FIntVector3((int32)L.IndexBuffer[i], (int32)L.IndexBuffer[i + 1], (int32)L.IndexBuffer[i + 2]));
+		return MeshJson(V, UV, T);
+	}
+	const FSkeletalMeshRenderData* RD = const_cast<USkeletalMesh*>(Mesh)->GetResourceForRendering();
+	if (!RD || RD->LODRenderData.Num() == 0) return FString();
+	const FSkeletalMeshLODRenderData& R = RD->LODRenderData[0];
+	const uint32 N = R.StaticVertexBuffers.PositionVertexBuffer.GetNumVertices();
+	if (N == 0 || !R.StaticVertexBuffers.PositionVertexBuffer.GetAllowCPUAccess()) return FString();
+	for (uint32 i = 0; i < N; ++i) { V.Add(R.StaticVertexBuffers.PositionVertexBuffer.VertexPosition(i)); UV.Add(R.StaticVertexBuffers.StaticMeshVertexBuffer.GetVertexUV(i, 0)); }
+	TArray<uint32> Idx; R.MultiSizeIndexContainer.GetIndexBuffer(Idx);
+	for (int32 i = 0; i + 2 < Idx.Num(); i += 3) T.Add(FIntVector3((int32)Idx[i], (int32)Idx[i + 1], (int32)Idx[i + 2]));
+	return MeshJson(V, UV, T);
+}
