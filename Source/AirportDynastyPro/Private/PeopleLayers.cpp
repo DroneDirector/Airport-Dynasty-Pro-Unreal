@@ -75,6 +75,20 @@ namespace
 				for (int32 j = 0; j < R->LODRenderData[Lod].RenderSections.Num(); ++j)
 					if (R->LODRenderData[Lod].RenderSections[j].MaterialIndex == k) { S->ShowMaterialSection(k, j, false, Lod); ++N; }
 		}
+		// (owner 12-02: airport fire crews in navy turnout gear with black boots; the builder's swap did not stay in the
+		//  saved outfits, so the navy copies are put on here, near and far alike)
+		static const TCHAR* const Fire[][2] = {{TEXT("M_Jacket_Fire"), TEXT("M_Jacket_Fire_Navy")}, {TEXT("M_Pants_Fire"), TEXT("M_Pants_Fire_Navy")}, {TEXT("M_Boots_Fire"), TEXT("M_Boots_Fire_Black")}};
+		int32 NFire = 0;
+		for (int32 k = 0; k < S->GetNumMaterials(); ++k)
+			if (const UMaterialInterface* Mi = S->GetMaterial(k))
+				for (const auto& F : Fire)
+					if (Mi->GetFName() == F[0] && Mi->GetPathName().Contains(TEXT("FireFighter_Cloth")))
+					{
+						const FString To = FString::Printf(TEXT("/Game/Outfits/FireFighter_Cloth/FireFighter_Cloth/Materials/%s.%s"), F[1], F[1]);
+						if (UMaterialInterface* Nm = LoadObject<UMaterialInterface>(nullptr, *To)) { S->SetMaterial(k, Nm); ++NFire; }
+						else ADP_WARN(TEXT("People: fire colour %s missing"), *To);
+					}
+		if (NFire) ADP_LOG(TEXT("People: %s %s - fire gear navy (%d)"), *GetNameSafe(S->GetOwner()), *S->GetName(), NFire);
 		if (N) ADP_LOG(TEXT("People: %s %s - the security cap off (%d sections%s)"), *GetNameSafe(S->GetOwner()), *S->GetName(), N, M->IsNaniteEnabled() ? TEXT(", Nanite") : TEXT(""));
 	}
 	void MakePart(FOne& O, UPrimitiveComponent* P)
