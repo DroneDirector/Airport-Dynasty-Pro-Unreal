@@ -16,6 +16,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Misc/PackageName.h"
 #include "SceneInterface.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 
 namespace
 {
@@ -58,6 +59,24 @@ namespace
 		const USkeletalMeshComponent* S = Cast<USkeletalMeshComponent>(P);
 		return S && S->GetSkeletalMeshAsset();
 	}
+	// (owner 12-02: security wear a copy of the police uniform without the cap; the copy's cap material is masked out,
+	//  but the cap was still drawn, so its sections are switched off here. Only the copy's: police keep theirs)
+	void NoCap(USkeletalMeshComponent* S)
+	{
+		USkeletalMesh* M = S ? S->GetSkeletalMeshAsset() : nullptr;
+		FSkeletalMeshRenderData* R = M ? M->GetResourceForRendering() : nullptr;
+		if (!R) return;
+		int32 N = 0;
+		for (int32 k = 0; k < S->GetNumMaterials(); ++k)
+		{
+			const UMaterialInterface* Mi = S->GetMaterial(k);
+			if (!Mi || !Mi->GetPathName().Contains(TEXT("outfit_67_Security")) || !Mi->GetName().StartsWith(TEXT("Headwear"))) continue;
+			for (int32 Lod = 0; Lod < R->LODRenderData.Num(); ++Lod)
+				for (int32 j = 0; j < R->LODRenderData[Lod].RenderSections.Num(); ++j)
+					if (R->LODRenderData[Lod].RenderSections[j].MaterialIndex == k) { S->ShowMaterialSection(k, j, false, Lod); ++N; }
+		}
+		if (N) ADP_LOG(TEXT("People: %s %s - the security cap off (%d sections%s)"), *GetNameSafe(S->GetOwner()), *S->GetName(), N, M->IsNaniteEnabled() ? TEXT(", Nanite") : TEXT(""));
+	}
 	void MakePart(FOne& O, UPrimitiveComponent* P)
 	{
 		// (its parents first: the hair sits on the face)
@@ -66,6 +85,7 @@ namespace
 		if (O.Light.IsValid()) { P->bUseAttachParentBound = true; P->SetCachedMaxDrawDistance(O.Full); }
 		if (USkeletalMeshComponent* S = Cast<USkeletalMeshComponent>(P)) S->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 		P->RegisterComponent();
+		NoCap(Cast<USkeletalMeshComponent>(P));
 		// (owner 11-30: the light one's clothes were another colour than the real ones - the light mesh keeps the materials
 		//  as baked, the clothes may wear their own made at run time. The light mesh's section takes the material the real
 		//  part wears whenever it comes from the same one, so far and near wear the same)
@@ -120,6 +140,7 @@ void ADPLayers::Add(AActor* A, USkeletalMeshComponent* Body, const FString& Name
 	for (int32 Round = 0; Round < 3; ++Round)   // (the face, the clothes, the hair)
 		for (UPrimitiveComponent* P : All)
 			if (IsPartOf(P) && (P->IsA<UGroomComponent>() ? 2 : P->GetName().StartsWith(TEXT("Face")) ? 0 : 1) == Round) O.Parts.Add(P);
+	for (const TWeakObjectPtr<UPrimitiveComponent>& P : O.Parts) if (P.IsValid() && P->IsRegistered()) NoCap(Cast<USkeletalMeshComponent>(P.Get()));
 	USkeletalMesh* M = LightOf(Name);
 	if (!M && HasLight(Name))
 	{
@@ -138,6 +159,7 @@ void ADPLayers::Add(AActor* A, USkeletalMeshComponent* Body, const FString& Name
 		S->bEnableUpdateRateOptimizations = true; S->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 		S->SetReceivesDecals(false);
 		S->RegisterComponent();
+		NoCap(S);
 		O.Light = S;
 		for (const TWeakObjectPtr<UPrimitiveComponent>& P : O.Parts) if (P.IsValid() && P->IsRegistered()) { P->bUseAttachParentBound = true; P->UpdateBounds(); }
 		// (nothing but the light mesh until the parts are all there: Tick)
