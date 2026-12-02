@@ -19,9 +19,9 @@
 
 namespace
 {
-	constexpr float FullTo = 2000.f;      // (cm: whole people up to here, the light mesh from here on)
-	constexpr float MakeAt = 3200.f;      // (their parts are made from here on, one a frame)
-	constexpr float DropAt = 5500.f;      // (and let go from here on)
+	constexpr float FullTo = 4000.f;      // (cm: whole people up to here, the light mesh from here on; owner 12-02: 40 m)
+	constexpr float MakeAt = 6000.f;      // (their parts are made from here on, one a frame)
+	constexpr float DropAt = 8500.f;      // (and let go from here on)
 	const FName LightTag(TEXT("PersonLight"));
 
 	struct FOne
