@@ -571,7 +571,7 @@ def after_build(name):
         if isinstance(a, unreal.GroomAsset):
             fix_hair_lods(a)
     role, cols, layers = _WORN.get(name, (None, None, ()))
-    if role == 'ground':
+    if role in ('ground', 'fire'):   # (fire wear the same garment + jeans: same shorts and t-shirt fault)
         prim = unreal.LinearColor(cols[0][0], cols[0][1], cols[0][2], 1)
         mel = unreal.MaterialEditingLibrary
         mis = {}
