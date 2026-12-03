@@ -33,21 +33,21 @@
      "mesh": "Epaulette_L_MH_060",
      "bone": "clavicle_l",
      "location_cm": [
-      9.3,
+      10.05,
       -3.0,
-      150.648
+      150.269
      ],
      "quat_wxyz": [
-      0.985531,
+      0.986663,
       0.0,
-      0.169497,
+      0.162779,
       0.0
      ],
      "matrix_cols": [
       [
-       0.942541,
+       0.947006,
        0.0,
-       -0.33409
+       -0.321216
       ],
       [
        -0.0,
@@ -55,9 +55,9 @@
        0.0
       ],
       [
-       0.33409,
+       0.321216,
        0.0,
-       0.942541
+       0.947006
       ]
      ],
      "scale": [
@@ -66,40 +66,43 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.73
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.65
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.75
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_060",
      "bone": "clavicle_r",
      "location_cm": [
-      -9.8,
+      -11.3,
       3.0,
-      150.178
+      148.31
      ],
      "quat_wxyz": [
-      0.346841,
-      0.131398,
-      0.049143,
-      -0.927373
+      0.333311,
+      0.055562,
+      0.019681,
+      -0.940973
      ],
      "matrix_cols": [
       [
-       -0.724872,
-       -0.630387,
-       -0.277799
+       -0.771634,
+       -0.625085,
+       -0.117684
       ],
       [
-       0.656216,
-       -0.754573,
+       0.62946,
+       -0.777033,
        0.0
       ],
       [
-       -0.20962,
-       -0.182296,
-       0.960639
+       -0.091445,
+       -0.074078,
+       0.993051
       ]
      ],
      "scale": [
@@ -108,10 +111,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.49,
-      6.53
+      1.38,
+      1.55
      ],
-     "clearance_p99_mm": 4.66
+     "clearance_p99_mm": 1.44,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 1.5
     },
     "Tie": {
      "mesh": "Tie_MH_060",
@@ -150,18 +156,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.7,
-      28.03
+      1.4,
+      1.96
      ],
-     "clearance_p99_mm": 26.59
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 988
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      12.743,
-      130.353
+      13.016,
+      130.405
      ],
      "quat_wxyz": [
       0.544719,
@@ -229,10 +240,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.49,
-      0.79
+      1.39,
+      1.64
      ],
-     "clearance_p99_mm": 0.68
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_060",
@@ -271,40 +284,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.75
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 0.75
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_060",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      11.436,
-      106.342
+      -9.0,
+      10.094,
+      134.029
      ],
      "quat_wxyz": [
-      0.376744,
-      -0.558887,
-      0.315146,
-      0.668126
+      0.50881,
+      -0.461132,
+      0.377764,
+      0.621099
      ],
      "matrix_cols": [
       [
-       -0.091419,
-       0.151163,
-       -0.984273
+       -0.056938,
+       0.283645,
+       -0.957238
       ],
       [
-       -0.855688,
-       -0.517493,
-       0.0
+       -0.980441,
+       -0.196813,
+       -0.0
       ],
       [
-       -0.509354,
-       0.84223,
-       0.176657
+       -0.188396,
+       0.938515,
+       0.289303
       ]
      ],
      "scale": [
@@ -313,10 +328,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      3.71
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 1.51
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   },
@@ -381,10 +398,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      2.59
+      1.39,
+      1.55
      ],
-     "clearance_p99_mm": 1.48
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_061",
@@ -423,10 +443,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.65
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.65
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Tie": {
      "mesh": "Tie_MH_061",
@@ -465,18 +488,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.7,
-      29.19
+      1.4,
+      1.72
      ],
-     "clearance_p99_mm": 23.8
+     "clearance_p99_mm": 1.41,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 1051
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      14.199,
-      128.762
+      14.469,
+      128.831
      ],
      "quat_wxyz": [
       0.558501,
@@ -544,10 +572,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.75
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 0.7
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_061",
@@ -586,40 +616,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.49,
-      0.75
+      1.39,
+      1.4
      ],
-     "clearance_p99_mm": 0.75
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_061",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      12.553,
-      104.873
+      -9.0,
+      12.041,
+      134.058
      ],
      "quat_wxyz": [
-      0.298088,
-      -0.671529,
-      0.341513,
-      0.586141
+      0.500258,
+      -0.463464,
+      0.366208,
+      0.633115
      ],
      "matrix_cols": [
       [
-       0.079615,
-       -0.109229,
-       -0.990823
+       -0.069886,
+       0.293994,
+       -0.953249
       ],
       [
-       -0.808115,
-       -0.589025,
-       0.0
+       -0.97289,
+       -0.231267,
+       -0.0
       ],
       [
-       -0.583619,
-       0.800699,
-       -0.135165
+       -0.220455,
+       0.927407,
+       0.302186
       ]
      ],
      "scale": [
@@ -628,10 +660,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      1.84
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 1.1
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   },
@@ -696,40 +730,43 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.81
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.66
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_062",
      "bone": "clavicle_r",
      "location_cm": [
-      -8.8,
+      -10.3,
       1.5,
-      138.274
+      137.188
      ],
      "quat_wxyz": [
-      0.1721,
-      0.194662,
-      0.034715,
-      -0.96503
+      0.212787,
+      0.176156,
+      0.039034,
+      -0.960295
      ],
      "matrix_cols": [
       [
-       -0.864977,
-       -0.318648,
-       -0.387658
+       -0.847381,
+       -0.394925,
+       -0.354936
       ],
       [
-       0.345679,
-       -0.938353,
+       0.422429,
+       -0.906396,
        0.0
       ],
       [
-       -0.36376,
-       -0.134005,
-       0.921803
+       -0.321712,
+       -0.149935,
+       0.934891
       ]
      ],
      "scale": [
@@ -738,10 +775,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      3.45
+      1.4,
+      1.55
      ],
-     "clearance_p99_mm": 0.76
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 1.5
     },
     "Tie": {
      "mesh": "Tie_MH_062",
@@ -780,18 +820,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.7,
-      22.38
+      1.39,
+      1.95
      ],
-     "clearance_p99_mm": 21.36
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 933
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      12.505,
-      120.142
+      12.73,
+      120.201
      ],
      "quat_wxyz": [
       0.559462,
@@ -859,10 +904,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.49,
-      0.75
+      1.39,
+      1.65
      ],
-     "clearance_p99_mm": 0.63
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_062",
@@ -901,40 +948,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.84
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 0.75
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_062",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      11.122,
-      97.616
+      -9.0,
+      11.987,
+      121.852
      ],
      "quat_wxyz": [
-      0.36201,
-      -0.620595,
-      0.390139,
-      0.575849
+      0.396212,
+      -0.55,
+      0.332278,
+      0.655826
      ],
      "matrix_cols": [
       [
-       0.032378,
-       -0.06731,
-       -0.997207
+       -0.081032,
+       0.154186,
+       -0.984713
       ],
       [
-       -0.901163,
-       -0.43348,
+       -0.885198,
+       -0.465215,
        0.0
       ],
       [
-       -0.432269,
-       0.898646,
-       -0.074693
+       -0.458103,
+       0.871666,
+       0.174182
       ]
      ],
      "scale": [
@@ -943,10 +992,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      1.72
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 1.11
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   },
@@ -1011,10 +1062,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      5.34
+      0.66,
+      4.48
      ],
-     "clearance_p99_mm": 0.8
+     "clearance_p99_mm": 2.64,
+     "over_2mm_pct": 2.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_063",
@@ -1053,10 +1107,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.48,
-      1.29
+      1.4,
+      1.53
      ],
-     "clearance_p99_mm": 0.83
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Tie": {
      "mesh": "Tie_MH_063",
@@ -1095,18 +1152,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.7,
-      26.02
+      1.4,
+      1.94
      ],
-     "clearance_p99_mm": 24.44
+     "clearance_p99_mm": 1.41,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 983
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      13.126,
-      132.274
+      13.396,
+      132.338
      ],
      "quat_wxyz": [
       0.554646,
@@ -1174,10 +1236,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.67
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.62
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_063",
@@ -1216,40 +1280,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.8
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 0.75
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_063",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      12.767,
-      108.405
+      -9.0,
+      10.71,
+      138.334
      ],
      "quat_wxyz": [
-      0.367746,
-      -0.562014,
-      0.306391,
-      0.674558
+      0.581799,
+      -0.389419,
+      0.371564,
+      0.609757
      ],
      "matrix_cols": [
       [
-       -0.097807,
-       0.15174,
-       -0.983569
+       -0.019725,
+       0.420124,
+       -0.907252
       ],
       [
-       -0.840524,
-       -0.541775,
+       -0.9989,
+       -0.0469,
        0.0
       ],
       [
-       -0.532873,
-       0.826713,
-       0.180531
+       -0.04255,
+       0.906254,
+       0.420587
       ]
      ],
      "scale": [
@@ -1258,10 +1324,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      1.8
+      1.4,
+      1.66
      ],
-     "clearance_p99_mm": 1.24
+     "clearance_p99_mm": 1.41,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   },
@@ -1326,10 +1394,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      13.04
+      -1.73,
+      10.09
      ],
-     "clearance_p99_mm": 5.39
+     "clearance_p99_mm": 5.65,
+     "over_2mm_pct": 2.4,
+     "verts_under_shirt": 1,
+     "moved_out_past_collar_cm": 0.0
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_064",
@@ -1368,10 +1439,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      5.1
+      1.25,
+      4.18
      ],
-     "clearance_p99_mm": 3.16
+     "clearance_p99_mm": 1.86,
+     "over_2mm_pct": 1.0,
+     "verts_under_shirt": 2,
+     "moved_out_past_collar_cm": 0.0
     },
     "Tie": {
      "mesh": "Tie_MH_064",
@@ -1410,18 +1484,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.69,
-      28.22
+      1.39,
+      1.96
      ],
-     "clearance_p99_mm": 27.61
+     "clearance_p99_mm": 1.41,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 1014
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      12.735,
-      126.172
+      12.954,
+      126.221
      ],
      "quat_wxyz": [
       0.552794,
@@ -1489,10 +1568,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.75
+      1.4,
+      1.66
      ],
-     "clearance_p99_mm": 0.74
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_064",
@@ -1531,40 +1612,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.49,
-      0.98
+      1.39,
+      1.72
      ],
-     "clearance_p99_mm": 0.75
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_064",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      10.837,
-      102.351
+      -9.0,
+      12.1,
+      128.53
      ],
      "quat_wxyz": [
-      0.39969,
-      -0.586003,
-      0.40697,
-      0.57552
+      0.40882,
+      -0.538143,
+      0.335129,
+      0.656473
      ],
      "matrix_cols": [
       [
-       0.006304,
-       -0.016913,
-       -0.999837
+       -0.086538,
+       0.176064,
+       -0.980568
       ],
       [
-       -0.937031,
-       -0.349247,
-       -0.0
+       -0.897454,
+       -0.441109,
+       0.0
       ],
       [
-       -0.34919,
-       0.936878,
-       -0.01805
+       -0.432537,
+       0.880014,
+       0.196182
       ]
      ],
      "scale": [
@@ -1573,10 +1656,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      1.92
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 1.29
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   },
@@ -1608,31 +1693,31 @@
      "mesh": "Epaulette_L_MH_065",
      "bone": "clavicle_l",
      "location_cm": [
-      9.3,
+      10.8,
       1.0,
-      152.339
+      150.713
      ],
      "quat_wxyz": [
-      0.955009,
-      0.04059,
-      0.155527,
-      -0.249244
+      0.969835,
+      0.023116,
+      0.10177,
+      -0.220292
      ],
      "matrix_cols": [
       [
-       0.827378,
-       -0.463434,
-       -0.317294
+       0.882229,
+       -0.422588,
+       -0.207585
       ],
       [
-       0.488685,
-       0.87246,
+       0.431998,
+       0.901874,
        0.0
       ],
       [
-       0.276826,
-       -0.155057,
-       0.948327
+       0.187215,
+       -0.089676,
+       0.978217
       ]
      ],
      "scale": [
@@ -1641,10 +1726,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      5.36
+      1.4,
+      1.55
      ],
-     "clearance_p99_mm": 1.31
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 1.5
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_065",
@@ -1683,10 +1771,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      5.68
+      1.35,
+      5.81
      ],
-     "clearance_p99_mm": 4.5
+     "clearance_p99_mm": 5.41,
+     "over_2mm_pct": 1.3,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Tie": {
      "mesh": "Tie_MH_065",
@@ -1725,18 +1816,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.69,
-      33.87
+      1.39,
+      2.16
      ],
-     "clearance_p99_mm": 31.17
+     "clearance_p99_mm": 1.43,
+     "over_2mm_pct": 0.1,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 1066
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      17.934,
-      130.3
+      18.197,
+      130.394
      ],
      "quat_wxyz": [
       0.578075,
@@ -1804,10 +1900,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.72
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.61
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_065",
@@ -1846,40 +1944,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.79
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.75
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_065",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      17.812,
-      105.695
+      -9.0,
+      15.407,
+      135.449
      ],
      "quat_wxyz": [
-      0.247351,
-      -0.717217,
-      0.309452,
-      0.573286
+      0.548796,
+      -0.388093,
+      0.318688,
+      0.668315
      ],
      "matrix_cols": [
       [
-       0.151166,
-       -0.160282,
-       -0.975427
+       -0.096413,
+       0.486176,
+       -0.868526
       ],
       [
-       -0.727494,
-       -0.686115,
+       -0.980898,
+       -0.194522,
        0.0
       ],
       [
-       -0.669255,
-       0.709617,
-       -0.220321
+       -0.168947,
+       0.851936,
+       0.495643
       ]
      ],
      "scale": [
@@ -1888,10 +1988,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      1.85
+      1.39,
+      1.65
      ],
-     "clearance_p99_mm": 1.18
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   },
@@ -1956,10 +2058,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      4.96
+      -0.09,
+      5.8
      ],
-     "clearance_p99_mm": 4.55
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.6,
+     "verts_under_shirt": 4,
+     "moved_out_past_collar_cm": 0.0
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_066",
@@ -1998,10 +2103,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      6.01
+      0.31,
+      4.75
      ],
-     "clearance_p99_mm": 1.75
+     "clearance_p99_mm": 1.49,
+     "over_2mm_pct": 0.6,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Tie": {
      "mesh": "Tie_MH_066",
@@ -2040,18 +2148,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.7,
-      26.89
+      1.4,
+      1.5
      ],
-     "clearance_p99_mm": 25.39
+     "clearance_p99_mm": 1.41,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 1089
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      18.686,
-      129.411
+      18.913,
+      129.515
      ],
      "quat_wxyz": [
       0.594959,
@@ -2119,10 +2232,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.54
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.54
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_066",
@@ -2161,40 +2276,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.84
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.75
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_066",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      22.586,
-      104.723
+      -9.0,
+      15.15,
+      134.842
      ],
      "quat_wxyz": [
-      0.326487,
-      -0.620146,
-      0.316798,
-      0.639112
+      0.558182,
+      -0.367719,
+      0.301964,
+      0.67973
      ],
      "matrix_cols": [
       [
-       -0.01765,
-       0.024401,
-       -0.999546
+       -0.106431,
+       0.536751,
+       -0.837001
       ],
       [
-       -0.810246,
-       -0.586091,
+       -0.980902,
+       -0.194501,
        0.0
       ],
       [
-       -0.585825,
-       0.809878,
-       0.030115
+       -0.162797,
+       0.821016,
+       0.547202
       ]
      ],
      "scale": [
@@ -2203,10 +2320,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      1.92
+      1.39,
+      1.65
      ],
-     "clearance_p99_mm": 1.09
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   },
@@ -2271,10 +2390,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.75
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.65
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_067",
@@ -2313,10 +2435,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.65
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.65
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Tie": {
      "mesh": "Tie_MH_067",
@@ -2355,18 +2480,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.7,
-      20.71
+      1.4,
+      1.95
      ],
-     "clearance_p99_mm": 18.89
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 1047
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      12.673,
-      132.513
+      12.935,
+      132.558
      ],
      "quat_wxyz": [
       0.540425,
@@ -2434,10 +2564,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.78
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 0.75
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_067",
@@ -2476,40 +2608,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.83
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.75
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_067",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      10.712,
-      107.767
+      -9.0,
+      10.269,
+      135.276
      ],
      "quat_wxyz": [
-      0.406849,
-      -0.532374,
-      0.324391,
-      0.667699
+      0.511149,
+      -0.459561,
+      0.379207,
+      0.619462
      ],
      "matrix_cols": [
       [
-       -0.102104,
-       0.197911,
-       -0.974888
+       -0.055061,
+       0.284738,
+       -0.957023
       ],
       [
-       -0.8887,
-       -0.458489,
+       -0.981812,
+       -0.189858,
        0.0
       ],
       [
-       -0.446976,
-       0.866383,
-       0.222697
+       -0.181698,
+       0.939616,
+       0.290012
       ]
      ],
      "scale": [
@@ -2518,10 +2652,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      5.49
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 1.38
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   },
@@ -2586,10 +2722,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      6.15
+      -3.4,
+      2.23
      ],
-     "clearance_p99_mm": 6.11
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.2,
+     "verts_under_shirt": 66,
+     "moved_out_past_collar_cm": 0.0
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_068",
@@ -2628,10 +2767,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.8
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.65
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Tie": {
      "mesh": "Tie_MH_068",
@@ -2670,18 +2812,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.7,
-      30.76
+      0.73,
+      3.26
      ],
-     "clearance_p99_mm": 28.53
+     "clearance_p99_mm": 2.06,
+     "over_2mm_pct": 1.2,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 950
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      13.351,
-      121.055
+      13.522,
+      121.098
      ],
      "quat_wxyz": [
       0.557841,
@@ -2749,10 +2896,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.76
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 0.51
+     "clearance_p99_mm": 1.41,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_068",
@@ -2791,40 +2940,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.49,
-      0.75
+      1.39,
+      1.65
      ],
-     "clearance_p99_mm": 0.75
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_068",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      10.371,
-      97.409
+      -9.0,
+      15.677,
+      118.939
      ],
      "quat_wxyz": [
-      0.35733,
-      -0.506336,
-      0.242385,
-      0.746451
+      0.498497,
+      -0.498625,
+      0.462091,
+      0.537909
      ],
      "matrix_cols": [
       [
-       -0.23188,
-       0.288002,
-       -0.929132
+       -0.005748,
+       0.075471,
+       -0.997131
       ],
       [
-       -0.778915,
-       -0.62713,
-       0.0
+       -0.997112,
+       -0.075945,
+       -0.0
       ],
       [
-       -0.582687,
-       0.723715,
-       0.369748
+       -0.075727,
+       0.994252,
+       0.07569
       ]
      ],
      "scale": [
@@ -2833,10 +2984,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      1.75
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 1.08
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   },
@@ -2901,10 +3054,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.78
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.65
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_069",
@@ -2943,10 +3099,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      1.18
+      1.4,
+      1.5
      ],
-     "clearance_p99_mm": 0.92
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Tie": {
      "mesh": "Tie_MH_069",
@@ -2985,18 +3144,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.7,
-      22.51
+      1.4,
+      1.58
      ],
-     "clearance_p99_mm": 20.91
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 963
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      12.367,
-      120.886
+      12.571,
+      120.937
      ],
      "quat_wxyz": [
       0.558236,
@@ -3064,10 +3228,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.75
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 0.54
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_069",
@@ -3106,40 +3272,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.76
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 0.75
+     "clearance_p99_mm": 1.59,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_069",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      9.934,
-      97.586
+      -9.0,
+      13.748,
+      120.384
      ],
      "quat_wxyz": [
-      0.273031,
-      -0.582052,
-      0.216282,
-      0.734773
+      0.447765,
+      -0.495946,
+      0.334033,
+      0.664806
      ],
      "matrix_cols": [
       [
-       -0.173339,
-       0.149457,
-       -0.973456
+       -0.107089,
+       0.264028,
+       -0.958552
       ],
       [
-       -0.653007,
-       -0.757352,
-       0.0
+       -0.926677,
+       -0.375858,
+       -0.0
       ],
       [
-       -0.737249,
-       0.635673,
-       0.228875
+       -0.360279,
+       0.888268,
+       0.284919
       ]
      ],
      "scale": [
@@ -3148,10 +3316,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.02,
-      2.2
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 1.82
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   },
@@ -3216,40 +3386,43 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.65
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.65
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_070",
      "bone": "clavicle_r",
      "location_cm": [
-      -9.3,
+      -10.8,
       -3.0,
-      151.343
+      150.765
      ],
      "quat_wxyz": [
-      0.099953,
-      -0.172652,
-      0.017614,
-      0.97974
+      0.117569,
+      -0.169985,
+      0.02043,
+      0.978195
      ],
      "matrix_cols": [
       [
-       -0.920401,
-       0.189773,
-       -0.34183
+       -0.914565,
+       0.223065,
+       -0.337361
       ],
       [
-       -0.201938,
-       -0.979398,
+       -0.236956,
+       -0.97152,
        0.0
       ],
       [
-       -0.334788,
-       0.069028,
-       0.939762
+       -0.327753,
+       0.07994,
+       0.941375
       ]
      ],
      "scale": [
@@ -3258,10 +3431,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.85
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.65
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 1.5
     },
     "Tie": {
      "mesh": "Tie_MH_070",
@@ -3300,18 +3476,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.7,
-      32.07
+      1.39,
+      1.74
      ],
-     "clearance_p99_mm": 30.4
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 1084
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      13.982,
-      131.593
+      14.25,
+      131.668
      ],
      "quat_wxyz": [
       0.563659,
@@ -3379,10 +3560,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.75
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.72
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_070",
@@ -3421,40 +3604,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.49,
-      0.93
+      1.39,
+      1.65
      ],
-     "clearance_p99_mm": 0.79
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_070",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      12.657,
-      106.517
+      -9.0,
+      11.77,
+      134.454
      ],
      "quat_wxyz": [
-      0.284541,
-      -0.600551,
-      0.24167,
-      0.707085
+      0.459307,
+      -0.446371,
+      0.287976,
+      0.711941
      ],
      "matrix_cols": [
       [
-       -0.116748,
-       0.112119,
-       -0.986813
+       -0.179579,
+       0.396911,
+       -0.900118
       ],
       [
-       -0.692661,
-       -0.721264,
+       -0.911087,
+       -0.412214,
        0.0
       ],
       [
-       -0.711752,
-       0.683526,
-       0.161867
+       -0.371042,
+       0.820086,
+       0.435645
       ]
      ],
      "scale": [
@@ -3463,10 +3648,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      1.88
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 1.3
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   },
@@ -3531,10 +3718,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.96
+      1.4,
+      1.47
      ],
-     "clearance_p99_mm": 0.65
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_071",
@@ -3573,10 +3763,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      1.21
+      1.4,
+      1.5
      ],
-     "clearance_p99_mm": 0.74
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Tie": {
      "mesh": "Tie_MH_071",
@@ -3615,18 +3808,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.7,
-      27.65
+      1.4,
+      1.92
      ],
-     "clearance_p99_mm": 22.01
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 978
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      11.908,
-      127.37
+      12.172,
+      127.433
      ],
      "quat_wxyz": [
       0.555162,
@@ -3694,10 +3892,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.75
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.62
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_071",
@@ -3736,40 +3936,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.49,
-      0.76
+      1.39,
+      1.64
      ],
-     "clearance_p99_mm": 0.74
+     "clearance_p99_mm": 1.39,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_071",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      11.733,
-      103.471
+      -9.0,
+      12.82,
+      129.388
      ],
      "quat_wxyz": [
-      0.373915,
-      -0.556262,
-      0.308062,
-      0.675173
+      0.465579,
+      -0.501022,
+      0.371542,
+      0.62783
      ],
      "matrix_cols": [
       [
-       -0.10152,
-       0.162189,
-       -0.981524
+       -0.064428,
+       0.212308,
+       -0.975077
       ],
       [
-       -0.847641,
-       -0.530571,
+       -0.956909,
+       -0.290386,
        0.0
       ],
       [
-       -0.520768,
-       0.831979,
-       0.191342
+       -0.283149,
+       0.93306,
+       0.221868
       ]
      ],
      "scale": [
@@ -3778,10 +3980,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      2.58
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 1.33
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   },
@@ -3846,40 +4050,43 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      4.5
+      0.32,
+      1.55
      ],
-     "clearance_p99_mm": 0.74
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 1,
+     "moved_out_past_collar_cm": 0.0
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_072",
      "bone": "clavicle_r",
      "location_cm": [
-      -7.3,
+      -7.55,
       0.5,
-      135.898
+      135.234
      ],
      "quat_wxyz": [
-      0.158129,
-      0.144686,
-      0.02343,
-      -0.97648
+      0.15567,
+      0.126865,
+      0.020164,
+      -0.979421
      ],
      "matrix_cols": [
       [
-       -0.908122,
-       -0.30204,
-       -0.289975
+       -0.919344,
+       -0.299818,
+       -0.254786
       ],
       [
-       0.3156,
-       -0.948892,
+       0.31005,
+       -0.95072,
        -0.0
       ],
       [
-       -0.275155,
-       -0.091516,
-       0.957034
+       -0.24223,
+       -0.078996,
+       0.966997
       ]
      ],
      "scale": [
@@ -3888,10 +4095,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.49,
-      4.03
+      1.4,
+      1.52
      ],
-     "clearance_p99_mm": 0.67
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.25
     },
     "Tie": {
      "mesh": "Tie_MH_072",
@@ -3930,18 +4140,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.7,
-      17.73
+      1.39,
+      1.61
      ],
-     "clearance_p99_mm": 16.33
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 880
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      11.283,
-      118.341
+      11.709,
+      118.452
      ],
      "quat_wxyz": [
       0.559427,
@@ -4009,10 +4224,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.75
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 0.5
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_072",
@@ -4051,40 +4268,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.49,
-      0.75
+      1.39,
+      1.65
      ],
-     "clearance_p99_mm": 0.75
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_072",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      10.755,
-      95.929
+      -9.0,
+      12.711,
+      117.749
      ],
      "quat_wxyz": [
-      0.383697,
-      -0.494638,
-      0.25789,
-      0.735937
+      0.412252,
+      -0.533999,
+      0.334564,
+      0.657997
      ],
      "matrix_cols": [
       [
-       -0.216221,
-       0.309629,
-       -0.925948
+       -0.089787,
+       0.185208,
+       -0.978589
       ],
       [
-       -0.819878,
-       -0.572539,
-       0.0
+       -0.899835,
+       -0.436231,
+       -0.0
       ],
       [
-       -0.530141,
-       0.759164,
-       0.377652
+       -0.426891,
+       0.880568,
+       0.205824
       ]
      ],
      "scale": [
@@ -4093,10 +4312,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.49,
-      2.3
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 0.86
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   },
@@ -4161,10 +4382,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      10.76
+      -0.15,
+      6.24
      ],
-     "clearance_p99_mm": 5.33
+     "clearance_p99_mm": 1.67,
+     "over_2mm_pct": 0.4,
+     "verts_under_shirt": 6,
+     "moved_out_past_collar_cm": 0.0
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_073",
@@ -4203,10 +4427,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      4.5
+      1.4,
+      4.56
      ],
-     "clearance_p99_mm": 0.74
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.2,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Tie": {
      "mesh": "Tie_MH_073",
@@ -4245,18 +4472,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.7,
-      24.01
+      1.37,
+      1.72
      ],
-     "clearance_p99_mm": 23.0
+     "clearance_p99_mm": 1.41,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 961
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      12.606,
-      123.749
+      12.825,
+      123.8
      ],
      "quat_wxyz": [
       0.554371,
@@ -4324,10 +4556,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.76
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 0.64
+     "clearance_p99_mm": 1.41,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_073",
@@ -4366,40 +4600,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.75
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 0.75
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_073",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      10.818,
-      100.449
+      -9.0,
+      12.078,
+      125.656
      ],
      "quat_wxyz": [
-      0.396019,
-      -0.585684,
-      0.395714,
-      0.586135
+      0.395376,
+      -0.550413,
+      0.331563,
+      0.656346
      ],
      "matrix_cols": [
       [
-       -0.000288,
-       0.000715,
-       -1.0
+       -0.081448,
+       0.154014,
+       -0.984706
       ],
       [
-       -0.927767,
-       -0.37316,
+       -0.883999,
+       -0.467488,
        0.0
       ],
       [
-       -0.37316,
-       0.927767,
-       0.00077
+       -0.460338,
+       0.87048,
+       0.174224
       ]
      ],
      "scale": [
@@ -4408,10 +4644,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.47,
-      1.56
+      1.39,
+      1.61
      ],
-     "clearance_p99_mm": 1.2
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   },
@@ -4476,10 +4714,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      1.72
+      1.36,
+      2.28
      ],
-     "clearance_p99_mm": 0.66
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.1,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_074",
@@ -4518,10 +4759,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      5.43
+      1.4,
+      6.31
      ],
-     "clearance_p99_mm": 0.92
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.3,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Tie": {
      "mesh": "Tie_MH_074",
@@ -4560,18 +4804,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.7,
-      32.65
+      1.4,
+      2.13
      ],
-     "clearance_p99_mm": 30.8
+     "clearance_p99_mm": 1.49,
+     "over_2mm_pct": 0.1,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 1100
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      14.102,
-      133.87
+      14.325,
+      133.923
      ],
      "quat_wxyz": [
       0.555018,
@@ -4639,10 +4888,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.85
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.75
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_074",
@@ -4681,40 +4932,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      1.05
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 0.77
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_074",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      13.328,
-      108.615
+      -9.0,
+      12.519,
+      138.758
      ],
      "quat_wxyz": [
-      0.394985,
-      -0.580791,
-      0.381906,
-      0.60068
+      0.472189,
+      -0.455158,
+      0.312826,
+      0.687029
      ],
      "matrix_cols": [
       [
-       -0.013338,
-       0.030904,
-       -0.999433
+       -0.139738,
+       0.364045,
+       -0.920839
       ],
       [
-       -0.918135,
-       -0.396269,
+       -0.933585,
+       -0.358356,
        0.0
       ],
       [
-       -0.396044,
-       0.917614,
-       0.03366
+       -0.329988,
+       0.859682,
+       0.389943
       ]
      ],
      "scale": [
@@ -4723,10 +4976,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      1.98
+      1.4,
+      1.65
      ],
-     "clearance_p99_mm": 1.14
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   },
@@ -4791,10 +5046,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      1.7
+      1.4,
+      1.55
      ],
-     "clearance_p99_mm": 0.84
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "moved_out_past_collar_cm": 0.0
     },
     "Epaulette_R": {
      "mesh": "Epaulette_R_MH_075",
@@ -4833,10 +5091,13 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      4.9
+      -1.43,
+      1.43
      ],
-     "clearance_p99_mm": 4.5
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 1,
+     "moved_out_past_collar_cm": 0.0
     },
     "Tie": {
      "mesh": "Tie_MH_075",
@@ -4875,18 +5136,23 @@
       1.0
      ],
      "clearance_mm": [
-      0.69,
-      32.22
+      1.4,
+      1.95
      ],
-     "clearance_p99_mm": 31.37
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0,
+     "knot_verts_under_collar": 0,
+     "knot_pts_over_neck_opening": 0,
+     "blade_pts_over_tail": 1048
     },
     "TieBar": {
      "mesh": "TieBar",
      "bone": "spine_05",
      "location_cm": [
       0.0,
-      13.734,
-      136.772
+      13.999,
+      136.82
      ],
      "quat_wxyz": [
       0.543047,
@@ -4954,10 +5220,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      0.68
+      1.4,
+      1.4
      ],
-     "clearance_p99_mm": 0.54
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "NameBadge": {
      "mesh": "NameBadge_MH_075",
@@ -4996,40 +5264,42 @@
       1.0
      ],
      "clearance_mm": [
-      0.49,
-      0.76
+      1.39,
+      1.65
      ],
-     "clearance_p99_mm": 0.75
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     },
     "CrewID": {
      "mesh": "CrewID_MH_075",
-     "bone": "pelvis",
+     "bone": "spine_05",
      "location_cm": [
-      -10.0,
-      11.683,
-      111.603
+      -9.0,
+      12.159,
+      142.861
      ],
      "quat_wxyz": [
-      0.46704,
-      -0.470481,
-      0.326032,
-      0.673962
+      0.566601,
+      -0.404925,
+      0.374956,
+      0.611889
      ],
      "matrix_cols": [
       [
-       -0.121044,
-       0.322751,
-       -0.938712
+       -0.029998,
+       0.389735,
+       -0.920438
       ],
       [
-       -0.936318,
-       -0.351155,
-       0.0
+       -0.997051,
+       -0.076744,
+       -0.0
       ],
       [
-       -0.329633,
-       0.878932,
-       0.344703
+       -0.070638,
+       0.917724,
+       0.390888
       ]
      ],
      "scale": [
@@ -5038,10 +5308,12 @@
       1.0
      ],
      "clearance_mm": [
-      0.5,
-      6.78
+      1.39,
+      1.59
      ],
-     "clearance_p99_mm": 1.53
+     "clearance_p99_mm": 1.4,
+     "over_2mm_pct": 0.0,
+     "verts_under_shirt": 0
     }
    }
   }
