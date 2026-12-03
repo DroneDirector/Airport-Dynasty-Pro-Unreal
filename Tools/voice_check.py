@@ -199,7 +199,11 @@ def load(p, default):
 def save(p, d):
     tmp = p + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f: json.dump(d, f, indent=0, ensure_ascii=False)
-    os.replace(tmp, p)
+    for n in range(100):   # (Windows: the file open in another lane's read refuses the swap for a moment)
+        try: os.replace(tmp, p); return
+        except PermissionError:
+            if n == 99: raise
+            time.sleep(0.1)
 
 
 def merge_save(p, mine, gone):
@@ -208,9 +212,18 @@ def merge_save(p, mine, gone):
     lk = p + '.lock'
     for _ in range(600):
         try: os.close(os.open(lk, os.O_CREAT | os.O_EXCL)); break
-        except FileExistsError: time.sleep(0.1)
+        except (FileExistsError, PermissionError): time.sleep(0.1)   # (Windows: a lock being removed = PermissionError)
     try:
-        cur = load(p, {})
+        # (12-03: 8 lanes - a read while another lane's os.replace ran gave {} and the merge would have written the
+        #  list back almost empty: a file that is there but can't be read now is read again, never taken as empty)
+        for _ in range(100):
+            if not os.path.exists(p): cur = {}; break
+            try:
+                with open(p, encoding='utf-8') as f: cur = json.load(f)
+                break
+            except (OSError, ValueError): time.sleep(0.1)
+        else:
+            raise RuntimeError(f'{p} could not be read for 10 s - not written over')
         for k in gone: cur.pop(k, None)
         cur.update(mine); save(p, cur)
     finally:
