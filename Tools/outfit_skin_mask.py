@@ -7,6 +7,7 @@
 # islands enclosed by black = under loose cloth, removed as well. The body map is darkened onto a base mask (Epic's
 # default-garment one) so nothing it already removed comes back. UVs are the same for every MetaHuman: one map per outfit.
 #   python Tools/outfit_skin_mask.py <probe.json> <head.png> <body.png> [base_body_mask.png]
+#   python Tools/outfit_skin_mask.py <probe.json> --fit <head.png> <body.png> [probe2.json ...]   (darken what still pokes through)
 #   python Tools/outfit_skin_mask.py <probe.json> --check     (after a rebuild: skin points still outside the cloth)
 #   python Tools/outfit_skin_mask.py <probe.json> --sim <head.png> <body.png>   (Unreal's removal replayed, then the check)
 # 12-02 lesson: Unreal removes a triangle only if EVERY pixel it touches (corner pixels included) is <= 0.1, and reads the
@@ -116,6 +117,28 @@ def simulate(Ft, UV, img, cull=0.1):
     return keep
 
 
+if sys.argv[2] == '--fit':
+    # --fit <head.png> <body.png> [more probes...]: Unreal's removal replayed, every kept triangle still through the cloth
+    # darkened (its touched pixels, plus 1 px around each corner: 12-03 the shoe-sole points of the Business Casual stayed
+    # with the touched pixels alone), repeated up to 4 times per probe; the maps are edited in place
+    head_img, body_img = sys.argv[3], sys.argv[4]
+    for probe in [sys.argv[1]] + sys.argv[5:]:
+        d = json.load(open(probe)); C, Ct = np.array(d['cloth']['v'], float), np.array(d['cloth']['t'], int)
+        A, B, Cc = C[Ct[:, 0]], C[Ct[:, 1]], C[Ct[:, 2]]; cent = (A + B + Cc) / 3
+        R = max(np.linalg.norm(X - cent, axis=1).max() for X in (A, B, Cc)); ctree, vtree = cKDTree(cent), cKDTree(C)
+        for part, img in (('face', head_img), ('body', body_img)):
+            Ft0, UV0 = np.array(d[part]['t'], int), np.array(d[part]['uv'], float)
+            for it in range(4):
+                d[part]['t'] = Ft0[simulate(Ft0, UV0, img)].tolist()
+                F, Ft, UV, used, under, through = skin(part, 4.0, 6.0)
+                if not through.sum(): break
+                a = np.array(Image.open(img).convert('L')); P = ue_pixels(UV, a.shape[1])
+                for tri in Ft[through[Ft].any(1)]:
+                    for x, y in cells(P[tri]): a[y, x] = 0
+                    for x, y in P[tri]: a[max(y - 1, 0):y + 2, max(x - 1, 0):x + 2] = 0
+                Image.fromarray(a).save(img); print('%s %s: %d through, darkened' % (probe[-24:], part, through.sum()))
+            d[part]['t'] = Ft0.tolist()
+    sys.exit(0)
 if sys.argv[2] == '--patch':
     # --patch <part> <mask.png>: a built (cut) person still shows a few skin points through the cloth (12-03: one or two
     # at the wrist cuff of heavier bodies): the triangles around each such point are darkened in the outfit's map in

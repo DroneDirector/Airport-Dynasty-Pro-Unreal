@@ -363,6 +363,12 @@ OUTFIT_MASKS = {
         'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_TechwearHeadMask.png', '/Game/Outfits/techwearOutfit/Textures/T_ADP_TechwearHeadMask', 2.0),
         'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_TechwearBodyMask.png', '/Game/Outfits/techwearOutfit/Textures/T_ADP_TechwearBodyMask', 0.0),
     },
+    # pilots' Business Casual (12-03: 64-180 skin points through it at the collar, body and shoe soles - it had no maps):
+    # drawn from all 16 pilots' full meshes and merged (darkest wins), then fitted with Tools/outfit_skin_mask.py --fit
+    '/Game/Outfits/BusinessCasualOutfit/WI_OA_BusinessCasualOutfit': {
+        'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_BusinessCasualHeadMask.png', '/Game/Outfits/BusinessCasualOutfit/Textures/T_ADP_BusinessCasualHeadMask', 2.0),
+        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_BusinessCasualBodyMask.png', '/Game/Outfits/BusinessCasualOutfit/Textures/T_ADP_BusinessCasualBodyMask', 0.0),
+    },
 }
 
 
