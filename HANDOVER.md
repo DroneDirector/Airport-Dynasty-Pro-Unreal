@@ -2,6 +2,22 @@
 
 Read CLAUDE.md (rules and the agreed plan), TODO.md (open items) and CODE-MAP.md (where everything is) first.
 
+## FOR THE PC CHAT - from the phone chat (2026-12-03 10:15): tax-free entrance portal - FOR LATER (not now)
+The owner picked an open entrance (no door) for the tax-free shop, the "angled portal": sides leaning outward so it is
+wider at the top, about 4 times as wide as an ordinary room doorway. Blueprint (approved as a design, to be built later
+when the owner asks): Blueprints/Terminal/TaxFreePortal/TaxFree-AngledPortal.png (already in your folder; LFS, commit it),
+drawn by Blueprints/Terminal/TaxFreePortal/make_taxfree_portal.py. The design:
+- Opening 4.80 m wide at the floor, 5.60 m at the top (each side leans out 0.40 m), 3.00 m clear height. No door.
+- Lining 0.25 m wide all round (both jambs and the head), lacquered violet (the tax-free colour), wrapping through the
+  0.20 m wall and standing 0.05 m proud of both wall faces.
+- A warm-white LED strip in the head's soffit lights the entrance floor (Lumen; an emissive strip plus a soft rect light).
+- TAX FREE letters on the wall above the portal.
+- Closed at night by a roll-down grille hidden above the head (opens/closes with the shop's hours).
+- The same portal for the Schengen tax free (F2-TAXFREE-W) and the non-Schengen duty free.
+- Model it in Blender (owner's rule), as a modular piece placed from the layout; the wall gets the angled cut.
+Other entrance styles drafted the same day, not chosen (for reference): wrapped portal, soft arch, light reveal,
+stepped frame, full-height slot with a sign band.
+
 ## FOR THE PC CHAT - from the phone chat (2026-11-30 09:50): the A320 cabin is finished - make it part of the game
 ORDER (owner, 10:12): the A320 cabin FIRST, then the cargo terminal windows (the next section).
 The owner: "do a handover of this to the other chat, so the cabin can become a part of the game now". FINISH WHAT YOU ARE
