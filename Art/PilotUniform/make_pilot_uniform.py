@@ -8,7 +8,8 @@
 # smallest float, then checked against the real shirt mesh. Writes Art/PilotUniform/fit.json, PilotUniform.blend,
 # F:/ADP-Work/pilot-uniform/*.glb, outlines.json (for make_blueprint.py) and, with 'render', two preview renders.
 #   blender -b --python Art/PilotUniform/make_pilot_uniform.py -- [render]
-import bpy, bmesh, json, math, os, sys
+import bpy, bmesh, json, math, os, sys, time
+T0 = time.time()
 import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
@@ -19,7 +20,7 @@ TEX = ART + '/Textures'
 OUT = 'F:/ADP-Work/pilot-uniform'
 PROBE = 'F:/ADP-Work/skin2/night/MH_%s_pilot.json'
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-PIDS = ['%03d' % i for i in range(60, 76)]
+PIDS = ([a[5:].split(',') for a in ARGS if a.startswith('only=')] or [['%03d' % i for i in range(60, 76)]])[0]   # only=065,066: a quick partial run
 PRED = []
 GAP = 0.14          # cm: wanted clearance under every part (1.4 mm: inside the 0.5-2 mm band, clear of find_zfight's 0.8 mm)
 os.makedirs(TEX, exist_ok=True); os.makedirs(OUT, exist_ok=True)
@@ -551,6 +552,7 @@ def knot_setup(name, P, f):
     return 'knot back over closure %.1f..%.1f mm (%d samples)' % (air.min() * 10, air.max() * 10, len(pts))
 
 TIE_W = {}
+KNOT_S = {}                   # tie name -> knot width scale (pass 5: per body, < 1 only where the collar points lie on the knot)
 def build_tie(name, S, us, vs, L, M):
     # CLIP-ON pilot tie (no band round the neck, so a pulled tie cannot choke): a firm pre-formed four-in-hand knot,
     # black satin, ONE continuous loft from the knot's straight top edge to the point - knot (inverted trapezoid,
@@ -565,8 +567,9 @@ def build_tie(name, S, us, vs, L, M):
         if u >= KB - 0.5: z = 0.5 * (z + bl + math.sqrt((z - bl) ** 2 + 0.01))   # smooth max: never under the blade proxy
         return z
     def width(u):
-        if u < 0.3: return 3.9
-        if u < KB: return 3.9 - 1.5 * (u - 0.3) / (KB - 0.3)
+        ks = KNOT_S.get(name, 1.0)   # narrower knot keeps its trapezoid: only the part over the blade's 2.4 cm scales
+        if u < 0.3: return 2.4 + 1.5 * ks
+        if u < KB: return 2.4 + 1.5 * ks * (1.0 - (u - 0.3) / (KB - 0.3))
         if u < L - 4.0: return 2.4 + 5.6 * ((u - KB) / max(L - 4.0 - KB, 1.0)) ** 0.85
         return max(8.0 * (L - u) / 4.0, 0.04)
     TIE_W[name] = width
@@ -698,13 +701,21 @@ def main():
             Sp = conform(f); us, vs, L = f['us'], f['vs'], f['L']; HF[0] = make_hf(f, Sp)
             if base == 'Epaulette':
                 o = build_epaulette(nm, Sp, us, vs, 4 if rank == 'captain' else 3, [M['wool'], M['braid'], M['cotton']], L)
-            elif base == 'Tie': SNAPLOG.append('%s %s' % (nm, knot_setup(nm, P, f))); o = build_tie(nm, Sp, us, vs, L, [M['silk'], M['metal']])
+            elif base == 'Tie':
+                SNAPLOG.append('%s %s' % (nm, knot_setup(nm, P, f)))
+                for ks in (1.0,):   # (narrowing the knot was tried in pass 5: no help, the collar tips lie below the knot)
+                    KNOT_S[nm] = ks; o = build_tie(nm, Sp, us, vs, L, [M['silk'], M['metal']])
+                    recalc(o); rs = snap(o, f, P, base)
+                    if o['knot_bad'] == 0 or ks == 1.0: break
+                    me_ = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(me_)
+                SNAPLOG.append('%s knot width x%.2f (top %.1f cm) %s' % (nm, ks, 2.4 + 1.5 * ks, o.get('bad_at', '') + ' ' + o.get('tip_lift', '')))
             elif base == 'Wings': o = build_plate(nm, Sp, us, vs, L, wings_outline, 0.3, [M['metal']])
             elif base == 'NameBadge': o = build_plate(nm, Sp, us, vs, L, badge_outline, 0.2, [M['enamel'], M['metal']], mi_side=1)
             else:
                 o = build_plate(nm, Sp, us, vs, L, card_outline, 0.1, [M['card'], M['enamel']], mi_side=1, uvs=1.0); fix_card_uv(o)
-            recalc(o); objs[nm] = o
-            SNAPLOG.append('%s %s' % (nm, snap(o, f, P, base)))
+            if base != 'Tie': recalc(o); rs = snap(o, f, P, base)
+            objs[nm] = o
+            SNAPLOG.append('%s %s' % (nm, rs)); print('ADP part', nm, round(time.time() - T0, 1), flush=True)
             R = Matrix((f['U'], f['V'], f['N'])).transposed(); q = R.to_quaternion(); loc = f['o']
             cols = [[round(c, 6) for c in R.col[i][:]] for i in range(3)]
             ent['parts'][item] = dict(mesh=nm, bone=bones[item] if item in bones else bones[base], location_cm=[round(c, 3) for c in loc],
@@ -796,18 +807,45 @@ def snap(o, f, P, base):
         for v, p in zip(me.vertices, X): v.co = Vector(p * 0.01)
         if it == 0: D0 = D.copy(); n_und = len(und)
     me.update()
+    nlift = 0
+    if base == 'Epaulette':
+        # pass 5: the shrinkwrap above measures the gap straight down the part normal only. Where the strap's collar end
+        # and the slide's collar end run down the steep shoulder-to-neck slope (065, 066), the NEAREST shirt is sideways
+        # and was 0.02-0.8 mm away (flicker). Here every vertex gets its true nearest-shirt distance; closer than 1.0 mm
+        # = lifted along the normal (by the slope), spread softly (4 mm, at most 2.5 mm in all) over its own piece so top and bottom move together.
+        T = np.zeros(len(me.vertices))   # total lift so far: capped at 2.5 mm, never a floating slide
+        for it in range(8):
+            X = np.array([v.co[:] for v in me.vertices]) * 100.0
+            need = np.zeros(len(X)); near = []
+            for i in (range(len(X)) if it == 0 else cand):   # later passes: only the vertices that were within 3 mm
+                p = X[i]
+                h = P['bc'].find_nearest(f['o'] + f['U'] * float(p[0]) + f['V'] * float(p[1]) + f['N'] * float(p[2]), 0.3)
+                if h[0] is None: continue
+                near.append(i)
+                if h[3] >= 0.10: continue
+                need[i] = min((0.105 - h[3]) / max(abs(h[1].dot(f['N'])), 0.5), 0.08)
+            if it == 0: cand = near
+            sel = np.nonzero(need > 0)[0]
+            if not len(sel): break
+            nlift += len(sel)
+            dxy = ((X[:, None, :2] - X[None, sel, :2]) ** 2).sum(2)
+            R = (need[None, sel] * np.exp(-dxy / 0.16) * (G[:, None] == G[None, sel])).max(1)
+            R = np.minimum(R, 0.25 - T); T += R
+            X[:, 2] += R
+            for v, p in zip(me.vertices, X): v.co = Vector(p * 0.01)
+            me.update()
     nclamp = nbad = 0
     if tie:
         kb = KNOT[o.name]
         K = np.where((G == 0) & (X[:, 0] < KB + 1.8))[0]
         back = np.array([kb(X[i, 0], X[i, 1]) for i in K])
-        need = np.zeros(len(K))
+        need = np.zeros(len(K)); cc = np.zeros(len(K))
         for j, i in enumerate(K):
             lo = low_layer(P, f, X[i, 0], X[i, 1])
             if lo is None: continue
             h = P['bc'].ray_cast(f['o'] + f['U'] * float(X[i, 0]) + f['V'] * float(X[i, 1]) + f['N'] * (lo + 0.03), f['N'], 4.0)
             if h[0] is None: continue
-            c = lo + 0.03 + h[3]
+            c = lo + 0.03 + h[3]; cc[j] = c
             if X[i, 2] > c - 0.09 and X[i, 2] - back[j] > 0.03:
                 need[j] = min(1.0, 1.0 - (c - 0.09 - back[j]) / (X[i, 2] - back[j]))
         # smooth press: s(u, y) = 1 - soft max of the needed squeeze (gaussian, 6 mm), the back stays where it is
@@ -818,10 +856,27 @@ def snap(o, f, P, base):
             R = np.minimum(R, 0.8)
             X[K, 2] = back + (X[K, 2] - back) * (1 - R)
             nclamp = int(sel.sum()); nbad = int((need > 0.8).sum())
+            if nbad: o['bad_at'] = 'u %.1f..%.1f |y| %.1f..%.1f room %.2f..%.2f cm' % (X[K][need > 0.8, 0].min(), X[K][need > 0.8, 0].max(), np.abs(X[K][need > 0.8, 1]).min(), np.abs(X[K][need > 0.8, 1]).max(), min(0.0, 0.0) + (1 - need[need > 0.8]).min() * 1, (1 - need[need > 0.8]).max())
+            # pass 5: where a collar point lies flat on the closure right under the knot (066: blade edges 4-6 cm down,
+            # 9-14 mm off the centre) there is no room under it; the blade edge rides 1 mm OVER that collar tip instead
+            # of cutting through it (soft 6 mm blend, the knot itself keeps its shape)
+            bad = np.where(need > 0.8)[0]
+            if len(bad):
+                Q = X[K][:, :2]
+                lift = np.array([max(0.0, cc[j] + 0.10 - X[K][((Q - Q[j]) ** 2).sum(1) <= 0.0225, 2].min()) for j in bad])
+                G0 = np.where(G == 0)[0]
+                Rl = (lift[None, :] * np.exp(-((X[G0][:, None, :2] - Q[bad][None, :, :]) ** 2).sum(2) / 0.36)).max(1)
+                X[G0, 2] += Rl
+                for i in G0: me.vertices[i].co = Vector(X[i] * 0.01)
+                gap = np.array([X[K][((Q - Q[j]) ** 2).sum(1) <= 0.0225, 2].min() - cc[j] for j in bad])
+                o['tip_lift'] = 'blade edge over collar tips: %d pts, %d lifted (max %.1f mm), gap after %.1f..%.1f mm' % (
+                    len(bad), int((lift > 0).sum()), lift.max() * 10, gap.min() * 10, gap.max() * 10)
+                nbad = int((gap < 0.09).sum())   # real crossings left (the old count also took blade points lying OVER the tip)
             for i in K: me.vertices[i].co = Vector(X[i] * 0.01)
             me.update()
-    return 'snapped %d underside pts, shift %.2f..%.2f cm, knot pts pressed under collar %d, knot vs collar unresolved %d' % (
-        n_und, D0.min(), D0.max(), nclamp, nbad)
+    o['knot_bad'] = nbad
+    return 'snapped %d underside pts, shift %.2f..%.2f cm, knot pts pressed under collar %d, knot vs collar unresolved %d, clearance lifts %d' % (
+        n_und, D0.min(), D0.max(), nclamp, nbad, nlift)
 
 def recalc(o, outward=None):
     bm = bmesh.new(); bm.from_mesh(o.data)
@@ -930,7 +985,7 @@ def render(objs, fit, pilots, M):
         l.rotation_euler = (Vector((0, 0, 1.3)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam
     for o in objs.values(): o.hide_render = True
-    for pid in ('060', '069'):
+    for pid in ([a[5:].split(',') for a in ARGS if a.startswith('pids=')] or [('060', '069')])[0]:
         P = pilots[pid]; ent = fit['pilots']['MH_%s_pilot' % pid]; made = []
         d = json.load(open(PROBE % pid))
         waist = P['waist']
