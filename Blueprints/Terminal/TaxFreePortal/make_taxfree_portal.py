@@ -53,6 +53,6 @@ fig.text(0.03, 0.035,
          '•  4 times as wide as an ordinary room doorway; the sides lean out 0.40 m each, so it opens up as you walk in.\n'
          '•  Lining: 0.25 m wide all round, lacquered violet (the tax-free colour), standing 0.05 m proud of both wall faces.\n'
          '•  No door; the shop is closed at night by a roll-down grille hidden above the head.\n'
-         '•  Same portal for the Schengen tax free and the non-Schengen duty free.',
+         '•  Every tax-free shop gets it, sized to its opening (sides lean 0.40 m, 3.00 m high): big tax free 4.8 m, walk-through tax free 8.0 m and 6.0 m, duty free 4.8 m.',
          color=FG, fontsize=17, linespacing=1.6)
 fig.savefig('TaxFree-AngledPortal.png', dpi=110, facecolor=BG)

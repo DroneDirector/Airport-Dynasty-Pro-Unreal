@@ -13,7 +13,13 @@ drawn by Blueprints/Terminal/TaxFreePortal/make_taxfree_portal.py. The design:
 - A warm-white LED strip in the head's soffit lights the entrance floor (Lumen; an emissive strip plus a soft rect light).
 - TAX FREE letters on the wall above the portal.
 - Closed at night by a roll-down grille hidden above the head (opens/closes with the shop's hours).
-- The same portal for the Schengen tax free (F2-TAXFREE-W) and the non-Schengen duty free.
+- EVERY tax-free shop gets this portal (owner, 10:34), sized to its own opening: the sides always lean out 0.40 m each
+  and the height stays 3.00 m; the floor width is the opening's width:
+  - F2-TAXFREE-W (the big walk-through beside the baggage claim): 4.80 m at the floor / 5.60 m at the top, as drawn.
+  - F2-TAXFREE (the walk-through over the Grand Hall): D-F2-TAXFREE-1 to the landing 8.00 m / 8.80 m, and
+    D-F2-TAXFREE-2 to the Food Walk 6.00 m / 6.80 m.
+  - F2-DUTYFREE (non-Schengen, concourse): the main entrance in its 24 m shop front (z 52) gets a 4.80 m / 5.60 m portal.
+  (Ordinary shops, e.g. Books and news and the concourse shops, keep their own fronts.)
 - Model it in Blender (owner's rule), as a modular piece placed from the layout; the wall gets the angled cut.
 Other entrance styles drafted the same day, not chosen (for reference): wrapped portal, soft arch, light reveal,
 stepped frame, full-height slot with a sign band.
