@@ -725,11 +725,19 @@ def refit(spec, info):
         return
     try:
         mf = masc_fem(ch)
-        if spec['female'] != (mf > -0.3):
-            log('%s SEX MISMATCH: planned %s, the body says %.1f (build it again from a right preset)' % (name, 'woman' if spec['female'] else 'man', mf))
-            return
         cons = {str(c.name).lower().replace(' ', '_').replace('/', '_'): c for c in mhs.get_body_constraints(ch)}
+        # (12-03: these 8 men and 1 woman had the other sex's body - 007, 014, 024, 045, 060, 098, 102, 105, 141 - and
+        #  were left as they were; now the body's own Masculine/Feminine measure is set to the planned sex, face kept)
+        mismatch = spec['female'] != (mf > -0.3)
+        if mismatch:
+            key = next((k for k in cons if k.startswith('masculine')), None)
+            if key is None:
+                log('%s SEX MISMATCH: planned %s, the body says %.1f, no Masculine/Feminine measure to set' % (name, 'woman' if spec['female'] else 'man', mf))
+                return
+            cons[key].is_active = True; cons[key].target_measurement = 0.8 if spec['female'] else -0.9
         body_shape(ch, cons, spec)
+        if mismatch:
+            log('%s body sex put right: planned %s, the body said %.1f, now %.1f' % (name, 'woman' if spec['female'] else 'man', mf, masc_fem(ch)))
         dress(ch, spec, info, random.Random(spec['pick'] ^ 0x5A5A))
         # the old build's files go (the preset's hair and beard would stay on disk otherwise)
         if eal.does_directory_exist(OUT + '/Built/' + name): eal.delete_directory(OUT + '/Built/' + name)
