@@ -131,7 +131,38 @@ def fit(name):
                 if tips[side]['behind_ear']: break
         return spread, tips, pitch
 
-    best = None
+    # eyes: the face json holds the skin (largest piece) plus eyeballs, lash cards, teeth as separate pieces
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    e = np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
+    lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(V), len(V))), directed=False)[1]
+    skin = lab == np.bincount(lab).argmax()
+    eyes = {}
+    for side, sx in (('R', 1), ('L', -1)):
+        win = (np.abs(V[:, 2] - pupil_z) < 12) & ((V[:, 0] - x0) * sx > 14) & ((V[:, 0] - x0) * sx < 50)
+        ew = win & ~skin & (np.abs(V[:, 2] - pupil_z) < 7)
+        cornea = V[ew][V[ew, 1].argmax()]                      # most forward eye (non-skin) vertex = cornea front
+        lid_y = V[win & skin, 1].max()                         # eyelid skin
+        lash_y = max(lid_y + 10.0, V[win & ~skin, 1].max())    # lash tips: estimate lid + 10 mm (cards in the json are LOD-short)
+        eyes[side] = (cornea, lash_y, sx)
+
+    def eye_checks(G):
+        lens = np.vstack([G['Lens_L'][0], G['Lens_R'][0]]); lash, l2e = 99.0, 99.0
+        for side, (cornea, lash_y, sx) in eyes.items():
+            w = lens[((lens[:, 0] - x0) * sx > 14) & ((lens[:, 0] - x0) * sx < 50) & (np.abs(lens[:, 2] - pupil_z) < 12)]
+            if len(w): lash = min(lash, float(w[:, 1].min() - lash_y))
+            c = lens[np.hypot(lens[:, 0] - cornea[0], lens[:, 2] - cornea[2]) < 5]      # along the view axis (+y)
+            if len(c): l2e = min(l2e, float(c[:, 1].min() - cornea[1]))
+        return lash, l2e
+
+    def head_in(G):
+        n = 0
+        for k, (v, t) in G.items():
+            lo, hi = v.min(0) - 0.01, v.max(0) + 0.01; m = np.all((V > lo) & (V < hi), axis=1)
+            if m.any(): n += int((winding(V[m], v, t) > 0.5).sum())
+        return n
+
+    cands = []
     for dz in (0.0, -3.0, 3.0):
         for tilt in TILTS:
             T0 = front_fit(tilt, dz)
@@ -140,19 +171,22 @@ def fit(name):
             G = place(glasses(spread, None, pitch), T0, tilt)
             s_all = sd(np.vstack([v for v, t in G.values()]), tree, V, N)
             lens_clear = float(tree.query(np.vstack([G['Lens_L'][0], G['Lens_R'][0]]))[0].min())
-            score = (int((s_all < -0.05).sum()) + 100 * (lens_clear < 3.0), -sum(t['behind_ear'] for t in tips.values()), abs(dz))
-            if best is None or score < best[0]: best = (score, T0, tilt, spread, tips, pitch)
-            if score[0] == 0 and score[1] == -2: break
-        if best and best[0][0] == 0 and best[0][1] == -2: break
-    if best is None: return {'name': name, 'error': 'pads never reached the nose'}
+            lash, l2e = eye_checks(G)
+            score = (int((s_all < -0.05).sum()) + 100 * (lens_clear < 3.0) + 100 * (lash < 3.0),
+                     -sum(t['behind_ear'] for t in tips.values()), abs(dz), abs(l2e - 12.0))
+            cands.append((score, T0, tilt, spread, tips, pitch))
+    if not cands: return {'name': name, 'error': 'pads never reached the nose'}
+    cands.sort(key=lambda c: c[0]); best = cands[0]; inside_parts = None
+    for c in cands[:6]:                                      # first good candidate with no head point inside the glasses
+        n = head_in(place(glasses(c[3], None, c[5]), c[1], c[2]))
+        if c[0][:2] > cands[0][0][:2]: break
+        if n == 0: best, inside_parts = c, 0; break
+        if inside_parts is None: inside_parts = n
     _, T0, tilt, spread, tips, pitch = best
     G = place(glasses(spread, None, pitch), T0, tilt)
-    # checks
+    if inside_parts: inside_parts = head_in(G)
     allv = np.vstack([v for v, t in G.values()]); s_all = sd(allv, tree, V, N)
-    inside_parts = 0
-    for k, (v, t) in G.items():
-        lo, hi = v.min(0) - 0.01, v.max(0) + 0.01; m = np.all((V > lo) & (V < hi), axis=1)
-        if m.any(): inside_parts += int((winding(V[m], v, t) > 0.5).sum())
+    lash_clear, lens_to_eye = eye_checks(G)
     lens = np.vstack([G['Lens_L'][0], G['Lens_R'][0]]); lens_clear = float(tree.query(lens)[0].min())
     pads = np.vstack([G['NosePad_L'][0], G['NosePad_R'][0]]); pad_d = float(tree.query(pads)[0].min())
     pivot = T0 / 10.0
@@ -160,7 +194,7 @@ def fit(name):
             'location_cm': [round(float(c), 3) for c in pivot], 'tilt_deg': tilt,
             'temple_spread_deg': spread, 'temple_pitch_deg': pitch, 'head_verts_in_glasses': inside_parts,
             'glasses_verts_in_head': int((s_all < -0.05).sum()), 'deepest_mm': round(float(min(0.0, s_all.min())), 2),
-            'lens_clear_mm': round(lens_clear, 2), 'lens_to_eye_mm': round(float(lens[:, 1].min() - eye_y), 1), 'pads_touch_mm': round(pad_d, 2), 'tips': tips,
+            'lens_clear_mm': round(lens_clear, 2), 'lens_to_cornea_mm': round(lens_to_eye, 1), 'lens_to_lash_tips_mm': round(lash_clear, 1), 'pads_touch_mm': round(pad_d, 2), 'tips': tips,
             'nose_tip_cm': [round(float(c) / 10, 3) for c in tip], 'sellion_cm': [round(float(c) / 10, 3) for c in sel]}
 
 if __name__ == '__main__':
@@ -176,12 +210,12 @@ if __name__ == '__main__':
                        '(front) along the head facing +y, z up; tilt = pantoscopic tilt (rotation about x, lens bottom back); '
                        'temple_spread_deg: Temple_R turns +a about its hinge z, Temple_L -a (outwards). Sellion = nose-bridge point.',
                'average': avg, 'pilots': res}, open(os.path.join(HERE, 'fit.json'), 'w'), indent=1)
-    print('pilot          sex tilt spreadR/L  inHead inGlasses lensClr padTouch tipR(touch,behind) tipL')
+    print('pilot          sex tilt spreadR/L  inHead inGlasses lensClr cornea lashes padTouch tipR(touch,behind) tipL')
     for r in res:
         if 'error' in r: print(r['name'], r['error']); continue
         t = r['tips']
-        print('%-14s %s  %4.1f  %4.1f/%4.1f  %5d %6d %8.2f %7.2f   %5.2f %-5s  %5.2f %-5s' % (
+        print('%-14s %s  %4.1f  %4.1f/%4.1f  %5d %6d %8.2f %6.1f %6.1f %7.2f   %5.2f %-5s  %5.2f %-5s' % (
             r['name'], 'F' if r['female'] else 'M', r['tilt_deg'], r['temple_spread_deg']['R'], r['temple_spread_deg']['L'],
-            r['glasses_verts_in_head'], r['head_verts_in_glasses'], r['lens_clear_mm'], r['pads_touch_mm'],
+            r['glasses_verts_in_head'], r['head_verts_in_glasses'], r['lens_clear_mm'], r['lens_to_cornea_mm'], r['lens_to_lash_tips_mm'], r['pads_touch_mm'],
             t['R']['touch_mm'], t['R']['behind_ear'], t['L']['touch_mm'], t['L']['behind_ear']))
     print('AVERAGE', avg)

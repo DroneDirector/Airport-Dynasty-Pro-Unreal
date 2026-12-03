@@ -28,14 +28,15 @@ TEMPLE_R = 0.75                  # temple wire
 PAD_CUP = (1.3, 1.7, 1.25, 0.6)   # rounded pad cup on the arm end: centre behind the pad centre, half size along pad a / b / n (grips the pad back)
 WELD_R = 0.95                    # solder fillets where wires meet the rims
 TIP_R, TIP_LEN = 1.70, 45.0      # plastic temple tip (sleeve) radius / length
-TEMPLE_LEN = 140.0               # hinge to temple end, along the temple
-PAD = dict(c=(10.8, -17.0, -19.0), n=(-0.88, 0.10, -0.40), a=(-0.30, 0.15, 1.0), size=(7.0, 4.5, 1.2))  # right pad
+TEMPLE_LEN = 141.7               # hinge to temple end, along the built temple (sunglasses_dims.py prints it)
+PAD = dict(c=(9.6, -10.0, -19.0), n=(-0.88, 0.10, -0.40), a=(-0.30, 0.15, 1.0), size=(7.0, 4.5, 1.2))  # right pad
 
 # teardrop outline control points (u = outwards from the nose, v = up), mm; normalised to 58 x 50 after sampling
 # unisex pilot teardrop: level top line (runs with the brow bar), near-vertical outer side, rounded bottom whose lowest
 # point under the lens centre, nasal side slanting along the nose (no flared, drooping outer-lower corner)
 _CP = [(-28.6, 13), (-26.8, 19.6), (-19, 22.6), (-6, 23), (8, 23), (20, 22.6), (26.4, 20.2), (28.6, 13.5), (29, 4), (27.8, -6),
-       (24, -15), (16, -22.5), (6, -26.6), (-4, -27), (-13, -24), (-20, -17), (-25.5, -8), (-28.2, 2)]
+       (24, -15), (17, -22.4), (8, -26.6), (0, -27), (-8, -25), (-15, -19.8), (-20.6, -12.4), (-25, -3.6), (-28.2, 5)]
+# inner lower edge = a straight diagonal down and away from the nose (classic aviator drop), top stays level
 V_TOP = 23.0                     # normalised: u in [-29, 29], v in [-27, 23]
 
 def catmull(pts, per, closed):
