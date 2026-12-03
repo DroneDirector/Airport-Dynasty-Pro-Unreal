@@ -92,7 +92,9 @@ def upper_hull(u, h):
     return np.interp(u, hu, hh)
 
 # ---------------------------------------------------------------- per-pilot placement frames
-EP_L, EP_W = 13.5, 5.0
+EP_L, EP_W = 13.5, 5.2      # EP_L: longest shoulder-strap run (collar -> shoulder seam) the frame follows; EP_W: widest part
+SL_L, SL_W0, SL_W1 = 8.6, 4.6, 5.2   # slip-on slide (retail 76-86 x 51-57 mm): 86 mm long, 46 mm wide at the collar end, 52 at the sleeve end, 4.5 mm thick
+ST_W = 4.0                    # white shirt-fabric shoulder strap the slide slips onto (the Business Casual shirt has none), button by the collar
 NU_E, NV_E = 28, 11
 def epaulette_frames(P):
     out = {}
@@ -126,6 +128,21 @@ def epaulette_frames(P):
         Lp = max(min(L, EP_L), 11.5)   # real 13.5 cm, shorter (down to 11.5) where the shoulder point comes sooner: never down the arm
         U, V, N = frame(end - start, Vector((0, 0, 1)))
         if V.y < 0: pass    # V points to the back on one side: shapes are made symmetric across V
+        # collar end: the strap ends just before the collar (the collar never lies on it). Wherever two cloth sheets lie
+        # within 1.2 cm of each other under the footprint (+2 mm margin), the collar leaf is over the shoulder: the strap
+        # starts 3.5 mm past the last such point.
+        def double(q):
+            h1 = P['bc'].ray_cast(q + N * 8.0, -N, 16.0)
+            if h1[0] is None: return False
+            h2 = P['bc'].ray_cast(h1[0] - N * 0.02, -N, 1.2)
+            return h2[0] is not None
+        cut = 0.0
+        for uu in np.arange(0.0, 5.01, 0.25):
+            if any(double(start + U * float(uu) + V * float(vv)) for vv in np.linspace(-EP_W / 2 - 0.2, EP_W / 2 + 0.2, 11)):
+                cut = uu + 0.35
+        cut = min(cut, Lp - (SL_L + 1.6)) if cut > 0 else 0.0   # always room for the strap's button between collar and slide
+        P.setdefault('ep_cut', {})[side] = cut
+        start = start + U * cut; Lp = Lp - cut
         out['Epaulette_' + side] = dict(o=start, U=U, V=V, N=N, L=Lp, L0=EP_L,
                                         us=np.linspace(0, 1, NU_E), vs=np.linspace(-EP_W / 2, EP_W / 2, NV_E), bvhs=[P['bc']])
     return out
@@ -278,7 +295,7 @@ def make_textures():
     # 2/2 twill: warp and weft threads crossing (about 30 threads per cm), slight fibre noise
     wa = np.sin(2 * math.pi * (x * 60 + y * 30)); we = np.sin(2 * math.pi * (y * 60 - x * 30))
     hw = np.clip(0.5 + 0.25 * wa + 0.25 * we + rnd.normal(0, 0.08, (R, R)), 0, 1)
-    navy = np.array([0.026, 0.030, 0.052])   # sRGB, deep navy wool
+    navy = np.array([0.060, 0.072, 0.145])   # sRGB, navy-black wool
     T['wool_bc'] = save_img('T_PU_Wool_BC', navy[None, None, :] * (0.85 + 0.3 * hw[..., None]))
     T['wool_n'] = save_img('T_PU_Wool_N', normal_from_height(hw, 0.9), True)
     T['wool_orm'] = save_img('T_PU_Wool_ORM', np.dstack([np.ones_like(hw), 0.86 + 0.08 * hw, np.zeros_like(hw)]), True)
@@ -286,10 +303,10 @@ def make_textures():
     # woven tie fabric: fine diagonal rib (about 40 per cm) over a plain weave, navy-black
     hs = np.clip(0.55 + 0.3 * np.sin(2 * math.pi * (x - y) * 80) + 0.15 * np.sin(2 * math.pi * x * 120) * np.sin(2 * math.pi * y * 120)
                  + rnd.normal(0, 0.05, (R, R)), 0, 1)
-    tie = np.array([0.020, 0.022, 0.034])    # sRGB
+    tie = np.array([0.015, 0.015, 0.016])    # sRGB, black satin
     T['silk_bc'] = save_img('T_PU_Silk_BC', tie[None, None, :] * (0.85 + 0.3 * hs[..., None]))
-    T['silk_n'] = save_img('T_PU_Silk_N', normal_from_height(hs, 0.7), True)
-    T['silk_orm'] = save_img('T_PU_Silk_ORM', np.dstack([np.ones_like(hs), 0.66 + 0.12 * (1 - hs), np.zeros_like(hs)]), True)
+    T['silk_n'] = save_img('T_PU_Silk_N', normal_from_height(hs, 0.15), True)
+    T['silk_orm'] = save_img('T_PU_Silk_ORM', np.dstack([np.ones_like(hs), 0.28 + 0.04 * (1 - hs), np.zeros_like(hs)]), True)
     # brushed gold metal (wings, tie bar, badge rim), one tile = 2 cm
     hm = np.repeat(rnd.normal(0, 1, (1, R)), R, 0) * 0.5 + rnd.normal(0, 0.2, (R, R))
     T['metal_bc'] = save_img('T_PU_GoldMetal_BC', gold[None, None, :] * (0.92 + 0.04 * hm[..., None]))
@@ -330,7 +347,7 @@ def material(name, T, key, two_sided=False, sheen=0.0, spec=0.5):
     nt.links.new(nn.outputs['Color'], nm.inputs['Color']); nt.links.new(nm.outputs['Normal'], b.inputs['Normal'])
     nt.links.new(orm.outputs['Color'], sep.inputs['Image'])
     nt.links.new(sep.outputs['G'], b.inputs['Roughness']); nt.links.new(sep.outputs['B'], b.inputs['Metallic'])
-    b.inputs['Sheen'].default_value = sheen; b.inputs['Specular'].default_value = spec
+    b.inputs['Sheen'].default_value = sheen; b.inputs['Sheen Tint'].default_value = 1.0; b.inputs['Specular'].default_value = spec
     return m
 
 # ---------------------------------------------------------------- shape building (local cm: X length, Y across, Z out)
@@ -430,71 +447,117 @@ def dense(outline, step=0.4):
     return out
 
 def build_epaulette(name, S, us, vs, bars, M, L=EP_L):
-    # slide 13.5 x 5 cm, 4.5 mm thick, navy wool; button at the collar end; gold braid bars near the sleeve end
-    mb = MB(); zf = lambda x, y: float(sample_S(S, us, vs, np.array([x / L]), np.array([y]))[0])
-    out = dense(rounded_rect(0.0, L, -EP_W / 2, EP_W / 2, 0.7), 0.5)
+    # shirt shoulder strap (white cotton, 4.0 cm wide, 0.8 mm thick, 0.3 mm higher than the slide's underside so no faces
+    # share a plane) from the collar end to 5 mm inside the slide; small white button 1.0 cm by the collar.
+    # Slip-on slide 8.6 cm long, 4.6 -> 5.2 cm wide (collar -> sleeve), 4.5 mm thick, navy wool, at the shoulder seam end,
+    # gold bars near the sleeve end. Materials: 0 wool, 1 braid, 2 cotton (strap + button).
+    mb = MB(); zf = lambda x, y: float(sample_S(S, us, vs, np.array([min(max(x, 0.0), L) / L]), np.array([y]))[0])
+    x0s = L - SL_L
+    out = dense(rounded_rect(x0s, L, -SL_W1 / 2, SL_W1 / 2, 0.6), 0.4)
+    out = [(x, y * (SL_W0 + (SL_W1 - SL_W0) * (x - x0s) / SL_L) / SL_W1) for x, y in out]   # taper toward the collar
     slab(mb, out, lambda x, y: zf(x, y), lambda x, y: zf(x, y) + 0.45, 0, 0, 0, 0.5, bevel=0.03)
-    # bars: 0.8 cm wide, 0.45 cm apart, first 1.2 cm from the sleeve end; 1.5 mm thick, 1.0 mm proud of the slide
-    for k in range(bars):
-        x1 = L - 1.2 - k * 1.25; x0 = x1 - 0.8
-        bo = dense(rounded_rect(x0, x1, -EP_W / 2 + 0.12, EP_W / 2 - 0.12, 0.12, 3), 0.35)
+    for k in range(bars):   # bars: 0.8 cm wide, 0.45 cm apart, first 1.0 cm from the sleeve end; 1.0 mm proud of the slide
+        x1 = L - 1.0 - k * 1.25; xa = x1 - 0.8
+        hw = (SL_W0 + (SL_W1 - SL_W0) * (xa - x0s) / SL_L) / 2 - 0.12
+        bo = dense(rounded_rect(xa, x1, -hw, hw, 0.12, 3), 0.35)
         n0 = len(mb.v)
         slab(mb, bo, lambda x, y: zf(x, y) + 0.40, lambda x, y: zf(x, y) + 0.55, 1, 1, 1, 1.0, bevel=0.08)
         for i in range(n0, len(mb.v)):   # braid UV: U along the bar (1 tile / cm), V across the bar (0..1)
-            x, y, _ = mb.v[i]; mb.uv[i] = (y, (x - x0) / 0.8)
-    # button 1.1 cm, 2.5 mm high, foot 0.5 mm into the slide
-    bo = [(1.0 + 0.55 * math.cos(a), 0.55 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)]
-    slab(mb, bo, lambda x, y: zf(x, y) + 0.40, lambda x, y: zf(x, y) + 0.68 - 0.15 * ((x - 1.0) ** 2 + y ** 2) / 0.3,
+            x, y, _ = mb.v[i]; mb.uv[i] = (y, (x - xa) / 0.8)
+    s0 = len(mb.v)
+    so = dense([(x, y) for x, y in rounded_rect(0.0, x0s + 0.5, -ST_W / 2, ST_W / 2, 0.5)], 0.4)
+    so = [(x, y * (1.0 - 0.35 * max(0.0, 1.0 - x / 1.2) ** 2)) for x, y in so]   # collar end slightly rounded-pointed
+    slab(mb, so, lambda x, y: zf(x, y) + 0.03, lambda x, y: zf(x, y) + 0.11, 2, 2, 2, 0.5, bevel=0.03)
+    bo = [(0.75 + 0.5 * math.cos(a), 0.5 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)]
+    slab(mb, bo, lambda x, y: zf(x, y) + 0.08, lambda x, y: zf(x, y) + 0.30 - 0.08 * ((x - 0.75) ** 2 + y ** 2) / 0.25,
          2, 2, 2, 1.0, bevel=0.12)
-    return obj_from(name, mb.v, mb.f, mb.uv, M, mb.m)
+    o = obj_from(name, mb.v, mb.f, mb.uv, M, mb.m); o['strap_n'] = s0
+    return o
 
 TIE_LIFT = {}
+KB = 4.5                      # knot length along the tie (cm)
+KNOT = {}                     # tie name -> rigid knot back (u, y) -> height
+def knot_w(u):                # 0 = rigid knot, 1 = blade pressed onto the shirt; smooth hand-over just below the knot
+    t = min(1.0, max(0.0, (u - (KB + 0.6)) / 2.4)); return t * t * (3 - 2 * t)
+
+def low_layer(P, f, u, y):
+    # height (along the frame normal) of the lowest cloth sheet above the skin under (u, y): the collar closure or the
+    # shirt body - never a collar point lying over it
+    q = f['o'] + f['U'] * float(u) + f['V'] * float(y) + f['N'] * 6.0; d = -f['N']
+    hs = P['bs'].ray_cast(q, d, 30.0); dskin = hs[3] if hs[0] is not None else 30.0
+    best = None
+    for b in (P['bf'], P['bc']):
+        p = q
+        for _ in range(6):
+            h = b.ray_cast(p, d, 30.0)
+            if h[0] is None: break
+            dd = (h[0] - q).dot(d)
+            if dd >= dskin - 0.05: break
+            best = dd if best is None else max(best, dd)
+            p = h[0] + d * 0.02
+    return None if best is None else 6.0 - best
+
+def knot_setup(name, P, f):
+    # the knot is one rigid shape: its back = a smooth quadratic surface fitted to the closure under it, raised until it
+    # is GAP clear of that closure everywhere (the shirt's own wrinkles never reach the knot)
+    pts = []
+    # only under the knot's own footprint; hits far below the shirt surface (through the open V onto the back panel)
+    # are not closure and are dropped
+    for u in np.arange(0.0, KB + 1.81, 0.2):
+        hw = 2.0 if u < KB else 1.4
+        for y in np.arange(-hw, hw + 0.01, 0.25):
+            h = low_layer(P, f, u, y)
+            if h is not None and h > -1.5: pts.append((u, y, h))
+    a = np.array(pts); u, y, h = a[:, 0], a[:, 1], a[:, 2]
+    A = np.c_[np.ones_like(u), u, u * u * 0.0, y, y * y * 0.0, u * y * 0.0]   # a plane: a rigid knot does not bend
+    c = np.linalg.lstsq(A, h, rcond=None)[0]
+    c[0] += (h + GAP + 0.02 - A @ c).max()
+    air = A @ c - h
+    KNOT[name + '_low'] = lambda uq, yq: low_layer(P, f, uq, yq)
+    KNOT[name] = lambda uq, yq, c=c: float(c[0] + c[1] * uq + c[2] * uq * uq + c[3] * yq + c[4] * yq * yq + c[5] * uq * yq)
+    return 'knot back over closure %.1f..%.1f mm (%d samples)' % (air.min() * 10, air.max() * 10, len(pts))
+
+TIE_W = {}
 def build_tie(name, S, us, vs, L, M):
-    # four-in-hand tie, ONE continuous loft from the top of the knot to the point: knot (wrapped band, widest at the top,
-    # tapering down) -> dimple where the blade comes out of the knot's bottom -> blade widening to 5.8 cm -> point.
-    # The narrow tail end leaves the back of the knot and ends hidden under the blade, 10 cm above the point.
-    zf = lambda u, y=0.0: float(sample_S(S, us, vs, np.array([min(max(u, 0.0), L) / L]), np.array([y]))[0])
-    KB = 4.2; TS, TE = KB - 0.3, L - 10.0; TT = 0.18
+    # CLIP-ON pilot tie (no band round the neck, so a pulled tie cannot choke): a firm pre-formed four-in-hand knot,
+    # black satin, ONE continuous loft from the knot's straight top edge to the point - knot (inverted trapezoid,
+    # 3.9 cm at the top, tapering evenly to 2.4 cm, 4.5 cm tall, gently rounded front, no wrinkles) -> soft teardrop
+    # dimple (about 3.5 cm) where the blade leaves the knot -> blade widening evenly to 8.0 cm -> symmetric point.
+    # The knot is rigid (its back is a smooth fitted surface over the collar closure); only the blade follows the shirt.
+    # A small hidden spring-steel clip lies behind the knot on the closure (material 1). Materials: 0 satin, 1 metal.
+    zs_ = lambda u, y=0.0: float(sample_S(S, us, vs, np.array([min(max(u, 0.0), L) / L]), np.array([y]))[0])
+    kb = KNOT[name]; klow = KNOT[name + '_low']
+    def zf(u, y=0.0):   # rigid knot back -> blade on the shirt
+        w = knot_w(u)
+        return (1 - w) * kb(u, y) + (w * zs_(u, y) if w > 0 else 0.0)
     def width(u):
-        if u < 0.35: return 3.0 + 0.8 * math.sqrt(max(u, 0.0) / 0.35)
-        if u < 1.2: return 3.8
-        if u < KB: return 3.8 - 1.6 * (u - 1.2) / (KB - 1.2)
-        if u < KB + 1.5: return 2.2 + 1.2 * (u - KB) / 1.5
-        if u < L - 3.5: return 3.4 + 2.4 * (u - KB - 1.5) / max(L - 3.5 - KB - 1.5, 1.0)
-        return max(5.8 * (L - u) / 3.5, 0.04)
+        if u < 0.3: return 3.9
+        if u < KB: return 3.9 - 1.5 * (u - 0.3) / (KB - 0.3)
+        if u < L - 4.0: return 2.4 + 5.6 * ((u - KB) / max(L - 4.0 - KB, 1.0)) ** 0.85
+        return max(8.0 * (L - u) / 4.0, 0.04)
+    TIE_W[name] = width
     def thick(u):
-        if u < 0.35: return 0.6 + 0.8 * math.sqrt(max(u, 0.0) / 0.35)
-        if u < KB: return 1.4 - 0.9 * ((u - 0.35) / (KB - 0.35)) ** 1.5
-        if u < KB + 1.5: return 0.5 - 0.2 * (u - KB) / 1.5
+        if u < 0.25: return 0.75 + 0.45 * math.sin(0.5 * math.pi * max(u, 0.0) / 0.25)
+        if u < KB: return 1.2 - 0.6 * ((u - 0.25) / (KB - 0.25)) ** 1.3
+        if u < KB + 1.5: return 0.6 - 0.3 * (u - KB) / 1.5
         return 0.30 if u < L - 0.6 else 0.30 - 0.12 * (u - (L - 0.6)) / 0.6
-    def front(u, y):   # relief on the front: edges of the wrapped band, the wrap's diagonal fold, the dimple
-        d = 0.0
-        if u < KB:
-            for ug in (0.6, KB - 0.55): d -= 0.07 * math.exp(-((u - ug) / 0.13) ** 2)
-            d -= 0.05 * math.exp(-((u - 1.6 - 0.35 * y) / 0.16) ** 2)
-        d -= 0.22 * math.exp(-((u - (KB + 0.6)) / 0.7) ** 2) * math.exp(-(y / 0.45) ** 2)
-        return d
-    def tail_hw(u):
-        if u < TS or u > TE: return 0.0
-        return 1.5 * min(1.0, (TE - u) / 2.5) + 0.02
-    def lift(u, y):   # the blade rides over the tail: lifted by the tail + 0.7 mm air, fading out beside and below it
-        if u < TS - 0.5 or u > TE + 1.2: return 0.0
-        fu = min(1.0, (u - (TS - 0.5)) / 0.5, (TE + 1.2 - u) / 1.2)
-        hw = max(tail_hw(min(max(u, TS), TE)), 0.3)
-        fy = min(1.0, max(0.0, (hw + 0.9 - abs(y)) / 0.6))
-        return (TT + 0.07) * fu * fy
-    TIE_LIFT[name] = lift
-    mb = MB(); NA = 28
-    us_ = list(np.arange(-0.15, KB + 2.0, 0.12)) + list(np.arange(KB + 2.0, L - 3.5, 0.4)) + list(np.arange(L - 3.5, L + 1e-6, 0.25))
+    def front(u, y):   # the dimple only: one soft pinched teardrop fold under the knot, narrow at the top
+        if u < KB - 0.1 or u > KB + 4.2: return 0.0
+        t = (u - KB + 0.1) / 3.8
+        return -0.20 * math.sin(math.pi * min(t, 1.0)) ** 0.8 * math.exp(-(y / (0.22 + 0.35 * t)) ** 2)
+    TIE_LIFT[name] = lambda u, y: 0.0
+    mb = MB(); NA = 32
+    us_ = list(np.arange(0.0, KB + 4.5, 0.12)) + list(np.arange(KB + 4.5, L - 4.0, 0.4)) + list(np.arange(L - 4.0, L + 1e-6, 0.25))
     rings = []
     for u in us_:
-        w = width(u) if u >= 0 else 2.4; t = thick(u) if u >= 0 else 0.35
+        w = width(u); t = thick(u)
         ring = []
         for k in range(NA):
             a = 2 * math.pi * k / NA; cy, cz = math.cos(a), math.sin(a)
-            y = w / 2 * math.copysign(abs(cy) ** 0.5, cy)
-            zr = t / 2 + t / 2 * math.copysign(abs(cz) ** 0.5, cz)
-            z = zf(u, y) + 0.02 + zr + lift(u, y) + (front(u, y) * max(cz, 0.0) ** 0.5)
+            ex = 0.75 if u < KB else 0.5     # rounder front on the knot
+            y = w / 2 * math.copysign(abs(cy) ** ex, cy)
+            zr = t / 2 + t / 2 * math.copysign(abs(cz) ** ex, cz)
+            z = zf(u, y) + 0.02 + zr + (front(u, y) * max(cz, 0.0) ** 0.5)
             ring.append(mb.add((u, y, z), (y / 2 + 0.25 * a / math.pi, u / 2)))
         rings.append(ring)
     for i in range(len(rings) - 1):
@@ -502,24 +565,18 @@ def build_tie(name, S, us, vs, L, M):
             mb.face([rings[i][k], rings[i][(k + 1) % NA], rings[i + 1][(k + 1) % NA], rings[i + 1][k]][::-1], 0)
     for ring, uc, flip in ((rings[0], us_[0], True), (rings[-1], us_[-1], False)):
         cz_ = sum(mb.v[j][2] for j in ring) / NA
-        c = mb.add((uc - (0.05 if flip else 0.0), 0.0, cz_), (0.0, uc / 2))
+        c = mb.add((uc - (0.03 if flip else 0.0), 0.0, cz_), (0.0, uc / 2))
         for k in range(NA):
             t3 = [ring[k], ring[(k + 1) % NA], c]
             mb.face(t3 if flip else t3[::-1], 0)
     tail_n = len(mb.v)
-    tr = []
-    for u in np.arange(TS, TE + 1e-6, 0.4):
-        hw = tail_hw(u); ring = []
-        for k in range(16):
-            a = 2 * math.pi * k / 16; cy, cz = math.cos(a), math.sin(a)
-            y = hw * math.copysign(abs(cy) ** 0.5, cy); zr = TT / 2 + TT / 2 * math.copysign(abs(cz) ** 0.5, cz)
-            ring.append(mb.add((u, y, zf(u, y) + 0.02 + zr), (y / 2, u / 2)))
-        tr.append(ring)
-    for i in range(len(tr) - 1):
-        for k in range(16):
-            mb.face([tr[i][k], tr[i][(k + 1) % 16], tr[i + 1][(k + 1) % 16], tr[i + 1][k]][::-1], 0)
-    mb.face(tr[0][::-1], 0); mb.face(tr[-1], 0)
-    o = obj_from(name, mb.v, mb.f, mb.uv, M, mb.m); o['tail_n'] = tail_n
+    # hidden clip: 1.4 x 2.2 cm spring steel, 1.2 mm over the closure, its top buried in the knot back (no face can flicker)
+    def czf(x, y):
+        h = klow(x, y)
+        return (kb(x, y) - GAP - 0.02) if h is None else h
+    clip = dense(rounded_rect(0.6, 2.8, -0.7, 0.7, 0.25), 0.25)
+    slab(mb, clip, lambda x, y: czf(x, y) + 0.12, lambda x, y: kb(x, y) + 0.2, 1, 1, 1, 1.0, bevel=0.1)   # top is buried in the knot
+    o = obj_from(name, mb.v, mb.f, mb.uv, M, mb.m); o['tail_n'] = tail_n; o['clip_n'] = tail_n
     return o
 
 def build_plate(name, S, us, vs, L, outline_fn, thick, M, mi_top=0, mi_side=0, uvs=0.5):
@@ -553,7 +610,8 @@ def badge_outline(L, t):
 
 def card_outline(L, t):
     # clip strap 1.3 x 3.6 cm (black) over the breast pocket edge, card 5.4 x 8.6 cm held flat on the pocket below it
-    return [(rounded_rect(0, 3.6, -0.65, 0.65, 0.3), 0.0, 0.25, 1), (rounded_rect(3.2, 11.8, -2.7, 2.7, 0.3), 0.01, 0.09, 0)]
+    # (the strap's underside sits 0.4 mm above the card's: never two faces on one plane)
+    return [(rounded_rect(0, 3.6, -0.65, 0.65, 0.3), 0.04, 0.25, 1), (rounded_rect(3.2, 11.8, -2.7, 2.7, 0.3), 0.0, 0.09, 0)]
 
 def build_tiebar(name, M):
     mb = MB()
@@ -565,7 +623,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     T = make_textures()
     M = {'wool': material('M_PU_SlideWool', T, 'wool', sheen=0.15, spec=0.2), 'braid': material('M_PU_GoldBraid', T, 'braid'),
-         'metal': material('M_PU_GoldMetal', T, 'metal'), 'silk': material('M_PU_TieSilk', T, 'silk', sheen=0.15, spec=0.25),
+         'metal': material('M_PU_GoldMetal', T, 'metal'), 'silk': material('M_PU_TieSilk', T, 'silk', sheen=0.3, spec=0.5),
          'enamel': material('M_PU_BlackEnamel', T, 'enamel'), 'card': material('M_PU_CrewCard', T, 'card'),
          'cotton': material('M_PU_ShirtCotton', T, 'cotton', two_sided=True)}
     pilots = {}; frames = {}
@@ -579,6 +637,16 @@ def main():
                          'to that pilot shirt', 'rotation': 'quaternion w,x,y,z and matrix columns (X,Y,Z axes)',
            'trousers': 'Business Casual trousers recoloured black through the outfit SecondaryColor the pipeline already sets for pilots '
                        '(0.02,0.02,0.03); no swap to WI_OA_Jeans, so nothing that works on the outfit changes. Not yet seen in a built log.',
+           'tie': 'CLIP-ON, as airlines issue to pilots (no band round the neck, a grabbed tie comes away): firm pre-formed '
+                  'four-in-hand knot, inverted trapezoid 39 mm at the straight top edge tapering to 24 mm, 45 mm tall, smooth '
+                  'rounded front; one soft teardrop dimple about 35 mm; blade widening evenly to 80 mm with a symmetric point; '
+                  'knot, dimple and blade are one continuous mesh. A small hidden steel clip (material 1) sits behind the knot '
+                  'on the collar closure behind the top button. The knot is rigid; only the blade follows the shirt. Black satin '
+                  '(sRGB 0.015, roughness 0.3): a dark tie is the airline standard.',
+           'epaulette': 'pilot shirts have shoulder loops: a white 40 mm shirt-fabric strap runs from the shoulder seam toward the '
+                        'collar with a 10 mm white button at the collar end; the navy slip-on slide (86 mm long, 52 mm wide at the '
+                        'sleeve end, 46 mm at the collar end, 4.5 mm thick, gold bars near the sleeve end) covers it from the '
+                        'sleeve end. The shirt mesh has no loop, so the strap is modelled on top of it.',
            'ranks': 'even id captain (4 bars), odd id first officer (3 bars); Data/people-roster.json has no rank field', 'pilots': {}}
     bones = {'Epaulette_L': 'clavicle_l', 'Epaulette_R': 'clavicle_r', 'Tie': 'spine_05', 'TieBar': 'spine_05',
              'Wings': 'spine_05', 'NameBadge': 'spine_05', 'CrewID': 'spine_05', 'CollarFill': 'spine_05'}
@@ -595,8 +663,8 @@ def main():
             base = item.split('_')[0]; nm = '%s_MH_%s' % (item, pid)
             Sp = conform(f); us, vs, L = f['us'], f['vs'], f['L']; HF[0] = make_hf(f, Sp)
             if base == 'Epaulette':
-                o = build_epaulette(nm, Sp, us, vs, 4 if rank == 'captain' else 3, [M['wool'], M['braid'], M['wool']], L)
-            elif base == 'Tie': o = build_tie(nm, Sp, us, vs, L, [M['silk']])
+                o = build_epaulette(nm, Sp, us, vs, 4 if rank == 'captain' else 3, [M['wool'], M['braid'], M['cotton']], L)
+            elif base == 'Tie': SNAPLOG.append('%s %s' % (nm, knot_setup(nm, P, f))); o = build_tie(nm, Sp, us, vs, L, [M['silk'], M['metal']])
             elif base == 'Wings': o = build_plate(nm, Sp, us, vs, L, wings_outline, 0.3, [M['metal']])
             elif base == 'NameBadge': o = build_plate(nm, Sp, us, vs, L, badge_outline, 0.2, [M['enamel'], M['metal']], mi_side=1)
             else:
@@ -611,7 +679,7 @@ def main():
                 ub = 0.45 * L   # 1.2 mm over the highest point of the snapped tie front under the bar: no flicker
                 zt = max(v.co.z * 100 for v in o.data.vertices if abs(v.co.x * 100 - ub) <= 0.8 and abs(v.co.y * 100) <= 2.1) + 0.12
                 lb = loc + R @ Vector((ub, 0, zt))
-                wb = 0.75 * (3.2 + (5.5 - 3.2) * (ub - 3.0) / max(L - 6.0, 1)) / 4.0
+                wb = 0.75 * TIE_W[nm](ub) / 4.0
                 ent['parts']['TieBar'] = dict(mesh='TieBar', bone=bones['TieBar'], location_cm=[round(c, 3) for c in lb],
                                               quat_wxyz=[round(c, 6) for c in q], matrix_cols=cols, scale=[1.0, round(wb, 4), 1.0])
         fit['pilots']['MH_%s_pilot' % pid] = ent; HF[0] = None
@@ -640,56 +708,85 @@ def fix_card_uv(o):
 
 SNAPLOG = []
 def snap(o, f, P, base):
-    # shrinkwrap the whole part onto this pilot's shirt along the part normal, then offset by GAP: every underside vertex
-    # gets the exact shirt height under it (raw ray; wrinkles narrower than ~7 mm bridged by a small upper envelope) + GAP;
-    # every other vertex moves with the underside nearest to it, so thickness and shape stay as built.
-    # Tie: the knot (x < 5 cm) lies on the collar closure (CollarFill) and goes under any collar point in front of it.
-    me = o.data; me.calc_loop_triangles()
-    X = np.array([v.co[:] for v in me.vertices]) * 100.0
-    nz = np.array([v.normal.z for v in me.vertices])
-    knot = (lambda x: x < 5.0) if base == 'Tie' else (lambda x: False)
-    G = np.zeros(len(X), int)
-    if base == 'Tie': G[o.get('tail_n', len(X)):] = 2   # the tail end follows its own underside, knot + blade theirs
-    tris = [list(t.vertices) for t in me.loop_triangles]
-    owns = {g: BVHTree.FromPolygons([Vector(p) for p in X], [t for t in tris if G[t[0]] == g]) for g in set(G.tolist())}
+    # shrinkwrap the part onto this pilot's shirt along the part normal: every underside vertex gets the exact shirt
+    # height under it + GAP measured square to the shirt (GAP / cos of the shirt's slope, slope averaged over 1 cm), so a
+    # steep shoulder keeps its 1.4 mm too; every other vertex moves with the underside nearest to it. Three passes (the
+    # underside set changes as the part bends). Tie: the knot is rigid (not shrinkwrapped); where collar cloth lies over
+    # it the knot is pressed flatter, smoothly, keeping 0.9 mm under the cloth. Epaulette strap (+button) 0.3 mm higher.
+    me = o.data; tie = base == 'Tie'
     lift = TIE_LIFT.get(o.name, lambda u, y: 0.0)
     def sh(x, y, bv):
         h = cast(bv, f['o'] + f['U'] * float(x) + f['V'] * float(y) + f['N'] * 6.0, -f['N'], 18.0)
-        return None if h is None else 6.0 - h[3]
-    und, sv = [], []
-    for i in range(len(X)):
-        if nz[i] > -0.5: continue
-        if owns[G[i]].ray_cast(Vector(X[i]) - Vector((0, 0, 0.01)), Vector((0, 0, -1)), 3.0)[0] is not None: continue
-        h = sh(X[i, 0], X[i, 1], [P['bf']] if knot(X[i, 0]) else f['bvhs'])
-        if h is None and knot(X[i, 0]): h = sh(X[i, 0], X[i, 1], f['bvhs'])
-        if h is None: continue
-        und.append(i); sv.append(h)
-    und = np.array(und); sv = np.array(sv)
-    # a hit far deeper than its neighbours' = a ray through an opening to the far side: not the surface under the part
-    P2 = X[und, :2]; dd = ((P2[:, None, :] - P2[None, :, :]) ** 2).sum(2)
-    keep = np.array([sv[k] >= np.median(sv[dd[k] <= 1.0]) - 0.8 for k in range(len(und))])
-    und, sv = und[keep], sv[keep]; U2 = X[und, :2]
-    tgt = sv + GAP + np.array([lift(X[i, 0], X[i, 1]) if G[i] == 0 else 0.0 for i in und])
-    dl = tgt - X[und, 2]
-    A = ((X[:, None, :2] - U2[None, :, :]) ** 2).sum(2) + 1e6 * (G[:, None] != G[und][None, :])
-    nn = np.argsort(A, 1)[:, :4]; w = 1.0 / (np.take_along_axis(A, nn, 1) + 1e-8)
-    D = (dl[nn] * w).sum(1) / w.sum(1)
-    X[:, 2] += D
-    nclamp = nbad = 0
-    if base == 'Tie':   # collar cloth in front of a knot vertex: the knot passes under it (pressed flatter), never through
-        for i in np.where(X[:, 0] < 5.0)[0]:
-            fh = sh(X[i, 0], X[i, 1], [P['bf']])
-            if fh is None: continue
-            h = P['bc'].ray_cast(f['o'] + f['U'] * float(X[i, 0]) + f['V'] * float(X[i, 1]) + f['N'] * (fh + 0.02), f['N'], 4.0)
-            if h[0] is None: continue
-            c = fh + 0.02 + h[3]
-            if X[i, 2] > c - 0.08:
-                if c - 0.08 >= fh + GAP + 0.1: X[i, 2] = c - 0.08; nclamp += 1
-                else: nbad += 1
-    for v, p in zip(me.vertices, X): v.co = Vector(p * 0.01)
+        return None if h is None else (6.0 - h[3], abs(h[1].dot(f['N'])))
+    for it in range(3):
+        me.update(); me.calc_loop_triangles()
+        X = np.array([v.co[:] for v in me.vertices]) * 100.0
+        nz = np.array([v.normal.z for v in me.vertices])
+        G = np.zeros(len(X), int)
+        if tie: G[o.get('tail_n', len(X)):] = 2
+        if 'strap_n' in o: G[o['strap_n']:] = 3
+        if 'clip_n' in o: G[o['clip_n']:] = 4
+        tris = [list(t.vertices) for t in me.loop_triangles]
+        owns = {g: BVHTree.FromPolygons([Vector(p) for p in X], [t for t in tris if G[t[0]] == g]) for g in set(G.tolist())}
+        und, sv, cs = [], [], []
+        for i in range(len(X)):
+            if nz[i] > -0.5: continue
+            if (tie and G[i] == 0 and knot_w(X[i, 0]) <= 0.0) or G[i] == 4: continue
+            if owns[G[i]].ray_cast(Vector(X[i]) - Vector((0, 0, 0.01)), Vector((0, 0, -1)), 3.0)[0] is not None: continue
+            r = sh(X[i, 0], X[i, 1], f['bvhs'])
+            if r is None: continue
+            und.append(i); sv.append(r[0]); cs.append(r[1])
+        und = np.array(und); sv = np.array(sv); cs = np.array(cs)
+        P2 = X[und, :2]; dd = ((P2[:, None, :] - P2[None, :, :]) ** 2).sum(2)
+        keep = np.array([sv[k] >= np.median(sv[dd[k] <= 1.0]) - 0.8 for k in range(len(und))])
+        cosm = np.array([max(np.median(cs[dd[k] <= 1.0]), 0.45) for k in range(len(und))])
+        und, sv, cosm = und[keep], sv[keep], cosm[keep]; U2 = X[und, :2]
+        extra = np.array([(lift(X[i, 0], X[i, 1]) if (tie and G[i] == 0) else 0.0) + (0.03 if G[i] == 3 else 0.0) for i in und])
+        dl = sv + GAP / cosm + extra - X[und, 2]
+        if tie:   # below the knot the blade bridges the shirt's small creases (max over 6 mm, then a soft blur): no crumple
+            du = ((U2[:, None, :] - U2[None, :, :]) ** 2).sum(2); zt = X[und, 2] + dl
+            zm = np.array([zt[du[k] <= 0.36].max() for k in range(len(und))])
+            wt = np.exp(-du / 0.5); zb = (wt @ zm) / wt.sum(1)
+            zb = np.maximum(zb, zt)
+            sel = (G[und] == 0) & (X[und, 0] < KB + 6.0)
+            dl = np.where(sel, zb - X[und, 2], dl)
+        D = np.zeros(len(X)); Gu = G[und]; U2f = U2.astype(np.float32)
+        for c0 in range(0, len(X), 400):   # chunked (memory)
+            Xc = X[c0:c0 + 400, :2].astype(np.float32)
+            A = ((Xc[:, 0:1] - U2f[None, :, 0]) ** 2 + (Xc[:, 1:2] - U2f[None, :, 1]) ** 2) + 1e6 * (G[c0:c0 + 400, None] != Gu[None, :])
+            nn = np.argpartition(A, 3, 1)[:, :4]; w = 1.0 / (np.take_along_axis(A, nn, 1).astype(np.float64) + 1e-8)
+            D[c0:c0 + 400] = (dl[nn] * w).sum(1) / w.sum(1)
+        if tie: D *= np.array([knot_w(x) if g == 0 else (0.0 if g == 4 else 1.0) for x, g in zip(X[:, 0], G)])
+        X[:, 2] += D
+        for v, p in zip(me.vertices, X): v.co = Vector(p * 0.01)
+        if it == 0: D0 = D.copy(); n_und = len(und)
     me.update()
-    return 'snapped %d underside pts, shift %.2f..%.2f cm, knot under collar %d, knot vs collar unresolved %d' % (
-        len(und), D.min(), D.max(), nclamp, nbad)
+    nclamp = nbad = 0
+    if tie:
+        kb = KNOT[o.name]
+        K = np.where((G == 0) & (X[:, 0] < KB + 1.8))[0]
+        back = np.array([kb(X[i, 0], X[i, 1]) for i in K])
+        need = np.zeros(len(K))
+        for j, i in enumerate(K):
+            lo = low_layer(P, f, X[i, 0], X[i, 1])
+            if lo is None: continue
+            h = P['bc'].ray_cast(f['o'] + f['U'] * float(X[i, 0]) + f['V'] * float(X[i, 1]) + f['N'] * (lo + 0.03), f['N'], 4.0)
+            if h[0] is None: continue
+            c = lo + 0.03 + h[3]
+            if X[i, 2] > c - 0.09 and X[i, 2] - back[j] > 0.03:
+                need[j] = min(1.0, 1.0 - (c - 0.09 - back[j]) / (X[i, 2] - back[j]))
+        # smooth press: s(u, y) = 1 - soft max of the needed squeeze (gaussian, 6 mm), the back stays where it is
+        sel = need > 0
+        if sel.any():
+            Q = X[K][:, :2]; Qs = Q[sel]; ns = need[sel]
+            R = (ns[None, :] * np.exp(-((Q[:, None, :] - Qs[None, :, :]) ** 2).sum(2) / 0.36)).max(1)
+            R = np.minimum(R, 0.8)
+            X[K, 2] = back + (X[K, 2] - back) * (1 - R)
+            nclamp = int(sel.sum()); nbad = int((need > 0.8).sum())
+            for i in K: me.vertices[i].co = Vector(X[i] * 0.01)
+            me.update()
+    return 'snapped %d underside pts, shift %.2f..%.2f cm, knot pts pressed under collar %d, knot vs collar unresolved %d' % (
+        n_und, D0.min(), D0.max(), nclamp, nbad)
 
 def recalc(o, outward=None):
     bm = bmesh.new(); bm.from_mesh(o.data)
@@ -721,12 +818,15 @@ def check_and_place(objs, fit, pilots, report):
                     ntail += 1; continue                 # blade riding over its tail end: the tail is under it, not the shirt
                 if own.ray_cast(v.co * 100 - Vector((0, 0, 0.01)), Vector((0, 0, -1)), 3.0)[0] is not None: continue   # sits on the part itself
                 w = Mx @ (v.co * 100)
-                kn = item == 'Tie' and v.co.x * 100 < 5.0
-                h = cast([P['bf']] if kn else bvhs, w + nout * 3.0, -nout, 8.0)   # shirt straight under this point, along the part's normal
-                if h is None and kn: h = cast(bvhs, w + nout * 3.0, -nout, 8.0)
-                if kn and h is not None and h[3] - 3.0 > 1.5: nopen += 1; continue   # knot edge over the neck opening: nothing under it
+                kn = item == 'Tie' and v.co.x * 100 < KB + 1.8
+                kb_ = [P['bf']] if kn else bvhs
+                h = cast(kb_, w + nout * 3.0, -nout, 8.0)   # shirt straight under this point, along the part's normal
+                if h is None and kn: kb_ = bvhs; h = cast(bvhs, w + nout * 3.0, -nout, 8.0)
                 if h is None: continue
                 sd = h[3] - 3.0
+                if sd >= 0:   # clearance = distance to the nearest shirt point (square to the shirt, not along the normal)
+                    sd = min([sd] + [b.find_nearest(w)[3] for b in kb_ if b.find_nearest(w)[0] is not None])
+                if kn and sd > 0.2: nopen += 1   # rigid knot back more than 2 mm off the closure (counted, kept in the stats)
                 sds.append(sd)
                 if sd < dmin: wmin = [round(c, 1) for c in v.co * 100]
                 dmin = min(dmin, sd); n += 1; nbad += (sd < 0) or (sd > 0.2)
@@ -737,14 +837,16 @@ def check_and_place(objs, fit, pilots, report):
             for v in o.data.vertices:
                 w = Mx @ (v.co * 100); h = P['bc'].ray_cast(w + nout * 3.0, -nout, 3.0)
                 if h[0] is not None and h[3] < 3.0:
-                    if item == 'Tie' and v.co.x * 100 < 5.0 and h[3] < 2.92: nknot += 1
+                    if item == 'Tie' and v.co.x * 100 < KB + 1.8 and h[3] < 2.92: nknot += 1
                     else: nunder += 1
             p['clearance_mm'] = [round(dmin * 10, 2), round(dmax * 10, 2)]; p['clearance_p99_mm'] = round(float(np.percentile(sds, 99)) * 10, 2)
             p['over_2mm_pct'] = round(100.0 * sum(1 for x in sds if x > 0.2) / max(len(sds), 1), 1)
             p['verts_under_shirt'] = nunder
             if item == 'Tie': p['knot_verts_under_collar'] = nknot; p['knot_pts_over_neck_opening'] = nopen; p['blade_pts_over_tail'] = ntail
-            if item.startswith('Epaulette'): p['moved_out_past_collar_cm'] = round(P.get('ep_shift', {}).get(item[-1], 0.0), 2)
-            report.append('%s %-12s min %5.2f mm  max %5.2f mm  (%d underside pts, %d outside 0-2 mm, p99 %.2f) worst-at %s min-at %s under %d knot %d' % (pname, item, dmin * 10, dmax * 10, n, nbad, p['clearance_p99_mm'], worst, wmin, nunder, nknot))
+            if item.startswith('Epaulette'):
+                p['moved_out_past_collar_cm'] = round(P.get('ep_shift', {}).get(item[-1], 0.0), 2)
+                p['strap_shortened_at_collar_cm'] = round(P.get('ep_cut', {}).get(item[-1], 0.0), 2)
+            report.append('%s %-12s min %5.2f mm  max %5.2f mm  (%d underside pts, %d outside 0-2 mm, p99 %.2f) worst-at %s min-at %s under %d knot %d knotair %d' % (pname, item, dmin * 10, dmax * 10, n, nbad, p['clearance_p99_mm'], worst, wmin, nunder, nknot, nopen))
 
 def export_checks(objs, fit):
     # per pilot: every placed part + the shirt in one glb (F:/ADP-Work/pilot-uniform/check_0xx.glb) for Tools/find_zfight.py
@@ -782,7 +884,7 @@ def render(objs, fit, pilots, M):
     sc.render.engine = 'BLENDER_EEVEE'; sc.eevee.taa_render_samples = 64
     sc.eevee.use_ssr = True; sc.eevee.use_gtao = True; sc.eevee.use_soft_shadows = True
     sc.render.film_transparent = True; sc.render.resolution_x = 1200; sc.render.resolution_y = 1500
-    sc.view_settings.view_transform = 'Filmic'
+    sc.view_settings.view_transform = 'Standard'; sc.view_settings.look = 'None'   # Filmic greys the navy
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
     sky = w.node_tree.nodes.new('ShaderNodeTexSky'); sky.sky_type = 'HOSEK_WILKIE'; sky.sun_direction = (0.3, 0.6, 0.75)
     w.node_tree.links.new(sky.outputs['Color'], w.node_tree.nodes['Background'].inputs['Color'])
@@ -810,7 +912,8 @@ def render(objs, fit, pilots, M):
             m = placed_matrix(p); o.matrix_world = Matrix.Diagonal((0.01, 0.01, 0.01, 1)) @ m @ Matrix.Diagonal((100, 100, 100, 1)); made.append(o)
         top = P['top'] / 100
         views = [('front', Vector((0.25, 1.05, top - 0.12)), Vector((0, 0, top - 0.17)), 40),
-                 ('shoulder', Vector((0.50, 0.50, top + 0.08)), Vector((0.08, 0, top - 0.08)), 50)]
+                 ('shoulder', Vector((0.50, 0.50, top + 0.08)), Vector((0.08, 0, top - 0.08)), 50),
+                 ('knot', Vector((0.06, 0.42, top - 0.06)), Vector((0.0, 0.07, (P['kt'] - 2.5) / 100)), 85)]
         for vn, cl, tg, lens in views:
             cam.location = cl; cam.data.lens = lens
             cam.rotation_euler = (tg - cl).to_track_quat('-Z', 'Y').to_euler()
