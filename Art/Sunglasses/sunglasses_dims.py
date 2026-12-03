@@ -1,0 +1,125 @@
+# Shared numbers + curves of the pilot aviator sunglasses (to-do 399), used by the blueprint (make_sunglasses_blueprint.py)
+# and the Blender model (make_sunglasses.py). Pure Python, millimetres here (the model converts to metres).
+# Axes as the other people props (ApronHeadset): +x = the wearer's right, +y = the wearer's front, +z up.
+# Origin = the bridge centre: the top of the lower (nose) bridge bar, midway between the lenses.
+# Own design from generic reference photos of classic aviators (no brand, no logo); sizes = the common 58-14-140 fit.
+import math
+
+LENS_W, LENS_H = 58.0, 50.0      # teardrop lens, mm
+DBL = 14.0                       # bridge = distance between the lenses
+LENS_CX = DBL / 2 + LENS_W / 2   # lens centre |x| = 36
+LENS_Z0 = -13.0                  # z of the lens's local v = 0 (lens top at z = +10, bottom at z = -40)
+R_BASE = 88.0                    # front curve of the lens (base 6)
+WRAP = 0.08                      # face-form wrap: outer edge set back 0.08 mm per mm
+Y0 = 3.5                         # lens centre in front of the bridge centre
+LENS_T = 1.8                     # glass thickness
+LENS_IN = 0.0                    # lens V-edge apex sits on the rim wire's centre line (in its groove)
+LENS_V = 0.9 / math.tan(math.radians(30))  # V-bevel run: faces 30 deg off the lens plane, apex at mid-thickness
+RIM_W, RIM_D = 0.70, 1.10        # rim wire half width (in the lens plane) / half depth (along the lens normal)
+BROW_R, BRIDGE_R = 0.85, 0.80    # top (brow) bar and lower nose bridge, wire radius
+ARM_R = 0.45                     # nose-pad arms
+END_R = 0.75                     # end piece (rim -> hinge)
+HINGE = (68.6, -10.8, 2.0)       # right hinge axis centre (left = mirrored x); axis = z
+KN_R, KN_BORE, PIN_R = 1.30, 0.50, 0.42   # hinge knuckles, bore, screw
+KN_FRAME = (-1.0, 1.0)           # frame knuckle z range (relative to the hinge)
+KN_TOP, KN_BOT = (1.2, 2.8), (-2.8, -1.2) # temple knuckles (0.2 mm real gap to the frame knuckle)
+TEMPLE_R = 0.75                  # temple wire
+TIP_R, TIP_LEN = 1.70, 45.0      # plastic temple tip (sleeve) radius / length
+TEMPLE_LEN = 140.0               # hinge to temple end, along the temple
+PAD = dict(c=(8.9, -11.5, -21.5), n=(-0.88, 0.10, -0.40), a=(-0.30, 0.15, 1.0), size=(7.0, 4.5, 1.2))  # right pad
+
+# teardrop outline control points (u = outwards from the nose, v = up), mm; normalised to 58 x 50 after sampling
+_CP = [(-29, 12), (-26.5, 19), (-18, 22.2), (-4, 23), (10, 22.6), (19, 21.2), (25.5, 17.5), (28.6, 10), (28.8, 1), (25.5, -10),
+       (16, -19.5), (4, -25.5), (-8, -27), (-16, -23), (-22, -15), (-26.5, -6), (-28.6, 3)]
+V_TOP = 23.0                     # normalised: u in [-29, 29], v in [-27, 23]
+
+def catmull(pts, per, closed):
+    out = []; n = len(pts); segs = n if closed else n - 1
+    for i in range(segs):
+        p0 = pts[(i - 1) % n] if closed or i > 0 else pts[0]
+        p1, p2 = pts[i], pts[(i + 1) % n]
+        p3 = pts[(i + 2) % n] if closed or i + 2 < n else pts[-1]
+        for k in range(per):
+            t = k / per; t2, t3 = t * t, t * t * t
+            out.append(tuple(0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2
+                                    + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3) for j in range(len(p1))))
+    if not closed: out.append(tuple(pts[-1]))
+    return out
+
+def outline(per=8):
+    """Closed teardrop (u, v), counter-clockwise, exactly LENS_W x LENS_H."""
+    p = catmull(_CP, per, True)
+    u0, u1 = min(q[0] for q in p), max(q[0] for q in p); v0, v1 = min(q[1] for q in p), max(q[1] for q in p)
+    p = [(-LENS_W / 2 + (q[0] - u0) / (u1 - u0) * LENS_W, V_TOP - LENS_H + (q[1] - v0) / (v1 - v0) * LENS_H) for q in p]
+    a = sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1] for i in range(len(p)))
+    return p if a > 0 else p[::-1]
+
+def offset(poly, d):
+    """Closed CCW polygon moved d outwards along its normals."""
+    n = len(poly); out = []
+    for i in range(n):
+        a, b = poly[i - 1], poly[(i + 1) % n]; tx, ty = b[0] - a[0], b[1] - a[1]; l = math.hypot(tx, ty) or 1
+        out.append((poly[i][0] + d * ty / l, poly[i][1] - d * tx / l))
+    return out
+
+def lens_xyz(s, u, v, back=0.0):
+    """Point on the lens: front surface moved 'back' mm inwards along its normal; s = +1 right lens, -1 left lens."""
+    y = Y0 - (u * u + (v + 2) ** 2) / (2 * R_BASE) - WRAP * (u + LENS_W / 2)
+    n = lens_normal(s, u, v)
+    return (s * (LENS_CX + u) - n[0] * back, y - n[1] * back, LENS_Z0 + v - n[2] * back)
+
+def lens_normal(s, u, v):
+    n = (s * (u / R_BASE + WRAP), 1.0, (v + 2) / R_BASE); l = math.sqrt(sum(c * c for c in n))
+    return tuple(c / l for c in n)
+
+def nearest(poly, u, v):
+    return min(range(len(poly)), key=lambda i: (poly[i][0] - u) ** 2 + (poly[i][1] - v) ** 2)
+
+def rim_point(s, u, v):
+    """Point on the rim wire's centre line nearest (u, v)."""
+    rim = offset(outline(), LENS_IN); i = nearest(rim, u, v)
+    return lens_xyz(s, rim[i][0], rim[i][1], LENS_T / 2)
+
+def brow_path():
+    a, b = rim_point(-1, -15, 23), rim_point(1, -15, 23); yc = max(a[1], b[1]) + 1.0
+    a = (a[0], a[1], a[2] + 0.45); b = (b[0], b[1], b[2] + 0.45)
+    return catmull([a, (-9.0, yc - 0.3, 11.0), (0.0, yc, 11.3), (9.0, yc - 0.3, 11.0), b], 8, False)
+
+def bridge_path():
+    a, b = rim_point(-1, -29, 6), rim_point(1, -29, 6)
+    ym = (a[1] + 0.0) / 2
+    return catmull([a, (-4.6, ym, -2.7), (0.0, 0.0, 0.0), (4.6, ym, -2.7), b], 8, False)
+
+def end_path(s):
+    r = rim_point(s, 27.5, 15.5); hx, hy, hz = HINGE
+    pts = [r, (r[0] + s * 2.2, r[1] - 0.6, r[2] + 0.2 * (hz - r[2])), (s * (hx - 0.15), hy + 2.8, hz), (s * hx, hy + 0.6, hz)]
+    return catmull(pts, 6, False)
+
+def temple_path(s, step=1.0):
+    """Hinge-relative temple wire centre line (right: s = +1), resampled every 'step' mm; plus its length."""
+    hx, hy, hz = HINGE
+    cp = [(0.0, -2.6, 0.0), (0.0, -4.0, 0.0), (1.0, -30, 0.0), (2.0, -80, -1.0), (2.2, -99, -4.0), (1.4, -112, -13.5),
+          (0.2, -120, -25.0), (-0.8, -124, -33.0)]
+    p = catmull(cp, 20, False)
+    out = [p[0]]; acc = 0.0; L = [0.0]
+    for q in p[1:]:
+        d = math.dist(q, out[-1])
+        if d >= step: out.append(q); acc += d; L.append(acc)
+    if math.dist(p[-1], out[-1]) > 1e-6: acc += math.dist(p[-1], out[-1]); out.append(p[-1]); L.append(acc)
+    return [(s * x, y, z) for x, y, z in out], L
+
+def pad(s):
+    c, n, a = PAD['c'], PAD['n'], PAD['a']
+    return dict(c=(s * c[0], c[1], c[2]), n=(s * n[0], n[1], n[2]), a=(s * a[0], a[1], a[2]), size=PAD['size'])
+
+def pad_arm_path(s):
+    r = rim_point(s, -28.5, -4); P = pad(s); c, n = P['c'], P['n']
+    l = math.sqrt(sum(q * q for q in n)); n = tuple(q / l for q in n)
+    m = tuple(c[i] - n[i] * 0.6 for i in range(3)); m2 = tuple(m[i] - n[i] * 2.6 for i in range(3))
+    return catmull([r, (r[0] + s * 2.2, r[1] - 3.0, r[2] - 1.0), m2, m], 8, False)
+
+if __name__ == '__main__':
+    o = outline(); print('outline pts', len(o), 'u', min(q[0] for q in o), max(q[0] for q in o), 'v', min(q[1] for q in o), max(q[1] for q in o))
+    t, L = temple_path(1); print('temple length hinge->end %.1f mm' % (L[-1] + 2.6 + 0.0))
+    print('frame width %.1f mm' % (2 * (HINGE[0] + KN_R)))
+    print('brow', brow_path()[0], 'bridge', bridge_path()[0], 'end', end_path(1)[0], end_path(-1)[0])

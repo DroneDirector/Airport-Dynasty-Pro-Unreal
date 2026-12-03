@@ -1,0 +1,77 @@
+{
+ "note": "metres, Blender axes: origin = bridge centre (top of the nose bridge bar), +x = wearer right, +y = wearer front, +z up",
+ "pivots": {
+  "Frame": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Lens_L": [
+   -0.03472,
+   0.0003,
+   -0.01149
+  ],
+  "Lens_R": [
+   0.03472,
+   0.0003,
+   -0.01149
+  ],
+  "NosePad_L": [
+   -0.0089,
+   -0.0115,
+   -0.0215
+  ],
+  "NosePad_R": [
+   0.0089,
+   -0.0115,
+   -0.0215
+  ],
+  "Temple_L": [
+   -0.0686,
+   -0.0108,
+   0.002
+  ],
+  "Temple_R": [
+   0.0686,
+   -0.0108,
+   0.002
+  ],
+  "TempleTip_L": [
+   -0.07084,
+   -0.10483,
+   -0.00039
+  ],
+  "TempleTip_R": [
+   0.07084,
+   -0.10483,
+   -0.00039
+  ]
+ },
+ "fold": "Temple_R rotates -90 deg about its local z to fold, Temple_L +90 deg (0 = open, worn)",
+ "sizes_mm": {
+  "lens": [
+   58.0,
+   50.0
+  ],
+  "bridge": 14.0,
+  "temple": 140.0,
+  "frame_width": 139.8
+ },
+ "materials": {
+  "Frame/Temple": "M_Sunglass_Gold (variant M_Sunglass_Silver)",
+  "Lens": "M_Sunglass_Lens (translucent)",
+  "NosePad": "M_Sunglass_NosePad (translucent)",
+  "TempleTip": "M_Sunglass_TempleTip"
+ },
+ "tris": {
+  "Frame": 12768,
+  "Lens_L": 4624,
+  "Lens_R": 4624,
+  "NosePad_L": 440,
+  "NosePad_R": 440,
+  "Temple_L": 2384,
+  "Temple_R": 2384,
+  "TempleTip_L": 1056,
+  "TempleTip_R": 1056
+ }
+}
