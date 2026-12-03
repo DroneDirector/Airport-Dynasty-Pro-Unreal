@@ -305,8 +305,8 @@ def make_textures():
                  + rnd.normal(0, 0.05, (R, R)), 0, 1)
     tie = np.array([0.015, 0.015, 0.016])    # sRGB, black satin
     T['silk_bc'] = save_img('T_PU_Silk_BC', tie[None, None, :] * (0.85 + 0.3 * hs[..., None]))
-    T['silk_n'] = save_img('T_PU_Silk_N', normal_from_height(hs, 0.15), True)
-    T['silk_orm'] = save_img('T_PU_Silk_ORM', np.dstack([np.ones_like(hs), 0.28 + 0.04 * (1 - hs), np.zeros_like(hs)]), True)
+    T['silk_n'] = save_img('T_PU_Silk_N', normal_from_height(hs, 0.35), True)
+    T['silk_orm'] = save_img('T_PU_Silk_ORM', np.dstack([np.ones_like(hs), 0.42 + 0.08 * (1 - hs), np.zeros_like(hs)]), True)
     # brushed gold metal (wings, tie bar, badge rim), one tile = 2 cm
     hm = np.repeat(rnd.normal(0, 1, (1, R)), R, 0) * 0.5 + rnd.normal(0, 0.2, (R, R))
     T['metal_bc'] = save_img('T_PU_GoldMetal_BC', gold[None, None, :] * (0.92 + 0.04 * hm[..., None]))
@@ -478,7 +478,7 @@ TIE_LIFT = {}
 KB = 4.5                      # knot length along the tie (cm)
 KNOT = {}                     # tie name -> rigid knot back (u, y) -> height
 def knot_w(u):                # 0 = rigid knot, 1 = blade pressed onto the shirt; smooth hand-over just below the knot
-    t = min(1.0, max(0.0, (u - (KB + 0.6)) / 2.4)); return t * t * (3 - 2 * t)
+    t = min(1.0, max(0.0, (u - (KB + 0.3)) / 3.0)); return t * t * (3 - 2 * t)
 
 def low_layer(P, f, u, y):
     # height (along the frame normal) of the lowest cloth sheet above the skin under (u, y): the collar closure or the
@@ -511,9 +511,42 @@ def knot_setup(name, P, f):
     a = np.array(pts); u, y, h = a[:, 0], a[:, 1], a[:, 2]
     A = np.c_[np.ones_like(u), u, u * u * 0.0, y, y * y * 0.0, u * y * 0.0]   # a plane: a rigid knot does not bend
     c = np.linalg.lstsq(A, h, rcond=None)[0]
-    c[0] += (h + GAP + 0.02 - A @ c).max()
+    c[0] += (h + GAP + 0.06 - A @ c).max()
     air = A @ c - h
     KNOT[name + '_low'] = lambda uq, yq: low_layer(P, f, uq, yq)
+    # BLADE PROXY: a tie hangs from the knot and only touches the chest where the chest pushes it out. Smooth surface =
+    # low-order fit (u^4, y^2, u*y) to the outer shirt under the blade, then raised along u by a dilated + blurred
+    # envelope so every real shirt sample (wrinkle crests included) stays >= GAP below it. No wrinkle reaches the blade.
+    Lt = f['L']; bs_ = []
+    for u in np.arange(KB, Lt + 0.51, 0.25):
+        hw = (1.2 + 2.8 * ((u - KB) / max(Lt - 4.0 - KB, 1.0)) ** 0.85 if u < Lt - 4.0 else 4.0 * (Lt - u) / 4.0) + 0.25
+        for y in np.arange(-hw, hw + 0.01, 0.3):   # only under the blade's own footprint
+            q = f['o'] + f['U'] * float(u) + f['V'] * float(y) + f['N'] * 6.0
+            h = P['bc'].ray_cast(q, -f['N'], 12.0)
+            if h[0] is not None: bs_.append((u, y, 6.0 - h[3]))
+    b = np.array(bs_); bu, by, bh = b[:, 0], b[:, 1], b[:, 2]; un = (bu - KB) / max(Lt - KB, 1.0)
+    B = np.c_[np.ones_like(un), un, un ** 2, un ** 3, un ** 4, by, by * by, un * by]
+    cb = np.linalg.lstsq(B, bh, rcond=None)[0]
+    ug = np.arange(KB - 1.0, Lt + 1.01, 0.25); defi = np.zeros(len(ug))
+    def raise_pass(base):
+        r = np.full(len(ug), -1e3)
+        for k in range(len(bu)):
+            j = int(round((bu[k] - ug[0]) / 0.25)); r[j] = max(r[j], bh[k] + GAP + 0.02 - base[k])
+        r = np.maximum(r, 0.0)
+        r = np.array([r[max(0, j - 3):j + 4].max() for j in range(len(r))])          # dilate 0.75 cm
+        g = np.exp(-((np.arange(-8, 9) * 0.25) ** 2) / (2 * 0.6 ** 2)); g /= g.sum()
+        return np.convolve(np.pad(r, 8, mode='edge'), g, 'valid')                     # blur 0.8 cm
+    fitv = B @ cb
+    defi = raise_pass(fitv)
+    for _ in range(3):   # top up wherever the blur left a crest above the surface
+        cur = fitv + np.interp(bu, ug, defi)
+        miss = np.maximum(bh + GAP + 0.02 - cur, 0.0)
+        if miss.max() <= 1e-4: break
+        defi += raise_pass(cur) * 1.05 + 0.005
+    def blade(uq, yq, cb=cb, defi=defi):
+        uqc = min(max(uq, KB), Lt + 0.5); u_ = (uqc - KB) / max(Lt - KB, 1.0); yq = max(-4.4, min(4.4, yq))
+        return float(cb @ np.array([1, u_, u_ ** 2, u_ ** 3, u_ ** 4, yq, yq * yq, u_ * yq]) + np.interp(uqc, ug, defi))
+    KNOT[name + '_blade'] = blade
     KNOT[name] = lambda uq, yq, c=c: float(c[0] + c[1] * uq + c[2] * uq * uq + c[3] * yq + c[4] * yq * yq + c[5] * uq * yq)
     return 'knot back over closure %.1f..%.1f mm (%d samples)' % (air.min() * 10, air.max() * 10, len(pts))
 
@@ -528,8 +561,9 @@ def build_tie(name, S, us, vs, L, M):
     zs_ = lambda u, y=0.0: float(sample_S(S, us, vs, np.array([min(max(u, 0.0), L) / L]), np.array([y]))[0])
     kb = KNOT[name]; klow = KNOT[name + '_low']
     def zf(u, y=0.0):   # rigid knot back -> blade on the shirt
-        w = knot_w(u)
-        return (1 - w) * kb(u, y) + (w * zs_(u, y) if w > 0 else 0.0)
+        w = knot_w(u); bl = KNOT[name + '_blade'](u, y); z = (1 - w) * kb(u, y) + w * bl
+        if u >= KB - 0.5: z = 0.5 * (z + bl + math.sqrt((z - bl) ** 2 + 0.01))   # smooth max: never under the blade proxy
+        return z
     def width(u):
         if u < 0.3: return 3.9
         if u < KB: return 3.9 - 1.5 * (u - 0.3) / (KB - 0.3)
@@ -575,7 +609,7 @@ def build_tie(name, S, us, vs, L, M):
         h = klow(x, y)
         return (kb(x, y) - GAP - 0.02) if h is None else h
     clip = dense(rounded_rect(0.6, 2.8, -0.7, 0.7, 0.25), 0.25)
-    slab(mb, clip, lambda x, y: czf(x, y) + 0.12, lambda x, y: kb(x, y) + 0.2, 1, 1, 1, 1.0, bevel=0.1)   # top is buried in the knot
+    slab(mb, clip, lambda x, y: czf(x, y) + 0.15, lambda x, y: kb(x, y) + 0.2, 1, 1, 1, 1.0, bevel=0.1)   # top is buried in the knot
     o = obj_from(name, mb.v, mb.f, mb.uv, M, mb.m); o['tail_n'] = tail_n; o['clip_n'] = tail_n
     return o
 
@@ -623,7 +657,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     T = make_textures()
     M = {'wool': material('M_PU_SlideWool', T, 'wool', sheen=0.15, spec=0.2), 'braid': material('M_PU_GoldBraid', T, 'braid'),
-         'metal': material('M_PU_GoldMetal', T, 'metal'), 'silk': material('M_PU_TieSilk', T, 'silk', sheen=0.3, spec=0.5),
+         'metal': material('M_PU_GoldMetal', T, 'metal'), 'silk': material('M_PU_TieSilk', T, 'silk', sheen=0.25, spec=0.4),
          'enamel': material('M_PU_BlackEnamel', T, 'enamel'), 'card': material('M_PU_CrewCard', T, 'card'),
          'cotton': material('M_PU_ShirtCotton', T, 'cotton', two_sided=True)}
     pilots = {}; frames = {}
@@ -756,7 +790,8 @@ def snap(o, f, P, base):
             A = ((Xc[:, 0:1] - U2f[None, :, 0]) ** 2 + (Xc[:, 1:2] - U2f[None, :, 1]) ** 2) + 1e6 * (G[c0:c0 + 400, None] != Gu[None, :])
             nn = np.argpartition(A, 3, 1)[:, :4]; w = 1.0 / (np.take_along_axis(A, nn, 1).astype(np.float64) + 1e-8)
             D[c0:c0 + 400] = (dl[nn] * w).sum(1) / w.sum(1)
-        if tie: D *= np.array([knot_w(x) if g == 0 else (0.0 if g == 4 else 1.0) for x, g in zip(X[:, 0], G)])
+        if tie: D[:] = 0.0
+        else: D += 0.02   # epaulettes, badges: 0.2 mm more so steep edges stay > 0.8 mm (zfight)
         X[:, 2] += D
         for v, p in zip(me.vertices, X): v.co = Vector(p * 0.01)
         if it == 0: D0 = D.copy(); n_und = len(und)
@@ -881,15 +916,15 @@ def render(objs, fit, pilots, M):
     shirt.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.85
     trou = bpy.data.materials.new('preview_trousers'); trou.use_nodes = True
     trou.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.015, 0.015, 0.018, 1)
-    sc.render.engine = 'BLENDER_EEVEE'; sc.eevee.taa_render_samples = 64
+    sc.render.engine = 'BLENDER_EEVEE'; sc.eevee.taa_render_samples = 32
     sc.eevee.use_ssr = True; sc.eevee.use_gtao = True; sc.eevee.use_soft_shadows = True
     sc.render.film_transparent = True; sc.render.resolution_x = 1200; sc.render.resolution_y = 1500
-    sc.view_settings.view_transform = 'Standard'; sc.view_settings.look = 'None'   # Filmic greys the navy
+    sc.view_settings.view_transform = 'Filmic'; sc.view_settings.look = 'Medium High Contrast'; sc.view_settings.exposure = -0.6   # white keeps its folds
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
     sky = w.node_tree.nodes.new('ShaderNodeTexSky'); sky.sky_type = 'HOSEK_WILKIE'; sky.sun_direction = (0.3, 0.6, 0.75)
     w.node_tree.links.new(sky.outputs['Color'], w.node_tree.nodes['Background'].inputs['Color'])
     w.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.35
-    for nm, loc, en in (('key', (1.2, 2.0, 2.4), 300), ('fill', (-1.5, 1.6, 1.8), 120), ('rim', (0, -2, 2.4), 200)):
+    for nm, loc, en in (('key', (1.2, 2.0, 2.4), 160), ('fill', (-1.5, 1.6, 1.8), 50), ('rim', (0, -2, 2.4), 120)):
         l = bpy.data.objects.new(nm, bpy.data.lights.new(nm, 'AREA')); l.data.energy = en; l.data.size = 1.0
         l.location = loc; sc.collection.objects.link(l)
         l.rotation_euler = (Vector((0, 0, 1.3)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
