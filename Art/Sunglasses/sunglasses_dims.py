@@ -101,11 +101,26 @@ def end_path(s):
     pts = [r, (r[0] + s * 2.2, r[1] - 0.6, r[2] + 0.2 * (hz - r[2])), (s * (hx - 0.15), hy + 2.8, hz), (s * hx, hy + 0.6, hz)]
     return catmull(pts, 6, False)
 
-def temple_path(s, step=1.0):
-    """Hinge-relative temple wire centre line (right: s = +1), resampled every 'step' mm; plus its length."""
-    hx, hy, hz = HINGE
+TEMPLE_SIZES = (141.7, 150.0)    # sold temple sizes (hinge to end): same design, the long one only longer before the ear root
+def _temple_cp(extra):
     cp = [(0.0, -2.6, 0.0), (0.0, -4.0, -0.3), (1.0, -30, -3.6), (2.0, -80, -12.0), (2.4, -103, -16.6), (2.4, -113, -20.0),
           (2.0, -120.5, -25.5), (1.5, -125.5, -32.5), (1.0, -128.5, -38.5)]   # slopes down ~9 deg to the ear root, then curls down behind the ear
+    if extra:                    # longer size: the straight run to the ear root grows along its own line; ear curl unchanged
+        d = [cp[3][i] - cp[2][i] for i in range(3)]; l = math.sqrt(sum(c * c for c in d)); d = [c / l * extra for c in d]
+        cp = cp[:3] + [tuple(q[i] + d[i] for i in range(3)) for q in cp[3:]]
+    return cp
+
+def temple_extra(size):
+    """Extra straight run (mm) that makes the built temple 'size' mm long (hinge to end)."""
+    e = 0.0
+    for _ in range(6): e += size - temple_path(1, size=None, _extra=e)[1][-1] - 2.6
+    return e
+
+def temple_path(s, step=1.0, size=TEMPLE_SIZES[0], _extra=None):
+    """Hinge-relative temple wire centre line (right: s = +1), resampled every 'step' mm; plus its length.
+    size = temple size in mm (TEMPLE_SIZES); the stock 141.7 mm one is the original curve exactly."""
+    extra = _extra if _extra is not None else (0.0 if abs(size - TEMPLE_SIZES[0]) < 1e-6 else temple_extra(size))
+    cp = _temple_cp(extra)
     p = catmull(cp, 20, False)
     out = [p[0]]; acc = 0.0; L = [0.0]
     for q in p[1:]:
@@ -126,6 +141,7 @@ def pad_arm_path(s):
 
 if __name__ == '__main__':
     o = outline(); print('outline pts', len(o), 'u', min(q[0] for q in o), max(q[0] for q in o), 'v', min(q[1] for q in o), max(q[1] for q in o))
-    t, L = temple_path(1); print('temple length hinge->end %.1f mm' % (L[-1] + 2.6 + 0.0))
+    for sz in TEMPLE_SIZES:
+        t, L = temple_path(1, size=sz); print('temple size %.1f: length hinge->end %.2f mm, extra run %.2f mm' % (sz, L[-1] + 2.6, temple_extra(sz) if sz != TEMPLE_SIZES[0] else 0.0))
     print('frame width %.1f mm' % (2 * (HINGE[0] + KN_R)))
     print('brow', brow_path()[0], 'bridge', bridge_path()[0], 'end', end_path(1)[0], end_path(-1)[0])

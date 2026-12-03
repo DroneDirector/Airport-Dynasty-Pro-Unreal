@@ -3,21 +3,32 @@
  "average": {
   "location_rel_sellion_cm": [
    -0.022,
-   1.836,
-   0.381
+   1.834,
+   0.362
   ],
-  "tilt_deg": 8.2,
+  "tilt_deg": 7.2,
   "temple_spread_deg": 5.5,
-  "temple_pitch_deg": -1.8
+  "temple_pitch_deg": -2.1,
+  "temple_size_count": {
+   "141.7": 12,
+   "150.0": 4
+  }
  },
  "pilots": [
   {
    "name": "MH_060_pilot",
    "female": false,
+   "temple_size": 141.7,
+   "temple_parts": [
+    "Temple_R",
+    "Temple_L",
+    "TempleTip_R",
+    "TempleTip_L"
+   ],
    "location_cm": [
     -0.126,
-    14.757,
-    166.979
+    14.826,
+    166.97
    ],
    "tilt_deg": 2.0,
    "temple_spread_deg": {
@@ -31,13 +42,24 @@
    "temple_bend": {
     "R": {
      "point_mm": [
-      70.77,
-      -128.91,
-      -21.34
+      70.73,
+      -129.48,
+      -21.82
      ],
-     "along_temple_mm": 123.1,
+     "along_temple_mm": 123.9,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      0.0124,
+      -0.9726,
+      -0.2321
+     ]
     },
     "L": {
      "point_mm": [
@@ -47,52 +69,74 @@
      ],
      "along_temple_mm": 127.4,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      -70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      -0.0124,
+      -0.9726,
+      -0.2321
+     ]
     }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
    "deepest_mm": 0.0,
-   "lens_clear_mm": 8.69,
-   "lens_to_cornea_mm": 14.9,
-   "lens_to_lash_tips_mm": 4.24,
-   "pads_touch_mm": 0.14,
+   "lens_clear_mm": 8.74,
+   "lens_to_cornea_mm": 15.0,
+   "lens_to_lash_tips_mm": 4.35,
+   "pads_touch_mm": 0.11,
    "tips": {
     "R": {
-     "touch_mm": 0.67,
-     "behind_ear": true
+     "touch_mm": 0.65,
+     "behind_ear": true,
+     "tip_air_mm": 1.45,
+     "tip_tucked": true
     },
     "L": {
-     "touch_mm": 0.9,
-     "behind_ear": true
+     "touch_mm": 0.83,
+     "behind_ear": true,
+     "tip_air_mm": 2.98,
+     "tip_tucked": true
     }
    },
    "nose_tip_cm": [
     -0.126,
-    15.675,
-    161.899
+    15.744,
+    161.872
    ],
    "sellion_cm": [
-    -0.274,
-    13.197,
-    166.379
+    -0.275,
+    13.256,
+    166.37
    ]
   },
   {
    "name": "MH_061_pilot",
    "female": false,
+   "temple_size": 141.7,
+   "temple_parts": [
+    "Temple_R",
+    "Temple_L",
+    "TempleTip_R",
+    "TempleTip_L"
+   ],
    "location_cm": [
     0.024,
-    14.363,
-    164.724
+    14.402,
+    164.688
    ],
    "tilt_deg": 5.0,
    "temple_spread_deg": {
-    "R": 2.5,
+    "R": 3.0,
     "L": 4.0
    },
    "temple_pitch_deg": {
-    "R": -6.0,
+    "R": -8.0,
     "L": -8.0
    },
    "temple_bend": {
@@ -104,54 +148,87 @@
      ],
      "along_temple_mm": 127.4,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      0.0124,
+      -0.9726,
+      -0.2321
+     ]
     },
     "L": {
      "point_mm": [
-      -70.71,
-      -129.79,
-      -22.09
+      -70.69,
+      -130.07,
+      -22.34
      ],
-     "along_temple_mm": 124.3,
+     "along_temple_mm": 124.7,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      -70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      -0.0124,
+      -0.9726,
+      -0.2321
+     ]
     }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
-   "deepest_mm": -0.01,
-   "lens_clear_mm": 8.71,
+   "deepest_mm": -0.02,
+   "lens_clear_mm": 8.73,
    "lens_to_cornea_mm": 12.9,
    "lens_to_lash_tips_mm": 6.42,
-   "pads_touch_mm": 0.31,
+   "pads_touch_mm": 0.32,
    "tips": {
     "R": {
-     "touch_mm": 0.54,
-     "behind_ear": true
+     "touch_mm": 0.69,
+     "behind_ear": true,
+     "tip_air_mm": 1.09,
+     "tip_tucked": true
     },
     "L": {
-     "touch_mm": 0.77,
-     "behind_ear": true
+     "touch_mm": 0.61,
+     "behind_ear": true,
+     "tip_air_mm": 2.22,
+     "tip_tucked": true
     }
    },
    "nose_tip_cm": [
     0.024,
-    14.686,
-    160.381
+    14.731,
+    160.335
    ],
    "sellion_cm": [
-    -0.218,
-    12.463,
-    164.124
+    -0.219,
+    12.502,
+    164.088
    ]
   },
   {
    "name": "MH_062_pilot",
    "female": true,
+   "temple_size": 141.7,
+   "temple_parts": [
+    "Temple_R",
+    "Temple_L",
+    "TempleTip_R",
+    "TempleTip_L"
+   ],
    "location_cm": [
     -0.018,
-    12.316,
-    153.931
+    12.315,
+    153.93
    ],
    "tilt_deg": 11.0,
    "temple_spread_deg": {
@@ -166,22 +243,44 @@
     "R": {
      "point_mm": [
       71.04,
-      -117.86,
+      -117.85,
       -15.65
      ],
      "along_temple_mm": 110.6,
      "angle_deg": 20.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 4.0,
+     "tuck_point_mm": [
+      70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      0.0124,
+      -0.9726,
+      -0.2321
+     ]
     },
     "L": {
      "point_mm": [
       -71.03,
-      -116.12,
-      -15.18
+      -122.11,
+      -17.18
      ],
-     "along_temple_mm": 108.8,
-     "angle_deg": 10.0,
-     "zone_mm": 6.0
+     "along_temple_mm": 115.1,
+     "angle_deg": 20.0,
+     "zone_mm": 6.0,
+     "tuck_deg": 12.0,
+     "tuck_point_mm": [
+      -70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      -0.0124,
+      -0.9726,
+      -0.2321
+     ]
     }
    },
    "head_verts_in_glasses": 0,
@@ -193,62 +292,95 @@
    "pads_touch_mm": 0.51,
    "tips": {
     "R": {
-     "touch_mm": 1.17,
-     "behind_ear": true
+     "touch_mm": 1.18,
+     "behind_ear": true,
+     "tip_air_mm": 2.84,
+     "tip_tucked": true
     },
     "L": {
-     "touch_mm": 0.89,
-     "behind_ear": true
+     "touch_mm": 0.9,
+     "behind_ear": true,
+     "tip_air_mm": 2.73,
+     "tip_tucked": true
     }
    },
    "nose_tip_cm": [
     -0.018,
-    12.503,
-    149.645
+    12.502,
+    149.644
    ],
    "sellion_cm": [
     -0.202,
-    10.496,
-    153.631
+    10.495,
+    153.63
    ]
   },
   {
    "name": "MH_063_pilot",
    "female": false,
+   "temple_size": 150.0,
+   "temple_parts": [
+    "Temple150_R",
+    "Temple150_L",
+    "TempleTip150_R",
+    "TempleTip150_L"
+   ],
    "location_cm": [
     0.053,
-    15.187,
-    171.429
+    15.195,
+    171.393
    ],
    "tilt_deg": 5.0,
    "temple_spread_deg": {
-    "R": 9.0,
-    "L": 9.5
+    "R": 6.5,
+    "L": 7.5
    },
    "temple_pitch_deg": {
-    "R": 0.0,
-    "L": 0.0
+    "R": 8.0,
+    "L": -8.0
    },
    "temple_bend": {
     "R": {
      "point_mm": [
-      70.55,
-      -132.0,
-      -24.26
+      70.7,
+      -140.26,
+      -25.76
      ],
-     "along_temple_mm": 127.4,
+     "along_temple_mm": 135.8,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      71.154,
+      -121.257,
+      -15.803
+     ],
+     "tuck_axis": [
+      0.0118,
+      -0.9717,
+      -0.236
+     ]
     },
     "L": {
      "point_mm": [
-      -70.55,
-      -132.0,
-      -24.26
+      -70.7,
+      -140.26,
+      -25.76
      ],
-     "along_temple_mm": 127.4,
+     "along_temple_mm": 135.8,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      -71.154,
+      -121.257,
+      -15.803
+     ],
+     "tuck_axis": [
+      -0.0118,
+      -0.9717,
+      -0.236
+     ]
     }
    },
    "head_verts_in_glasses": 0,
@@ -260,79 +392,116 @@
    "pads_touch_mm": 0.63,
    "tips": {
     "R": {
-     "touch_mm": 0.77,
-     "behind_ear": false
+     "touch_mm": 0.76,
+     "behind_ear": true,
+     "tip_air_mm": 1.47,
+     "tip_tucked": true
     },
     "L": {
      "touch_mm": 0.77,
-     "behind_ear": false
+     "behind_ear": true,
+     "tip_air_mm": 2.13,
+     "tip_tucked": true
     }
    },
    "nose_tip_cm": [
     0.053,
-    15.742,
-    166.463
+    15.749,
+    166.427
    ],
    "sellion_cm": [
     0.206,
-    13.367,
-    170.829
+    13.375,
+    170.793
    ]
   },
   {
    "name": "MH_064_pilot",
    "female": true,
+   "temple_size": 141.7,
+   "temple_parts": [
+    "Temple_R",
+    "Temple_L",
+    "TempleTip_R",
+    "TempleTip_L"
+   ],
    "location_cm": [
     -0.029,
-    12.756,
-    161.343
+    12.606,
+    161.543
    ],
-   "tilt_deg": 11.0,
+   "tilt_deg": 8.0,
    "temple_spread_deg": {
     "R": 7.0,
     "L": 6.0
    },
    "temple_pitch_deg": {
-    "R": 0.0,
-    "L": 0.0
+    "R": -2.0,
+    "L": -2.0
    },
    "temple_bend": {
     "R": {
      "point_mm": [
-      70.72,
-      -129.65,
-      -21.96
+      70.78,
+      -128.66,
+      -21.14
      ],
-     "along_temple_mm": 124.1,
-     "angle_deg": 10.0,
-     "zone_mm": 6.0
+     "along_temple_mm": 122.8,
+     "angle_deg": 20.0,
+     "zone_mm": 6.0,
+     "tuck_deg": 20.0,
+     "tuck_point_mm": [
+      70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      0.0124,
+      -0.9726,
+      -0.2321
+     ]
     },
     "L": {
      "point_mm": [
-      -71.0,
-      -114.07,
-      -14.67
+      -71.05,
+      -119.11,
+      -16.03
      ],
-     "along_temple_mm": 106.7,
-     "angle_deg": 10.0,
-     "zone_mm": 6.0
+     "along_temple_mm": 111.9,
+     "angle_deg": 20.0,
+     "zone_mm": 6.0,
+     "tuck_deg": 24.0,
+     "tuck_point_mm": [
+      -70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      -0.0124,
+      -0.9726,
+      -0.2321
+     ]
     }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
-   "deepest_mm": -0.05,
-   "lens_clear_mm": 10.22,
-   "lens_to_cornea_mm": 11.7,
-   "lens_to_lash_tips_mm": 4.09,
-   "pads_touch_mm": 0.45,
+   "deepest_mm": -0.02,
+   "lens_clear_mm": 10.58,
+   "lens_to_cornea_mm": 10.3,
+   "lens_to_lash_tips_mm": 3.23,
+   "pads_touch_mm": 0.27,
    "tips": {
     "R": {
-     "touch_mm": 0.56,
-     "behind_ear": true
+     "touch_mm": 0.85,
+     "behind_ear": true,
+     "tip_air_mm": 2.32,
+     "tip_tucked": true
     },
     "L": {
-     "touch_mm": 0.72,
-     "behind_ear": true
+     "touch_mm": 0.83,
+     "behind_ear": true,
+     "tip_air_mm": 1.74,
+     "tip_tucked": true
     }
    },
    "nose_tip_cm": [
@@ -349,15 +518,22 @@
   {
    "name": "MH_065_pilot",
    "female": false,
+   "temple_size": 150.0,
+   "temple_parts": [
+    "Temple150_R",
+    "Temple150_L",
+    "TempleTip150_R",
+    "TempleTip150_L"
+   ],
    "location_cm": [
     -0.029,
-    15.086,
-    166.757
+    15.117,
+    166.557
    ],
-   "tilt_deg": 8.0,
+   "tilt_deg": 2.0,
    "temple_spread_deg": {
-    "R": 8.5,
-    "L": 8.0
+    "R": 7.0,
+    "L": 7.5
    },
    "temple_pitch_deg": {
     "R": 0.0,
@@ -366,90 +542,145 @@
    "temple_bend": {
     "R": {
      "point_mm": [
-      70.55,
-      -132.0,
-      -24.26
+      70.7,
+      -140.26,
+      -25.76
      ],
-     "along_temple_mm": 127.4,
+     "along_temple_mm": 135.8,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      71.154,
+      -121.257,
+      -15.803
+     ],
+     "tuck_axis": [
+      0.0118,
+      -0.9717,
+      -0.236
+     ]
     },
     "L": {
      "point_mm": [
-      -70.55,
-      -132.0,
-      -24.26
+      -70.7,
+      -140.26,
+      -25.76
      ],
-     "along_temple_mm": 127.4,
-     "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "along_temple_mm": 135.8,
+     "angle_deg": 20.0,
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      -71.154,
+      -121.257,
+      -15.803
+     ],
+     "tuck_axis": [
+      -0.0118,
+      -0.9717,
+      -0.236
+     ]
     }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
-   "deepest_mm": -0.04,
-   "lens_clear_mm": 9.04,
-   "lens_to_cornea_mm": 20.8,
-   "lens_to_lash_tips_mm": 3.89,
-   "pads_touch_mm": 0.39,
+   "deepest_mm": -0.01,
+   "lens_clear_mm": 9.71,
+   "lens_to_cornea_mm": 20.7,
+   "lens_to_lash_tips_mm": 3.46,
+   "pads_touch_mm": 0.8,
    "tips": {
     "R": {
-     "touch_mm": 1.14,
-     "behind_ear": false
+     "touch_mm": 0.43,
+     "behind_ear": false,
+     "tip_air_mm": -1.0,
+     "tip_tucked": false
     },
     "L": {
-     "touch_mm": 0.6,
-     "behind_ear": false
+     "touch_mm": 0.9,
+     "behind_ear": true,
+     "tip_air_mm": 1.51,
+     "tip_tucked": true
     }
    },
    "nose_tip_cm": [
     -0.029,
-    15.462,
+    15.464,
     162.074
    ],
    "sellion_cm": [
     0.206,
-    13.026,
+    13.027,
     166.457
    ]
   },
   {
    "name": "MH_066_pilot",
    "female": false,
+   "temple_size": 150.0,
+   "temple_parts": [
+    "Temple150_R",
+    "Temple150_L",
+    "TempleTip150_R",
+    "TempleTip150_L"
+   ],
    "location_cm": [
     0.045,
     14.084,
-    165.549
+    165.55
    ],
    "tilt_deg": 14.0,
    "temple_spread_deg": {
-    "R": 9.5,
-    "L": 10.0
+    "R": 13.5,
+    "L": 9.5
    },
    "temple_pitch_deg": {
-    "R": -2.0,
+    "R": 6.0,
     "L": 0.0
    },
    "temple_bend": {
     "R": {
      "point_mm": [
-      70.57,
-      -131.69,
-      -23.9
+      71.2,
+      -125.7,
+      -16.93
      ],
-     "along_temple_mm": 126.9,
-     "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "along_temple_mm": 118.6,
+     "angle_deg": 10.0,
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      71.154,
+      -121.257,
+      -15.803
+     ],
+     "tuck_axis": [
+      0.0118,
+      -0.9717,
+      -0.236
+     ]
     },
     "L": {
      "point_mm": [
-      -70.57,
-      -131.69,
-      -23.91
+      -71.17,
+      -131.7,
+      -19.25
      ],
-     "along_temple_mm": 126.9,
+     "along_temple_mm": 125.0,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      -71.154,
+      -121.257,
+      -15.803
+     ],
+     "tuck_axis": [
+      -0.0118,
+      -0.9717,
+      -0.236
+     ]
     }
    },
    "head_verts_in_glasses": 0,
@@ -461,32 +692,43 @@
    "pads_touch_mm": 0.45,
    "tips": {
     "R": {
-     "touch_mm": 1.06,
-     "behind_ear": false
+     "touch_mm": 0.65,
+     "behind_ear": true,
+     "tip_air_mm": 2.37,
+     "tip_tucked": true
     },
     "L": {
-     "touch_mm": 1.18,
-     "behind_ear": false
+     "touch_mm": 1.63,
+     "behind_ear": false,
+     "tip_air_mm": -1.0,
+     "tip_tucked": false
     }
    },
    "nose_tip_cm": [
     0.045,
-    14.47,
-    161.633
+    14.471,
+    161.634
    ],
    "sellion_cm": [
     -0.174,
     11.894,
-    165.649
+    165.65
    ]
   },
   {
    "name": "MH_067_pilot",
    "female": false,
+   "temple_size": 141.7,
+   "temple_parts": [
+    "Temple_R",
+    "Temple_L",
+    "TempleTip_R",
+    "TempleTip_L"
+   ],
    "location_cm": [
     -0.12,
-    14.392,
-    169.324
+    14.393,
+    169.325
    ],
    "tilt_deg": 5.0,
    "temple_spread_deg": {
@@ -495,7 +737,7 @@
    },
    "temple_pitch_deg": {
     "R": -4.0,
-    "L": -4.0
+    "L": -6.0
    },
    "temple_bend": {
     "R": {
@@ -506,7 +748,18 @@
      ],
      "along_temple_mm": 127.4,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": -4.0,
+     "tuck_point_mm": [
+      70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      0.0124,
+      -0.9726,
+      -0.2321
+     ]
     },
     "L": {
      "point_mm": [
@@ -516,7 +769,18 @@
      ],
      "along_temple_mm": 127.4,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      -70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      -0.0124,
+      -0.9726,
+      -0.2321
+     ]
     }
    },
    "head_verts_in_glasses": 0,
@@ -528,32 +792,43 @@
    "pads_touch_mm": 0.33,
    "tips": {
     "R": {
-     "touch_mm": 0.63,
-     "behind_ear": true
+     "touch_mm": 0.7,
+     "behind_ear": true,
+     "tip_air_mm": 1.06,
+     "tip_tucked": true
     },
     "L": {
-     "touch_mm": 1.04,
-     "behind_ear": true
+     "touch_mm": 1.06,
+     "behind_ear": true,
+     "tip_air_mm": 1.13,
+     "tip_tucked": true
     }
    },
    "nose_tip_cm": [
     -0.12,
-    15.222,
+    15.223,
     164.386
    ],
    "sellion_cm": [
     -0.279,
-    12.841,
-    168.724
+    12.843,
+    168.725
    ]
   },
   {
    "name": "MH_068_pilot",
    "female": true,
+   "temple_size": 141.7,
+   "temple_parts": [
+    "Temple_R",
+    "Temple_L",
+    "TempleTip_R",
+    "TempleTip_L"
+   ],
    "location_cm": [
     -0.029,
-    12.366,
-    153.629
+    12.357,
+    153.563
    ],
    "tilt_deg": 8.0,
    "temple_spread_deg": {
@@ -561,66 +836,99 @@
     "L": 3.0
    },
    "temple_pitch_deg": {
-    "R": -2.0,
+    "R": 0.0,
     "L": 0.0
    },
    "temple_bend": {
     "R": {
      "point_mm": [
-      70.78,
-      -128.66,
-      -21.14
+      70.77,
+      -128.85,
+      -21.3
      ],
-     "along_temple_mm": 122.8,
+     "along_temple_mm": 123.1,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      0.0124,
+      -0.9726,
+      -0.2321
+     ]
     },
     "L": {
      "point_mm": [
       -70.86,
-      -127.25,
-      -20.09
+      -127.44,
+      -20.22
      ],
-     "along_temple_mm": 121.1,
+     "along_temple_mm": 121.3,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      -70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      -0.0124,
+      -0.9726,
+      -0.2321
+     ]
     }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
-   "deepest_mm": -0.01,
+   "deepest_mm": -0.02,
    "lens_clear_mm": 8.15,
    "lens_to_cornea_mm": 14.7,
-   "lens_to_lash_tips_mm": 3.64,
-   "pads_touch_mm": 0.54,
+   "lens_to_lash_tips_mm": 3.63,
+   "pads_touch_mm": 0.55,
    "tips": {
     "R": {
-     "touch_mm": 0.97,
-     "behind_ear": true
+     "touch_mm": 0.3,
+     "behind_ear": true,
+     "tip_air_mm": 1.89,
+     "tip_tucked": true
     },
     "L": {
-     "touch_mm": 0.46,
-     "behind_ear": true
+     "touch_mm": 0.44,
+     "behind_ear": true,
+     "tip_air_mm": 1.53,
+     "tip_tucked": true
     }
    },
    "nose_tip_cm": [
     -0.029,
-    12.981,
-    149.334
+    12.976,
+    149.26
    ],
    "sellion_cm": [
     0.183,
-    10.436,
-    153.729
+    10.427,
+    153.663
    ]
   },
   {
    "name": "MH_069_pilot",
    "female": true,
+   "temple_size": 141.7,
+   "temple_parts": [
+    "Temple_R",
+    "Temple_L",
+    "TempleTip_R",
+    "TempleTip_L"
+   ],
    "location_cm": [
     -0.005,
-    12.667,
-    154.199
+    12.666,
+    154.183
    ],
    "tilt_deg": 11.0,
    "temple_spread_deg": {
@@ -635,22 +943,44 @@
     "R": {
      "point_mm": [
       71.0,
-      -123.94,
-      -18.08
+      -123.93,
+      -18.07
      ],
      "along_temple_mm": 117.2,
      "angle_deg": 10.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": -4.0,
+     "tuck_point_mm": [
+      70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      0.0124,
+      -0.9726,
+      -0.2321
+     ]
     },
     "L": {
      "point_mm": [
       -70.99,
-      -124.19,
-      -18.21
+      -124.18,
+      -18.2
      ],
      "along_temple_mm": 117.5,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      -70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      -0.0124,
+      -0.9726,
+      -0.2321
+     ]
     }
    },
    "head_verts_in_glasses": 0,
@@ -662,32 +992,43 @@
    "pads_touch_mm": 0.28,
    "tips": {
     "R": {
-     "touch_mm": 0.53,
-     "behind_ear": true
+     "touch_mm": 0.6,
+     "behind_ear": true,
+     "tip_air_mm": 1.1,
+     "tip_tucked": true
     },
     "L": {
-     "touch_mm": 0.81,
-     "behind_ear": true
+     "touch_mm": 0.82,
+     "behind_ear": true,
+     "tip_air_mm": 2.14,
+     "tip_tucked": true
     }
    },
    "nose_tip_cm": [
     -0.005,
-    12.814,
-    150.122
+    12.813,
+    150.106
    ],
    "sellion_cm": [
     0.196,
-    10.847,
-    153.899
+    10.846,
+    153.883
    ]
   },
   {
    "name": "MH_070_pilot",
    "female": false,
+   "temple_size": 141.7,
+   "temple_parts": [
+    "Temple_R",
+    "Temple_L",
+    "TempleTip_R",
+    "TempleTip_L"
+   ],
    "location_cm": [
     0.083,
-    12.536,
-    167.766
+    12.534,
+    167.761
    ],
    "tilt_deg": 5.0,
    "temple_spread_deg": {
@@ -702,59 +1043,92 @@
     "R": {
      "point_mm": [
       70.65,
-      -130.62,
-      -22.84
+      -130.6,
+      -22.82
      ],
      "along_temple_mm": 125.4,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 20.0,
+     "tuck_point_mm": [
+      70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      0.0124,
+      -0.9726,
+      -0.2321
+     ]
     },
     "L": {
      "point_mm": [
       -70.72,
-      -129.67,
-      -21.98
+      -129.65,
+      -21.96
      ],
      "along_temple_mm": 124.1,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 20.0,
+     "tuck_point_mm": [
+      -70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      -0.0124,
+      -0.9726,
+      -0.2321
+     ]
     }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
    "deepest_mm": -0.04,
-   "lens_clear_mm": 7.44,
+   "lens_clear_mm": 7.43,
    "lens_to_cornea_mm": 13.3,
    "lens_to_lash_tips_mm": 3.92,
    "pads_touch_mm": 0.19,
    "tips": {
     "R": {
-     "touch_mm": 0.86,
-     "behind_ear": true
+     "touch_mm": 0.87,
+     "behind_ear": true,
+     "tip_air_mm": 2.24,
+     "tip_tucked": true
     },
     "L": {
-     "touch_mm": 1.49,
-     "behind_ear": true
+     "touch_mm": 1.5,
+     "behind_ear": true,
+     "tip_air_mm": 2.24,
+     "tip_tucked": true
     }
    },
    "nose_tip_cm": [
     0.083,
-    13.061,
-    163.192
+    13.058,
+    163.187
    ],
    "sellion_cm": [
     0.323,
-    11.126,
-    167.166
+    11.124,
+    167.161
    ]
   },
   {
    "name": "MH_071_pilot",
    "female": true,
+   "temple_size": 141.7,
+   "temple_parts": [
+    "Temple_R",
+    "Temple_L",
+    "TempleTip_R",
+    "TempleTip_L"
+   ],
    "location_cm": [
     -0.031,
-    12.797,
-    162.811
+    12.802,
+    162.806
    ],
    "tilt_deg": 8.0,
    "temple_spread_deg": {
@@ -769,22 +1143,44 @@
     "R": {
      "point_mm": [
       71.05,
-      -118.89,
-      -15.96
+      -118.93,
+      -15.97
      ],
      "along_temple_mm": 111.7,
      "angle_deg": 10.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      0.0124,
+      -0.9726,
+      -0.2321
+     ]
     },
     "L": {
      "point_mm": [
       -71.04,
-      -117.72,
-      -15.61
+      -117.77,
+      -15.62
      ],
      "along_temple_mm": 110.5,
      "angle_deg": 10.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 4.0,
+     "tuck_point_mm": [
+      -70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      -0.0124,
+      -0.9726,
+      -0.2321
+     ]
     }
    },
    "head_verts_in_glasses": 0,
@@ -797,31 +1193,42 @@
    "tips": {
     "R": {
      "touch_mm": 0.59,
-     "behind_ear": true
+     "behind_ear": true,
+     "tip_air_mm": 2.5,
+     "tip_tucked": true
     },
     "L": {
-     "touch_mm": 0.42,
-     "behind_ear": true
+     "touch_mm": 0.41,
+     "behind_ear": true,
+     "tip_air_mm": 2.84,
+     "tip_tucked": true
     }
    },
    "nose_tip_cm": [
     -0.031,
-    13.152,
-    158.476
+    13.158,
+    158.469
    ],
    "sellion_cm": [
     -0.21,
-    11.027,
-    162.211
+    11.032,
+    162.206
    ]
   },
   {
    "name": "MH_072_pilot",
    "female": true,
+   "temple_size": 141.7,
+   "temple_parts": [
+    "Temple_R",
+    "Temple_L",
+    "TempleTip_R",
+    "TempleTip_L"
+   ],
    "location_cm": [
     -0.019,
     11.519,
-    151.056
+    151.054
    ],
    "tilt_deg": 11.0,
    "temple_spread_deg": {
@@ -841,17 +1248,39 @@
      ],
      "along_temple_mm": 107.7,
      "angle_deg": 30.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 4.0,
+     "tuck_point_mm": [
+      70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      0.0124,
+      -0.9726,
+      -0.2321
+     ]
     },
     "L": {
      "point_mm": [
       -71.03,
-      -122.16,
+      -122.15,
       -17.21
      ],
      "along_temple_mm": 115.2,
      "angle_deg": 30.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      -70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      -0.0124,
+      -0.9726,
+      -0.2321
+     ]
     }
    },
    "head_verts_in_glasses": 0,
@@ -864,31 +1293,42 @@
    "tips": {
     "R": {
      "touch_mm": 0.98,
-     "behind_ear": true
+     "behind_ear": true,
+     "tip_air_mm": 2.33,
+     "tip_tucked": true
     },
     "L": {
      "touch_mm": 0.46,
-     "behind_ear": true
+     "behind_ear": true,
+     "tip_air_mm": 2.27,
+     "tip_tucked": true
     }
    },
    "nose_tip_cm": [
     -0.019,
     11.843,
-    146.835
+    146.833
    ],
    "sellion_cm": [
     -0.221,
     9.729,
-    150.456
+    150.454
    ]
   },
   {
    "name": "MH_073_pilot",
    "female": true,
+   "temple_size": 141.7,
+   "temple_parts": [
+    "Temple_R",
+    "Temple_L",
+    "TempleTip_R",
+    "TempleTip_L"
+   ],
    "location_cm": [
     -0.008,
-    12.348,
-    158.287
+    12.358,
+    158.285
    ],
    "tilt_deg": 8.0,
    "temple_spread_deg": {
@@ -903,22 +1343,44 @@
     "R": {
      "point_mm": [
       71.05,
-      -118.53,
+      -118.54,
       -15.85
      ],
      "along_temple_mm": 111.3,
      "angle_deg": 20.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 16.0,
+     "tuck_point_mm": [
+      70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      0.0124,
+      -0.9726,
+      -0.2321
+     ]
     },
     "L": {
      "point_mm": [
-      -71.03,
-      -122.58,
+      -71.02,
+      -122.59,
       -17.4
      ],
      "along_temple_mm": 115.7,
      "angle_deg": 20.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 20.0,
+     "tuck_point_mm": [
+      -70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      -0.0124,
+      -0.9726,
+      -0.2321
+     ]
     }
    },
    "head_verts_in_glasses": 0,
@@ -931,35 +1393,46 @@
    "tips": {
     "R": {
      "touch_mm": 1.24,
-     "behind_ear": true
+     "behind_ear": true,
+     "tip_air_mm": 2.95,
+     "tip_tucked": true
     },
     "L": {
-     "touch_mm": 0.87,
-     "behind_ear": true
+     "touch_mm": 0.86,
+     "behind_ear": true,
+     "tip_air_mm": 1.96,
+     "tip_tucked": true
     }
    },
    "nose_tip_cm": [
     -0.008,
-    12.511,
-    154.192
+    12.52,
+    154.19
    ],
    "sellion_cm": [
     0.232,
-    10.578,
-    158.187
+    10.588,
+    158.185
    ]
   },
   {
    "name": "MH_074_pilot",
    "female": true,
+   "temple_size": 141.7,
+   "temple_parts": [
+    "Temple_R",
+    "Temple_L",
+    "TempleTip_R",
+    "TempleTip_L"
+   ],
    "location_cm": [
-    0.178,
-    14.492,
-    170.009
+    0.179,
+    14.82,
+    171.195
    ],
    "tilt_deg": 8.0,
    "temple_spread_deg": {
-    "R": 4.5,
+    "R": 5.0,
     "L": 6.5
    },
    "temple_pitch_deg": {
@@ -969,118 +1442,177 @@
    "temple_bend": {
     "R": {
      "point_mm": [
-      70.96,
-      -125.08,
-      -18.69
+      70.95,
+      -125.4,
+      -18.89
      ],
-     "along_temple_mm": 118.5,
+     "along_temple_mm": 118.9,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      0.0124,
+      -0.9726,
+      -0.2321
+     ]
     },
     "L": {
      "point_mm": [
       -71.01,
-      -123.19,
-      -17.7
+      -123.5,
+      -17.85
      ],
-     "along_temple_mm": 116.3,
+     "along_temple_mm": 116.7,
      "angle_deg": 10.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 4.0,
+     "tuck_point_mm": [
+      -70.99,
+      -113.0,
+      -14.409
+     ],
+     "tuck_axis": [
+      -0.0124,
+      -0.9726,
+      -0.2321
+     ]
     }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
-   "deepest_mm": -0.03,
-   "lens_clear_mm": 9.84,
+   "deepest_mm": -0.04,
+   "lens_clear_mm": 9.83,
    "lens_to_cornea_mm": 12.4,
    "lens_to_lash_tips_mm": 3.64,
-   "pads_touch_mm": 0.39,
+   "pads_touch_mm": 0.44,
    "tips": {
     "R": {
-     "touch_mm": 0.55,
-     "behind_ear": true
+     "touch_mm": 0.92,
+     "behind_ear": true,
+     "tip_air_mm": 2.5,
+     "tip_tucked": true
     },
     "L": {
-     "touch_mm": 0.91,
-     "behind_ear": true
+     "touch_mm": 0.79,
+     "behind_ear": true,
+     "tip_air_mm": 2.68,
+     "tip_tucked": true
     }
    },
    "nose_tip_cm": [
-    0.178,
-    14.42,
-    165.61
+    0.179,
+    14.754,
+    166.783
    ],
    "sellion_cm": [
-    0.392,
-    12.542,
-    169.909
+    0.393,
+    12.87,
+    171.095
    ]
   },
   {
    "name": "MH_075_pilot",
    "female": false,
+   "temple_size": 150.0,
+   "temple_parts": [
+    "Temple150_R",
+    "Temple150_L",
+    "TempleTip150_R",
+    "TempleTip150_L"
+   ],
    "location_cm": [
     -0.182,
-    15.503,
-    176.463
+    15.592,
+    176.162
    ],
-   "tilt_deg": 11.0,
+   "tilt_deg": 5.0,
    "temple_spread_deg": {
     "R": 7.0,
     "L": 6.5
    },
    "temple_pitch_deg": {
-    "R": -2.0,
-    "L": -4.0
+    "R": -8.0,
+    "L": -8.0
    },
    "temple_bend": {
     "R": {
      "point_mm": [
-      70.55,
-      -132.0,
-      -24.26
+      70.7,
+      -140.26,
+      -25.76
      ],
-     "along_temple_mm": 127.4,
+     "along_temple_mm": 135.8,
      "angle_deg": 0.0,
-     "zone_mm": 6.0
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      71.154,
+      -121.257,
+      -15.803
+     ],
+     "tuck_axis": [
+      0.0118,
+      -0.9717,
+      -0.236
+     ]
     },
     "L": {
      "point_mm": [
-      -70.55,
-      -132.0,
-      -24.26
+      -70.7,
+      -140.26,
+      -25.76
      ],
-     "along_temple_mm": 127.4,
-     "angle_deg": 10.0,
-     "zone_mm": 6.0
+     "along_temple_mm": 135.8,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0,
+     "tuck_deg": 0.0,
+     "tuck_point_mm": [
+      -71.154,
+      -121.257,
+      -15.803
+     ],
+     "tuck_axis": [
+      -0.0118,
+      -0.9717,
+      -0.236
+     ]
     }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
    "deepest_mm": -0.01,
-   "lens_clear_mm": 10.01,
-   "lens_to_cornea_mm": 19.5,
-   "lens_to_lash_tips_mm": 6.11,
+   "lens_clear_mm": 11.65,
+   "lens_to_cornea_mm": 20.6,
+   "lens_to_lash_tips_mm": 10.01,
    "pads_touch_mm": 0.29,
    "tips": {
     "R": {
-     "touch_mm": 0.65,
-     "behind_ear": true
+     "touch_mm": 0.98,
+     "behind_ear": true,
+     "tip_air_mm": 1.46,
+     "tip_tucked": true
     },
     "L": {
-     "touch_mm": 0.75,
-     "behind_ear": true
+     "touch_mm": 0.63,
+     "behind_ear": true,
+     "tip_air_mm": 2.51,
+     "tip_tucked": true
     }
    },
    "nose_tip_cm": [
     -0.182,
-    15.639,
+    15.637,
     171.11
    ],
    "sellion_cm": [
     -0.229,
-    13.333,
-    175.563
+    13.332,
+    175.562
    ]
   }
  ]

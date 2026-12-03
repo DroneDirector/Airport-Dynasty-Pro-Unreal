@@ -12,6 +12,7 @@
 # Signed distances use the nearest head vertex and its normal (head mesh 19k verts, ~1-3 mm apart); "head inside a
 # glasses part" uses the generalised winding number of the part's closed shells.
 import json, math, os, sys
+for _k in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS'): os.environ.setdefault(_k, '1')   # one thread per head process
 import numpy as np
 from scipy.spatial import cKDTree
 
@@ -59,6 +60,23 @@ def covered(p, sx, V, T, reach=25.0):
     h = (x - p[0]) * sx
     return bool(((h > 0.3) & (h < reach)).any())
 
+def skull_air(P, sx, V, T, reach=25.0):
+    """Air (mm) from the points P straight inwards (x * -sx) to the head mesh: for a tip end tucked behind the ear this
+    is the gap to the skull (the auricle lies outside it, so it cannot stand in for the skull). 99 = nothing within reach."""
+    A, B, C = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]
+    lo = np.minimum(np.minimum(A, B), C); hi = np.maximum(np.maximum(A, B), C); best = 99.0
+    for p in P:
+        m = (lo[:, 1] <= p[1]) & (hi[:, 1] >= p[1]) & (lo[:, 2] <= p[2]) & (hi[:, 2] >= p[2])
+        a, b, c = A[m], B[m], C[m]; q = p[1:]
+        d = (b[:, 1] - a[:, 1]) * (c[:, 2] - a[:, 2]) - (c[:, 1] - a[:, 1]) * (b[:, 2] - a[:, 2])
+        u = ((q[0] - a[:, 1]) * (c[:, 2] - a[:, 2]) - (c[:, 1] - a[:, 1]) * (q[1] - a[:, 2])) / (d + 1e-12)
+        v = ((b[:, 1] - a[:, 1]) * (q[1] - a[:, 2]) - (q[0] - a[:, 1]) * (b[:, 2] - a[:, 2])) / (d + 1e-12)
+        ok = (np.abs(d) > 1e-9) & (u >= 0) & (v >= 0) & (u + v <= 1)
+        x = (a[:, 0] * (1 - u - v) + b[:, 0] * u + c[:, 0] * v)[ok]; h = (p[0] - x) * sx
+        h = h[(h > 0.0) & (h < reach)]          # inwards only (the auricle just outside the tip is not the skull)
+        if len(h): best = min(best, float(h.min()))
+    return best
+
 def load_head(name):
     f = json.load(open(os.path.join(HEADS, name + '.json')))['face']
     V = np.array(f['v'], float) * 10.0; T = np.array(f['t'], int)
@@ -79,10 +97,18 @@ def landmarks(V):
 _ARR = {name: (np.array(d['v'], float), np.array(d['t'], int)) for name, d in PARTS.items()}
 
 sys.path.insert(0, HERE)
-from sunglasses_dims import temple_path, HINGE
-_CL = {}
-for _side, _s in (('R', 1), ('L', -1)):                 # temple wire centre line in set mm (closed temples)
-    _p, _L = temple_path(_s); _CL[_side] = (np.array(_p) + np.array([_s * HINGE[0], HINGE[1], HINGE[2]]), np.array(_L) + 2.6)
+from sunglasses_dims import temple_path, HINGE, TEMPLE_SIZES, temple_extra
+SIZE = [TEMPLE_SIZES[0]]           # temple size being fitted (mm); the 150 mm parts are Temple150_* / TempleTip150_*
+def suffix(size): return '' if abs(size - TEMPLE_SIZES[0]) < 1e-6 else '%d' % round(size)
+_CLS = {}
+for _z in TEMPLE_SIZES:
+    for _side, _s in (('R', 1), ('L', -1)):             # temple wire centre line in set mm (closed temples)
+        _p, _L = temple_path(_s, size=_z); _CLS[(_side, _z)] = (np.array(_p) + np.array([_s * HINGE[0], HINGE[1], HINGE[2]]), np.array(_L) + 2.6)
+class _CLView:
+    def __getitem__(self, side): return _CLS[(side, SIZE[0])]
+_CL = _CLView()
+TIP_AIR = (1.0, 3.0)               # mm of air wanted between the tip end and the skull behind the ear
+TIP_END = 15.0                     # tip end = the last 15 mm of the sleeve (round its lowest point)
 BEND_ZONE, BEND_STEPS = 6.0, 6     # ear-root bend: the wire bends over 6 mm (6 steps) like an optician's hand bend
 
 def bend_point(side, yb):
@@ -91,9 +117,33 @@ def bend_point(side, yb):
     f = (C[i - 1, 1] - yb) / (C[i - 1, 1] - C[i, 1] + 1e-12)
     return C[i - 1] + f * (C[i] - C[i - 1]), float(L[i - 1] + f * (L[i] - L[i - 1]))
 
-def bend(v, side, yb, ang):
+def tuck_axis(side, yb):
+    """Pivot point and unit axis of the tip tuck: the wire centre line and its direction where it crosses y = yb."""
+    C, L = _CL[side]; i = int(np.clip(np.searchsorted(-C[:, 1], -yb), 1, len(C) - 1)); t = C[i] - C[i - 1]
+    return bend_point(side, yb)[0], t / np.linalg.norm(t)
+
+def tuck_y(yb):
+    """Tuck pivot (set y, closed temple): the ear-root bend point, but never further back than where the stock curl
+    starts down behind the ear (so the roll swings the hanging tip in, about the near-level wire over the ear)."""
+    return max(yb, -113.0 - (temple_extra(SIZE[0]) if suffix(SIZE[0]) else 0.0))
+
+def rot_axis(a, deg):
+    a = a / np.linalg.norm(a); c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]]); return np.eye(3) + s * K + (1 - c) * K @ K
+
+def bend(v, side, yb, ang, tuck=0.0):
     """Ear-root bend: everything behind y = yb (set mm, closed temple) turns 'ang' deg down (+) about x, spread over
-    BEND_ZONE mm so the wire stays round (no kink)."""
+    BEND_ZONE mm so the wire stays round (no kink). Then the tip tuck: everything behind yb rolls 'tuck' deg about the
+    wire's own direction at yb (+ = the hanging tip end towards the head), so the curl hugs the skull behind the ear;
+    the wire keeps its direction at the pivot (no kink)."""
+    if tuck:
+        yt = tuck_y(yb); c, a = tuck_axis(side, yt); m0 = v[:, 1] < yt - 1e-9
+    v = _bend_down(v, side, yb, ang)
+    if tuck:
+        Rt = rot_axis(a, -tuck if side == 'R' else tuck); v = v.copy(); v[m0] = (v[m0] - c) @ Rt.T + c
+    return v
+
+def _bend_down(v, side, yb, ang):
     if not ang: return v
     ys = [yb - i * BEND_ZONE / BEND_STEPS for i in range(BEND_STEPS)]
     cs = np.array([bend_point(side, y)[0] for y in ys]); oy = np.concatenate([v[:, 1], cs[:, 1]])
@@ -105,15 +155,16 @@ def bend(v, side, yb, ang):
 def glasses(spread, only=None, pitch=None, bends=None):
     """Glasses parts in set mm with the temples (and their tips) bent at the ear root ('bends' = {side: (yb, deg)}),
     pitched at the end piece and turned 'spread' deg outwards about their hinges."""
-    out = {}
-    for name, d in PARTS.items():
+    out = {}; suf = suffix(SIZE[0])
+    for name in ('Frame', 'Lens_L', 'Lens_R', 'NosePad_L', 'NosePad_R', 'Temple_L', 'Temple_R', 'TempleTip_L', 'TempleTip_R'):
         if only and name not in only: continue
-        v, t = _ARR[name]
+        real = name.replace('Temple_', 'Temple' + suf + '_').replace('TempleTip_', 'TempleTip' + suf + '_')   # this size's parts
+        v, t = _ARR[real]
         side = 'R' if name.endswith('_R') else 'L'
         if name.startswith('Temple'):
             b = (bends or {}).get(side)
-            if b: v = bend(v, side, b[0], b[1])
-            piv = np.array(PARTS['Temple_' + side]['pivot']); a = spread[side] * (1 if side == 'R' else -1)
+            if b: v = bend(v, side, b[0], b[1], b[2] if len(b) > 2 else 0.0)
+            piv = np.array(PARTS['Temple' + suf + '_' + side]['pivot']); a = spread[side] * (1 if side == 'R' else -1)
             pz = (pitch or {}).get(side, 0.0)      # optician's temple angle at the end piece (+ = tip down)
             v = (v - piv) @ rx(pz).T @ rz(a).T + piv   # pitch first, then spread (= Blender XYZ euler)
         out[name] = (v, t)
@@ -132,10 +183,26 @@ def sd(P, tree, V, N, k=6):
 
 def bend_info(side, b):
     """Ear-root bend for fit.json: bend start on the temple centre line (set mm, closed temple), length from the hinge, angle."""
-    p, L = bend_point(side, b[0])
-    return {'point_mm': [round(float(c), 2) for c in p], 'along_temple_mm': round(L, 1), 'angle_deg': b[1], 'zone_mm': BEND_ZONE}
+    p, L = bend_point(side, b[0]); tp, a = tuck_axis(side, tuck_y(b[0]))
+    return {'point_mm': [round(float(c), 2) for c in p], 'along_temple_mm': round(L, 1), 'angle_deg': b[1], 'zone_mm': BEND_ZONE,
+            'tuck_deg': b[2] if len(b) > 2 else 0.0, 'tuck_point_mm': [round(float(c), 3) for c in tp], 'tuck_axis': [round(float(c), 4) for c in a]}
+
+def passes(r):
+    t = r.get('tips', {})
+    return ('error' not in r and r['glasses_verts_in_head'] == 0 and not r['head_verts_in_glasses'] and r['lens_to_lash_tips_mm'] >= 3.0
+            and r['lens_clear_mm'] >= 3.0 and all(t[s]['behind_ear'] and t[s]['tip_tucked'] for s in ('R', 'L')))
 
 def fit(name):
+    """Shortest temple size that passes (the long size only when the stock one cannot reach behind the ears)."""
+    r = None
+    for z in TEMPLE_SIZES:
+        r = fit_size(name, z)
+        if passes(r): break
+    return r
+
+_FRONT = {}
+def fit_size(name, size):
+    SIZE[0] = size
     V, T, N = load_head(name); tree = cKDTree(V)
     tip, sel, x0 = landmarks(V)
     pupil_z = sel[2] - EYE_BELOW_SELLION
@@ -148,6 +215,11 @@ def fit(name):
     G0 = glasses({'R': 0.0, 'L': 0.0}); front = {k: g for k, g in G0.items() if not k.startswith('Temple')}
 
     def front_fit(tilt, dz):
+        key = (name, tilt, dz)                         # the front does not depend on the temple size: fit it once
+        if key not in _FRONT: _FRONT[key] = _front_fit(tilt, dz)
+        return _FRONT[key]
+
+    def _front_fit(tilt, dz):
         z0 = pupil_z - (-13.0 + LENS_EYE_V) + dz       # set origin z: the lens line v = 5 at pupil height (+- a few mm)
         y = sel[1] + 40.0; step = 1.0
         while y > sel[1] - 25.0:                       # slide back until the pads rest on the nose (1 mm, then 0.1 mm steps)
@@ -163,37 +235,73 @@ def fit(name):
 
     def temples(T0, tilt):
         spread, tips, pitch, bends = {}, {}, {}, {}
-        R = rx(-tilt)
+        R = rx(-tilt); YMIN = -132.0 - (temple_extra(SIZE[0]) if suffix(SIZE[0]) else 0.0)   # ear-root reach grows with the size
         for side, sx in (('R', 1), ('L', -1)):
             top, hx = ears[side]; ytop = float(((top - T0) @ R)[1])     # helix top in set coords
             opts = [(pz, None) for pz in PITCHES if abs(pz) <= 8]          # small end-piece angle first, no bend
             for pz in (0.0, 2.0, -2.0, 4.0, -4.0, 6.0, 8.0):              # then the ear-root bend: straight to the root, down behind the ear
                 for off in (0.0, -6.0, 6.0):
-                    yb = float(np.clip(ytop + off, -132.0, -80.0))
-                    for ang in (10.0, 20.0, 30.0, -10.0):
+                    yb = float(np.clip(ytop + off, YMIN, -80.0))
+                    for ang in (10.0, 20.0, 30.0, 40.0, -10.0):
                         opts.append((pz, (yb, ang)))
-            yb0 = float(np.clip(ytop, -132.0, -80.0))
+            yb0 = float(np.clip(ytop, YMIN, -80.0))
+            opts = list(dict.fromkeys(opts))                # clipped offsets repeat the same shape: try each once
             opts.sort(key=lambda o: abs(o[0]) / 2 + (abs(o[1][1]) / 10 + (o[1][0] != yb0) * 0.5 if o[1] else 0))
             first = None; base = {}
             for pz, bd in opts:                          # first temple shape that puts the tip behind the ear
                 chosen = None; bb = {side: bd} if bd else None
                 for a in SPREADS[SPREADS >= base.get(pz, -99.0) - 2.0]:   # smallest spread that clears the head side (light contact = real)
                     G = place(glasses({'R': a, 'L': a}, ('Temple_' + side, 'TempleTip_' + side), {side: pz}, bb), T0, tilt)
-                    P = np.vstack([G['Temple_' + side][0], G['TempleTip_' + side][0]])
+                    P = np.vstack([G['Temple_' + side][0][::2], G['TempleTip_' + side][0][::2]])   # every 2nd vertex while searching (final check uses all)
                     if sd(P, tree, V, N).min() >= 0.2: chosen = float(a); break
                 if chosen is None: continue
                 if bd is None: base[pz] = chosen
-                G = place(glasses({'R': chosen, 'L': chosen}, ('TempleTip_' + side,), {side: pz}, bb), T0, tilt)
-                tv = G['TempleTip_' + side][0]; low = tv[tv[:, 2].argmin()]
-                # behind the ear = the auricle lies outside the tip's lowest point (within 4 mm in y and z), by at least 2 mm
-                m = (np.abs(V[:, 1] - low[1]) < 4) & (np.abs(V[:, 2] - low[2]) < 4)
-                # ... and the tip end hangs at least 8 mm below the top of the helix (down the ear root, not over the top)
-                # ... and the auricle really covers the tip end from outside (a ray outwards meets the ear: not lying on its face)
-                behind = bool(m.any() and (V[m, 0] * sx - low[0] * sx).max() >= 2.0 and low[2] < top[2] - 8.0 and covered(low, sx, V, T))
-                res = (chosen, {'touch_mm': round(float(tree.query(tv)[0].min()), 2), 'behind_ear': behind}, pz, bd)
-                if first is None: first = res
-                if behind: first = res; break
-            if first is None: first = (float(SPREADS[-1]), {'touch_mm': -1.0, 'behind_ear': False}, 0.0, None)
+                # tip tuck: roll the curl about the wire at the ear root until its end has 1-3 mm air to the skull
+                yt = bd[0] if bd else yb0; tuck, air = None, None
+                def shape(tk):
+                    b2 = {side: ((bd[0], bd[1], tk) if bd else (yb0, 0.0, tk))}
+                    G = place(glasses({'R': chosen, 'L': chosen}, ('Temple_' + side, 'TempleTip_' + side), {side: pz}, b2), T0, tilt)
+                    tv = G['TempleTip_' + side][0]; low = tv[tv[:, 2].argmin()]
+                    end = tv[np.linalg.norm(tv - low, axis=1) < TIP_END]
+                    P = np.vstack([G['Temple_' + side][0][::2], tv[::2]])
+                    if os.environ.get("FITDBG"):
+                        dd = sd(P, tree, V, N); i = dd.argmin(); print("DBGP", side, tk, "min at", np.round(P[i], 1), "low", np.round(low, 1), "endsd", round(float(sd(end, tree, V, N).min()), 2))
+                    return skull_air(end[::3], sx, V, T), float(sd(P, tree, V, N).min()), b2[side]
+                def behind_of(bb_):
+                    G = place(glasses({'R': chosen, 'L': chosen}, ('TempleTip_' + side,), {side: pz}, bb_), T0, tilt)
+                    tv = G['TempleTip_' + side][0]; low = tv[tv[:, 2].argmin()]
+                    # behind the ear = the auricle lies outside the tip's lowest point (within 4 mm in y and z), by at least 2 mm
+                    m = (np.abs(V[:, 1] - low[1]) < 4) & (np.abs(V[:, 2] - low[2]) < 4)
+                    # ... and the tip end hangs at least 8 mm below the top of the helix (down the ear root, not over the top)
+                    # ... and the auricle really covers the tip end from outside (a ray outwards meets the ear: not lying on its face)
+                    if os.environ.get("FITDBG") and m.any(): print("DBGB", side, bb_, np.round(low, 1), "out", round(float((V[m, 0] * sx - low[0] * sx).max()), 1), "below", round(float(top[2] - low[2]), 1), "cov", covered(low, sx, V, T))
+                    return tv, bool(m.any() and (V[m, 0] * sx - low[0] * sx).max() >= 2.0 and low[2] < top[2] - 8.0 and covered(low, sx, V, T))
+                tv, behind = behind_of(bb)
+                if not behind:                               # stock tip not behind the ear with this shape: next shape (no tuck search)
+                    if first is None: first = (chosen, {'touch_mm': round(float(tree.query(tv)[0].min()), 2), 'behind_ear': False,
+                                                        'tip_air_mm': -1.0, 'tip_tucked': False}, pz, bd)
+                    continue
+                a0, _, _ = shape(0.0); sg = 1.0 if a0 > TIP_AIR[1] else -1.0 if a0 < TIP_AIR[0] else 0.0
+                coarse = [0.0] + ([sg * k * 4.0 for k in range(1, 12)] if sg else []); prev = 0.0
+                for tk in coarse:                             # 4 deg steps, then 1 deg inside the step that crossed the band
+                    a_, all_, b_ = shape(tk)
+                    if os.environ.get("FITDBG"): print("DBG", side, pz, bd, chosen, tk, round(a_, 2), round(all_, 2))
+                    if TIP_AIR[0] <= a_ <= TIP_AIR[1] and all_ >= 0.2: tuck, air, bb = tk, a_, {side: b_}; break
+                    if all_ < 0.2 or (a_ - TIP_AIR[0]) * sg < 0:   # overshot the band (or touched): refine between prev and tk
+                        for k in range(1, 4):
+                            t2 = prev + sg * k; a2, all2, b2_ = shape(t2)
+                            if all2 < 0.2: break
+                            if TIP_AIR[0] <= a2 <= TIP_AIR[1]: tuck, air, bb = t2, a2, {side: b2_}; break
+                        break
+                    prev = tk
+                if tuck is None: tuck, air = 0.0, a0
+                tv, behind = behind_of(bb)
+                tucked = bool(TIP_AIR[0] <= air <= TIP_AIR[1])
+                res = (chosen, {'touch_mm': round(float(tree.query(tv)[0].min()), 2), 'behind_ear': behind, 'tip_air_mm': round(air, 2),
+                                'tip_tucked': tucked}, pz, (bb or {}).get(side, bd))
+                if first is None or (behind and not first[1]['behind_ear']): first = res
+                if behind and tucked: first = res; break
+            if first is None: first = (float(SPREADS[-1]), {'touch_mm': -1.0, 'behind_ear': False, 'tip_air_mm': -1.0, 'tip_tucked': False}, 0.0, None)
             spread[side], tips[side], pitch[side], bends[side] = first
             if bends[side] is None: bends[side] = (yb0, 0.0)   # no extra bend: the stock curl already drops behind the ear root
         return spread, tips, pitch, bends
@@ -244,9 +352,9 @@ def fit(name):
         spread, tips, pitch, bends = temples(T0, tilt)
         G = place(glasses(spread, None, pitch, bends), T0, tilt)
         s_all = sd(np.vstack([v for v, t in G.values()]), tree, V, N)
-        score = (int((s_all < -0.05).sum()) + (fs[0] - fs[0] % 100), -sum(t['behind_ear'] for t in tips.values()), fs[1], fs[2])
+        score = (int((s_all < -0.05).sum()) + (fs[0] - fs[0] % 100), -sum(t['behind_ear'] + t['tip_tucked'] for t in tips.values()), fs[1], fs[2])
         cands.append((score, T0, tilt, spread, tips, pitch, bends))
-        if len(cands) >= 3 and min(c[0][:2] for c in cands) == (0, -2): break   # a clean fit with both tips behind the ears
+        if len(cands) >= 3 and min(c[0][:2] for c in cands) == (0, -4): break   # a clean fit with both tips behind the ears
     if not cands: return {'name': name, 'error': 'pads never reached the nose'}
     cands.sort(key=lambda c: c[0]); best = cands[0]; inside_parts = None
     for c in cands[:6]:                                      # first good candidate with no head point inside the glasses
@@ -262,7 +370,8 @@ def fit(name):
     lens = np.vstack([G['Lens_L'][0], G['Lens_R'][0]]); lens_clear = float(tree.query(lens)[0].min())
     pads = np.vstack([G['NosePad_L'][0], G['NosePad_R'][0]]); pad_d = float(tree.query(pads)[0].min())
     pivot = T0 / 10.0
-    return {'name': name, 'female': ROSTER.get(name, {}).get('female'),
+    return {'name': name, 'female': ROSTER.get(name, {}).get('female'), 'temple_size': size,
+            'temple_parts': ['Temple%s_%s' % (suffix(size), s) for s in 'RL'] + ['TempleTip%s_%s' % (suffix(size), s) for s in 'RL'],
             'location_cm': [round(float(c), 3) for c in pivot], 'tilt_deg': tilt,
             'temple_spread_deg': spread, 'temple_pitch_deg': pitch, 'temple_bend': {sd_: bend_info(sd_, bends[sd_]) for sd_ in ('R', 'L')}, 'head_verts_in_glasses': inside_parts,
             'glasses_verts_in_head': int((s_all < -0.05).sum()), 'deepest_mm': round(float(min(0.0, s_all.min())), 2),
@@ -271,28 +380,38 @@ def fit(name):
 
 if __name__ == '__main__':
     names = sorted(f[:-5] for f in os.listdir(HEADS) if f.endswith('_pilot.json'))
+    if '--one' in sys.argv:                                   # one pilot in its own process -> F:/ADP-Work/sunglasses/fit_parts/<name>.json
+        n = sys.argv[sys.argv.index('--one') + 1]; os.makedirs('F:/ADP-Work/sunglasses/fit_parts', exist_ok=True)
+        json.dump(fit(n), open('F:/ADP-Work/sunglasses/fit_parts/%s.json' % n, 'w')); sys.exit(0)
+    only = [a for a in sys.argv[1:] if a.startswith('MH_')]   # optional: refit only these pilots, keep the rest from fit.json
     from multiprocessing import Pool
-    with Pool(min(16, os.cpu_count() or 4)) as pool: res = pool.map(fit, names)   # one head per process
+    if '--merge' in sys.argv:                                 # gather the --one results (missing pilots keep their fit.json entry)
+        d = 'F:/ADP-Work/sunglasses/fit_parts'; new = [json.load(open(os.path.join(d, f))) for f in sorted(os.listdir(d)) if f.endswith('.json')]
+        only = [r['name'] for r in new]
+    else:
+        with Pool(min(16, os.cpu_count() or 4)) as pool: new = pool.map(fit, only or names)   # one head per process
+    old = {r['name']: r for r in json.load(open(os.path.join(HERE, 'fit.json')))['pilots']} if only else {}
+    old.update({r['name']: r for r in new}); res = [old[n] for n in names if n in old]
     ok = [r for r in res if 'error' not in r]
     avg = {'location_rel_sellion_cm': [round(float(np.mean([r['location_cm'][i] - r['sellion_cm'][i] for r in ok])), 3) for i in range(3)],
            'tilt_deg': round(float(np.mean([r['tilt_deg'] for r in ok])), 1),
            'temple_spread_deg': round(float(np.mean([(r['temple_spread_deg']['R'] + r['temple_spread_deg']['L']) / 2 for r in ok])), 1),
-           'temple_pitch_deg': round(float(np.mean([(r['temple_pitch_deg']['R'] + r['temple_pitch_deg']['L']) / 2 for r in ok])), 1)}
+           'temple_pitch_deg': round(float(np.mean([(r['temple_pitch_deg']['R'] + r['temple_pitch_deg']['L']) / 2 for r in ok])), 1),
+           'temple_size_count': {str(z): sum(1 for r in ok if r.get('temple_size', TEMPLE_SIZES[0]) == z) for z in TEMPLE_SIZES}}
     json.dump({'note': 'location_cm = glasses origin (bridge centre) in head (face mesh) component space, Unreal cm; glasses +y '
                        '(front) along the head facing +y, z up; tilt = pantoscopic tilt (rotation about x, lens bottom back); '
                        'temple_spread_deg: Temple_R turns +a about its hinge z, Temple_L -a (outwards). Sellion = nose-bridge point.',
                'average': avg, 'pilots': res}, open(os.path.join(HERE, 'fit.json'), 'w'), indent=1)
-    print('pilot          sex tilt spreadR/L  inHead inGlasses lensClr cornea lashes padTouch tipR(touch,behind) tipL        bendR/L(mm,deg)       PASS')
+    print('pilot          sex size  tilt spreadR/L  inHead inGlasses lensClr cornea lashes padTouch tipR(air,behind) tipL          bendR/L(mm,deg)       PASS')
     npass = 0
     for r in res:
         if 'error' in r: print(r['name'], r['error']); continue
         t, b = r['tips'], r['temple_bend']
-        ok = (r['glasses_verts_in_head'] == 0 and not r['head_verts_in_glasses'] and r['lens_to_lash_tips_mm'] >= 3.0
-              and r['lens_clear_mm'] >= 3.0 and t['R']['behind_ear'] and t['L']['behind_ear']); npass += ok
-        print('%-14s %s  %4.1f  %4.1f/%4.1f  %5d %6d %8.2f %6.1f %6.2f %7.2f   %5.2f %-5s  %5.2f %-5s %5.1f,%5.1f/%5.1f,%5.1f  %s' % (
-            r['name'], 'F' if r['female'] else 'M', r['tilt_deg'], r['temple_spread_deg']['R'], r['temple_spread_deg']['L'],
+        ok = passes(r); npass += ok
+        print('%-14s %s %5.1f %4.1f  %4.1f/%4.1f  %5d %6d %8.2f %6.1f %6.2f %7.2f   %5.2f %-5s  %5.2f %-5s %5.1f,%5.1f/%5.1f,%5.1f  %s' % (
+            r['name'], 'F' if r['female'] else 'M', r['temple_size'], r['tilt_deg'], r['temple_spread_deg']['R'], r['temple_spread_deg']['L'],
             r['glasses_verts_in_head'], r['head_verts_in_glasses'], r['lens_clear_mm'], r['lens_to_cornea_mm'], r['lens_to_lash_tips_mm'], r['pads_touch_mm'],
-            t['R']['touch_mm'], t['R']['behind_ear'], t['L']['touch_mm'], t['L']['behind_ear'],
+            t['R']['tip_air_mm'], t['R']['behind_ear'], t['L']['tip_air_mm'], t['L']['behind_ear'],
             b['R']['along_temple_mm'], b['R']['angle_deg'], b['L']['along_temple_mm'], b['L']['angle_deg'], 'PASS' if ok else 'FAIL'))
     print('PASSING %d / %d' % (npass, len(res)))
     print('AVERAGE', avg)
