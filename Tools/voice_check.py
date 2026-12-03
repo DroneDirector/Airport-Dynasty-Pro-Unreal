@@ -349,11 +349,14 @@ def retry(a):
         p1.log('voice retry: nothing locked'); report(); return
     if not a.part and a.parts > 1:   # (12-03: one retry left the GPU 98 % idle - 20 h for 8,281 lines; side by side now)
         import subprocess
-        ps = [subprocess.Popen([sys.executable, '-I', os.path.abspath(__file__), 'retry', '--part', f'{i}/{a.parts}',
-                                '--threads', str(a.threads), '--takes', str(a.takes)] + (['--gpu'] if a.gpu else []))
-              for i in range(a.parts)]
+        # (12-03: 4 GPU lanes filled the 8 GB card while the GPU stayed ~2 % busy and the CPU 17 %: --cpu-parts adds
+        #  lanes that run wholly on the CPU, so the card's memory no longer caps the number of lanes)
+        n = a.parts + a.cpu_parts
+        ps = [subprocess.Popen([sys.executable, '-I', os.path.abspath(__file__), 'retry', '--part', f'{i}/{n}',
+                                '--threads', str(a.threads), '--takes', str(a.takes)] + (['--gpu'] if a.gpu and i < a.parts else []))
+              for i in range(n)]
         rc = max(p.wait() for p in ps)
-        report(); p1.log(f'voice retry finished: {a.parts} parts, exit {rc}'); return
+        report(); p1.log(f'voice retry finished: {a.parts} GPU + {a.cpu_parts} CPU parts, exit {rc}'); return
     if a.part:
         i, n = (int(x) for x in a.part.split('/'))
         faults = {k: f for j, (k, f) in enumerate(sorted(faults.items())) if j % n == i}
@@ -423,6 +426,7 @@ def main():
     ap.add_argument('--threads', type=int, default=2)
     ap.add_argument('--parts', type=int, default=4, help='scan: runs side by side (threads shared between them)')
     ap.add_argument('--gpu', action='store_true')
+    ap.add_argument('--cpu-parts', type=int, default=0, help='retry: extra lanes wholly on the CPU (beside --parts on the GPU)')
     ap.add_argument('--takes', type=int, default=8)
     a = ap.parse_args()
     {'scan': scan, 'retry': retry, 'report': lambda a: report(), 'ear': ear_server, 'test': test}[a.mode](a)
