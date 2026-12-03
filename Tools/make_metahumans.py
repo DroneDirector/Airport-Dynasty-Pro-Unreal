@@ -649,6 +649,25 @@ def fire_colours(name, base):
             log('%s %s: %s' % (name, sk.get_name(), ', '.join(hit)))
 
 
+def strip_head_skin(name, base, layers):
+    """(12-03) The head's skin under an outfit removed on the BUILT face mesh. The build's own removal never touches the
+    head at HIGH: it picks the skin sections by Materials[section.MaterialIndex], but after the build strips LOD0 and its
+    slots the sections are drawn through the LOD material map and their indices name other slots (the skin, 23860
+    triangles, points at teeth_shader_shader; head_LOD1 at the eye-edge's 291), so MH_009's head map removed nothing and
+    116 neck/collar points came through the techwear top. UADPClothTools.StripHiddenFaces runs Unreal's same removal
+    (RemoveAndShrinkGeometry, same map and settings) on the sections DRAWN with a head skin material, every LOD."""
+    face = unreal.load_asset('%s/Face/SKM_%s_FaceMesh' % (base, name))
+    if face is None: return
+    done = False
+    for item in layers:
+        head = OUTFIT_MASKS.get(item, {}).get('HeadHiddenFaceMapTexture')
+        tex = unreal.load_asset(head[1]) if head else None
+        if tex is None: continue
+        log('%s head skin under %s: %s' % (name, item.rsplit('/', 1)[1], unreal.ADPClothTools.strip_hidden_faces(face, tex, 0.1, 0.9, head[2], True)[:400]))
+        done = True
+    if done: eal.save_loaded_asset(face, False)
+
+
 def after_build(name):
     base = OUT + '/Built/' + name
     for p in eal.list_assets(base + '/Grooms', recursive=True, include_folder=False):
@@ -656,6 +675,7 @@ def after_build(name):
         if isinstance(a, unreal.GroomAsset):
             fix_hair_lods(a)
     role, cols, layers = _WORN.get(name, (None, None, ()))
+    strip_head_skin(name, base, layers)
     if role == 'fire': fire_colours(name, base)
     if role == 'ground':
         prim = unreal.LinearColor(cols[0][0], cols[0][1], cols[0][2], 1)

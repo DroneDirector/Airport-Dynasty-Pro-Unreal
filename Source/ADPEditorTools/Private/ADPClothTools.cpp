@@ -2,6 +2,10 @@
 #include "Dataflow/DataflowInstance.h"
 #include "Dataflow/DataflowObject.h"
 #include "Modules/ModuleManager.h"
+#include "MetaHumanGeometryRemoval.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/Texture2D.h"
+#include "Rendering/SkeletalMeshModel.h"
 
 IMPLEMENT_MODULE(FDefaultModuleImpl, ADPEditorTools);
 
@@ -174,4 +178,52 @@ FString UADPClothTools::DumpMeshLOD0(UObject* Asset)
 	TArray<uint32> Idx; R.MultiSizeIndexContainer.GetIndexBuffer(Idx);
 	for (int32 i = 0; i + 2 < Idx.Num(); i += 3) T.Add(FIntVector3((int32)Idx[i], (int32)Idx[i + 1], (int32)Idx[i + 2]));
 	return MeshJson(V, UV, T);
+}
+
+FString UADPClothTools::StripHiddenFaces(UObject* Asset, UTexture2D* Map, float MaxCullValue, float MinKeepValue, float MaxShrinkDistance, bool SkinSlotsOnly)
+{
+	using namespace UE::MetaHuman::GeometryRemoval;
+	USkeletalMesh* Mesh = Cast<USkeletalMesh>(Asset);
+	if (!Mesh || !Map || !Mesh->GetImportedModel()) return TEXT("no mesh or no map");
+	FHiddenFaceMapTexture Tex; Tex.Texture = Map;
+	Tex.Settings.MaxCullValue = MaxCullValue; Tex.Settings.MinKeepValue = MinKeepValue; Tex.Settings.MaxShrinkDistance = MaxShrinkDistance;
+	TArray<FHiddenFaceMapImage> Images; FText Why;
+	if (!TryConvertHiddenFaceMapTexturesToImages(MakeArrayView(&Tex, 1), Images, Why) || Images.Num() != 1)
+		return FString::Printf(TEXT("map not readable: %s"), *Why.ToString());
+	auto Tris = [Mesh](int32 L) { return Mesh->GetImportedModel()->LODModels.IsValidIndex(L) ? Mesh->GetImportedModel()->LODModels[L].IndexBuffer.Num() / 3 : -1; };
+	FString R;
+	for (int32 L = 0; L < Mesh->GetLODNum(); ++L)
+	{
+		if (!Mesh->GetImportedModel()->LODModels.IsValidIndex(L)) continue;
+		// 12-03: the build's own removal picks the face's skin by Materials[Section.MaterialIndex]. After the HIGH build
+		// strips LODs and their slots, a section's MaterialIndex no longer names its own slot (the per-LOD material map
+		// does): the head's skin was never matched and a few hundred triangles of another section were tested instead.
+		// Here a section is skin when the material it is DRAWN with (the LOD's material map first) is a head skin slot;
+		// the removal is then given the names its MaterialIndex points to - only if no other section shares them.
+		const TArray<FSkeletalMaterial>& Mats = Mesh->GetMaterials();
+		const FSkeletalMeshLODInfo* Info = Mesh->GetLODInfo(L);
+		const TArray<FSkelMeshSection>& Secs = Mesh->GetImportedModel()->LODModels[L].Sections;
+		TArray<FName> Raw, Other; FString Desc;
+		for (int32 S = 0; S < Secs.Num(); ++S)
+		{
+			const int32 Idx = Secs[S].MaterialIndex;
+			const int32 Drawn = (Info && Info->LODMaterialMap.IsValidIndex(S) && Info->LODMaterialMap[S] != INDEX_NONE) ? Info->LODMaterialMap[S] : Idx;
+			const FName RawName = Mats.IsValidIndex(Idx) ? Mats[Idx].MaterialSlotName : NAME_None;
+			const FName DrawnName = Mats.IsValidIndex(Drawn) ? Mats[Drawn].MaterialSlotName : NAME_None;
+			const bool bSkin = !SkinSlotsOnly || (DrawnName.ToString().StartsWith(TEXT("head_")) && DrawnName.ToString().EndsWith(TEXT("_shader_shader")));
+			(bSkin ? Raw : Other).AddUnique(RawName);
+			Desc += FString::Printf(TEXT("%s%d:%s>%s:%d"), S ? TEXT(",") : TEXT(""), S, *RawName.ToString(), *DrawnName.ToString(), Secs[S].NumTriangles);
+		}
+		const int32 Before = Tris(L);
+		FString Res;
+		if (SkinSlotsOnly && Raw.ContainsByPredicate([&Other](const FName& N) { return Other.Contains(N); }))
+			Res = TEXT("NOT STRIPPED (a skin section's slot is shared with another section)");
+		else if (SkinSlotsOnly && Raw.Num() == 0)
+			Res = TEXT("no skin section");
+		else
+			Res = RemoveAndShrinkGeometry(Mesh, L, Images[0], SkinSlotsOnly ? TArray<FName>(Raw) : TArray<FName>()) ? TEXT("ok") : TEXT("FAILED");
+		R += FString::Printf(TEXT("LOD%d [%s] %s: %d -> %d tris; "), L, *Desc, *Res, Before, Tris(L));
+	}
+	Mesh->MarkPackageDirty();
+	return R;
 }

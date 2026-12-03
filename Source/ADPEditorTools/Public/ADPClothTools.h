@@ -41,4 +41,11 @@ public:
 	 *  asset (every piece's LOD0 render mesh, joined). "" when the asset has no mesh. */
 	UFUNCTION(BlueprintCallable, Category = "ADP|Clothes")
 	static FString DumpMeshLOD0(UObject* Asset);
+
+	/** Skin under an outfit removed from a BUILT person's mesh (12-03): Unreal's own hidden-face removal
+	 *  (UE::MetaHuman::GeometryRemoval::RemoveAndShrinkGeometry, the same call the build makes) run on every LOD of the
+	 *  saved mesh with this map. SkinSlotsOnly: only the head's skin sections (head_*_shader_shader), as the build does
+	 *  for the face. Returns a one-line report per LOD (sections matched, triangles before -> after) or the failure. */
+	UFUNCTION(BlueprintCallable, Category = "ADP|Clothes")
+	static FString StripHiddenFaces(UObject* Mesh, UTexture2D* Map, float MaxCullValue, float MinKeepValue, float MaxShrinkDistance, bool SkinSlotsOnly);
 };

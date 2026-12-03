@@ -7,6 +7,6 @@ public class ADPEditorTools : ModuleRules
 	public ADPEditorTools(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "DataflowEngine", "DataflowCore", "ChaosClothAssetEngine", "ChaosOutfitAssetEngine", "ChaosClothAsset", "Chaos" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "DataflowEngine", "DataflowCore", "ChaosClothAssetEngine", "ChaosOutfitAssetEngine", "ChaosClothAsset", "Chaos", "MetaHumanCharacter", "MetaHumanCharacterEditor" });
 	}
 }
