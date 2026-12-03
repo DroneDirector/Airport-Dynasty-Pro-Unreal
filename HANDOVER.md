@@ -15,11 +15,19 @@ drawn by Blueprints/Terminal/TaxFreePortal/make_taxfree_portal.py. The design:
 - Closed at night by a roll-down grille hidden above the head (opens/closes with the shop's hours).
 - EVERY tax-free shop gets this portal (owner, 10:34), sized to its own opening: the sides always lean out 0.40 m each
   and the height stays 3.00 m; the floor width is the opening's width:
-  - F2-TAXFREE-W (the big walk-through beside the baggage claim): 4.80 m at the floor / 5.60 m at the top, as drawn.
+  - F2-TAXFREE-W (the big walk-through beside the baggage claim): it has NO entrance in the plan yet. Give it two portals,
+    4.80 m at the floor / 5.60 m at the top: IN from F2-ESCALATOR-HALL (its east side, x -119.15) and OUT to F2-WALK
+    (its glass north front, z 52), as real walk-through duty frees work. Add both as 'open' doors to the plan
+    (Data/terminal-plan.json) so the walking paths use them.
   - F2-TAXFREE (the walk-through over the Grand Hall): D-F2-TAXFREE-1 to the landing 8.00 m / 8.80 m, and
     D-F2-TAXFREE-2 to the Food Walk 6.00 m / 6.80 m.
   - F2-DUTYFREE (non-Schengen, concourse): the main entrance in its 24 m shop front (z 52) gets a 4.80 m / 5.60 m portal.
   (Ordinary shops, e.g. Books and news and the concourse shops, keep their own fronts.)
+- Checked to fit (2026-12-03): floor 2 is 5.4 m floor to ceiling, the portal with its letters needs about 4.3 m. F2-TAXFREE's
+  two entrances are in solid walls with room to spare (the landing lift E-01 is 5.5 m away). On a GLASS shop front
+  (F2-TAXFREE-W north side, F2-DUTYFREE's 24 m front at z 52) the portal stands in the glazing as a freestanding violet
+  frame with glass running out both sides, plus a solid header band above it (full portal width, up to the ceiling or
+  1.2 m tall) that carries the TAX FREE letters and hides the night grille.
 - Model it in Blender (owner's rule), as a modular piece placed from the layout; the wall gets the angled cut.
 Other entrance styles drafted the same day, not chosen (for reference): wrapped portal, soft arch, light reveal,
 stepped frame, full-height slot with a sign band.
