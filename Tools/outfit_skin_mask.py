@@ -116,6 +116,19 @@ def simulate(Ft, UV, img, cull=0.1):
     return keep
 
 
+if sys.argv[2] == '--patch':
+    # --patch <part> <mask.png>: a built (cut) person still shows a few skin points through the cloth (12-03: one or two
+    # at the wrist cuff of heavier bodies): the triangles around each such point are darkened in the outfit's map in
+    # place - black where all three corners are under the cloth, grey (pulled in) where one is not
+    part, img = sys.argv[3], sys.argv[4]
+    F, Ft, UV, used, under, through = skin(part, 4.0, 6.0)
+    a = np.array(Image.open(img).convert('L')); size = a.shape[1]; P = ue_pixels(UV, size); n = 0
+    for tri in Ft[through[Ft].any(1)]:
+        val = 0 if under[tri].all() else 77; n += 1
+        for x, y in cells(P[tri]): a[y, x] = min(a[y, x], val)
+    Image.fromarray(a).save(img)
+    print('%s: %d points through the cloth, %d triangles darkened in %s' % (part, through.sum(), n, img))
+    sys.exit(0)
 if sys.argv[2] in ('--check', '--sim'):
     # --sim <head.png> <body.png>: first Unreal's removal is replayed on the probe's meshes, then the check runs on what is left
     bad = 0
