@@ -8,6 +8,7 @@
 # default-garment one) so nothing it already removed comes back. UVs are the same for every MetaHuman: one map per outfit.
 #   python Tools/outfit_skin_mask.py <probe.json> <head.png> <body.png> [base_body_mask.png]
 #   python Tools/outfit_skin_mask.py <probe.json> --fit <head.png> <body.png> [probe2.json ...]   (darken what still pokes through)
+#   python Tools/outfit_skin_mask.py <cut_probe.json> --keep-removed <uncut_probe.json> <body.png>   (ALWAYS after drawing from a person the outfit's own map cut)
 #   python Tools/outfit_skin_mask.py <probe.json> --check     (after a rebuild: skin points still outside the cloth)
 #   python Tools/outfit_skin_mask.py <probe.json> --sim <head.png> <body.png>   (Unreal's removal replayed, then the check)
 # 12-02 lesson: Unreal removes a triangle only if EVERY pixel it touches (corner pixels included) is <= 0.1, and reads the
@@ -116,6 +117,25 @@ def simulate(Ft, UV, img, cull=0.1):
         keep[n] = not all(a[y, x] <= cull for x, y in cells(P[Ft[n]]))
     return keep
 
+
+if sys.argv[2] == '--keep-removed':
+    # --keep-removed <full_probe.json> <body.png>: this probe's person was CUT by the outfit's own body map (triangles
+    # missing). Our map replaces that map, so every full-topology triangle (from an uncut person's probe) whose UV centroid
+    # no triangle of this person covers is painted black in the body map, in place. 12-03 lesson: the Business Casual and
+    # security maps drawn from cut probes would have brought back ~2/3 of the body under the clothes.
+    cut = d['body']; full = json.load(open(sys.argv[3]))['body']; img = sys.argv[4]; RR = 8192
+    cov = Image.new('L', (RR, RR), 0); dr = ImageDraw.Draw(cov)
+    cuv = np.array(cut['uv'], float); cuv[:, 0] -= np.floor(cuv[:, 0].min())
+    for t in cut['t']: dr.polygon([(cuv[i, 0] * RR, cuv[i, 1] * RR) for i in t], fill=255, outline=255)
+    cov = np.array(cov); fuv = np.array(full['uv'], float); ft = np.array(full['t'], int)
+    cen = (fuv[ft].mean(1) - [np.floor(fuv[:, 0].min()), 0]) * RR
+    gone = cov[cen[:, 1].astype(int).clip(0, RR - 1), cen[:, 0].astype(int).clip(0, RR - 1)] == 0
+    a = np.array(Image.open(img).convert('L')); P = ue_pixels(fuv, a.shape[1])
+    for tri in ft[gone]:
+        for x, y in cells(P[tri]): a[y, x] = 0
+    Image.fromarray(a).save(img)
+    print('%s: %d of %d full-body triangles already removed by the outfit own map -> kept removed' % (img, gone.sum(), len(ft)))
+    sys.exit(0)
 
 if sys.argv[2] == '--fit':
     # --fit <head.png> <body.png> [more probes...]: Unreal's removal replayed, every kept triangle still through the cloth

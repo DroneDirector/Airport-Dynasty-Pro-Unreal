@@ -369,6 +369,26 @@ OUTFIT_MASKS = {
         'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_SecurityHeadMask.png', '/Game/outfit_67_Security/Textures/T_ADP_SecurityHeadMask', 2.0),
         'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_SecurityBodyMask.png', '/Game/outfit_67_Security/Textures/T_ADP_SecurityBodyMask', 0.0),
     },
+    # 12-03 (owner: missing masks are made without asking): ground (ankles through the boot tops, 78-91 points), police
+    # (neck, 19), cleaners (neck + MH_152's torso through the hoodie, up to 1353), fire (the whole body through the suit,
+    # up to 9150). Drawn from the hair group's probes + --fit; outfits with their own body map keep its removal (the
+    # cut person's missing triangles painted black again, Tools/outfit_skin_mask.py --keep-removed)
+    '/Game/Outfits/Boots/WI_OA_Boots': {
+        'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_GroundHeadMask.png', '/Game/Outfits/Boots/Textures/T_ADP_GroundHeadMask', 2.0),
+        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_GroundBodyMask.png', '/Game/Outfits/Boots/Textures/T_ADP_GroundBodyMask', 0.0),
+    },
+    '/Game/outfit_67/WI_OA_outfit_67': {
+        'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PoliceHeadMask.png', '/Game/outfit_67/Textures/T_ADP_PoliceHeadMask', 2.0),
+        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PoliceBodyMask.png', '/Game/outfit_67/Textures/T_ADP_PoliceBodyMask', 0.0),
+    },
+    '/Game/Outfits/CleanerUniform/WI_RelaxedHoodie': {
+        'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_CleanerHeadMask.png', '/Game/Outfits/CleanerUniform/Textures/T_ADP_CleanerHeadMask', 2.0),
+        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_CleanerBodyMask.png', '/Game/Outfits/CleanerUniform/Textures/T_ADP_CleanerBodyMask', 0.0),
+    },
+    '/Game/Outfits/FireFighter_Cloth/WI_FireFighter_Cloth': {
+        'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_FireHeadMask.png', '/Game/Outfits/FireFighter_Cloth/Textures/T_ADP_FireHeadMask', 2.0),
+        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_FireBodyMask.png', '/Game/Outfits/FireFighter_Cloth/Textures/T_ADP_FireBodyMask', 0.0),
+    },
     # pilots' Business Casual (12-03: 64-180 skin points through it at the collar, body and shoe soles - it had no maps):
     # drawn from all 16 pilots' full meshes and merged (darkest wins), then fitted with Tools/outfit_skin_mask.py --fit
     '/Game/Outfits/BusinessCasualOutfit/WI_OA_BusinessCasualOutfit': {
