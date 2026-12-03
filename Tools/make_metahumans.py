@@ -363,6 +363,12 @@ OUTFIT_MASKS = {
         'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_TechwearHeadMask.png', '/Game/Outfits/techwearOutfit/Textures/T_ADP_TechwearHeadMask', 2.0),
         'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_TechwearBodyMask.png', '/Game/Outfits/techwearOutfit/Textures/T_ADP_TechwearBodyMask', 0.0),
     },
+    # security's outfit_67 copy (12-03: MH_105's forehead came through the cap, 13 points): drawn from MH_105's full
+    # meshes + --fit; the head map also takes the scalp under the cap
+    '/Game/outfit_67_Security/WI_OA_outfit_67': {
+        'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_SecurityHeadMask.png', '/Game/outfit_67_Security/Textures/T_ADP_SecurityHeadMask', 2.0),
+        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_SecurityBodyMask.png', '/Game/outfit_67_Security/Textures/T_ADP_SecurityBodyMask', 0.0),
+    },
     # pilots' Business Casual (12-03: 64-180 skin points through it at the collar, body and shoe soles - it had no maps):
     # drawn from all 16 pilots' full meshes and merged (darkest wins), then fitted with Tools/outfit_skin_mask.py --fit
     '/Game/Outfits/BusinessCasualOutfit/WI_OA_BusinessCasualOutfit': {
