@@ -4,11 +4,11 @@
   "location_rel_sellion_cm": [
    -0.022,
    1.834,
-   0.362
+   0.375
   ],
-  "tilt_deg": 7.2,
-  "temple_spread_deg": 5.5,
-  "temple_pitch_deg": -2.1,
+  "tilt_deg": 7.8,
+  "temple_spread_deg": 5.7,
+  "temple_pitch_deg": -2.6,
   "temple_size_count": {
    "141.7": 12,
    "150.0": 4
@@ -27,26 +27,26 @@
    ],
    "location_cm": [
     -0.126,
-    14.826,
+    14.846,
     166.97
    ],
-   "tilt_deg": 2.0,
+   "tilt_deg": 5.0,
    "temple_spread_deg": {
     "R": 7.0,
-    "L": 6.0
+    "L": 5.5
    },
    "temple_pitch_deg": {
-    "R": -6.0,
-    "L": 6.0
+    "R": -4.0,
+    "L": -6.0
    },
    "temple_bend": {
     "R": {
      "point_mm": [
-      70.73,
-      -129.48,
-      -21.82
+      70.75,
+      -129.2,
+      -21.59
      ],
-     "along_temple_mm": 123.9,
+     "along_temple_mm": 123.5,
      "angle_deg": 0.0,
      "zone_mm": 6.0,
      "tuck_deg": 0.0,
@@ -70,7 +70,7 @@
      "along_temple_mm": 127.4,
      "angle_deg": 0.0,
      "zone_mm": 6.0,
-     "tuck_deg": 0.0,
+     "tuck_deg": -8.0,
      "tuck_point_mm": [
       -70.99,
       -113.0,
@@ -85,23 +85,33 @@
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
-   "deepest_mm": 0.0,
-   "lens_clear_mm": 8.74,
-   "lens_to_cornea_mm": 15.0,
-   "lens_to_lash_tips_mm": 4.35,
-   "pads_touch_mm": 0.11,
+   "deepest_mm": -0.04,
+   "lens_clear_mm": 8.27,
+   "lens_to_cornea_mm": 15.2,
+   "lens_to_lash_tips_mm": 4.71,
+   "pads_touch_mm": 0.67,
    "tips": {
     "R": {
-     "touch_mm": 0.65,
+     "touch_mm": 0.69,
      "behind_ear": true,
-     "tip_air_mm": 1.45,
-     "tip_tucked": true
+     "tip_air_mm": 1.41,
+     "tip_tucked": true,
+     "tip_low_mm": [
+      84.2,
+      7.15,
+      1654.33
+     ]
     },
     "L": {
-     "touch_mm": 0.83,
+     "touch_mm": 0.45,
      "behind_ear": true,
-     "tip_air_mm": 2.98,
-     "tip_tucked": true
+     "tip_air_mm": 1.14,
+     "tip_tucked": true,
+     "tip_low_mm": [
+      -85.64,
+      6.44,
+      1658.87
+     ]
     }
    },
    "nose_tip_cm": [
@@ -195,13 +205,23 @@
      "touch_mm": 0.69,
      "behind_ear": true,
      "tip_air_mm": 1.09,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      76.78,
+      0.9,
+      1640.82
+     ]
     },
     "L": {
      "touch_mm": 0.61,
      "behind_ear": true,
      "tip_air_mm": 2.22,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      -78.59,
+      1.06,
+      1640.81
+     ]
     }
    },
    "nose_tip_cm": [
@@ -295,13 +315,23 @@
      "touch_mm": 1.18,
      "behind_ear": true,
      "tip_air_mm": 2.84,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      80.55,
+      -13.0,
+      1523.3
+     ]
     },
     "L": {
      "touch_mm": 0.9,
      "behind_ear": true,
      "tip_air_mm": 2.73,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      -77.31,
+      -14.13,
+      1525.47
+     ]
     }
    },
    "nose_tip_cm": [
@@ -332,11 +362,11 @@
    ],
    "tilt_deg": 5.0,
    "temple_spread_deg": {
-    "R": 6.5,
+    "R": 11.5,
     "L": 7.5
    },
    "temple_pitch_deg": {
-    "R": 8.0,
+    "R": 0.0,
     "L": -8.0
    },
    "temple_bend": {
@@ -350,6 +380,7 @@
      "angle_deg": 0.0,
      "zone_mm": 6.0,
      "tuck_deg": 0.0,
+     "straighten_deg": 0.0,
      "tuck_point_mm": [
       71.154,
       -121.257,
@@ -371,6 +402,7 @@
      "angle_deg": 0.0,
      "zone_mm": 6.0,
      "tuck_deg": 0.0,
+     "straighten_deg": 0.0,
      "tuck_point_mm": [
       -71.154,
       -121.257,
@@ -392,16 +424,26 @@
    "pads_touch_mm": 0.63,
    "tips": {
     "R": {
-     "touch_mm": 0.76,
-     "behind_ear": true,
-     "tip_air_mm": 1.47,
-     "tip_tucked": true
+     "touch_mm": 1.27,
+     "behind_ear": false,
+     "tip_air_mm": -1.0,
+     "tip_tucked": false,
+     "tip_low_mm": [
+      97.47,
+      4.95,
+      1688.67
+     ]
     },
     "L": {
      "touch_mm": 0.77,
      "behind_ear": true,
      "tip_air_mm": 2.13,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      -87.49,
+      2.33,
+      1708.41
+     ]
     }
    },
    "nose_tip_cm": [
@@ -495,13 +537,23 @@
      "touch_mm": 0.85,
      "behind_ear": true,
      "tip_air_mm": 2.32,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      79.36,
+      -12.43,
+      1601.9
+     ]
     },
     "L": {
      "touch_mm": 0.83,
      "behind_ear": true,
      "tip_air_mm": 1.74,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      -74.96,
+      -10.7,
+      1599.48
+     ]
     }
    },
    "nose_tip_cm": [
@@ -527,13 +579,13 @@
    ],
    "location_cm": [
     -0.029,
-    15.117,
-    166.557
+    15.087,
+    166.757
    ],
-   "tilt_deg": 2.0,
+   "tilt_deg": 8.0,
    "temple_spread_deg": {
-    "R": 7.0,
-    "L": 7.5
+    "R": 9.0,
+    "L": 9.0
    },
    "temple_pitch_deg": {
     "R": 0.0,
@@ -550,6 +602,7 @@
      "angle_deg": 0.0,
      "zone_mm": 6.0,
      "tuck_deg": 0.0,
+     "straighten_deg": 0.0,
      "tuck_point_mm": [
       71.154,
       -121.257,
@@ -568,9 +621,10 @@
       -25.76
      ],
      "along_temple_mm": 135.8,
-     "angle_deg": 20.0,
+     "angle_deg": 0.0,
      "zone_mm": 6.0,
      "tuck_deg": 0.0,
+     "straighten_deg": 0.0,
      "tuck_point_mm": [
       -71.154,
       -121.257,
@@ -585,23 +639,33 @@
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
-   "deepest_mm": -0.01,
-   "lens_clear_mm": 9.71,
-   "lens_to_cornea_mm": 20.7,
-   "lens_to_lash_tips_mm": 3.46,
-   "pads_touch_mm": 0.8,
+   "deepest_mm": -0.04,
+   "lens_clear_mm": 9.04,
+   "lens_to_cornea_mm": 20.8,
+   "lens_to_lash_tips_mm": 3.89,
+   "pads_touch_mm": 0.39,
    "tips": {
     "R": {
-     "touch_mm": 0.43,
+     "touch_mm": 0.74,
      "behind_ear": false,
      "tip_air_mm": -1.0,
-     "tip_tucked": false
+     "tip_tucked": false,
+     "tip_low_mm": [
+      90.81,
+      1.65,
+      1650.19
+     ]
     },
     "L": {
-     "touch_mm": 0.9,
-     "behind_ear": true,
-     "tip_air_mm": 1.51,
-     "tip_tucked": true
+     "touch_mm": 1.36,
+     "behind_ear": false,
+     "tip_air_mm": -1.0,
+     "tip_tucked": false,
+     "tip_low_mm": [
+      -91.39,
+      1.65,
+      1650.19
+     ]
     }
    },
    "nose_tip_cm": [
@@ -795,13 +859,23 @@
      "touch_mm": 0.7,
      "behind_ear": true,
      "tip_air_mm": 1.06,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      83.11,
+      2.48,
+      1677.81
+     ]
     },
     "L": {
      "touch_mm": 1.06,
      "behind_ear": true,
      "tip_air_mm": 1.13,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      -82.25,
+      1.56,
+      1682.53
+     ]
     }
    },
    "nose_tip_cm": [
@@ -895,13 +969,23 @@
      "touch_mm": 0.3,
      "behind_ear": true,
      "tip_air_mm": 1.89,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      77.14,
+      -18.03,
+      1518.56
+     ]
     },
     "L": {
      "touch_mm": 0.44,
      "behind_ear": true,
      "tip_air_mm": 1.53,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      -76.61,
+      -18.1,
+      1518.57
+     ]
     }
    },
    "nose_tip_cm": [
@@ -995,13 +1079,23 @@
      "touch_mm": 0.6,
      "behind_ear": true,
      "tip_air_mm": 1.1,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      76.3,
+      -12.98,
+      1529.79
+     ]
     },
     "L": {
      "touch_mm": 0.82,
      "behind_ear": true,
      "tip_air_mm": 2.14,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      -74.11,
+      -15.27,
+      1527.62
+     ]
     }
    },
    "nose_tip_cm": [
@@ -1095,13 +1189,23 @@
      "touch_mm": 0.87,
      "behind_ear": true,
      "tip_air_mm": 2.24,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      77.35,
+      -17.35,
+      1663.71
+     ]
     },
     "L": {
      "touch_mm": 1.5,
      "behind_ear": true,
      "tip_air_mm": 2.24,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      -80.33,
+      -17.49,
+      1668.31
+     ]
     }
    },
    "nose_tip_cm": [
@@ -1195,13 +1299,23 @@
      "touch_mm": 0.59,
      "behind_ear": true,
      "tip_air_mm": 2.5,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      75.89,
+      -12.07,
+      1612.4
+     ]
     },
     "L": {
      "touch_mm": 0.41,
      "behind_ear": true,
      "tip_air_mm": 2.84,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      -73.02,
+      -11.47,
+      1607.85
+     ]
     }
    },
    "nose_tip_cm": [
@@ -1295,13 +1409,23 @@
      "touch_mm": 0.98,
      "behind_ear": true,
      "tip_air_mm": 2.33,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      70.76,
+      -16.9,
+      1490.87
+     ]
     },
     "L": {
      "touch_mm": 0.46,
      "behind_ear": true,
      "tip_air_mm": 2.27,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      -71.94,
+      -18.57,
+      1494.25
+     ]
     }
    },
    "nose_tip_cm": [
@@ -1395,13 +1519,23 @@
      "touch_mm": 1.24,
      "behind_ear": true,
      "tip_air_mm": 2.95,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      78.23,
+      -12.95,
+      1569.94
+     ]
     },
     "L": {
      "touch_mm": 0.86,
      "behind_ear": true,
      "tip_air_mm": 1.96,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      -75.39,
+      -13.85,
+      1571.84
+     ]
     }
    },
    "nose_tip_cm": [
@@ -1495,13 +1629,23 @@
      "touch_mm": 0.92,
      "behind_ear": true,
      "tip_air_mm": 2.5,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      82.75,
+      5.77,
+      1704.07
+     ]
     },
     "L": {
      "touch_mm": 0.79,
      "behind_ear": true,
      "tip_air_mm": 2.68,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      -81.37,
+      8.62,
+      1701.7
+     ]
     }
    },
    "nose_tip_cm": [
@@ -1595,13 +1739,23 @@
      "touch_mm": 0.98,
      "behind_ear": true,
      "tip_air_mm": 1.46,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      85.0,
+      6.14,
+      1756.12
+     ]
     },
     "L": {
      "touch_mm": 0.63,
      "behind_ear": true,
      "tip_air_mm": 2.51,
-     "tip_tucked": true
+     "tip_tucked": true,
+     "tip_low_mm": [
+      -87.44,
+      5.99,
+      1756.13
+     ]
     }
    },
    "nose_tip_cm": [
