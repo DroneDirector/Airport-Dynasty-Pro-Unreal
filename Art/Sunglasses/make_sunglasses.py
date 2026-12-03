@@ -29,10 +29,11 @@ def mat(name, col, metal, rough, alpha=1.0, trans=0.0, ior=1.5):
     if alpha < 1:
         p.inputs['Alpha'].default_value = alpha; m.blend_method = 'BLEND'; m.shadow_method = 'HASHED'
         m.use_backface_culling = False
+    p.inputs['Specular'].default_value = 0.35 if alpha < 1 else 0.5
     return m
 GOLD = mat('M_Sunglass_Gold', (0.83, 0.62, 0.30), 1.0, 0.22)
 SILVER = mat('M_Sunglass_Silver', (0.88, 0.88, 0.90), 1.0, 0.20); SILVER.use_fake_user = True
-LENS = mat('M_Sunglass_Lens', (0.018, 0.030, 0.022), 0.0, 0.04, alpha=0.88, ior=1.52)
+LENS = mat('M_Sunglass_Lens', (0.0025, 0.0050, 0.0032), 0.0, 0.03, alpha=0.88, ior=1.52)   # G-15 type: ~15 % through, near-black green-grey
 SILI = mat('M_Sunglass_NosePad', (0.85, 0.88, 0.86), 0.0, 0.30, alpha=0.45, trans=0.6, ior=1.41)
 TIPM = mat('M_Sunglass_TempleTip', (0.025, 0.020, 0.018), 0.0, 0.38)
 
@@ -115,6 +116,33 @@ def box(bm, lo, hi, bev=0.2):
         for lp in f.loops: lp[uv].uv = (lp.vert.co[ax[0]] * 0.05, lp.vert.co[ax[1]] * 0.05)
     m = bpy.data.meshes.new('tmp'); r.to_mesh(m); r.free(); bm.from_mesh(m); bpy.data.meshes.remove(m)
 
+def obox(bm, c, axes, half, bev=0.15):
+    """Box centred at c (mm) with its edges along axes (a, b, n) and half sizes 'half'."""
+    r = bmesh.new(); bmesh.ops.create_cube(r, size=2.0)
+    bmesh.ops.bevel(r, geom=list(r.edges) + list(r.verts), offset=bev / min(half), segments=2, affect='EDGES', profile=0.5)
+    a, b, n = axes; M = Matrix((a * half[0], b * half[1], n * half[2])).transposed()
+    for v in r.verts: v.co = Vector(c) + M @ v.co
+    uv = _uvl(r)
+    for f in r.faces:
+        for lp in f.loops: lp[uv].uv = (lp.vert.co.x * 0.05 + lp.vert.co.y * 0.05, lp.vert.co.z * 0.05)
+    m = bpy.data.meshes.new('tmp'); r.to_mesh(m); r.free(); bm.from_mesh(m); bpy.data.meshes.remove(m)
+
+def knuckle(bm, c, r, z0, z1, cone, S=20):
+    """Solid knuckle (z axis) with shallow cone ends: full length on the axis, 'cone' mm shorter at the rim."""
+    c = Vector(c); uv = _uvl(bm)
+    rg = [[bm.verts.new(c + Vector((r * math.cos(2 * math.pi * k / S), r * math.sin(2 * math.pi * k / S), z))) for k in range(S)]
+          for z in (z0 + cone, z1 - cone)]
+    tops = (bm.verts.new(c + Vector((0, 0, z0))), bm.verts.new(c + Vector((0, 0, z1))))
+    for k in range(S):
+        k2 = (k + 1) % S
+        for f in (bm.faces.new((rg[0][k], rg[0][k2], rg[1][k2], rg[1][k])), bm.faces.new((rg[1][k], rg[1][k2], tops[1])),
+                  bm.faces.new((rg[0][k2], rg[0][k], tops[0]))):
+            for lp in f.loops: d = lp.vert.co - c; lp[uv].uv = ((d.x + d.y) * 0.05, d.z * 0.05)
+
+def pad_axes(s):
+    P = pad(s); n = Vector(P['n']).normalized(); a = Vector(P['a']); a = (a - n * a.dot(n)).normalized(); b = n.cross(a)
+    return P, a, b, n
+
 def ellipsoid(bm, c, axes, size, seg=20, rings=12):
     r = bmesh.new(); r.loops.layers.uv.verify(); bmesh.ops.create_uvsphere(r, u_segments=seg, v_segments=rings, radius=1.0, calc_uvs=True)
     a, b, n = axes; M = Matrix((a * size[0], b * size[1], n * size[2])).transposed()
@@ -152,7 +180,13 @@ for s in (-1, 1):
     sweep(bm, end_path(s), lambda i: (END_R, END_R))
     sweep(bm, pad_arm_path(s), lambda i: (ARM_R, ARM_R), S=10)
     hx, hy, hz = s * HINGE[0], HINGE[1], HINGE[2]
-    cyl(bm, (hx, hy, hz), KN_R, KN_FRAME[0], KN_FRAME[1])      # frame knuckle (the screw runs through it)
+    knuckle(bm, (hx, hy, hz), KN_R, KN_FRAME[0], KN_FRAME[1], KN_CONE)   # frame knuckle, slightly domed ends (the screw runs through it)
+    sweep(bm, [(hx, hy + 3.9, hz), (hx, hy + 2.1, hz), (hx, hy + 0.2, hz)], lambda i: (0.8, 0.95), S=16)   # hinge leaf: end piece -> knuckle
+    P, a, b, n = pad_axes(s)                                   # pad box (cup) on the arm end, gripping the pad's back
+    ellipsoid(bm, Vector(P['c']) - n * PAD_CUP[0], (a, b, n), PAD_CUP[1:], 16, 10)
+    for q in (pad_arm_path(s)[0], end_path(s)[0]): ellipsoid(bm, q, (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), (WELD_R,) * 3, 12, 8)
+for q in (brow_path()[0], brow_path()[-1], bridge_path()[0], bridge_path()[-1]):   # solder fillets into both rims
+    ellipsoid(bm, q, (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))), (WELD_R * 1.1,) * 3, 12, 8)
 sweep(bm, brow_path(), lambda i: (BROW_R, BROW_R))
 sweep(bm, bridge_path(), lambda i: (BRIDGE_R, BRIDGE_R))
 FRAME = part('Frame', bm, (0, 0, 0), GOLD)
@@ -190,7 +224,7 @@ LENSES = [lens(-1), lens(1)]
 # ---------------------------------------------------------------- Nose pads
 PADS = []
 for s in (-1, 1):
-    P = pad(s); n = Vector(P['n']).normalized(); a = Vector(P['a']); a = (a - n * a.dot(n)).normalized(); b = n.cross(a)
+    P, a, b, n = pad_axes(s)
     bm = bmesh.new(); ellipsoid(bm, P['c'], (a, b, n), P['size'])
     PADS.append(part('NosePad_' + ('R' if s > 0 else 'L'), bm, P['c'], SILI))
 
@@ -215,7 +249,7 @@ for s in (-1, 1):
     tp = path[cut:]; tl = [l - L[cut] for l in L[cut:]]; Lt = tl[-1]
     def r_tip(i):
         x = tl[i]
-        if x < 2.0: r = 1.05 + (TIP_R - 1.05) * (x / 2.0)
+        if x < 2.0: r = TEMPLE_R + 0.03 + (TIP_R - TEMPLE_R - 0.03) * (x / 2.0)   # mouth hugs the wire
         elif x > Lt - TIP_R: r = max(0.25, TIP_R * math.sqrt(max(0.0, 1 - ((x - (Lt - TIP_R)) / TIP_R) ** 2)))
         else: r = TIP_R
         return (r, r)
@@ -241,6 +275,15 @@ print('TRIS', info['tris'])
 xs = [ (o.matrix_world @ v.co).x for o in ALL for v in o.data.vertices]
 print('WIDTH_MM %.1f' % ((max(xs) - min(xs)) * 1000))
 
+# parts in set millimetres for Art/Sunglasses/fit_check.py (vertices, vertex normals, triangles, pivots)
+dump = {}
+for o in ALL:
+    me = o.data; me.calc_loop_triangles(); M = o.matrix_world
+    dump[o.name] = {'v': [[round(c * 1000, 4) for c in M @ v.co] for v in me.vertices],
+                    'n': [[round(c, 4) for c in (M.to_3x3() @ v.normal).normalized()] for v in me.vertices],
+                    't': [list(t.vertices) for t in me.loop_triangles], 'pivot': [c * 1000 for c in M.translation]}
+json.dump(dump, open(os.path.join(OUT, 'parts.json'), 'w'))
+
 # ---------------------------------------------------------------- export + save
 for o in ALL: o.select_set(True)
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'Sunglasses.glb'), export_format='GLB', use_selection=True, export_apply=True)
@@ -264,4 +307,8 @@ if 'render' in (sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
     scn.camera = cam; scn.render.engine = 'CYCLES'; scn.cycles.device = 'CPU'; scn.cycles.samples = 48
     scn.render.resolution_x, scn.render.resolution_y = 1600, 900
     scn.render.filepath = os.path.join(HERE, 'Sunglasses-Render.png'); bpy.ops.render.render(write_still=True)
+    tgt = Vector((0.040, -0.010, -0.008))                      # close view: right hinge + right nose pad
+    cam.location = tgt + Vector((0.09, 0.11, 0.04)); cd.lens = 70
+    cam.rotation_euler = (tgt - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    scn.render.filepath = os.path.join(HERE, 'Sunglasses-Render-Close.png'); bpy.ops.render.render(write_still=True)
     print('RENDERED')

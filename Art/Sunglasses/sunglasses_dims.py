@@ -22,15 +22,20 @@ END_R = 0.75                     # end piece (rim -> hinge)
 HINGE = (68.6, -10.8, 2.0)       # right hinge axis centre (left = mirrored x); axis = z
 KN_R, KN_BORE, PIN_R = 1.30, 0.50, 0.42   # hinge knuckles, bore, screw
 KN_FRAME = (-1.0, 1.0)           # frame knuckle z range (relative to the hinge)
-KN_TOP, KN_BOT = (1.2, 2.8), (-2.8, -1.2) # temple knuckles (0.2 mm real gap to the frame knuckle)
+KN_CONE = 0.32                   # frame knuckle ends domed: 0.32 mm lower at the rim than on the axis
+KN_TOP, KN_BOT = (1.04, 2.8), (-2.8, -1.04) # temple knuckles (0.04 mm running gap to the frame knuckle)
 TEMPLE_R = 0.75                  # temple wire
+PAD_CUP = (1.3, 1.7, 1.25, 0.6)   # rounded pad cup on the arm end: centre behind the pad centre, half size along pad a / b / n (grips the pad back)
+WELD_R = 0.95                    # solder fillets where wires meet the rims
 TIP_R, TIP_LEN = 1.70, 45.0      # plastic temple tip (sleeve) radius / length
 TEMPLE_LEN = 140.0               # hinge to temple end, along the temple
-PAD = dict(c=(8.9, -11.5, -21.5), n=(-0.88, 0.10, -0.40), a=(-0.30, 0.15, 1.0), size=(7.0, 4.5, 1.2))  # right pad
+PAD = dict(c=(10.8, -17.0, -19.0), n=(-0.88, 0.10, -0.40), a=(-0.30, 0.15, 1.0), size=(7.0, 4.5, 1.2))  # right pad
 
 # teardrop outline control points (u = outwards from the nose, v = up), mm; normalised to 58 x 50 after sampling
-_CP = [(-29, 12), (-26.5, 19), (-18, 22.2), (-4, 23), (10, 22.6), (19, 21.2), (25.5, 17.5), (28.6, 10), (28.8, 1), (25.5, -10),
-       (16, -19.5), (4, -25.5), (-8, -27), (-16, -23), (-22, -15), (-26.5, -6), (-28.6, 3)]
+# unisex pilot teardrop: level top line (runs with the brow bar), near-vertical outer side, rounded bottom whose lowest
+# point under the lens centre, nasal side slanting along the nose (no flared, drooping outer-lower corner)
+_CP = [(-28.6, 13), (-26.8, 19.6), (-19, 22.6), (-6, 23), (8, 23), (20, 22.6), (26.4, 20.2), (28.6, 13.5), (29, 4), (27.8, -6),
+       (24, -15), (16, -22.5), (6, -26.6), (-4, -27), (-13, -24), (-20, -17), (-25.5, -8), (-28.2, 2)]
 V_TOP = 23.0                     # normalised: u in [-29, 29], v in [-27, 23]
 
 def catmull(pts, per, closed):
@@ -98,8 +103,8 @@ def end_path(s):
 def temple_path(s, step=1.0):
     """Hinge-relative temple wire centre line (right: s = +1), resampled every 'step' mm; plus its length."""
     hx, hy, hz = HINGE
-    cp = [(0.0, -2.6, 0.0), (0.0, -4.0, 0.0), (1.0, -30, 0.0), (2.0, -80, -1.0), (2.2, -99, -4.0), (1.4, -112, -13.5),
-          (0.2, -120, -25.0), (-0.8, -124, -33.0)]
+    cp = [(0.0, -2.6, 0.0), (0.0, -4.0, -0.3), (1.0, -30, -3.6), (2.0, -80, -12.0), (2.4, -103, -16.6), (2.4, -113, -20.0),
+          (2.0, -120.5, -25.5), (1.5, -125.5, -32.5), (1.0, -128.5, -38.5)]   # slopes down ~9 deg to the ear root, then curls down behind the ear
     p = catmull(cp, 20, False)
     out = [p[0]]; acc = 0.0; L = [0.0]
     for q in p[1:]:
@@ -115,7 +120,7 @@ def pad(s):
 def pad_arm_path(s):
     r = rim_point(s, -28.5, -4); P = pad(s); c, n = P['c'], P['n']
     l = math.sqrt(sum(q * q for q in n)); n = tuple(q / l for q in n)
-    m = tuple(c[i] - n[i] * 0.6 for i in range(3)); m2 = tuple(m[i] - n[i] * 2.6 for i in range(3))
+    m = tuple(c[i] - n[i] * PAD_CUP[0] for i in range(3)); m2 = tuple(m[i] - n[i] * 2.4 for i in range(3))   # arm ends inside the pad's cup
     return catmull([r, (r[0] + s * 2.2, r[1] - 3.0, r[2] - 1.0), m2, m], 8, False)
 
 if __name__ == '__main__':

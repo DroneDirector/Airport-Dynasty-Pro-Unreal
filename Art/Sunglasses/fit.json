@@ -1,0 +1,719 @@
+{
+ "note": "location_cm = glasses origin (bridge centre) in head (face mesh) component space, Unreal cm; glasses +y (front) along the head facing +y, z up; tilt = pantoscopic tilt (rotation about x, lens bottom back); temple_spread_deg: Temple_R turns +a about its hinge z, Temple_L -a (outwards). Sellion = nose-bridge point.",
+ "average": {
+  "location_rel_sellion_cm": [
+   -0.022,
+   2.132,
+   0.563
+  ],
+  "tilt_deg": 5.2,
+  "temple_spread_deg": 5.7,
+  "temple_pitch_deg": -2.1
+ },
+ "pilots": [
+  {
+   "name": "MH_060_pilot",
+   "female": false,
+   "location_cm": [
+    -0.126,
+    15.197,
+    166.979
+   ],
+   "tilt_deg": 5.0,
+   "temple_spread_deg": {
+    "R": 6.5,
+    "L": 5.5
+   },
+   "temple_pitch_deg": {
+    "R": -4.0,
+    "L": -8.0
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.04,
+   "lens_clear_mm": 8.71,
+   "lens_to_eye_mm": 20.9,
+   "pads_touch_mm": 0.47,
+   "tips": {
+    "R": {
+     "touch_mm": 0.21,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 0.5,
+     "behind_ear": true
+    }
+   },
+   "nose_tip_cm": [
+    -0.126,
+    15.675,
+    161.899
+   ],
+   "sellion_cm": [
+    -0.274,
+    13.197,
+    166.379
+   ]
+  },
+  {
+   "name": "MH_061_pilot",
+   "female": false,
+   "location_cm": [
+    0.024,
+    14.653,
+    165.024
+   ],
+   "tilt_deg": 5.0,
+   "temple_spread_deg": {
+    "R": 3.0,
+    "L": 4.0
+   },
+   "temple_pitch_deg": {
+    "R": -8.0,
+    "L": -8.0
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.04,
+   "lens_clear_mm": 9.63,
+   "lens_to_eye_mm": 17.8,
+   "pads_touch_mm": 0.44,
+   "tips": {
+    "R": {
+     "touch_mm": 0.89,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 0.73,
+     "behind_ear": true
+    }
+   },
+   "nose_tip_cm": [
+    0.024,
+    14.686,
+    160.381
+   ],
+   "sellion_cm": [
+    -0.218,
+    12.463,
+    164.124
+   ]
+  },
+  {
+   "name": "MH_062_pilot",
+   "female": true,
+   "location_cm": [
+    -0.018,
+    12.586,
+    154.231
+   ],
+   "tilt_deg": 5.0,
+   "temple_spread_deg": {
+    "R": 6.0,
+    "L": 5.5
+   },
+   "temple_pitch_deg": {
+    "R": -4.0,
+    "L": -4.0
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.02,
+   "lens_clear_mm": 12.26,
+   "lens_to_eye_mm": 7.6,
+   "pads_touch_mm": 0.39,
+   "tips": {
+    "R": {
+     "touch_mm": 0.91,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 0.28,
+     "behind_ear": true
+    }
+   },
+   "nose_tip_cm": [
+    -0.018,
+    12.503,
+    149.645
+   ],
+   "sellion_cm": [
+    -0.202,
+    10.496,
+    153.631
+   ]
+  },
+  {
+   "name": "MH_063_pilot",
+   "female": false,
+   "location_cm": [
+    0.053,
+    15.557,
+    171.429
+   ],
+   "tilt_deg": 2.0,
+   "temple_spread_deg": {
+    "R": 7.0,
+    "L": 12.5
+   },
+   "temple_pitch_deg": {
+    "R": 4.0,
+    "L": -12.0
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.02,
+   "lens_clear_mm": 10.76,
+   "lens_to_eye_mm": 18.6,
+   "pads_touch_mm": 0.17,
+   "tips": {
+    "R": {
+     "touch_mm": 1.18,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 1.4,
+     "behind_ear": false
+    }
+   },
+   "nose_tip_cm": [
+    0.053,
+    15.742,
+    166.463
+   ],
+   "sellion_cm": [
+    0.206,
+    13.367,
+    170.829
+   ]
+  },
+  {
+   "name": "MH_064_pilot",
+   "female": true,
+   "location_cm": [
+    -0.029,
+    13.116,
+    161.543
+   ],
+   "tilt_deg": 5.0,
+   "temple_spread_deg": {
+    "R": 7.0,
+    "L": 6.0
+   },
+   "temple_pitch_deg": {
+    "R": -8.0,
+    "L": -6.0
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.04,
+   "lens_clear_mm": 12.65,
+   "lens_to_eye_mm": 9.3,
+   "pads_touch_mm": 0.1,
+   "tips": {
+    "R": {
+     "touch_mm": 1.23,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 1.34,
+     "behind_ear": true
+    }
+   },
+   "nose_tip_cm": [
+    -0.029,
+    12.819,
+    157.218
+   ],
+   "sellion_cm": [
+    0.211,
+    10.896,
+    161.243
+   ]
+  },
+  {
+   "name": "MH_065_pilot",
+   "female": false,
+   "location_cm": [
+    -0.029,
+    15.136,
+    167.057
+   ],
+   "tilt_deg": 5.0,
+   "temple_spread_deg": {
+    "R": 9.5,
+    "L": 8.5
+   },
+   "temple_pitch_deg": {
+    "R": 8.0,
+    "L": 8.0
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.04,
+   "lens_clear_mm": 9.08,
+   "lens_to_eye_mm": 18.1,
+   "pads_touch_mm": 0.36,
+   "tips": {
+    "R": {
+     "touch_mm": 1.22,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 0.69,
+     "behind_ear": true
+    }
+   },
+   "nose_tip_cm": [
+    -0.029,
+    15.462,
+    162.074
+   ],
+   "sellion_cm": [
+    0.206,
+    13.026,
+    166.457
+   ]
+  },
+  {
+   "name": "MH_066_pilot",
+   "female": false,
+   "location_cm": [
+    0.045,
+    14.104,
+    165.949
+   ],
+   "tilt_deg": 5.0,
+   "temple_spread_deg": {
+    "R": 12.0,
+    "L": 11.5
+   },
+   "temple_pitch_deg": {
+    "R": 6.0,
+    "L": 6.0
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.04,
+   "lens_clear_mm": 7.33,
+   "lens_to_eye_mm": 10.6,
+   "pads_touch_mm": 0.49,
+   "tips": {
+    "R": {
+     "touch_mm": 0.81,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 0.36,
+     "behind_ear": true
+    }
+   },
+   "nose_tip_cm": [
+    0.045,
+    14.47,
+    161.633
+   ],
+   "sellion_cm": [
+    -0.174,
+    11.894,
+    165.649
+   ]
+  },
+  {
+   "name": "MH_067_pilot",
+   "female": false,
+   "location_cm": [
+    -0.12,
+    14.802,
+    169.324
+   ],
+   "tilt_deg": 5.0,
+   "temple_spread_deg": {
+    "R": 6.0,
+    "L": 4.5
+   },
+   "temple_pitch_deg": {
+    "R": -6.0,
+    "L": -6.0
+   },
+   "head_verts_in_glasses": 1,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.05,
+   "lens_clear_mm": 8.5,
+   "lens_to_eye_mm": 21.1,
+   "pads_touch_mm": 0.24,
+   "tips": {
+    "R": {
+     "touch_mm": 0.67,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 0.54,
+     "behind_ear": true
+    }
+   },
+   "nose_tip_cm": [
+    -0.12,
+    15.222,
+    164.386
+   ],
+   "sellion_cm": [
+    -0.279,
+    12.841,
+    168.724
+   ]
+  },
+  {
+   "name": "MH_068_pilot",
+   "female": true,
+   "location_cm": [
+    -0.029,
+    11.926,
+    154.329
+   ],
+   "tilt_deg": 5.0,
+   "temple_spread_deg": {
+    "R": 3.5,
+    "L": 3.0
+   },
+   "temple_pitch_deg": {
+    "R": 0.0,
+    "L": 0.0
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.04,
+   "lens_clear_mm": 6.55,
+   "lens_to_eye_mm": 4.3,
+   "pads_touch_mm": 0.48,
+   "tips": {
+    "R": {
+     "touch_mm": 1.01,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 0.74,
+     "behind_ear": true
+    }
+   },
+   "nose_tip_cm": [
+    -0.029,
+    12.981,
+    149.334
+   ],
+   "sellion_cm": [
+    0.183,
+    10.436,
+    153.729
+   ]
+  },
+  {
+   "name": "MH_069_pilot",
+   "female": true,
+   "location_cm": [
+    -0.005,
+    12.947,
+    154.499
+   ],
+   "tilt_deg": 8.0,
+   "temple_spread_deg": {
+    "R": 2.5,
+    "L": 2.0
+   },
+   "temple_pitch_deg": {
+    "R": 0.0,
+    "L": 0.0
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.03,
+   "lens_clear_mm": 9.19,
+   "lens_to_eye_mm": 6.1,
+   "pads_touch_mm": 0.41,
+   "tips": {
+    "R": {
+     "touch_mm": 0.68,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 0.9,
+     "behind_ear": true
+    }
+   },
+   "nose_tip_cm": [
+    -0.005,
+    12.814,
+    150.122
+   ],
+   "sellion_cm": [
+    0.196,
+    10.847,
+    153.899
+   ]
+  },
+  {
+   "name": "MH_070_pilot",
+   "female": false,
+   "location_cm": [
+    0.083,
+    12.986,
+    167.766
+   ],
+   "tilt_deg": 2.0,
+   "temple_spread_deg": {
+    "R": 4.5,
+    "L": 6.5
+   },
+   "temple_pitch_deg": {
+    "R": -8.0,
+    "L": -10.0
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.01,
+   "lens_clear_mm": 10.2,
+   "lens_to_eye_mm": 18.6,
+   "pads_touch_mm": 0.5,
+   "tips": {
+    "R": {
+     "touch_mm": 0.74,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 0.68,
+     "behind_ear": true
+    }
+   },
+   "nose_tip_cm": [
+    0.083,
+    13.061,
+    163.192
+   ],
+   "sellion_cm": [
+    0.323,
+    11.126,
+    167.166
+   ]
+  },
+  {
+   "name": "MH_071_pilot",
+   "female": true,
+   "location_cm": [
+    -0.031,
+    13.257,
+    162.811
+   ],
+   "tilt_deg": 8.0,
+   "temple_spread_deg": {
+    "R": 2.5,
+    "L": 2.0
+   },
+   "temple_pitch_deg": {
+    "R": -2.0,
+    "L": 0.0
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.0,
+   "lens_clear_mm": 9.28,
+   "lens_to_eye_mm": 17.0,
+   "pads_touch_mm": 0.63,
+   "tips": {
+    "R": {
+     "touch_mm": 0.57,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 0.49,
+     "behind_ear": true
+    }
+   },
+   "nose_tip_cm": [
+    -0.031,
+    13.152,
+    158.476
+   ],
+   "sellion_cm": [
+    -0.21,
+    11.027,
+    162.211
+   ]
+  },
+  {
+   "name": "MH_072_pilot",
+   "female": true,
+   "location_cm": [
+    -0.019,
+    12.199,
+    150.756
+   ],
+   "tilt_deg": 8.0,
+   "temple_spread_deg": {
+    "R": 0.5,
+    "L": 0.5
+   },
+   "temple_pitch_deg": {
+    "R": -2.0,
+    "L": -2.0
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.02,
+   "lens_clear_mm": 9.36,
+   "lens_to_eye_mm": 16.0,
+   "pads_touch_mm": 0.45,
+   "tips": {
+    "R": {
+     "touch_mm": 0.65,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 0.49,
+     "behind_ear": true
+    }
+   },
+   "nose_tip_cm": [
+    -0.019,
+    11.843,
+    146.835
+   ],
+   "sellion_cm": [
+    -0.221,
+    9.729,
+    150.456
+   ]
+  },
+  {
+   "name": "MH_073_pilot",
+   "female": true,
+   "location_cm": [
+    -0.008,
+    12.668,
+    158.787
+   ],
+   "tilt_deg": 8.0,
+   "temple_spread_deg": {
+    "R": 7.0,
+    "L": 5.5
+   },
+   "temple_pitch_deg": {
+    "R": -2.0,
+    "L": -2.0
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.04,
+   "lens_clear_mm": 12.29,
+   "lens_to_eye_mm": 6.0,
+   "pads_touch_mm": 0.14,
+   "tips": {
+    "R": {
+     "touch_mm": 1.03,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 0.72,
+     "behind_ear": true
+    }
+   },
+   "nose_tip_cm": [
+    -0.008,
+    12.511,
+    154.192
+   ],
+   "sellion_cm": [
+    0.232,
+    10.578,
+    158.187
+   ]
+  },
+  {
+   "name": "MH_074_pilot",
+   "female": true,
+   "location_cm": [
+    0.178,
+    14.712,
+    170.509
+   ],
+   "tilt_deg": 5.0,
+   "temple_spread_deg": {
+    "R": 4.5,
+    "L": 6.0
+   },
+   "temple_pitch_deg": {
+    "R": -4.0,
+    "L": -6.0
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.01,
+   "lens_clear_mm": 12.24,
+   "lens_to_eye_mm": 8.7,
+   "pads_touch_mm": 0.08,
+   "tips": {
+    "R": {
+     "touch_mm": 0.32,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 0.66,
+     "behind_ear": true
+    }
+   },
+   "nose_tip_cm": [
+    0.178,
+    14.42,
+    165.61
+   ],
+   "sellion_cm": [
+    0.392,
+    12.542,
+    169.909
+   ]
+  },
+  {
+   "name": "MH_075_pilot",
+   "female": false,
+   "location_cm": [
+    -0.182,
+    16.063,
+    176.163
+   ],
+   "tilt_deg": 2.0,
+   "temple_spread_deg": {
+    "R": 9.0,
+    "L": 7.5
+   },
+   "temple_pitch_deg": {
+    "R": 8.0,
+    "L": 6.0
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.01,
+   "lens_clear_mm": 14.72,
+   "lens_to_eye_mm": 27.8,
+   "pads_touch_mm": 0.89,
+   "tips": {
+    "R": {
+     "touch_mm": 0.35,
+     "behind_ear": true
+    },
+    "L": {
+     "touch_mm": 0.57,
+     "behind_ear": true
+    }
+   },
+   "nose_tip_cm": [
+    -0.182,
+    15.639,
+    171.11
+   ],
+   "sellion_cm": [
+    -0.229,
+    13.333,
+    175.563
+   ]
+  }
+ ]
+}

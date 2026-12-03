@@ -78,24 +78,28 @@ tv = View(2900, 1570, (1, 0), '', (1, -1), 620); d.text((1800, 960), 'TOP (from 
 d.text(tv.p((-30, -85, 0)), 'temples splay 2 mm, bend down from 100 mm', font=F3, fill=TXT)
 
 # notes
-x0, y0 = 60, 1330
+x0, y0 = 60, 1320
 notes = [
     'PARTS (each its own mesh, own pivot):',
     '  Frame  - rims (oval wire 1.4 x 2.2 mm, lens in its groove), brow bar dia 1.7, nose bridge dia 1.6,',
-    '           pad arms dia 0.9, end pieces dia 1.5, frame hinge knuckles (dia 2.6, 2 mm tall).   Gold; Silver variant.',
-    '  Lens_L / Lens_R - teardrop 58 x 50, base-6 curve, 1.8 mm, dark grey-green tint, glossy, see-through; pivot = lens centre',
-    '  NosePad_L / NosePad_R - clear silicone oval 14 x 9 x 2.4 mm on the pad arms; pivot = pad centre',
+    '           pad arms dia 0.9 ending in rounded pad cups, end pieces dia 1.5 + hinge leaf, frame knuckle dia 2.6 x 2 mm,',
+    '           solder fillets at every wire-to-rim joint.   Gold; Silver variant.',
+    '  Lens_L / Lens_R - unisex pilot teardrop 58 x 50 (level top, upright outer side), base-6, 1.8 mm, G-15 type near-black',
+    '           grey-green (~12-15 % through), glossy, V-edge seated in the rim groove; pivot = lens centre',
+    '  NosePad_L / NosePad_R - clear silicone oval 14 x 9 x 2.4 mm held in the pad cups; pivot = pad centre',
     '  Temple_L / Temple_R - wire dia 1.5, clevis lugs with 2 knuckles + screw; pivot = hinge axis (vertical z),',
-    '           0.2 mm real gap above and below the frame knuckle; fold: Temple_R -90 deg about z, Temple_L +90 deg',
-    '  TempleTip_L / TempleTip_R - dark plastic sleeves (children of the temples)',
+    '           0.04 mm running gap to the frame knuckle (domed ends); fold: Temple_R -90 deg about z, Temple_L +90 deg;',
+    '           slopes ~9 deg down to the ear root, tip curls down behind the ear; worn spread per pilot in fit.json',
+    '  TempleTip_L / TempleTip_R - dark plastic sleeves, mouth hugging the wire (children of the temples)',
     '',
-    'FIT: frame 140 mm wide fits an average adult head; nose pads 18 mm apart, 11 mm behind the lens;',
-    '     lens wrap 0.08 mm/mm, lens sits 3.5 mm in front of the bridge centre.',
+    'FIT: frame 140 mm wide; checked on all 16 pilot heads (fit_check.py, fit.json); nose pads 22 mm apart, 17 mm behind',
+    '     the bridge centre; lens wrap 0.08 mm/mm, lens sits 3.5 mm in front of the bridge centre.',
+    '     per pilot: tilt 2-8 deg, temple spread 0.5-12.5 deg and temple bend -12..+8 deg at the end piece (optician fit).',
     '',
     'REFERENCES (generic photos looked at, nothing copied; Wikimedia Commons):',
     '  File:Aviator_sunglasses.jpg   File:Aviator_sunglasses_2.jpg',
     '  File:American_Optical_Original_Pilot_Aviator_sunglasses.jpg (hinge, pad and temple detail)',
     '  Size: common aviator 58-14-140 (lens - bridge - temple, as printed inside real frames)',
 ]
-for i, t in enumerate(notes): d.text((x0, y0 + i * 42), t, font=F3, fill=TXT)
+for i, t in enumerate(notes): d.text((x0, y0 + i * 40), t, font=F3, fill=TXT)
 out = os.path.join(HERE, 'Sunglasses-Blueprint.png'); im.save(out); print('wrote', out)
