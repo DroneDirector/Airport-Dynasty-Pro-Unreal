@@ -438,7 +438,10 @@ def dress(ch, spec, info, rng):
     def pick(slot, keyword_ok=None):
         items = [p for p in info['wardrobe'].get(slot, []) if keyword_ok is None or keyword_ok(p.lower())]
         return items[rng.randrange(len(items))] if items else None
-    long_ok = (lambda p: True) if spec['female'] else (lambda p: '_l_' not in p or rng.random() < 0.1)
+    # (12-03: men no longer get bobs, pixies, ponytails, buns or updos - MH_148 wore a woman's bob and several men read
+    #  as women in the 12-02 pictures; long hair stays a rare one in ten, loose only)
+    WOMENS = ('bob', 'pixie', 'ponytail', 'updo', 'buns', 'sweptup', 'pulledback')
+    long_ok = (lambda p: True) if spec['female'] else (lambda p: not any(k in p for k in WOMENS) and ('_l_' not in p or rng.random() < 0.1))
     # under a uniform cap (police, security): men short hair only, women tied up or short (real service rule; long or
     # bob hair stuck out under the cap of MH_137 in the 12-01 pictures). Apron crew too (owner 12-02): the radio headset's
     # band crosses the head, and long hair is tied up near engines and propellers (real ramp safety rule)
