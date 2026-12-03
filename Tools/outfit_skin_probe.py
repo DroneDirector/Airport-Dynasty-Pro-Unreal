@@ -7,9 +7,9 @@ import json, sys
 import unreal
 
 args = [a for a in sys.argv[1:] if not a.startswith('-')]
-NAME, OUT = args[0], args[1]
+# several people in one session: names joined by commas, OUT a folder (each written as <OUT>/<name>.json)
+NAMES = args[0].split(',')
 eal = unreal.EditorAssetLibrary
-base = '/Game/People/Built/' + NAME
 
 
 def log(m):
@@ -28,23 +28,26 @@ def dump(path):
     return m
 
 
-try:
-    out = {'name': NAME,
-           'face': dump('%s/Face/SKM_%s_FaceMesh' % (base, NAME)),
-           'body': dump('%s/Body/SKM_%s_BodyMesh' % (base, NAME))}
-    cloth = [p.split('.')[0] for p in eal.list_assets(base + '/Clothing', recursive=False, include_folder=False)
-             if p.split('.')[0].endswith('_Outfits')]
-    out['cloth'] = dump(cloth[0]) if cloth else None
-    with open(OUT, 'w') as f:
-        json.dump(out, f)
-    log('written %s (face %s, body %s, cloth %s)' % (OUT, bool(out['face']), bool(out['body']), bool(out['cloth'])))
-    if len(args) > 2:
-        tex = unreal.load_asset('/MetaHumanCharacter/Optional/Clothing/DefaultGarment/ClothAssets/bodyShapeA/Textures/DG_BodyShapeA_BodyMask')
-        t = unreal.AssetExportTask()
-        t.object = tex; t.filename = args[2]; t.automated = True; t.replace_identical = True; t.prompt = False
-        t.exporter = unreal.TextureExporterPNG()
-        log('epic body mask exported: %s' % unreal.Exporter.run_asset_export_task(t))
-except Exception as e:
-    unreal.log_error('ADP_PROBE: %s' % e)
+for NAME in NAMES:
+    base = '/Game/People/Built/' + NAME
+    OUT = args[1] if len(NAMES) == 1 else '%s/%s.json' % (args[1].rstrip('/'), NAME)
+    try:
+        out = {'name': NAME,
+               'face': dump('%s/Face/SKM_%s_FaceMesh' % (base, NAME)),
+               'body': dump('%s/Body/SKM_%s_BodyMesh' % (base, NAME))}
+        cloth = [p.split('.')[0] for p in eal.list_assets(base + '/Clothing', recursive=False, include_folder=False)
+                 if p.split('.')[0].endswith('_Outfits')]
+        out['cloth'] = dump(cloth[0]) if cloth else None
+        with open(OUT, 'w') as f:
+            json.dump(out, f)
+        log('written %s (face %s, body %s, cloth %s)' % (OUT, bool(out['face']), bool(out['body']), bool(out['cloth'])))
+        if len(args) > 2:
+            tex = unreal.load_asset('/MetaHumanCharacter/Optional/Clothing/DefaultGarment/ClothAssets/bodyShapeA/Textures/DG_BodyShapeA_BodyMask')
+            t = unreal.AssetExportTask()
+            t.object = tex; t.filename = args[2]; t.automated = True; t.replace_identical = True; t.prompt = False
+            t.exporter = unreal.TextureExporterPNG()
+            log('epic body mask exported: %s' % unreal.Exporter.run_asset_export_task(t))
+    except Exception as e:
+        unreal.log_error('ADP_PROBE: %s' % e)
 log('DONE')
 unreal.SystemLibrary.quit_editor()
