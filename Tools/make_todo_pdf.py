@@ -122,7 +122,7 @@ ITEMS = [
  ('27',  'Truck engine sound', 'done', ['none'], '', True),
  ('28',  'Grass distance slider (was already in Settings)', 'done', ['none'], '', True),
  ('16',  'Voice comparison: Chatterbox / Kokoro, calm + angry', 'done', ['voice'], '', True),
- ('16v', '✓ DONE 2026-12-03: all NPC voice lines made with Chatterbox (turbo) and checked - 50,866 accepted (99.2 %); 428 still failing are ON HOLD, silent in the game, to be looked at later (to-do 400)', 'done', ['voice'], '', True),
+ ('16v', 'DONE 2026-12-03: all NPC voice lines made with Chatterbox (turbo) and checked - 50,866 accepted (99.2 %); 428 still failing are ON HOLD, silent in the game, to be looked at later (to-do 400)', 'done', ['voice'], '', True),
  ('2',   'Re-fit the 120 people (runs on its own)', '3 h (PC runs it)', ['people'], '1', False),
  ('3',   '7 very overweight people + 10 teenagers', '3 h (PC runs it)', ['people'], '1', False),
  ('31',  'No-smoking sign on the entrance doors: compile + check', '15 min', ['none'], '', True),
