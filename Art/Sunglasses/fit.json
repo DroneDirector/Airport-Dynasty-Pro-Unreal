@@ -3,12 +3,12 @@
  "average": {
   "location_rel_sellion_cm": [
    -0.022,
-   1.752,
-   0.469
+   1.836,
+   0.381
   ],
-  "tilt_deg": 7.2,
-  "temple_spread_deg": 6.2,
-  "temple_pitch_deg": -1.6
+  "tilt_deg": 8.2,
+  "temple_spread_deg": 5.5,
+  "temple_pitch_deg": -1.8
  },
  "pilots": [
   {
@@ -21,27 +21,49 @@
    ],
    "tilt_deg": 2.0,
    "temple_spread_deg": {
-    "R": 9.5,
-    "L": 8.0
+    "R": 7.0,
+    "L": 6.0
    },
    "temple_pitch_deg": {
-    "R": 2.0,
-    "L": 2.0
+    "R": -6.0,
+    "L": 6.0
+   },
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      70.77,
+      -128.91,
+      -21.34
+     ],
+     "along_temple_mm": 123.1,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -70.55,
+      -132.0,
+      -24.26
+     ],
+     "along_temple_mm": 127.4,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
    "deepest_mm": 0.0,
    "lens_clear_mm": 8.69,
    "lens_to_cornea_mm": 14.9,
-   "lens_to_lash_tips_mm": 4.2,
+   "lens_to_lash_tips_mm": 4.24,
    "pads_touch_mm": 0.14,
    "tips": {
     "R": {
-     "touch_mm": 1.16,
+     "touch_mm": 0.67,
      "behind_ear": true
     },
     "L": {
-     "touch_mm": 0.57,
+     "touch_mm": 0.9,
      "behind_ear": true
     }
    },
@@ -67,18 +89,40 @@
    "tilt_deg": 5.0,
    "temple_spread_deg": {
     "R": 2.5,
-    "L": 8.5
+    "L": 4.0
    },
    "temple_pitch_deg": {
     "R": -6.0,
-    "L": -2.0
+    "L": -8.0
+   },
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      70.55,
+      -132.0,
+      -24.26
+     ],
+     "along_temple_mm": 127.4,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -70.71,
+      -129.79,
+      -22.09
+     ],
+     "along_temple_mm": 124.3,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
    "deepest_mm": -0.01,
    "lens_clear_mm": 8.71,
    "lens_to_cornea_mm": 12.9,
-   "lens_to_lash_tips_mm": 6.4,
+   "lens_to_lash_tips_mm": 6.42,
    "pads_touch_mm": 0.31,
    "tips": {
     "R": {
@@ -86,7 +130,7 @@
      "behind_ear": true
     },
     "L": {
-     "touch_mm": 0.57,
+     "touch_mm": 0.77,
      "behind_ear": true
     }
    },
@@ -115,19 +159,41 @@
     "L": 5.5
    },
    "temple_pitch_deg": {
-    "R": 2.0,
+    "R": 0.0,
     "L": 0.0
+   },
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      71.04,
+      -117.86,
+      -15.65
+     ],
+     "along_temple_mm": 110.6,
+     "angle_deg": 20.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -71.03,
+      -116.12,
+      -15.18
+     ],
+     "along_temple_mm": 108.8,
+     "angle_deg": 10.0,
+     "zone_mm": 6.0
+    }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
    "deepest_mm": -0.02,
    "lens_clear_mm": 10.01,
    "lens_to_cornea_mm": 10.9,
-   "lens_to_lash_tips_mm": 3.0,
+   "lens_to_lash_tips_mm": 3.02,
    "pads_touch_mm": 0.51,
    "tips": {
     "R": {
-     "touch_mm": 0.7,
+     "touch_mm": 1.17,
      "behind_ear": true
     },
     "L": {
@@ -156,27 +222,49 @@
    ],
    "tilt_deg": 5.0,
    "temple_spread_deg": {
-    "R": 6.5,
-    "L": 7.5
+    "R": 9.0,
+    "L": 9.5
    },
    "temple_pitch_deg": {
-    "R": 8.0,
-    "L": -12.0
+    "R": 0.0,
+    "L": 0.0
+   },
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      70.55,
+      -132.0,
+      -24.26
+     ],
+     "along_temple_mm": 127.4,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -70.55,
+      -132.0,
+      -24.26
+     ],
+     "along_temple_mm": 127.4,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
    "deepest_mm": -0.03,
    "lens_clear_mm": 9.6,
    "lens_to_cornea_mm": 18.4,
-   "lens_to_lash_tips_mm": 3.3,
+   "lens_to_lash_tips_mm": 3.29,
    "pads_touch_mm": 0.63,
    "tips": {
     "R": {
-     "touch_mm": 0.49,
-     "behind_ear": true
+     "touch_mm": 0.77,
+     "behind_ear": false
     },
     "L": {
-     "touch_mm": 0.67,
+     "touch_mm": 0.77,
      "behind_ear": false
     }
    },
@@ -196,33 +284,55 @@
    "female": true,
    "location_cm": [
     -0.029,
-    12.596,
-    161.543
+    12.756,
+    161.343
    ],
-   "tilt_deg": 8.0,
+   "tilt_deg": 11.0,
    "temple_spread_deg": {
     "R": 7.0,
-    "L": 6.5
+    "L": 6.0
    },
    "temple_pitch_deg": {
-    "R": -2.0,
-    "L": -12.0
+    "R": 0.0,
+    "L": 0.0
    },
-   "head_verts_in_glasses": 1,
-   "glasses_verts_in_head": 1,
-   "deepest_mm": -0.09,
-   "lens_clear_mm": 10.52,
-   "lens_to_cornea_mm": 10.2,
-   "lens_to_lash_tips_mm": 3.1,
-   "pads_touch_mm": 0.3,
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      70.72,
+      -129.65,
+      -21.96
+     ],
+     "along_temple_mm": 124.1,
+     "angle_deg": 10.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -71.0,
+      -114.07,
+      -14.67
+     ],
+     "along_temple_mm": 106.7,
+     "angle_deg": 10.0,
+     "zone_mm": 6.0
+    }
+   },
+   "head_verts_in_glasses": 0,
+   "glasses_verts_in_head": 0,
+   "deepest_mm": -0.05,
+   "lens_clear_mm": 10.22,
+   "lens_to_cornea_mm": 11.7,
+   "lens_to_lash_tips_mm": 4.09,
+   "pads_touch_mm": 0.45,
    "tips": {
     "R": {
-     "touch_mm": 0.58,
+     "touch_mm": 0.56,
      "behind_ear": true
     },
     "L": {
-     "touch_mm": 1.48,
-     "behind_ear": false
+     "touch_mm": 0.72,
+     "behind_ear": true
     }
    },
    "nose_tip_cm": [
@@ -246,27 +356,49 @@
    ],
    "tilt_deg": 8.0,
    "temple_spread_deg": {
-    "R": 6.5,
-    "L": 7.5
+    "R": 8.5,
+    "L": 8.0
    },
    "temple_pitch_deg": {
-    "R": -12.0,
-    "L": -12.0
+    "R": 0.0,
+    "L": 0.0
+   },
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      70.55,
+      -132.0,
+      -24.26
+     ],
+     "along_temple_mm": 127.4,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -70.55,
+      -132.0,
+      -24.26
+     ],
+     "along_temple_mm": 127.4,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
    "deepest_mm": -0.04,
    "lens_clear_mm": 9.04,
    "lens_to_cornea_mm": 20.8,
-   "lens_to_lash_tips_mm": 3.9,
+   "lens_to_lash_tips_mm": 3.89,
    "pads_touch_mm": 0.39,
    "tips": {
     "R": {
-     "touch_mm": 0.58,
+     "touch_mm": 1.14,
      "behind_ear": false
     },
     "L": {
-     "touch_mm": 0.89,
+     "touch_mm": 0.6,
      "behind_ear": false
     }
    },
@@ -286,33 +418,55 @@
    "female": false,
    "location_cm": [
     0.045,
-    13.484,
-    166.249
+    14.084,
+    165.549
    ],
-   "tilt_deg": 8.0,
+   "tilt_deg": 14.0,
    "temple_spread_deg": {
-    "R": 14.0,
-    "L": 13.5
+    "R": 9.5,
+    "L": 10.0
    },
    "temple_pitch_deg": {
-    "R": 4.0,
-    "L": 8.0
+    "R": -2.0,
+    "L": 0.0
+   },
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      70.57,
+      -131.69,
+      -23.9
+     ],
+     "along_temple_mm": 126.9,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -70.57,
+      -131.69,
+      -23.91
+     ],
+     "along_temple_mm": 126.9,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
-   "deepest_mm": 0.0,
-   "lens_clear_mm": 8.04,
-   "lens_to_cornea_mm": 9.4,
-   "lens_to_lash_tips_mm": -1.4,
-   "pads_touch_mm": 0.1,
+   "deepest_mm": -0.04,
+   "lens_clear_mm": 6.23,
+   "lens_to_cornea_mm": 15.4,
+   "lens_to_lash_tips_mm": 3.76,
+   "pads_touch_mm": 0.45,
    "tips": {
     "R": {
-     "touch_mm": 0.84,
-     "behind_ear": true
+     "touch_mm": 1.06,
+     "behind_ear": false
     },
     "L": {
-     "touch_mm": 0.79,
-     "behind_ear": true
+     "touch_mm": 1.18,
+     "behind_ear": false
     }
    },
    "nose_tip_cm": [
@@ -343,12 +497,34 @@
     "R": -4.0,
     "L": -4.0
    },
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      70.55,
+      -132.0,
+      -24.26
+     ],
+     "along_temple_mm": 127.4,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -70.55,
+      -132.0,
+      -24.26
+     ],
+     "along_temple_mm": 127.4,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    }
+   },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
    "deepest_mm": -0.01,
    "lens_clear_mm": 8.14,
    "lens_to_cornea_mm": 14.1,
-   "lens_to_lash_tips_mm": 3.4,
+   "lens_to_lash_tips_mm": 3.42,
    "pads_touch_mm": 0.33,
    "tips": {
     "R": {
@@ -376,32 +552,54 @@
    "female": true,
    "location_cm": [
     -0.029,
-    11.776,
-    154.029
+    12.366,
+    153.629
    ],
-   "tilt_deg": 2.0,
+   "tilt_deg": 8.0,
    "temple_spread_deg": {
     "R": 3.5,
     "L": 3.0
    },
    "temple_pitch_deg": {
-    "R": -4.0,
-    "L": -4.0
+    "R": -2.0,
+    "L": 0.0
+   },
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      70.78,
+      -128.66,
+      -21.14
+     ],
+     "along_temple_mm": 122.8,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -70.86,
+      -127.25,
+      -20.09
+     ],
+     "along_temple_mm": 121.1,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
-   "deepest_mm": 0.0,
-   "lens_clear_mm": 7.39,
-   "lens_to_cornea_mm": 9.4,
-   "lens_to_lash_tips_mm": -2.5,
-   "pads_touch_mm": 0.15,
+   "deepest_mm": -0.01,
+   "lens_clear_mm": 8.15,
+   "lens_to_cornea_mm": 14.7,
+   "lens_to_lash_tips_mm": 3.64,
+   "pads_touch_mm": 0.54,
    "tips": {
     "R": {
-     "touch_mm": 0.77,
+     "touch_mm": 0.97,
      "behind_ear": true
     },
     "L": {
-     "touch_mm": 0.57,
+     "touch_mm": 0.46,
      "behind_ear": true
     }
    },
@@ -427,11 +625,33 @@
    "tilt_deg": 11.0,
    "temple_spread_deg": {
     "R": 2.5,
-    "L": 2.5
+    "L": 2.0
    },
    "temple_pitch_deg": {
     "R": 0.0,
-    "L": 0.0
+    "L": 2.0
+   },
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      71.0,
+      -123.94,
+      -18.08
+     ],
+     "along_temple_mm": 117.2,
+     "angle_deg": 10.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -70.99,
+      -124.19,
+      -18.21
+     ],
+     "along_temple_mm": 117.5,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
@@ -446,7 +666,7 @@
      "behind_ear": true
     },
     "L": {
-     "touch_mm": 0.92,
+     "touch_mm": 0.81,
      "behind_ear": true
     }
    },
@@ -471,27 +691,49 @@
    ],
    "tilt_deg": 5.0,
    "temple_spread_deg": {
-    "R": 10.5,
-    "L": 11.0
+    "R": 5.0,
+    "L": 7.0
    },
    "temple_pitch_deg": {
-    "R": 0.0,
-    "L": 0.0
+    "R": -4.0,
+    "L": -6.0
+   },
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      70.65,
+      -130.62,
+      -22.84
+     ],
+     "along_temple_mm": 125.4,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -70.72,
+      -129.67,
+      -21.98
+     ],
+     "along_temple_mm": 124.1,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
    "deepest_mm": -0.04,
    "lens_clear_mm": 7.44,
    "lens_to_cornea_mm": 13.3,
-   "lens_to_lash_tips_mm": 3.9,
+   "lens_to_lash_tips_mm": 3.92,
    "pads_touch_mm": 0.19,
    "tips": {
     "R": {
-     "touch_mm": 0.97,
+     "touch_mm": 0.86,
      "behind_ear": true
     },
     "L": {
-     "touch_mm": 0.83,
+     "touch_mm": 1.49,
      "behind_ear": true
     }
    },
@@ -523,16 +765,38 @@
     "R": -2.0,
     "L": 0.0
    },
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      71.05,
+      -118.89,
+      -15.96
+     ],
+     "along_temple_mm": 111.7,
+     "angle_deg": 10.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -71.04,
+      -117.72,
+      -15.61
+     ],
+     "along_temple_mm": 110.5,
+     "angle_deg": 10.0,
+     "zone_mm": 6.0
+    }
+   },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
    "deepest_mm": -0.01,
    "lens_clear_mm": 8.88,
    "lens_to_cornea_mm": 12.0,
-   "lens_to_lash_tips_mm": 4.4,
+   "lens_to_lash_tips_mm": 4.41,
    "pads_touch_mm": 0.35,
    "tips": {
     "R": {
-     "touch_mm": 0.84,
+     "touch_mm": 0.59,
      "behind_ear": true
     },
     "L": {
@@ -556,32 +820,54 @@
    "female": true,
    "location_cm": [
     -0.019,
-    11.779,
-    150.756
+    11.519,
+    151.056
    ],
-   "tilt_deg": 14.0,
+   "tilt_deg": 11.0,
    "temple_spread_deg": {
     "R": 1.5,
     "L": 1.0
    },
    "temple_pitch_deg": {
-    "R": -12.0,
-    "L": 4.0
+    "R": 0.0,
+    "L": 0.0
+   },
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      71.01,
+      -115.01,
+      -14.9
+     ],
+     "along_temple_mm": 107.7,
+     "angle_deg": 30.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -71.03,
+      -122.16,
+      -17.21
+     ],
+     "along_temple_mm": 115.2,
+     "angle_deg": 30.0,
+     "zone_mm": 6.0
+    }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
    "deepest_mm": -0.02,
-   "lens_clear_mm": 7.99,
-   "lens_to_cornea_mm": 14.2,
-   "lens_to_lash_tips_mm": 5.7,
-   "pads_touch_mm": 0.35,
+   "lens_clear_mm": 8.51,
+   "lens_to_cornea_mm": 11.5,
+   "lens_to_lash_tips_mm": 3.6,
+   "pads_touch_mm": 0.2,
    "tips": {
     "R": {
-     "touch_mm": 1.26,
-     "behind_ear": false
+     "touch_mm": 0.98,
+     "behind_ear": true
     },
     "L": {
-     "touch_mm": 0.8,
+     "touch_mm": 0.46,
      "behind_ear": true
     }
    },
@@ -601,32 +887,54 @@
    "female": true,
    "location_cm": [
     -0.008,
-    12.368,
-    158.487
+    12.348,
+    158.287
    ],
-   "tilt_deg": 14.0,
+   "tilt_deg": 8.0,
    "temple_spread_deg": {
-    "R": 7.0,
+    "R": 6.5,
     "L": 5.5
    },
    "temple_pitch_deg": {
-    "R": 4.0,
-    "L": 4.0
+    "R": -4.0,
+    "L": -4.0
+   },
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      71.05,
+      -118.53,
+      -15.85
+     ],
+     "along_temple_mm": 111.3,
+     "angle_deg": 20.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -71.03,
+      -122.58,
+      -17.4
+     ],
+     "along_temple_mm": 115.7,
+     "angle_deg": 20.0,
+     "zone_mm": 6.0
+    }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
-   "deepest_mm": -0.02,
-   "lens_clear_mm": 8.5,
-   "lens_to_cornea_mm": 10.0,
-   "lens_to_lash_tips_mm": 2.0,
-   "pads_touch_mm": 0.34,
+   "deepest_mm": 0.0,
+   "lens_clear_mm": 10.61,
+   "lens_to_cornea_mm": 10.6,
+   "lens_to_lash_tips_mm": 3.7,
+   "pads_touch_mm": 0.09,
    "tips": {
     "R": {
-     "touch_mm": 1.42,
+     "touch_mm": 1.24,
      "behind_ear": true
     },
     "L": {
-     "touch_mm": 0.72,
+     "touch_mm": 0.87,
      "behind_ear": true
     }
    },
@@ -646,32 +954,54 @@
    "female": true,
    "location_cm": [
     0.178,
-    14.202,
-    170.509
+    14.492,
+    170.009
    ],
    "tilt_deg": 8.0,
    "temple_spread_deg": {
-    "R": 5.0,
+    "R": 4.5,
     "L": 6.5
    },
    "temple_pitch_deg": {
-    "R": 0.0,
-    "L": 0.0
+    "R": -4.0,
+    "L": -4.0
+   },
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      70.96,
+      -125.08,
+      -18.69
+     ],
+     "along_temple_mm": 118.5,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -71.01,
+      -123.19,
+      -17.7
+     ],
+     "along_temple_mm": 116.3,
+     "angle_deg": 10.0,
+     "zone_mm": 6.0
+    }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
    "deepest_mm": -0.03,
-   "lens_clear_mm": 9.17,
-   "lens_to_cornea_mm": 9.2,
-   "lens_to_lash_tips_mm": 0.4,
-   "pads_touch_mm": 0.56,
+   "lens_clear_mm": 9.84,
+   "lens_to_cornea_mm": 12.4,
+   "lens_to_lash_tips_mm": 3.64,
+   "pads_touch_mm": 0.39,
    "tips": {
     "R": {
-     "touch_mm": 0.65,
+     "touch_mm": 0.55,
      "behind_ear": true
     },
     "L": {
-     "touch_mm": 0.63,
+     "touch_mm": 0.91,
      "behind_ear": true
     }
    },
@@ -691,32 +1021,54 @@
    "female": false,
    "location_cm": [
     -0.182,
-    15.523,
-    176.163
+    15.503,
+    176.463
    ],
-   "tilt_deg": 2.0,
+   "tilt_deg": 11.0,
    "temple_spread_deg": {
     "R": 7.0,
     "L": 6.5
    },
    "temple_pitch_deg": {
-    "R": 0.0,
-    "L": 0.0
+    "R": -2.0,
+    "L": -4.0
+   },
+   "temple_bend": {
+    "R": {
+     "point_mm": [
+      70.55,
+      -132.0,
+      -24.26
+     ],
+     "along_temple_mm": 127.4,
+     "angle_deg": 0.0,
+     "zone_mm": 6.0
+    },
+    "L": {
+     "point_mm": [
+      -70.55,
+      -132.0,
+      -24.26
+     ],
+     "along_temple_mm": 127.4,
+     "angle_deg": 10.0,
+     "zone_mm": 6.0
+    }
    },
    "head_verts_in_glasses": 0,
    "glasses_verts_in_head": 0,
-   "deepest_mm": -0.0,
-   "lens_clear_mm": 11.92,
-   "lens_to_cornea_mm": 19.7,
-   "lens_to_lash_tips_mm": 9.2,
-   "pads_touch_mm": 0.69,
+   "deepest_mm": -0.01,
+   "lens_clear_mm": 10.01,
+   "lens_to_cornea_mm": 19.5,
+   "lens_to_lash_tips_mm": 6.11,
+   "pads_touch_mm": 0.29,
    "tips": {
     "R": {
-     "touch_mm": 0.74,
+     "touch_mm": 0.65,
      "behind_ear": true
     },
     "L": {
-     "touch_mm": 1.67,
+     "touch_mm": 0.75,
      "behind_ear": true
     }
    },
