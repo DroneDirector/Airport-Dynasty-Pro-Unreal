@@ -2,6 +2,36 @@
 
 Read CLAUDE.md (rules and the agreed plan), TODO.md (open items) and CODE-MAP.md (where everything is) first.
 
+## FOR THE PC CHAT - from the phone chat (2026-12-03 10:15): tax-free entrance portal - FOR LATER (not now)
+The owner picked an open entrance (no door) for the tax-free shop, the "angled portal": sides leaning outward so it is
+wider at the top, about 4 times as wide as an ordinary room doorway. Blueprint (approved as a design, to be built later
+when the owner asks): Blueprints/Terminal/TaxFreePortal/TaxFree-AngledPortal.png (already in your folder; LFS, commit it),
+drawn by Blueprints/Terminal/TaxFreePortal/make_taxfree_portal.py. The design:
+- Opening 4.80 m wide at the floor, 5.60 m at the top (each side leans out 0.40 m), 3.00 m clear height. No door.
+- Lining 0.25 m wide all round (both jambs and the head), lacquered violet (the tax-free colour), wrapping through the
+  0.20 m wall and standing 0.05 m proud of both wall faces.
+- A warm-white LED strip in the head's soffit lights the entrance floor (Lumen; an emissive strip plus a soft rect light).
+- TAX FREE letters on the wall above the portal.
+- Closed at night by a roll-down grille hidden above the head (opens/closes with the shop's hours).
+- EVERY tax-free shop gets this portal (owner, 10:34), sized to its own opening: the sides always lean out 0.40 m each
+  and the height stays 3.00 m; the floor width is the opening's width:
+  - F2-TAXFREE-W (the big walk-through beside the baggage claim): it has NO entrance in the plan yet. Give it two portals,
+    4.80 m at the floor / 5.60 m at the top: IN from F2-ESCALATOR-HALL (its east side, x -119.15) and OUT to F2-WALK
+    (its glass north front, z 52), as real walk-through duty frees work. Add both as 'open' doors to the plan
+    (Data/terminal-plan.json) so the walking paths use them.
+  - F2-TAXFREE (the walk-through over the Grand Hall): D-F2-TAXFREE-1 to the landing 8.00 m / 8.80 m, and
+    D-F2-TAXFREE-2 to the Food Walk 6.00 m / 6.80 m.
+  - F2-DUTYFREE (non-Schengen, concourse): the main entrance in its 24 m shop front (z 52) gets a 4.80 m / 5.60 m portal.
+  (Ordinary shops, e.g. Books and news and the concourse shops, keep their own fronts.)
+- Checked to fit (2026-12-03): floor 2 is 5.4 m floor to ceiling, the portal with its letters needs about 4.3 m. F2-TAXFREE's
+  two entrances are in solid walls with room to spare (the landing lift E-01 is 5.5 m away). On a GLASS shop front
+  (F2-TAXFREE-W north side, F2-DUTYFREE's 24 m front at z 52) the portal stands in the glazing as a freestanding violet
+  frame with glass running out both sides, plus a solid header band above it (full portal width, up to the ceiling or
+  1.2 m tall) that carries the TAX FREE letters and hides the night grille.
+- Model it in Blender (owner's rule), as a modular piece placed from the layout; the wall gets the angled cut.
+Other entrance styles drafted the same day, not chosen (for reference): wrapped portal, soft arch, light reveal,
+stepped frame, full-height slot with a sign band.
+
 ## FOR THE PC CHAT - from the phone chat (2026-11-30 09:50): the A320 cabin is finished - make it part of the game
 ORDER (owner, 10:12): the A320 cabin FIRST, then the cargo terminal windows (the next section).
 The owner: "do a handover of this to the other chat, so the cabin can become a part of the game now". FINISH WHAT YOU ARE
