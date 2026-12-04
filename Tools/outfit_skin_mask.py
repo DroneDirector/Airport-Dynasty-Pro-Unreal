@@ -392,6 +392,76 @@ if sys.argv[2] == '--open-edge':
         print('%s: %d open, %d band (<= %.1f cm under the cloth edge), %d through; %d triangles newly kept, %d pixels changed' % (
             p, openv.sum(), band.sum(), MARGIN, through.sum(), new.sum(), (a != a0).sum()))
     sys.exit(0)
+if sys.argv[2] == '--smooth-open':
+    # --smooth-open <head.png> <body.png> [zlo=115] [zhi=150] [xmax=14] (12-04, PILOTS ONLY, after --open-edge): the open
+    # V showed dark notches - its skin vertices' pixels were a salt-and-pepper mix of 0/40/128/255 (2 / 1.9 / 1 / 0 cm
+    # pulled in side by side). The pull-in becomes ONE smooth field over head + body (welded at the neck seam): skin seen
+    # from the front (no cloth in front along +y, the way the person faces) stays exactly where it is (0 cm: the body's own shape - collarbones,
+    # throat, chest), skin through the cloth is pulled in fully, everything between is the harmonic blend of its
+    # neighbours. Triangles touching seen skin are kept; corners of removed triangles away from it keep their pixel.
+    from scipy.sparse import coo_matrix
+    IMG = {'face': sys.argv[3], 'body': sys.argv[4]}
+    ZLO, ZHI, XM = [float(sys.argv[k]) if len(sys.argv) > k else dflt for k, dflt in ((5, 115.0), (6, 150.0), (7, 14.0))]
+    M = {}; FRONT = np.array([0.0, 1.0, 0.0])   # (the probe faces +y: nose y 15.6, chest y 28)
+    for p in IMG:
+        a = np.array(Image.open(IMG[p]).convert('L'))
+        F, Ft, UV, used, under, through = skin(p, 4.0, 6.0)
+        kept = simulate(Ft, UV, IMG[p]); P = ue_pixels(UV, a.shape[1])
+        reg = np.zeros(len(F), bool); reg[used] = True
+        reg &= (F[:, 2] > ZLO - 4) & (F[:, 2] < ZHI + 4) & (np.abs(F[:, 0]) < XM + 4)
+        nn = np.zeros_like(F); fn = np.cross(F[Ft[:, 1]] - F[Ft[:, 0]], F[Ft[:, 2]] - F[Ft[:, 0]])
+        for k in range(3): np.add.at(nn, Ft[:, k], fn)
+        nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-12
+        if p == 'face': ref = used[F[used, 2] > F[used, 2].max() - 12]
+        else: z = F[used, 2]; ref = used[(z > np.percentile(z, 55)) & (z < np.percentile(z, 75))]
+        rr = F[ref] - F[ref].mean(0)
+        if p != 'face': rr[:, 2] = 0
+        if np.mean((rr * nn[ref]).sum(1)) < 0: nn = -nn
+        # (only skin facing the front: the back of the neck's +y ray runs through the neck itself, no cloth on it)
+        box = reg & (F[:, 2] > ZLO) & (F[:, 2] < ZHI) & (np.abs(F[:, 0]) < XM) & ~through & (nn[:, 1] > 0.25)
+        # seen from the front: the nearest front-most skin along the ray, no cloth in front
+        seenv = np.zeros(len(F), bool)
+        for i in np.nonzero(box)[0]: seenv[i] = not hit(F[i], FRONT, 40.0)
+        M[p] = dict(a=a, a0=a.copy(), F=F, Ft=Ft, P=P, kept=kept, reg=reg, seen=seenv, through=through & reg)
+        print('%s: %d region vertices, %d seen from the front (y %.1f..%.1f), %d through' % (
+            p, reg.sum(), seenv.sum(), F[seenv, 1].min() if seenv.any() else 0, F[seenv, 1].max() if seenv.any() else 0, (through & reg).sum()))
+    # one graph over both meshes; the neck seam's coincident vertices linked
+    off = {'face': 0, 'body': len(M['face']['F'])}; N = off['body'] + len(M['body']['F'])
+    rows, cols = [], []
+    for p in M:
+        Ft = M[p]['Ft'] + off[p]
+        for i, j in ((0, 1), (1, 2), (2, 0)): rows += [Ft[:, i], Ft[:, j]]; cols += [Ft[:, j], Ft[:, i]]
+    pairs = cKDTree(M['face']['F']).query_ball_tree(cKDTree(M['body']['F']), 0.05)
+    sf = np.array([i for i, l in enumerate(pairs) for _ in l], int); sb = np.array([j for l in pairs for j in l], int) + off['body']
+    rows += [sf, sb]; cols += [sb, sf]
+    r, c = np.concatenate(rows), np.concatenate(cols)
+    W = coo_matrix((np.ones(len(r)), (r, c)), shape=(N, N)).tocsr(); W.data[:] = 1.0; deg = np.asarray(W.sum(1)).ravel()
+    s = np.zeros(N); fixed = np.zeros(N, bool)
+    for p in M:
+        m = M[p]; o = off[p]; n = len(m['F']); pv = m['a'][m['P'][:, 1], m['P'][:, 0]] / 255.0
+        sv = 2.0 * (1 - np.clip((pv - 0.1) / 0.8, 0, 1))
+        Ft = m['Ft']; touch = m['seen'][Ft].any(1); m['touch'] = touch
+        cutc = np.zeros(n, bool); cutc[Ft[~m['kept'] & ~touch].ravel()] = True; cutc[Ft[touch].ravel()] = False
+        sv[m['seen']] = 0.0; sv[m['through']] = 2.0
+        s[o:o + n] = sv; fixed[o:o + n] = ~m['reg'] | m['seen'] | m['through'] | cutc
+    fp = fixed[sf] | fixed[sb]; fixed[sf] |= fp; fixed[sb] |= fp
+    for _ in range(800):
+        s = np.where(fixed, s, (W @ s) / np.maximum(deg, 1))
+    for p in M:
+        m = M[p]; o = off[p]; n = len(m['F']); a = m['a']; sv = s[o:o + n]
+        for tri in m['Ft'][m['touch'] & ~m['kept']]:   # triangles touching seen skin kept
+            for x, y in cells(m['P'][tri]): a[y, x] = max(a[y, x], 40)
+        ch = (m['reg'] & ~fixed[o:o + n]) | m['seen'] | m['through']; val = {}
+        for i in np.nonzero(ch)[0]:
+            px = 255 if sv[i] < 0.02 else int(np.clip(np.round((0.1 + 0.8 * (1 - sv[i] / 2.0)) * 255), 26, 255))
+            if m['through'][i]: px = 26 if m['touch'][np.nonzero((m['Ft'] == i).any(1))[0]].any() else 0
+            k = (m['P'][i, 1], m['P'][i, 0]); val[k] = min(val.get(k, 255), px)
+        for (y, x), v in val.items(): a[y, x] = v
+        Image.fromarray(a).save(IMG[p])
+        q = m['reg'] & ~m['through'] & ~m['seen']
+        print('%s: %d vertex pixels set, %d pixels changed; blended pull-in cm p50 %.2f p90 %.2f max %.2f' % (
+            p, len(val), (a != m['a0']).sum(), *(np.percentile(sv[q], [50, 90, 100]) if q.any() else (0, 0, 0))))
+    sys.exit(0)
 if sys.argv[2] == '--fix-real':
     # --fix-real <head.png> <body.png> [open_value]: the probe is a REAL refit cut by these maps (12-04: the cloth fits up
     # to 6 cm differently once the body is cut, so replays from an uncut person never reached 0/0). What the real build
