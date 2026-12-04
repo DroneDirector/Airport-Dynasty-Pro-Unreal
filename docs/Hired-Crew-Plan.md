@@ -1263,3 +1263,14 @@ Not built yet: reversing into the bays, the crew getting out again, hired fire p
 - Kit measured at load: cups, band, boom centres give up/front/boom side; logs "boom on the wearer's LEFT" or warns MIRRORED.
 - Cable not drawn: no belt radio yet (a radio + cable to it is the next piece).
 - Not verified: real fit on heads (picture run), ear bone names in our MetaHumans (log says "no ear bones" otherwise), band contact over hair.
+
+## No snap back to the neutral pose (to-do 404 step A, 2026-12-04, compiled, NOT run)
+- One shared pose-snapshot blend, `Public/PoseEase.h` + `Private/PoseEase.cpp`, used by both body instances
+  (UPaxAnimInstance and UDriverPoseAnim), so passengers, staff, crew, riders and walkers all get it.
+- Body handed from one instance to the other (every DriverPose action begun or ended, StaffPeople/TugCrew/People/
+  VehicleRiders/PaxApron/ADPWalker): the instance letting go keeps the pose shown, the next eases from it over 0.3 s
+  (smoothstep), also through an in-between plain single-node instance.
+- Animation asset swapped on the single node (ADPWalker fall <-> move): eased the same way.
+- A DriverPose handed pose that jumps more than 15 deg (or 600 deg/s) on any bone in one frame: eased.
+- Body yaw jumping more than 10 deg (or 540 deg/s) in one frame without a big move: shown as a smooth turn on the root.
+- Twist (shoulder turn) eased in the proxy. The ease goes under the idle movement, grip, hand and feet IK (unchanged).

@@ -23,6 +23,7 @@
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Animation/AnimSingleNodeInstanceProxy.h"
 #include "TalkLook.h"
+#include "PoseEase.h"
 #include "PaxAnimInstance.generated.h"
 
 class USkeletalMeshComponent;
@@ -77,6 +78,8 @@ struct FPaxAnimProxy : public FAnimSingleNodeInstanceProxy
 	// a hand on a place (UPaxAnimInstance::SetReach; component space, copied each update)
 	int32 ReachSide = 1; FVector ReachAt = FVector::ZeroVector, ReachPalm = FVector::ZeroVector, ReachFing = FVector::ZeroVector;
 	float ReachCurl = 0.f, ReachW = 0.f; bool bReachKnuckles = false;
+	FPoseEase Ease;                          // (no snaps: PoseEase.h)
+	const UAnimationAsset* AssetWas = nullptr;
 private:
 	struct FCurl { int32 Bone; FVector Axis; float Angle; };
 	const void* RigFor = nullptr;   // the skeletal mesh asset the bones below were found on
@@ -177,6 +180,8 @@ public:
 	/** (the proxy's, each update on the game thread: the ground under the feet, near the camera) */
 	void StepFeet(float Dt, FPaxAnimProxy& P);
 protected:
+	virtual void NativeInitializeAnimation() override;
+	virtual void NativeUninitializeAnimation() override;
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FPaxAnimProxy(this); }
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* P) override { delete P; }
 private:

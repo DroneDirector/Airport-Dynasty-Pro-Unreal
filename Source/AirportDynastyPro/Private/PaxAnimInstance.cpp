@@ -92,13 +92,17 @@ void FPaxAnimProxy::PreUpdate(UAnimInstance* In, float Dt)
 	FAnimSingleNodeInstanceProxy::PreUpdate(In, Dt);
 	if (UPaxAnimInstance* A = Cast<UPaxAnimInstance>(In))
 	{
+		// (no snaps, PoseEase.h: the ease running on, a one-frame turn of the body shown as a turn, an animation swap eased)
+		Ease.Tick(Dt);
+		Ease.WatchYaw(In->GetSkelMeshComponent(), Dt);
+		if (const UAnimationAsset* AssetNow = A->GetAnimationAsset()) { if (AssetWas && AssetNow != AssetWas) Ease.StartFromLast(); AssetWas = AssetNow; }
 		A->StepFeet(Dt, *this);
 		// (in and out over a quarter of a second)
 		const bool bAsked = GFrameCounter - A->HoldFrame <= 2;
 		Grip = FMath::FInterpConstantTo(Grip, A->bGripRight || (bAsked && A->bHoldR) ? 1.f : 0.f, Dt, 4.f);
 		GripLf = FMath::FInterpConstantTo(GripLf, A->bGripLeft || (bAsked && A->bHoldL) ? 1.f : 0.f, Dt, 4.f);
 		ArmOut = A->ArmOut;
-		Twist = FMath::Clamp(A->Twist, -42.f, 42.f);
+		Twist = FMath::FInterpTo(Twist, FMath::Clamp(A->Twist, -42.f, 42.f), Dt, 10.f);   // (eased: never a jump of the shoulders)
 		// the idle movement: its time from the world clock; a new one only once the last has blended out
 		const UWorld* W = In->GetWorld();
 		const double Now = W ? W->GetTimeSeconds() : 0.0;
@@ -453,6 +457,9 @@ bool FPaxAnimProxy::Evaluate(FPoseContext& Output)
 	FCompactPose& Pose = Output.Pose;
 	const FBoneContainer& BC = Pose.GetBoneContainer();
 	if (RigFor != &BC.GetReferenceSkeleton()) Rig(BC);
+	// the turn and the eased hand-over first, on the animation alone: every layer below (the idle movement, the grip, the
+	// hand and feet IK) goes on top of it unchanged
+	Ease.ApplyYaw(Pose); Ease.Apply(Pose);
 	// the idle movement first (layered on the idle pose), then the bag's grip
 	if (FidKind >= 0) Fidget(Pose); else DeviceW = 0.f;
 	if (FMath::Abs(Twist) > 0.4f)
@@ -880,6 +887,18 @@ bool UPaxAnimInstance::HandAxes(const USkeletalMeshComponent* Body, bool bRight,
 }
 
 // ------------------------------------------------------------------
+
+void UPaxAnimInstance::NativeInitializeAnimation()
+{
+	Super::NativeInitializeAnimation();
+	GetProxyOnGameThread<FPaxAnimProxy>().Ease.Take(GetSkelMeshComponent());   // (ease from the pose the body had)
+}
+
+void UPaxAnimInstance::NativeUninitializeAnimation()
+{
+	FPoseEase::Leave(GetSkelMeshComponent());   // (the next instance on this body eases from it)
+	Super::NativeUninitializeAnimation();
+}
 
 UPaxAnimInstance* UPaxAnimInstance::Install(USkeletalMeshComponent* Body)
 {
