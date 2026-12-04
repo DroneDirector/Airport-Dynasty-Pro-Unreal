@@ -101,7 +101,7 @@ def end_path(s):
     pts = [r, (r[0] + s * 2.2, r[1] - 0.6, r[2] + 0.2 * (hz - r[2])), (s * (hx - 0.15), hy + 2.8, hz), (s * hx, hy + 0.6, hz)]
     return catmull(pts, 6, False)
 
-TEMPLE_SIZES = (141.7, 150.0)    # sold temple sizes (hinge to end): same design, the long one only longer before the ear root
+TEMPLE_SIZES = (141.7, 150.0, 155.0, 160.0, 165.0, 170.0)    # sold temple sizes (hinge to end; 155 large aviators, 160-170 XL / long-head frames): same design, the long ones only longer before the ear root
 def _temple_cp(extra):
     cp = [(0.0, -2.6, 0.0), (0.0, -4.0, -0.3), (1.0, -30, -3.6), (2.0, -80, -12.0), (2.4, -103, -16.6), (2.4, -113, -20.0),
           (2.0, -120.5, -25.5), (1.5, -125.5, -32.5), (1.0, -128.5, -38.5)]   # slopes down ~9 deg to the ear root, then curls down behind the ear

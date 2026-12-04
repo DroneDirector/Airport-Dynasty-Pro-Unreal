@@ -229,7 +229,8 @@ for s in (-1, 1):
     PADS.append(part('NosePad_' + ('R' if s > 0 else 'L'), bm, P['c'], SILI))
 
 # ---------------------------------------------------------------- Temples (+ tips)
-TEMPLES, TIPS, LONG = [], [], []       # LONG = the 150 mm temple size (Temple150_L/R + TempleTip150_L/R), same design, longer
+TEMPLES, TIPS, LONG = [], [], []       # LONG = the long temple sizes (Temple150_L/R + TempleTip150_L/R, Temple155_*), same design, longer
+BY_SIZE = {}                          # long size -> its temples + tips
 for size, s in [(z, q) for z in TEMPLE_SIZES for q in (-1, 1)]:
     suf = '' if size == TEMPLE_SIZES[0] else '%d' % round(size)
     hx, hy, hz = s * HINGE[0], HINGE[1], HINGE[2]; H = Vector((hx, hy, hz))
@@ -245,7 +246,7 @@ for size, s in [(z, q) for z in TEMPLE_SIZES for q in (-1, 1)]:
     cut = next(i for i, l in enumerate(L) if l >= L[-1] - TIP_LEN)
     wire_end = next(i for i, l in enumerate(L) if l >= L[-1] - TIP_LEN + 4.0)       # wire runs 4 mm into the tip
     sweep(bm, path[:wire_end + 1], lambda i: (TEMPLE_R, TEMPLE_R))
-    tmp = part('Temple' + suf + '_' + ('R' if s > 0 else 'L'), bm, H, GOLD); (LONG if suf else TEMPLES).append(tmp)
+    tmp = part('Temple' + suf + '_' + ('R' if s > 0 else 'L'), bm, H, GOLD); (LONG if suf else TEMPLES).append(tmp); BY_SIZE.setdefault(size, []).append(tmp)
     # tip: sleeve from 'cut' to the end, mouth 1.05 -> 1.7 over 2 mm, round end
     tp = path[cut:]; tl = [l - L[cut] for l in L[cut:]]; Lt = tl[-1]
     def r_tip(i):
@@ -257,10 +258,9 @@ for size, s in [(z, q) for z in TEMPLE_SIZES for q in (-1, 1)]:
     # finer samples near the round end
     bm = bmesh.new(); sweep(bm, tp, r_tip, S=16)
     tip = part('TempleTip' + suf + '_' + ('R' if s > 0 else 'L'), bm, tp[0], TIPM); tip.parent = tmp
-    tip.location = tip.location - tmp.location; (LONG if suf else TIPS).append(tip)
+    tip.location = tip.location - tmp.location; (LONG if suf else TIPS).append(tip); BY_SIZE[size].append(tip)
 
 ALL = [FRAME] + LENSES + PADS + TEMPLES + TIPS
-SET150 = [FRAME] + LENSES + PADS + LONG
 # ---------------------------------------------------------------- checks
 bad = [o.name for o in ALL + LONG if not o.data.materials or any(m is None for m in o.data.materials)]
 assert not bad, 'empty material slots: %s' % bad
@@ -271,8 +271,7 @@ info = {'note': 'metres, Blender axes: origin = bridge centre (top of the nose b
         'sizes_mm': {'lens': [LENS_W, LENS_H], 'bridge': DBL, 'temple': TEMPLE_LEN, 'temple_sizes': list(TEMPLE_SIZES), 'frame_width': round(2 * (HINGE[0] + KN_R), 1)},
         'materials': {'Frame/Temple': 'M_Sunglass_Gold (variant M_Sunglass_Silver)', 'Lens': 'M_Sunglass_Lens (translucent)',
                       'NosePad': 'M_Sunglass_NosePad (translucent)', 'TempleTip': 'M_Sunglass_TempleTip'},
-        'variants': {'Sunglasses.glb': 'temple size 141.7 mm (Temple_L/R, TempleTip_L/R)',
-                     'Sunglasses_T150.glb': 'temple size 150 mm (Temple150_L/R, TempleTip150_L/R); fit.json temple_size picks it'},
+        'variants': dict([('Sunglasses.glb', 'temple size 141.7 mm (Temple_L/R, TempleTip_L/R)')] + [('Sunglasses_T%d.glb' % round(z), 'temple size %g mm (Temple%d_L/R, TempleTip%d_L/R); fit.json temple_size picks it' % (z, round(z), round(z))) for z in TEMPLE_SIZES[1:]]),
         'tris': {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in ALL + LONG}}
 json.dump(info, open(os.path.join(HERE, 'sizes.json'), 'w'), indent=1)
 print('TRIS', info['tris'])
@@ -297,10 +296,12 @@ def export(objs, temples, fname):
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, fname + '_Silver.glb'), export_format='GLB', use_selection=True, export_apply=True)
     for o in (FRAME, *temples): o.data.materials[0] = GOLD
 export(ALL, TEMPLES, 'Sunglasses')
-export(SET150, LONG, 'Sunglasses_T150')        # the 150 mm temple size
-col = bpy.data.collections.new('Temple150'); scn.collection.children.link(col)   # kept apart in the .blend
-for o in LONG: scn.collection.objects.unlink(o); col.objects.link(o)
-col.hide_render = True
+for z in TEMPLE_SIZES[1:]:                       # the long temple sizes (150-170 mm), each its own glb + .blend collection
+    tl = [o for o in BY_SIZE[z] if o.name.startswith('Temple%d_' % round(z))]
+    export([FRAME] + LENSES + PADS + BY_SIZE[z], tl, 'Sunglasses_T%d' % round(z))
+    col = bpy.data.collections.new('Temple%d' % round(z)); scn.collection.children.link(col)   # kept apart in the .blend
+    for o in BY_SIZE[z]: scn.collection.objects.unlink(o); col.objects.link(o)
+    col.hide_render = True
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'Sunglasses.blend'))
 print('SAVED')
 

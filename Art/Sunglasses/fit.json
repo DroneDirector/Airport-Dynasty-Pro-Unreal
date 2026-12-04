@@ -7,11 +7,15 @@
    0.375
   ],
   "tilt_deg": 7.8,
-  "temple_spread_deg": 5.7,
-  "temple_pitch_deg": -2.6,
+  "temple_spread_deg": 5.4,
+  "temple_pitch_deg": -3.1,
   "temple_size_count": {
    "141.7": 12,
-   "150.0": 4
+   "150.0": 2,
+   "155.0": 0,
+   "160.0": 0,
+   "165.0": 2,
+   "170.0": 0
   }
  },
  "pilots": [
@@ -348,12 +352,12 @@
   {
    "name": "MH_063_pilot",
    "female": false,
-   "temple_size": 150.0,
+   "temple_size": 165.0,
    "temple_parts": [
-    "Temple150_R",
-    "Temple150_L",
-    "TempleTip150_R",
-    "TempleTip150_L"
+    "Temple165_R",
+    "Temple165_L",
+    "TempleTip165_R",
+    "TempleTip165_L"
    ],
    "location_cm": [
     0.053,
@@ -362,56 +366,56 @@
    ],
    "tilt_deg": 5.0,
    "temple_spread_deg": {
-    "R": 11.5,
-    "L": 7.5
+    "R": 6.5,
+    "L": 7.0
    },
    "temple_pitch_deg": {
-    "R": 0.0,
-    "L": -8.0
+    "R": -4.0,
+    "L": -6.0
    },
    "temple_bend": {
     "R": {
      "point_mm": [
-      70.7,
-      -140.26,
-      -25.76
+      71.46,
+      -146.43,
+      -21.71
      ],
-     "along_temple_mm": 135.8,
-     "angle_deg": 0.0,
+     "along_temple_mm": 140.0,
+     "angle_deg": 20.0,
      "zone_mm": 6.0,
-     "tuck_deg": 0.0,
+     "tuck_deg": 8.0,
      "straighten_deg": 0.0,
      "tuck_point_mm": [
-      71.154,
-      -121.257,
-      -15.803
+      71.453,
+      -136.253,
+      -18.337
      ],
      "tuck_axis": [
-      0.0118,
-      -0.9717,
-      -0.236
+      0.0117,
+      -0.9715,
+      -0.2368
      ]
     },
     "L": {
      "point_mm": [
-      -70.7,
-      -140.26,
-      -25.76
+      -71.48,
+      -138.25,
+      -18.83
      ],
-     "along_temple_mm": 135.8,
-     "angle_deg": 0.0,
+     "along_temple_mm": 131.3,
+     "angle_deg": 45.0,
      "zone_mm": 6.0,
-     "tuck_deg": 0.0,
-     "straighten_deg": 0.0,
+     "tuck_deg": 8.0,
+     "straighten_deg": 28.0,
      "tuck_point_mm": [
-      -71.154,
-      -121.257,
-      -15.803
+      -71.453,
+      -136.253,
+      -18.337
      ],
      "tuck_axis": [
-      -0.0118,
-      -0.9717,
-      -0.236
+      -0.0117,
+      -0.9715,
+      -0.2368
      ]
     }
    },
@@ -424,25 +428,25 @@
    "pads_touch_mm": 0.63,
    "tips": {
     "R": {
-     "touch_mm": 1.27,
-     "behind_ear": false,
-     "tip_air_mm": -1.0,
-     "tip_tucked": false,
+     "touch_mm": 0.91,
+     "behind_ear": true,
+     "tip_air_mm": 2.46,
+     "tip_tucked": true,
      "tip_low_mm": [
-      97.47,
-      4.95,
-      1688.67
+      84.67,
+      -7.93,
+      1694.45
      ]
     },
     "L": {
-     "touch_mm": 0.77,
+     "touch_mm": 1.0,
      "behind_ear": true,
-     "tip_air_mm": 2.13,
+     "tip_air_mm": 2.98,
      "tip_tucked": true,
      "tip_low_mm": [
-      -87.49,
-      2.33,
-      1708.41
+      -84.54,
+      -8.52,
+      1698.75
      ]
     }
    },
@@ -570,12 +574,12 @@
   {
    "name": "MH_065_pilot",
    "female": false,
-   "temple_size": 150.0,
+   "temple_size": 165.0,
    "temple_parts": [
-    "Temple150_R",
-    "Temple150_L",
-    "TempleTip150_R",
-    "TempleTip150_L"
+    "Temple165_R",
+    "Temple165_L",
+    "TempleTip165_R",
+    "TempleTip165_L"
    ],
    "location_cm": [
     -0.029,
@@ -584,56 +588,56 @@
    ],
    "tilt_deg": 8.0,
    "temple_spread_deg": {
-    "R": 9.0,
-    "L": 9.0
+    "R": 6.0,
+    "L": 7.0
    },
    "temple_pitch_deg": {
-    "R": 0.0,
-    "L": 0.0
+    "R": -6.0,
+    "L": -6.0
    },
    "temple_bend": {
     "R": {
      "point_mm": [
-      70.7,
-      -140.26,
-      -25.76
+      70.98,
+      -155.25,
+      -28.49
      ],
-     "along_temple_mm": 135.8,
+     "along_temple_mm": 151.2,
      "angle_deg": 0.0,
      "zone_mm": 6.0,
-     "tuck_deg": 0.0,
+     "tuck_deg": 8.0,
      "straighten_deg": 0.0,
      "tuck_point_mm": [
-      71.154,
-      -121.257,
-      -15.803
+      71.453,
+      -136.253,
+      -18.337
      ],
      "tuck_axis": [
-      0.0118,
-      -0.9717,
-      -0.236
+      0.0117,
+      -0.9715,
+      -0.2368
      ]
     },
     "L": {
      "point_mm": [
-      -70.7,
-      -140.26,
-      -25.76
+      -71.23,
+      -151.68,
+      -25.07
      ],
-     "along_temple_mm": 135.8,
+     "along_temple_mm": 146.2,
      "angle_deg": 0.0,
      "zone_mm": 6.0,
-     "tuck_deg": 0.0,
+     "tuck_deg": 4.0,
      "straighten_deg": 0.0,
      "tuck_point_mm": [
-      -71.154,
-      -121.257,
-      -15.803
+      -71.453,
+      -136.253,
+      -18.337
      ],
      "tuck_axis": [
-      -0.0118,
-      -0.9717,
-      -0.236
+      -0.0117,
+      -0.9715,
+      -0.2368
      ]
     }
    },
@@ -646,25 +650,25 @@
    "pads_touch_mm": 0.39,
    "tips": {
     "R": {
-     "touch_mm": 0.74,
-     "behind_ear": false,
-     "tip_air_mm": -1.0,
-     "tip_tucked": false,
+     "touch_mm": 1.1,
+     "behind_ear": true,
+     "tip_air_mm": 2.85,
+     "tip_tucked": true,
      "tip_low_mm": [
-      90.81,
-      1.65,
-      1650.19
+      84.35,
+      -14.32,
+      1666.57
      ]
     },
     "L": {
-     "touch_mm": 1.36,
-     "behind_ear": false,
-     "tip_air_mm": -1.0,
-     "tip_tucked": false,
+     "touch_mm": 1.05,
+     "behind_ear": true,
+     "tip_air_mm": 2.83,
+     "tip_tucked": true,
      "tip_low_mm": [
-      -91.39,
-      1.65,
-      1650.19
+      -88.65,
+      -13.88,
+      1666.32
      ]
     }
    },

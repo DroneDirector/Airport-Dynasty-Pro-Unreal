@@ -49,6 +49,10 @@ def tuck_y(size, yb):
     """Tuck pivot y: the ear-root bend point, never further back than where the stock curl starts down behind the ear."""
     return max(yb, -113.0 - (temple_extra(size) if suffix(size) else 0.0))
 
+def curl_y(size):
+    """y where the stock ear curl starts down (set mm, closed temple): the optician's re-bend lifts the curl here."""
+    return -113.0 - (temple_extra(size) if suffix(size) else 0.0)
+
 def tuck_pivot(side, size, yb):
     """Pivot point and unit axis of the tip tuck (wire centre line and its direction at y = tuck_y)."""
     yt = tuck_y(size, yb); C, L = centre_line(side, size)
@@ -72,12 +76,12 @@ def _step_bend(v, C, y0, angle, zone):
 
 def bend_temple(v, side, size, yb, angle, zone=6.0, tuck=0.0, straighten=0.0):
     """Steps 1 + 2 on one temple part's vertices v (N,3 set mm). Optional optician's re-bend for long heads: 'straighten'
-    deg lifts the stock curl at its start (y = tuck_y(size, 0)) back towards straight, so the ear-root bend at yb
+    deg lifts the stock curl at its start (y = curl_y(size)) back towards straight, so the ear-root bend at yb
     (behind it) can drop the tip further back. Then the tip tuck about the wire at tuck_y."""
     v = np.asarray(v, float); C = centre_line(side, size)[0]
     oy = v[:, 1].copy()
     if straighten:
-        v, C = _step_bend(v, C, tuck_y(size, 0.0), -abs(straighten), zone)
+        v, C = _step_bend(v, C, curl_y(size), -abs(straighten), zone)   # at the start of the stock curl (not the hinge)
     if angle:
         v, C = _step_bend(v, C, yb, angle, zone)
     if tuck:

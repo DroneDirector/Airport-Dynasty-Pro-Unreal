@@ -1,10 +1,10 @@
 # One proof render of the pilot sunglasses on a real pilot head (to-do 399 head fit): front 3/4, side R, side L, side by side.
 # Uses the placement from Art/Sunglasses/fit.json (fit_check.py) and the head mesh F:/ADP-Work/skin2/night/<pilot>.json.
-#   "C:/Program Files/Blender Foundation/Blender 3.3/blender.exe" -b --python Art/Sunglasses/render_fit.py -- MH_060_pilot
+#   "C:/Program Files/Blender Foundation/Blender 3.3/blender.exe" -b --python Art/Sunglasses/render_fit.py -- MH_060_pilot [Label] [--out4k F:/ADP-Pictures/sunglasses/fit_060.png]
 # Head = the face mesh (skin, eyeballs, mouth). The face json also holds the eyelash CARDS (~180 small loose strips round
 # the eyes); in the game they are alpha-textured hair cards, here they would render as opaque skin-coloured sheets
 # ("pale feathers" at the lens corners), so they are left out of the render. Eyeballs get a plain eye material.
-# The temple size (141.7 / 150 mm), ear-root bend, tip tuck, pitch, spread, tilt and location come from fit.json and are
+# The temple size (141.7 / 150 / 155 mm), ear-root bend, tip tuck, pitch, spread, tilt and location come from fit.json and are
 # applied ONLY by sunglasses_pose.pose_record (the same function fit_check.py checks with). The tip points read back from
 # the scene go to F:/ADP-Work/sunglasses/render_tips/<pilot>.json; `python -I fit_check.py --verify` asserts they match.
 import bpy, json, math, os, sys
@@ -12,6 +12,8 @@ import numpy as np
 from mathutils import Vector, Matrix
 HERE = os.path.dirname(os.path.abspath(__file__))
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+OUT4K = None                                      # --out4k <png>: one 3840x2160 sheet (2x2: front 3/4, side R, side L, back)
+if '--out4k' in args: i_ = args.index('--out4k'); OUT4K = args[i_ + 1]; del args[i_:i_ + 2]
 name = args[0] if args else 'MH_060_pilot'
 label = ('-' + args[1]) if len(args) > 1 else ''      # e.g. Male -> Sunglasses-Fit-Render-Male.png
 fit = {r['name']: r for r in json.load(open(os.path.join(HERE, 'fit.json')))['pilots']}[name]
@@ -83,15 +85,23 @@ for off, e in (((0.5, 0.6, 0.4), 60), ((-0.6, 0.4, 0.2), 25), ((0.0, -0.6, 0.5),
     scn.collection.objects.link(lo); lo.location = aim + Vector(off); lo.rotation_euler = (aim - lo.location).to_track_quat('-Z', 'Y').to_euler()
 cd = bpy.data.cameras.new('C'); cd.lens = 85; cam = bpy.data.objects.new('C', cd); scn.collection.objects.link(cam); scn.camera = cam
 scn.render.engine = 'CYCLES'; scn.cycles.device = 'CPU'; scn.cycles.samples = 40
-scn.render.resolution_x, scn.render.resolution_y = 1200, 900
+W, H = (1920, 1080) if OUT4K else (1200, 900)
+scn.render.resolution_x, scn.render.resolution_y = W, H
 shots = []
 back = aim + Vector((0, -0.03, -0.008))                         # side views aim between the eye and the ear: whole ear in frame
 views = ((aim, (0.30, 0.42, 0.06)), (back, (0.50, -0.02, 0.02)), (back, (-0.50, -0.02, 0.02)))   # front 3/4, side R (+x), side L (-x)
+if OUT4K: views = views + ((aim + Vector((0, -0.08, -0.01)), (0.0, -0.62, 0.10)),)               # from behind: both tips behind the ears
 for i, (tg, off) in enumerate(views):
     cam.location = tg + Vector(off); cam.rotation_euler = (tg - cam.location).to_track_quat('-Z', 'Y').to_euler()
     path = os.path.join('F:/ADP-Work/sunglasses', 'fit_%s_%d.png' % (name, i)); scn.render.filepath = path
     bpy.ops.render.render(write_still=True); shots.append(bpy.data.images.load(path))
-W, H = 1200, 900; out = bpy.data.images.new('fit', len(shots) * W, H)
+if OUT4K:                                                      # 2x2 sheet; Blender pixel rows run bottom-up
+    out = bpy.data.images.new('fit', 2 * W, 2 * H); px = np.zeros((2 * H, 2 * W, 4), np.float32)
+    for i, im in enumerate(shots):
+        r_, c_ = 1 - i // 2, i % 2; px[r_ * H:(r_ + 1) * H, c_ * W:(c_ + 1) * W] = np.array(im.pixels[:], np.float32).reshape(H, W, 4)
+    out.pixels = px.ravel(); os.makedirs(os.path.dirname(OUT4K), exist_ok=True); out.filepath_raw = OUT4K; out.file_format = 'PNG'; out.save()
+    print('FIT_RENDERED_4K', name, OUT4K); sys.exit(0)
+out = bpy.data.images.new('fit', len(shots) * W, H)
 px = np.zeros((H, len(shots) * W, 4), np.float32)
 for i, im in enumerate(shots):
     a = np.array(im.pixels[:], np.float32).reshape(H, W, 4); px[:, i * W:(i + 1) * W] = a

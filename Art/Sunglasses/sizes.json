@@ -65,6 +65,86 @@
    0.07104,
    -0.11345,
    -0.01407
+  ],
+  "Temple155_L": [
+   -0.0686,
+   -0.0108,
+   0.002
+  ],
+  "TempleTip155_L": [
+   -0.07112,
+   -0.11767,
+   -0.01474
+  ],
+  "Temple155_R": [
+   0.0686,
+   -0.0108,
+   0.002
+  ],
+  "TempleTip155_R": [
+   0.07112,
+   -0.11767,
+   -0.01474
+  ],
+  "Temple160_L": [
+   -0.0686,
+   -0.0108,
+   0.002
+  ],
+  "TempleTip160_L": [
+   -0.07123,
+   -0.12294,
+   -0.01563
+  ],
+  "Temple160_R": [
+   0.0686,
+   -0.0108,
+   0.002
+  ],
+  "TempleTip160_R": [
+   0.07123,
+   -0.12294,
+   -0.01563
+  ],
+  "Temple165_L": [
+   -0.0686,
+   -0.0108,
+   0.002
+  ],
+  "TempleTip165_L": [
+   -0.07133,
+   -0.1282,
+   -0.01651
+  ],
+  "Temple165_R": [
+   0.0686,
+   -0.0108,
+   0.002
+  ],
+  "TempleTip165_R": [
+   0.07133,
+   -0.1282,
+   -0.01651
+  ],
+  "Temple170_L": [
+   -0.0686,
+   -0.0108,
+   0.002
+  ],
+  "TempleTip170_L": [
+   -0.07142,
+   -0.13243,
+   -0.01719
+  ],
+  "Temple170_R": [
+   0.0686,
+   -0.0108,
+   0.002
+  ],
+  "TempleTip170_R": [
+   0.07142,
+   -0.13243,
+   -0.01719
   ]
  },
  "fold": "Temple_R rotates -90 deg about its local z to fold, Temple_L +90 deg (0 = open, worn)",
@@ -77,7 +157,11 @@
   "temple": 141.7,
   "temple_sizes": [
    141.7,
-   150.0
+   150.0,
+   155.0,
+   160.0,
+   165.0,
+   170.0
   ],
   "frame_width": 139.8
  },
@@ -89,7 +173,11 @@
  },
  "variants": {
   "Sunglasses.glb": "temple size 141.7 mm (Temple_L/R, TempleTip_L/R)",
-  "Sunglasses_T150.glb": "temple size 150 mm (Temple150_L/R, TempleTip150_L/R); fit.json temple_size picks it"
+  "Sunglasses_T150.glb": "temple size 150 mm (Temple150_L/R, TempleTip150_L/R); fit.json temple_size picks it",
+  "Sunglasses_T155.glb": "temple size 155 mm (Temple155_L/R, TempleTip155_L/R); fit.json temple_size picks it",
+  "Sunglasses_T160.glb": "temple size 160 mm (Temple160_L/R, TempleTip160_L/R); fit.json temple_size picks it",
+  "Sunglasses_T165.glb": "temple size 165 mm (Temple165_L/R, TempleTip165_L/R); fit.json temple_size picks it",
+  "Sunglasses_T170.glb": "temple size 170 mm (Temple170_L/R, TempleTip170_L/R); fit.json temple_size picks it"
  },
  "tris": {
   "Frame": 15912,
@@ -104,6 +192,22 @@
   "Temple150_L": 2384,
   "TempleTip150_L": 1088,
   "Temple150_R": 2384,
-  "TempleTip150_R": 1088
+  "TempleTip150_R": 1088,
+  "Temple155_L": 2328,
+  "TempleTip155_L": 1120,
+  "Temple155_R": 2328,
+  "TempleTip155_R": 1120,
+  "Temple160_L": 2328,
+  "TempleTip160_L": 1120,
+  "Temple160_R": 2328,
+  "TempleTip160_R": 1120,
+  "Temple165_L": 2300,
+  "TempleTip165_L": 1088,
+  "Temple165_R": 2300,
+  "TempleTip165_R": 1088,
+  "Temple170_L": 2300,
+  "TempleTip170_L": 1120,
+  "Temple170_R": 2300,
+  "TempleTip170_R": 1120
  }
 }

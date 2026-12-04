@@ -107,9 +107,10 @@ _ARR = {name: (np.array(d['v'], float), np.array(d['t'], int)) for name, d in PA
 sys.path.insert(0, HERE)
 from sunglasses_dims import TEMPLE_SIZES, temple_extra
 import sunglasses_pose as SP
-SIZE = [TEMPLE_SIZES[0]]           # temple size being fitted (mm); the 150 mm parts are Temple150_* / TempleTip150_*
+SIZE = [TEMPLE_SIZES[0]]           # temple size being fitted (mm); the long parts are Temple150_* / TempleTip150_*, Temple155_* ...
 suffix = SP.suffix
 TIP_AIR = (1.0, 3.0)               # mm of air wanted between the tip end and the skull behind the ear
+TUCK_IN = (8.0, 16.0, 24.0, 32.0, 40.0)   # deg: inward roll of the curl tried when the stock curl ends on the auricle (long sizes)
 TIP_END = 15.0                     # tip end = the last 15 mm of the sleeve (round its lowest point)
 BEND_ZONE, BEND_STEPS = 6.0, SP.BEND_STEPS   # ear-root bend: the wire bends over 6 mm (6 steps) like an optician's hand bend
 
@@ -207,17 +208,23 @@ def fit_size(name, size):
                     yb = float(np.clip(ytop + off, YMIN, -80.0))
                     for ang in (10.0, 20.0, 30.0, 40.0, -10.0):
                         opts.append((pz, (yb, ang)))
-            if SIZE[0] == TEMPLE_SIZES[-1]:                # longest size, long head: optician's re-bend, curl lifted straighter at
-                for pz in (0.0, -2.0, 2.0, -4.0, 4.0):     # its start, then bent down further back (behind the ear root)
-                    for st in (15.0, 30.0, 45.0):
-                        for off in (-4.0, -10.0, -16.0):
-                            yb = float(np.clip(ytop + off, YMIN - 20.0, -80.0))
-                            for ang in (20.0, 35.0, 50.0, 65.0):
+            if SIZE[0] >= TEMPLE_SIZES[1]:                 # long sizes, long head: optician's re-bend, curl lifted straighter at
+                for pz in (0.0, -2.0, 2.0):                # its start (SP.curl_y), then bent down 2-14 mm further back (behind the ear root)
+                    for st in (10.0, 20.0, 30.0, 40.0):
+                        for k in (2.0, 6.0, 10.0, 14.0):
+                            yb = SP.curl_y(SIZE[0]) - k
+                            for ang in (20.0, 35.0, 50.0, 65.0, 80.0):
                                 opts.append((pz, (yb, ang, 0.0, st)))
+            if SIZE[0] >= 160.0:                           # XL temples, very long head: end-piece angled down a little more and a
+                for pz in (-6.0, -9.0):                    # firmer re-bend so the curl clears the helix and drops behind the ear
+                    for st in (28.0, 35.0, 42.0):
+                        for k in (2.0, 6.0):
+                            for ang in (30.0, 40.0, 45.0, 50.0, 55.0):
+                                opts.append((pz, (SP.curl_y(SIZE[0]) - k, ang, 0.0, st)))
             yb0 = float(np.clip(ytop, YMIN, -80.0))
             opts = list(dict.fromkeys(opts))                # clipped offsets repeat the same shape: try each once
             opts.sort(key=lambda o: abs(o[0]) / 2 + (abs(o[1][1]) / 10 + (o[1][0] != yb0) * 0.5 + (10 + o[1][3] / 15 if len(o[1]) > 3 else 0) if o[1] else 0))
-            first = None; base = {}
+            first = None; base = {}; wide = SIZE[0] >= TEMPLE_SIZES[1]   # roll-in search only for the long sizes (long, wide heads)
             for pz, bd in opts:                          # first temple shape that puts the tip behind the ear
                 chosen = None; bb = {side: bd} if bd else None
                 for a in SPREADS[SPREADS >= base.get(pz, -99.0) - 2.0]:   # smallest spread that clears the head side (light contact = real)
@@ -247,13 +254,18 @@ def fit_size(name, size):
                     if os.environ.get("FITDBG") and m.any(): print("DBGB", side, bb_, np.round(low, 1), "out", round(float((V[m, 0] * sx - low[0] * sx).max()), 1), "below", round(float(top[2] - low[2]), 1), "cov", covered(low, sx, V, T))
                     return tv, bool(m.any() and (V[m, 0] * sx - low[0] * sx).max() >= 2.0 and low[2] < top[2] - 8.0 and covered(low, sx, V, T)
                                     and in_retro_slot(low, V, T))
-                tv, behind = behind_of(bb)
-                if not behind:                               # stock tip not behind the ear with this shape: next shape (no tuck search)
+                tv, behind = behind_of(bb); t0 = 0.0
+                if not behind and wide:                      # wide head: the stock curl ends on/in the auricle; the optician
+                    for tk in TUCK_IN:                       # rolls the curl in towards the skull until its end drops behind the ear
+                        b2 = {side: ((bd[0], bd[1], tk) + tuple(bd[3:]) if bd else (yb0, 0.0, tk))}
+                        if shape(tk)[1] < 0.2: continue      # temple or tip in the head with this roll
+                        if behind_of(b2)[1]: t0, bb = tk, b2; behind = True; break
+                if not behind:                               # tip not behind the ear with this shape: next shape
                     if first is None: first = (chosen, {'touch_mm': round(float(tree.query(tv)[0].min()), 2), 'behind_ear': False,
                                                         'tip_air_mm': -1.0, 'tip_tucked': False}, pz, bd)
                     continue
-                a0, _, _ = shape(0.0); sg = 1.0 if a0 > TIP_AIR[1] else -1.0 if a0 < TIP_AIR[0] else 0.0
-                coarse = [0.0] + ([sg * k * 4.0 for k in range(1, 12)] if sg else []); prev = 0.0
+                a0, _, _ = shape(t0); sg = 1.0 if a0 > TIP_AIR[1] else -1.0 if a0 < TIP_AIR[0] else 0.0
+                coarse = [t0] + ([t0 + sg * k * 4.0 for k in range(1, 12)] if sg else []); prev = t0
                 for tk in coarse:                             # 4 deg steps, then 1 deg inside the step that crossed the band
                     a_, all_, b_ = shape(tk)
                     if os.environ.get("FITDBG"): print("DBG", side, pz, bd, chosen, tk, round(a_, 2), round(all_, 2))
@@ -265,7 +277,7 @@ def fit_size(name, size):
                             if TIP_AIR[0] <= a2 <= TIP_AIR[1]: tuck, air, bb = t2, a2, {side: b2_}; break
                         break
                     prev = tk
-                if tuck is None: tuck, air = 0.0, a0
+                if tuck is None: tuck, air = t0, a0
                 tv, behind = behind_of(bb)
                 tucked = bool(TIP_AIR[0] <= air <= TIP_AIR[1])
                 res = (chosen, {'touch_mm': round(float(tree.query(tv)[0].min()), 2), 'behind_ear': behind, 'tip_air_mm': round(air, 2),
@@ -384,6 +396,9 @@ if __name__ == '__main__':
     names = sorted(f[:-5] for f in os.listdir(HEADS) if f.endswith('_pilot.json'))
     if '--one' in sys.argv:                                   # one pilot in its own process -> F:/ADP-Work/sunglasses/fit_parts/<name>.json
         n = sys.argv[sys.argv.index('--one') + 1]; os.makedirs('F:/ADP-Work/sunglasses/fit_parts', exist_ok=True)
+        if '--size' in sys.argv:                              # one temple size only -> fit_sizes/<name>_<size>.json (pick the shortest pass)
+            z = float(sys.argv[sys.argv.index('--size') + 1]); os.makedirs('F:/ADP-Work/sunglasses/fit_sizes', exist_ok=True)
+            json.dump(fit_size(n, z), open('F:/ADP-Work/sunglasses/fit_sizes/%s_%g.json' % (n, z), 'w')); sys.exit(0)
         json.dump(fit(n), open('F:/ADP-Work/sunglasses/fit_parts/%s.json' % n, 'w')); sys.exit(0)
     if '--verify' in sys.argv:                                # only compare the rendered tips with fit.json
         verify_render(json.load(open(os.path.join(HERE, 'fit.json')))['pilots']); sys.exit(0)
