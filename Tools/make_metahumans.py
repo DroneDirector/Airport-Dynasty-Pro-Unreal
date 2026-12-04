@@ -447,7 +447,9 @@ ROLE_OUTFITS = {
     'passenger': ['/Game/Outfits/techwearOutfit/WI_OA_techwearOutfit'],
     # (owner, 2026-12-01: pilots in Fab's Business Casual Outfit, shoes included; ground crew in the work clothes with
     # boots and LevelUp's yellow vest on top). A tuple = items worn together in the Outfits slot (it takes several).
-    'pilot': ['/Game/Outfits/BusinessCasualOutfit/WI_OA_BusinessCasualOutfit'],
+    # (owner 12-03: pilots in a COPY of it, /Game/Outfits/PilotOutfit, trousers black - Tools/pilot_uniform_unreal.py; the
+    #  epaulettes, tie, wings, badge and ID card are separate parts the game puts on their bones: PilotKit.cpp, no rebuild)
+    'pilot': ['/Game/Outfits/PilotOutfit/WI_OA_PilotOutfit'],
     # (owner 12-02, no clothing glitches: a person wears ONLY the clothes he assigned, nothing under them; the MetaHuman
     #  default t-shirt + shorts only for a role he has given no clothes. Ground: his boots and yellow vest, no shirt or
     #  trousers for now (he changes it later). Fire: nothing assigned yet -> the default garment alone)
@@ -502,6 +504,11 @@ OUTFIT_MASKS = {
     },
     # pilots' Business Casual (12-03: 64-180 skin points through it at the collar, body and shoe soles - it had no maps):
     # drawn from all 16 pilots' full meshes and merged (darkest wins), then fitted with Tools/outfit_skin_mask.py --fit
+    # the pilots' copy of it (12-03): its own maps, at first the same pictures (Art/Outfits/T_ADP_Pilot*Mask.png)
+    '/Game/Outfits/PilotOutfit/WI_OA_PilotOutfit': {
+        'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotHeadMask.png', '/Game/Outfits/PilotOutfit/Textures/T_ADP_PilotHeadMask', 2.0),
+        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotBodyMask.png', '/Game/Outfits/PilotOutfit/Textures/T_ADP_PilotBodyMask', 0.0),
+    },
     '/Game/Outfits/BusinessCasualOutfit/WI_OA_BusinessCasualOutfit': {
         'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_BusinessCasualHeadMask.png', '/Game/Outfits/BusinessCasualOutfit/Textures/T_ADP_BusinessCasualHeadMask', 2.0),
         'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_BusinessCasualBodyMask.png', '/Game/Outfits/BusinessCasualOutfit/Textures/T_ADP_BusinessCasualBodyMask', 0.0),
@@ -676,6 +683,12 @@ def dress(ch, spec, info, rng):
         if 'primarycolor' in str(p.name).lower(): p.set_color(value=unreal.LinearColor(sec[0], sec[1], sec[2], 1))
     sel = [str(d.selection.slot_name) for d in ch.internal_collection.default_instance.get_slot_selection_data()]
     log('%s wears: %s' % (ch.get_name(), ', '.join(sel)))
+    if spec.get('role') == 'pilot':   # (their uniform parts are not built in: the game puts them on - PilotKit.cpp)
+        try:
+            kit = json.load(open(os.path.join(unreal.Paths.project_dir(), 'Data/pilot-uniform.json')))['pilots'].get(ch.get_name(), {})
+            log('%s pilot parts the game puts on (%s): %s' % (ch.get_name(), kit.get('rank', '-'), ', '.join(q['part'] for q in kit.get('parts', [])) or 'NONE - run Tools/pilot_uniform_unreal.py'))
+        except Exception as e:
+            log('%s: no Data/pilot-uniform.json (%s)' % (ch.get_name(), e))
 
 
 QUALITY = os.environ.get('ADP_MH_QUALITY', 'HIGH')   # owner 12-01/12-02: HIGH for everyone (strand hair), best quality only, never lower

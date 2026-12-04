@@ -28,6 +28,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "PaxNav.h"
+#include "PilotKit.h"
 #include "Site.h"
 #include "StaffPeople.h"
 #include "Sim/ADPCrew.h"
@@ -305,6 +306,7 @@ void AADPPeople::AddPerson(AActor* A)
 			if (Move) { W.Body->SetAnimationMode(EAnimationMode::AnimationSingleNode); W.Body->SetAnimation(Move); W.Body->Play(true); UPaxAnimInstance::Install(W.Body); }   // (ours: the feet on the ground)
 		}
 		ADPLayers::Add(A, W.Body, W.Name);
+		if (W.Role == TEXT("pilot") && W.Body) UADPPilotKit::Wear(A, W.Body, W.Name);   // (epaulettes, tie, wings, badge, ID card: PilotKit.h)
 		People.Add(W);
 		ADP_LOG(TEXT("People: %s (%s, %s, %d) - open %.2f, temper %.2f, chat %.2f"), *W.First, *W.Role, W.bFemale ? TEXT("woman") : TEXT("man"), W.Age, W.Open, W.Temper, W.Chat);
 	}

@@ -13,6 +13,7 @@ OUTFITS = [
     '/Game/Outfits/CleanerUniform/WI_RelaxedHoodie',
     '/Game/Outfits/techwearOutfit/WI_OA_techwearOutfit',
     '/Game/Outfits/BusinessCasualOutfit/WI_OA_BusinessCasualOutfit',
+    '/Game/Outfits/PilotOutfit/WI_OA_PilotOutfit',
     '/MetaHumanCharacter/Optional/Clothing/WI_DefaultGarment',
 ]
 SET = 'set' in sys.argv[1:]
