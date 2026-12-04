@@ -7,7 +7,10 @@
    remote stands R0-R7). In steps, one builder at a time.
 4. Ground crew MH_078-091 refit, hole checks, light meshes, daylight pictures with headsets (1-3 below).
 5. Headset off/on by IK with to-do 403 (4 below).
-Open question for the owner: waiting seats in N7's bus gate (suggested ~24, along the walls, lane kept clear).
+6. After 5: build a NEW WALKING MAP for the whole airport (passenger/crew nav data, paxnav + holomap walls) so the
+   people walk the changed terminal (gap rooms, doors, stairs, lifts, bus gate, old gate stairs gone). Check people
+   really walk the new routes (stair, lifts, big gate doors, bus gate).
+N7 bus gate: ~24 waiting seats along the left + back walls, lane to the apron doors kept clear (owner 12-04: OK).
 
 ## 12-04 ~19:15 stop (owner: the rest of the ground crew tomorrow)
 
