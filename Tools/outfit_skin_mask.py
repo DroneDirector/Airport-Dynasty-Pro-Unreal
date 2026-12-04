@@ -14,19 +14,160 @@
 # 12-02 lesson: Unreal removes a triangle only if EVERY pixel it touches (corner pixels included) is <= 0.1, and reads the
 # body's u 1-2 one pixel to the right; plain polygon fills at 2048 px removed nothing. The outfit's own body map is the
 # base (Epic's default-garment map does not line up with the techwear body). Draw from an UNCUT person (full meshes).
-import json, sys
+import json, os, sys
 import numpy as np
 from scipy.spatial import cKDTree
-from scipy.ndimage import binary_fill_holes
+from scipy.ndimage import binary_fill_holes, maximum_filter
 from PIL import Image, ImageDraw
 
 SIZE = 2048
-d = json.load(open(sys.argv[1]))
-C, Ct = np.array(d['cloth']['v'], float), np.array(d['cloth']['t'], int)
-A, B, Cc = C[Ct[:, 0]], C[Ct[:, 1]], C[Ct[:, 2]]
-cent = (A + B + Cc) / 3
-R = max(np.linalg.norm(X - cent, axis=1).max() for X in (A, B, Cc))
-ctree, vtree = cKDTree(cent), cKDTree(C)
+# 12-03 (owner: the cabin crew's neck stopped too high - through the open collar you looked INTO the clothes): a removed
+# skin triangle a viewer can SEE through an opening is a hole. seen() casts its rays: from each removed triangle out over
+# the half-sphere a viewer sees it from (cameras at standing eye height up to 60 degrees above, all around: elevations
+# ELEV x AZ azimuths, orthographic), blocked by the cloth and the skin still there; any ray out = the triangle is KEPT.
+# Built persons' bodies are already cut (their removed triangles are missing from the probe): the full body is put back
+# from an uncut probe of the same topology (REFS, matched by UV) with the missing skin moved along with what is there
+# (harmonic fill of the offsets), so the removed skin can be tested where it would be.
+# 12-04: the earlier refs were cut themselves (MH_060's body 55,914 of 60,816 triangles; heads not put back at all), so
+# the counts were off. MH_046 built with white maps is the exact full reference (head 34,514, body 60,816; cabin, pilot,
+# fire share that topology); ground/security/police/cleaner have their own body topology, MH_077 (48,096) the fullest
+# known. Checked: MH_046 exact (uncut, maps replayed) 37 head + 1,297 body holes vs 20 + 1,706 put back - same places.
+ELEV, AZ, EYE, VIEW = (-5, 0, 10, 20, 30, 45, 60), 24, 165.0, 400.0
+FAR = {}
+# 12-04: F:/ADP-Work/skin3/MH_046_uncut.json = MH_046 built with WHITE maps (nothing cut): the exact full head + body
+# topology (the older refs were partly cut); the fullest ref wins (most triangles), so a part is put back in full.
+REFS = ['F:/ADP-Work/skin3/MH_046_uncut.json', 'F:/ADP-Work/skin2/night/MH_060_pilot.json', 'F:/ADP-Work/skin2/night/MH_077_ground.json', 'F:/ADP-Work/skin2/night/MH_109_fire.json']
+_refs = {}
+
+
+def full_body(b, face=None, part='body'):
+    """A cut probe body (or head: part='face') -> (v, t, uv, present, ref) in the full topology of the best-matching uncut probe, or None."""
+    from scipy.sparse import coo_matrix, diags, identity
+    from scipy.sparse.linalg import spsolve
+    V, T, UV = np.array(b['v'], float), np.array(b['t'], int), np.array(b['uv'], float); best = None
+    for rp in REFS:
+        if rp not in _refs:
+            try: r = json.load(open(rp))
+            except OSError: continue
+            _refs[rp] = {q: (np.array(r[q]['v'], float), np.array(r[q]['t'], int), np.array(r[q]['uv'], float),
+                         np.array(r['face']['v'], float), np.array(r['face']['uv'], float)) for q in ('face', 'body')}
+        rV, rT, rUV = _refs[rp][part][:3]
+        if len(rT) <= len(T): continue
+        dist, idx = cKDTree(rUV).query(UV); frac = (dist < 1e-3).mean()
+        if frac > 0.97 and (best is None or (round(frac, 3), len(rT)) > best[0]): best = ((round(frac, 3), len(rT)), rp, dist, idx)
+    if best is None: return None
+    _, rp, dist, idx = best; rV, rT, rUV, rF, rFuv = _refs[rp][part]; ok = dist < 1e-3
+    m = np.full(len(rV), -1); m[idx[ok]] = np.nonzero(ok)[0]; a = m >= 0
+    key = np.unique(np.round(rV, 3), axis=0, return_inverse=True)[1].ravel(); nW = key.max() + 1
+    off = np.zeros((nW, 3)); cnt = np.zeros(nW)
+    np.add.at(off, key[a], V[m[a]] - rV[a]); np.add.at(cnt, key[a], 1); known = cnt > 0; off[known] /= cnt[known, None]
+    if face is not None and part == 'body':   # the body's top (neck ring, under the head mesh) moves with the head's lowest ring
+        pF = np.array(face['v'], float); pF = pF[np.unique(np.array(face['t'], int))]
+        pl = pF[pF[:, 2] < pF[:, 2].min() + 4]; rl = rF[rF[:, 2] < rF[:, 2].min() + 4]   # (face topologies differ: by position)
+        if len(pl) and len(rl):
+            sh = pl.mean(0) - rl.mean(0); fo = pl[cKDTree(pl).query(rl + sh)[1]] - rl
+            dn, ni = cKDTree(rl).query(rV, k=8); top = (dn[:, 0] < 10) & ~a; ring = fo[ni[top]].mean(1)
+            off[key[top]] = ring; cnt[key[top]] = 1; known = cnt > 0
+    E = key[np.concatenate([rT[:, [0, 1]], rT[:, [1, 2]], rT[:, [2, 0]]])]; E = np.unique(np.sort(E[E[:, 0] != E[:, 1]], 1), axis=0)
+    Adj = coo_matrix((np.ones(2 * len(E)), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), shape=(nW, nW)).tocsr()
+    unk, kn = np.nonzero(~known)[0], np.nonzero(known)[0]
+    if len(unk):
+        deg = np.asarray(Adj.sum(1)).ravel()
+        Luu = (diags(deg[unk]) - Adj[unk][:, unk] + 1e-6 * identity(len(unk))).tocsc(); rhs = Adj[unk][:, kn] @ off[kn]
+        off[unk] = np.column_stack([spsolve(Luu, rhs[:, k]) for k in range(3)])
+    nV = rV + off[key]; nV[a] = V[m[a]]
+    pt = T[ok[T].all(1)]; have = set(map(tuple, np.sort(idx[pt], 1)))
+    present = np.array([tuple(t) in have for t in np.sort(rT, 1)])
+    return nV, rT, rUV, present, rp
+
+
+def load(probe, full=True):
+    """The probe as globals (cloth ray tree; the body put back to its full topology when it was cut)."""
+    global d, C, Ct, A, B, Cc, cent, R, ctree, vtree, CUT
+    d = json.load(open(probe)); CUT = {}; face0 = d['face']
+    for part in ('body', 'face'):   # (12-04: the head too - the cabin's neck ring was cut from the HEAD mesh)
+        fb = full_body(d[part], face0, part) if full else None
+        if fb:
+            d[part] = {'v': fb[0], 't': fb[1], 'uv': fb[2]}; CUT[part] = fb[3]
+            if (~fb[3]).any(): print('%s: %d triangles missing from the probe, put back from %s' % (part, (~fb[3]).sum(), fb[4][-21:]))
+        else: CUT[part] = np.ones(len(d[part]['t']), bool)
+    C, Ct = np.array(d['cloth']['v'], float), np.array(d['cloth']['t'], int)
+    A, B, Cc = C[Ct[:, 0]], C[Ct[:, 1]], C[Ct[:, 2]]
+    cent = (A + B + Cc) / 3
+    R = max(np.linalg.norm(X - cent, axis=1).max() for X in (A, B, Cc))
+    ctree, vtree = cKDTree(cent), cKDTree(C)
+
+
+def samples(V, T, step=0.35):
+    """Points over the triangles no further apart than step cm (the occluders' z-buffer is splatted from them)."""
+    if not len(T): return np.zeros((0, 3))
+    a, b, c = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]
+    L = np.maximum.reduce([np.linalg.norm(b - a, axis=1), np.linalg.norm(c - b, axis=1), np.linalg.norm(a - c, axis=1)])
+    n = np.clip(np.ceil(L / step).astype(int), 1, 16); out = []
+    for k in np.unique(n):
+        s = n == k; i, j = np.meshgrid(np.arange(k + 1), np.arange(k + 1)); mm = (i + j) <= k
+        w1, w2 = i[mm] / k, j[mm] / k; w0 = 1 - w1 - w2
+        out.append((a[s, None] * w0[None, :, None] + b[s, None] * w1[None, :, None] + c[s, None] * w2[None, :, None]).reshape(-1, 3))
+    return np.concatenate(out)
+
+
+def seen(keep):
+    """keep: part -> kept-triangle mask (full topology). Returns part -> mask of REMOVED triangles a viewer can see
+    through an opening (some ray from them gets out without hitting cloth or kept skin)."""
+    mesh = {p: (np.array(d[p]['v'], float), np.array(d[p]['t'], int)) for p in ('face', 'body')}
+    res = {p: np.zeros(len(keep[p]), bool) for p in keep}; FAR.clear()
+    cands = []
+    for p in keep:
+        V, T = mesh[p]; ids = np.nonzero(~keep[p])[0]
+        # only skin within 8 cm of the cloth can be seen through it (12-03: MH_040's head map also removes 108 triangles
+        # at eye height that share the neck's UV pixels - away from any cloth, counted apart in FAR, never opened here)
+        far = vtree.query(V[T[ids]].mean(1))[0] > 8; FAR[p] = int(far.sum()); ids = ids[~far]; t = T[ids]
+        if not len(t): continue
+        fn = np.cross(V[t[:, 1]] - V[t[:, 0]], V[t[:, 2]] - V[t[:, 0]]); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
+        cands.append((p, ids, V[t].mean(1), fn))
+    if not cands: return res
+    # outward normals: the part's vertex normals were flipped by skin(); here: away from the body's middle line / skull
+    occ = np.concatenate([samples(C, Ct)] + [samples(mesh[p][0], mesh[p][1][keep[p]]) for p in keep])
+    zmin = min(c[2][:, 2].min() for c in cands); occ = occ[occ[:, 2] > zmin - 12]
+    axis = np.array(d['body']['v'], float); mid = axis[:, :2].mean(0)
+    px, eps = 0.4, 0.25
+    for p, ids, cc, fn in cands:
+        if p == 'face':
+            V = mesh['face'][0]; cap = V[V[:, 2] > V[:, 2].max() - 12].mean(0); ref = cc - cap
+        else: ref = cc.copy(); ref[:, :2] -= mid; ref[:, 2] = 0
+        fn = np.where(((fn * ref).sum(1) < 0)[:, None], -fn, fn)   # (MetaHuman winding varies: point each normal outward)
+        c = cc + 0.15 * fn; vis = np.zeros(len(ids), bool)
+        # (a camera at standing eye height EYE cm, VIEW cm away or nearer, looks down on skin below it: no looking up a
+        #  trouser leg or sleeve from below)
+        lowest = np.degrees(np.arctan2(EYE - cc[:, 2], VIEW)) - 3
+        for el in ELEV:
+            for az in range(AZ):
+                e, z = np.radians(el), 2 * np.pi * az / AZ
+                w = np.array([np.cos(e) * np.cos(z), np.cos(e) * np.sin(z), np.sin(e)])
+                f = (~vis) & ((fn @ w) > 0.17) & (el >= lowest)
+                if not f.any(): continue
+                e1 = np.cross(w, [0, 0, 1.0]); e1 /= np.linalg.norm(e1); e2 = np.cross(w, e1); Mx = np.stack([e1, e2, w], 1)
+                q = c[f] @ Mx; o = occ @ Mx
+                x0, y0 = np.floor(q[:, :2].min(0) / px) - 1; x1, y1 = np.floor(q[:, :2].max(0) / px) + 2
+                ox, oy = np.floor(o[:, 0] / px), np.floor(o[:, 1] / px)
+                s = (ox >= x0) & (ox < x1) & (oy >= y0) & (oy < y1)
+                W = int(x1 - x0); zb = np.full(int((y1 - y0) * W), -np.inf)
+                fl = ((oy[s] - y0) * W + ox[s] - x0).astype(int); od = o[s, 2]; srt = np.argsort(od)
+                zb[fl[srt]] = od[srt]   # (sorted ascending: the nearest occluder is written last)
+                # 12-04: each occluder sample covers its 3x3 cells - single-cell splats left pin-holes between the samples
+                # of oblique cloth and rays leaked through solid cloth (cabin 51,626 'holes')
+                zb = maximum_filter(zb.reshape(-1, W), size=3, mode='constant', cval=-np.inf).ravel()
+                cf = ((np.floor(q[:, 1] / px) - y0) * W + np.floor(q[:, 0] / px) - x0).astype(int)
+                vis[np.nonzero(f)[0][q[:, 2] >= zb[cf] - eps]] = True
+        # put-back skin (not in the probe) lies within a few cm of where it was: put back OUTSIDE the cloth (cloth behind
+        # it) it was really under it - not a hole (validated 12-03: put-back error 2 cm median, 4 cm at the 90th percentile)
+        for k in np.nonzero(vis & ~CUT[p][ids])[0]:
+            if hit(c[k], -fn[k], 5.0): vis[k] = False
+        res[p][ids[vis]] = True
+    return res
+
+
+load(sys.argv[1], sys.argv[2] not in ('--keep-removed', '--patch'))
 
 
 def hit(o, dvec, maxd):
@@ -39,7 +180,19 @@ def hit(o, dvec, maxd):
     return bool(np.any(ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0.01) & (t < maxd)))
 
 
-def skin(part, near, front):
+MAXS, GREY = {'face': 2.0, 'body': 0.0}, 26   # MaxShrinkDistance per map (make_metahumans OUTFIT_MASKS); GREY = kept, pulled in ~2 cm
+
+
+def shrink_of(part, UV, img):
+    """Per vertex, how far Unreal pulls it in (MetaHumanGeometryRemoval.cpp: along -normal, MaxShrinkDistance x
+    (1 - (value - 0.1) / 0.8) read at the vertex's own pixel). 12-04: the head's grey band was not replayed before."""
+    if not MAXS[part]: return None
+    a = np.array(Image.open(img).convert('L')).astype(float) / 255.0; P = ue_pixels(UV, a.shape[1])
+    v = a[P[:, 1].clip(0, a.shape[0] - 1), P[:, 0].clip(0, a.shape[1] - 1)]
+    return MAXS[part] * (1 - np.clip((v - 0.1) / 0.8, 0, 1))
+
+
+def skin(part, near, front, shrink=None):
     """The part's vertices, triangles, UVs and which used vertices are under (front) or through (behind) the cloth."""
     F, Ft = np.array(d[part]['v'], float), np.array(d[part]['t'], int)
     fn = np.cross(F[Ft[:, 1]] - F[Ft[:, 0]], F[Ft[:, 2]] - F[Ft[:, 0]]); n = np.zeros_like(F)
@@ -53,6 +206,7 @@ def skin(part, near, front):
     c = F[ref].mean(0); r = F[ref] - c
     if part != 'face': r[:, 2] = 0
     if np.mean((r * n[ref]).sum(1)) < 0: n = -n
+    if shrink is not None: F = F - n * shrink[:, None]
     dd, _ = vtree.query(F)
     under = np.zeros(len(F), bool); through = np.zeros(len(F), bool)
     for i in used[dd[used] < near]:
@@ -140,24 +294,47 @@ if sys.argv[2] == '--keep-removed':
 if sys.argv[2] == '--fit':
     # --fit <head.png> <body.png> [more probes...]: Unreal's removal replayed, every kept triangle still through the cloth
     # darkened (its touched pixels, plus 1 px around each corner: 12-03 the shoe-sole points of the Business Casual stayed
-    # with the touched pixels alone), repeated up to 4 times per probe; the maps are edited in place
-    head_img, body_img = sys.argv[3], sys.argv[4]
+    # with the touched pixels alone); when nothing pokes through any more, every removed triangle seen through an opening
+    # (seen()) is opened again (its pixels white, except pixels darkened for skin through the cloth: those stay black, the
+    # cloth wins). Repeated up to 8 times per probe; the maps are edited in place
+    IMG = {'face': sys.argv[3], 'body': sys.argv[4]}; LOCK = {}; HARD = {}
     for probe in [sys.argv[1]] + sys.argv[5:]:
-        d = json.load(open(probe)); C, Ct = np.array(d['cloth']['v'], float), np.array(d['cloth']['t'], int)
-        A, B, Cc = C[Ct[:, 0]], C[Ct[:, 1]], C[Ct[:, 2]]; cent = (A + B + Cc) / 3
-        R = max(np.linalg.norm(X - cent, axis=1).max() for X in (A, B, Cc)); ctree, vtree = cKDTree(cent), cKDTree(C)
-        for part, img in (('face', head_img), ('body', body_img)):
-            Ft0, UV0 = np.array(d[part]['t'], int), np.array(d[part]['uv'], float)
-            for it in range(4):
-                d[part]['t'] = Ft0[simulate(Ft0, UV0, img)].tolist()
-                F, Ft, UV, used, under, through = skin(part, 4.0, 6.0)
-                if not through.sum(): break
-                a = np.array(Image.open(img).convert('L')); P = ue_pixels(UV, a.shape[1])
+        if probe != sys.argv[1]: load(probe)
+        T0 = {p: np.array(d[p]['t'], int) for p in IMG}; UV0 = {p: np.array(d[p]['uv'], float) for p in IMG}
+        for it in range(8):
+            keep = {p: simulate(T0[p], UV0[p], IMG[p]) for p in IMG}; act = ''
+            for p in IMG:
+                d[p]['t'] = T0[p][keep[p] & CUT[p]].tolist(); F, Ft, UV, used, under, through = skin(p, 4.0, 6.0, shrink_of(p, UV0[p], IMG[p])); d[p]['t'] = T0[p].tolist()
+                if not through.sum(): continue
+                a = np.array(Image.open(IMG[p]).convert('L')); P = ue_pixels(UV, a.shape[1])
+                lk = LOCK.setdefault(p, np.zeros(a.shape, bool))
+                hd = HARD.setdefault(p, np.zeros(a.shape, bool))
                 for tri in Ft[through[Ft].any(1)]:
-                    for x, y in cells(P[tri]): a[y, x] = 0
-                    for x, y in P[tri]: a[max(y - 1, 0):y + 2, max(x - 1, 0):x + 2] = 0
-                Image.fromarray(a).save(img); print('%s %s: %d through, darkened' % (probe[-24:], part, through.sum()))
-            d[part]['t'] = Ft0.tolist()
+                    for x, y in P[tri]: hd[y, x] |= a[y, x] == GREY   # (pulled in and still through: black for good)
+                    for x, y in cells(P[tri]): a[y, x] = 0; lk[y, x] = True
+                    for x, y in P[tri]: a[max(y - 1, 0):y + 2, max(x - 1, 0):x + 2] = 0; lk[max(y - 1, 0):y + 2, max(x - 1, 0):x + 2] = True
+                Image.fromarray(a).save(IMG[p]); act += ' %s %d through, darkened;' % (p, through.sum())
+            # (ADP_FIT_DARKEN_ONLY=1: a closing round after the full fit - one probe's opening can bring back a triangle that
+            #  pokes through on another person; skin through the cloth wins, so the last round only darkens. 12-04)
+            if not act and os.environ.get('ADP_FIT_DARKEN_ONLY'): break
+            if not act:
+                s = seen(keep); opened = False
+                for p in IMG:
+                    if not s[p].any(): continue
+                    a = np.array(Image.open(IMG[p]).convert('L')); P = ue_pixels(UV0[p], a.shape[1])
+                    lk = LOCK.setdefault(p, np.zeros(a.shape, bool)); stuck = grey = 0
+                    for tri in T0[p][s[p]]:
+                        free = [(x, y) for x, y in cells(P[tri]) if not lk[y, x]]
+                        if not free and MAXS[p] and not any(HARD.get(p, lk)[y, x] for x, y in P[tri]):
+                            # 12-04 (the cabin's neck ring): cloth-held AND seen = kept but pulled in under the collar
+                            for x, y in P[tri]: a[y, x] = GREY; lk[y, x] = False
+                            grey += 1; continue
+                        if not free: stuck += 1
+                        for x, y in free: a[y, x] = 255
+                    Image.fromarray(a).save(IMG[p]); act += ' %s %d seen through an opening, opened (%d pulled in, %d held by cloth);' % (p, s[p].sum(), grey, stuck)
+                    opened |= stuck < s[p].sum()
+            if not act or ('darkened' not in act and not opened): break
+            print('%s pass %d:%s' % (probe[-24:], it + 1, act))
     sys.exit(0)
 if sys.argv[2] == '--patch':
     # --patch <part> <mask.png>: a built (cut) person still shows a few skin points through the cloth (12-03: one or two
@@ -173,18 +350,30 @@ if sys.argv[2] == '--patch':
     print('%s: %d points through the cloth, %d triangles darkened in %s' % (part, through.sum(), n, img))
     sys.exit(0)
 if sys.argv[2] in ('--check', '--sim'):
-    # --sim <head.png> <body.png>: first Unreal's removal is replayed on the probe's meshes, then the check runs on what is left
-    bad = 0
+    # --sim <head.png> <body.png>: first Unreal's removal is replayed on the probe's meshes, then the check runs on what is left.
+    # Two numbers: skin points OUTSIDE the cloth, and see-through holes (removed skin triangles a viewer sees through an
+    # opening, seen()). --check (no maps) can only count holes for what is missing from the probe (the body, put back)
+    bad = 0; keep = {}
     for part, img in (('face', sys.argv[3] if sys.argv[2] == '--sim' else None), ('body', sys.argv[4] if sys.argv[2] == '--sim' else None)):
-        if img:
-            Ft0 = np.array(d[part]['t'], int); keep = simulate(Ft0, np.array(d[part]['uv'], float), img)
-            print('%s: map removes %d of %d triangles' % (part, (~keep).sum(), len(Ft0))); d[part]['t'] = Ft0[keep].tolist()
-        F, Ft, UV, used, under, through = skin(part, 4.0, 6.0)
+        Ft0 = np.array(d[part]['t'], int)
+        keep[part] = simulate(Ft0, np.array(d[part]['uv'], float), img) if img else CUT[part]
+        print('%s: %s removes %d of %d triangles' % (part, 'map' if img else 'probe', (~keep[part]).sum(), len(Ft0)))
+        d[part]['t'] = Ft0[keep[part] & CUT[part]].tolist()   # (outside: only skin really in the probe; put-back skin is approximate)
+        F, Ft, UV, used, under, through = skin(part, 4.0, 6.0, shrink_of(part, np.array(d[part]["uv"], float), img) if img else None)
         print('%s: %d skin points in use, %d OUTSIDE the cloth (through it), %d under it (within 6 cm)' % (part, len(used), through.sum(), under.sum()))
         if through.sum():
             p = F[through]; print('   outside at z %.0f-%.0f cm, x %.0f..%.0f, y %.0f..%.0f' % (p[:, 2].min(), p[:, 2].max(), p[:, 0].min(), p[:, 0].max(), p[:, 1].min(), p[:, 1].max()))
-        bad += int(through.sum())
-    print('RESULT: %d skin points outside the cloth' % bad)
+        bad += int(through.sum()); d[part]['t'] = Ft0.tolist()
+    s = seen(keep); holes = 0
+    for part in keep:
+        n = int(s[part].sum()); holes += n
+        if n:
+            V, T = np.array(d[part]['v'], float), np.array(d[part]['t'], int); p = V[T[s[part]]].mean(1)
+            zb = np.bincount((p[:, 2] // 10).clip(0).astype(int)); uv = np.array(d[part]['uv'], float)[T[s[part]]].mean(1)
+            print('%s: %d see-through holes at z %.0f-%.0f cm (per 10 cm: %s; uv %.3f-%.3f, %.3f-%.3f)' % (part, n, p[:, 2].min(), p[:, 2].max(),
+                  ' '.join('%d:%d' % (k * 10, v) for k, v in enumerate(zb) if v), uv[:, 0].min(), uv[:, 0].max(), uv[:, 1].min(), uv[:, 1].max()))
+    if any(FAR.values()): print('removed skin away from the cloth (not tested, UV shared with covered skin): %s' % FAR)
+    print('RESULT: %d skin points outside the cloth, %d see-through holes' % (bad, holes))
     sys.exit(0)
 for part, out, near, front, base in (('face', sys.argv[2], 4.0, 6.0, None), ('body', sys.argv[3], 6.0, 8.0, sys.argv[4] if len(sys.argv) > 4 else None)):
     F, Ft, UV, used, under, through = skin(part, near, front)
