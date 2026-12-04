@@ -13,6 +13,8 @@
    the changing room, then go to work (and back + change before going home). Each crew person = civilian + work outfit.
    IK use: every seat, sofa, recliner, sleep pod (ladder, lie down, curtain), locker, bench, door, coffee machine,
    fridge usable by NPCs through IK. Access: airport staff only (badge doors), never passengers.
+   Pilots + cabin crew: arrive in uniform with a civilian coat over it; coat off at the locker, then briefing.
+   Full clothes change only for ground crew, cleaning, catering, security.
 5. Ground crew MH_078-091 refit, hole checks, light meshes, daylight pictures with headsets (1-3 below).
 6. Headset off/on by IK with to-do 403 (4 below).
 7. After 6: build a NEW WALKING MAP for the whole airport (passenger/crew nav data, paxnav + holomap walls) so the
