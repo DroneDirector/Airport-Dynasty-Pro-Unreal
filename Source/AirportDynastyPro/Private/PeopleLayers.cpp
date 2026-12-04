@@ -227,11 +227,20 @@ void ADPLayers::Tick(UWorld* W, float Dt)
 		// (owner 11-30, to-do 393 try 4: frame by frame the hair slid back off the forehead and caught up every second or
 		//  third frame - the update-rate saving let a near person's bones skip frames, and the hair bound to the face went
 		//  with the skipped ones. Near the camera every one of their meshes is posed every frame; far away the saving again)
-		if (const bool bSharp = D < Full * 1.25f; bSharp != O.bSharp)
+		// (owner 12-04: the jumping came back - PaxGate/PaxDeboard/PaxCrew/PaxFlow/StaffPeople switch the saving on again
+		//  when they take a person over, and a person already near kept it: so near people are held to it every frame)
+		if (const bool bSharp = D < Full * 1.25f; bSharp != O.bSharp || bSharp)
 		{
+			const bool bChanged = bSharp != O.bSharp;
 			O.bSharp = bSharp;
 			TInlineComponentArray<USkeletalMeshComponent*> Sks(A);
-			for (USkeletalMeshComponent* S : Sks) if (S != Light) S->bEnableUpdateRateOptimizations = !bSharp;
+			for (USkeletalMeshComponent* S : Sks)
+				if (S != Light && S->bEnableUpdateRateOptimizations == bSharp)
+				{
+					static int32 Told = 0;
+					if (!bChanged && Told++ < 40) ADP_WARN(TEXT("PeopleLayers: %s %s had the update-rate saving switched on again while near - off again (hair stays on the head)"), *A->GetName(), *S->GetName());
+					S->bEnableUpdateRateOptimizations = !bSharp;
+				}
 		}
 		// close up (owner 12-02: no jagged chin or jaw line): within a few metres face, body and clothes keep their finest
 		// model whatever the screen size says, so the outline stays round; let go again beyond it (crowds stay cheap)
