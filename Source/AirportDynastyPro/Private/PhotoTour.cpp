@@ -44,7 +44,7 @@ namespace
 	// time), the full-length picture at 6 s, the face at 9 s.
 	const FVector2f PersonAt(-164.1f, 172.f);
 	const TCHAR* const PhotoStands[] = {TEXT("STAND-9"), TEXT("STAND-10"), TEXT("STAND-11"), TEXT("STAND-12")};
-	constexpr float PhotoFullBack = 3.4f, PhotoCamUp = 1.05f, PhotoFaceBack = 0.95f;   // (m: the camera's distance and height)
+	constexpr float PhotoFullBack = 6.0f, PhotoCamUp = 1.05f, PhotoFaceBack = 0.95f;   // (m: the camera's distance and height)   (12-04: 6 m + a 40 degree lens, not 3.4 m + 65: the wide lens stretched heads at the top of the frame - owner saw "too big heads")
 	constexpr float PhotoSwingMax = 30.f;   // (degrees the camera may swing round the person towards the sun, the terminal still behind)
 	constexpr float PersonEach = 16.5f, FullAt = 6.f, FaceAt = 9.f, MidAt = 12.5f, FarAt = 16.f;   // (owner 12-02: a bit of everything - close, full, a medium one from the side, far)
 	// passengers (owner 12-02 evening) stand outside on the passenger side instead: in the car park just behind the
@@ -327,7 +327,7 @@ void APhotoTour::PeopleTick()
 		const float Metres = float(FVector::Dist(LightAt, Spot + FVector(0, 0, HeadZ))) / 100.f;
 		if (UPointLightComponent* L = Fill->PointLightComponent) L->SetIntensity(WantLux * Metres * Metres);
 	}
-	float Fov = bFar || bMid ? 50.f : bFace ? 55.f : 65.f;
+	float Fov = bFar || bMid ? 50.f : bFace ? 55.f : 40.f;
 	FRotator Aim = (Look - From).Rotation();
 	if (bPax)
 	{
@@ -357,7 +357,7 @@ void APhotoTour::PeopleTick()
 		if (Said != Key) { Said = Key; ADP_LOG(TEXT("PhotoTour: %s framed with the terminal: pitch %.1f, field of view %.0f"), *Name, Aim.Pitch, Fov); }
 	}
 	Cam->SetActorLocationAndRotation(From, Aim);
-	Cam->GetCameraComponent()->SetFieldOfView(Fov);   // (65: 2.4 m of height at 3.4 m - the tallest, 1.95 m, whole)
+	Cam->GetCameraComponent()->SetFieldOfView(Fov);   // (40: 2.4 m of height at 6 m - the tallest, 1.95 m, whole)
 	static int32 Taken = -1;
 	const int32 Pic = In < FullAt ? -1 : I * 4 + (In >= FarAt ? 3 : In >= MidAt ? 2 : In >= FaceAt ? 1 : 0);
 	static const TCHAR* const Kind[] = {TEXT("_full"), TEXT("_face"), TEXT("_medium"), TEXT("_far")};
