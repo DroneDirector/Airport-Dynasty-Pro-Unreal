@@ -321,6 +321,117 @@ def masc_fem(ch):
     return 0.0
 
 
+# ---- proportions (to-do 402, 12-04): the head in the real range for the person's height, sex and age, and the person as
+# tall as planned. The parametric body's height did not carry the face with it: short people kept the preset's adult
+# head (MH_130, 158 cm: 6.3 heads tall) and some stood up to 12 cm taller than planned. Now measured on the meshes being
+# edited and set with the Creator's own controls: the Height measure (corrected by what came out) and the face's Head
+# Scale (Face > Head Parameters; the neck is blended into the body by Epic's body-blend mask; a rigged face is unrigged
+# for it and auto-rigged again, as the Creator itself requires). Only heads outside the range are touched.
+# Real head length (vertex to chin) at the average height: men 23.2 cm at 176, women 21.8 at 163, +0.5 mm per cm of
+# height (short people have relatively bigger heads); teenagers' heads are nearly adult (+0.6 % a year under 18).
+# HEAD_PROBE_OFFSET: this probe's chin point lies under the soft chin, ~0.8 cm below the bony chin (probes of 114 people).
+HEAD_REAL = {False: (23.2, 176.0), True: (21.8, 163.0)}
+HEAD_SLOPE, HEAD_PROBE_OFFSET, HEAD_RANGE, HEAD_AIM = 0.05, 0.8, 0.045, 0.015   # range: about one standard deviation (1.1 cm)
+
+
+def head_length(v):
+    """(top of the head z, head length top to chin) of face-mesh vertices [[x, y, z], ..] (x across, y forward, z up):
+    the chin is where the face's middle line, below the chin's most forward point, falls 2 cm back."""
+    top = max(p[2] for p in v)
+    mid = [p for p in v if abs(p[0]) < 0.8]
+    def front(z):
+        ys = [p[1] for p in mid if z - 0.5 <= p[2] < z]
+        return max(ys) if ys else None
+    tips = [y for y in (front(top - 20 - 0.5 * k) for k in range(13)) if y is not None]
+    if not tips:
+        return top, None
+    tip, z = max(tips), top - 20.0
+    while z > top - 36:
+        y = front(z)
+        if y is None or y < tip - 2.0:
+            return top, round(top - z + 0.25, 2)
+        z -= 0.25
+    return top, None
+
+
+def head_target(spec):
+    mean, at = HEAD_REAL[bool(spec['female'])]
+    t = mean + HEAD_SLOPE * (spec['height'] - at)
+    if spec['age'] < 18:
+        t *= 1.0 + 0.006 * (18 - spec['age'])
+    return t + HEAD_PROBE_OFFSET
+
+
+def mesh_vertices(mesh):
+    s = unreal.ADPClothTools.dump_mesh_lod0(mesh) if mesh else ''
+    return json.loads(s)['v'] if s else None
+
+
+def measure_edited(ch):
+    """(height feet to top of head, head length) of the character being edited, or (None, None)."""
+    face = mesh_vertices(unreal.ADPMetaHumanTools.edited_mesh(ch, True))
+    body = mesh_vertices(unreal.ADPMetaHumanTools.edited_mesh(ch, False))
+    if not face or not body:
+        return None, None
+    top, hl = head_length(face)
+    return top - min(p[2] for p in body), hl
+
+
+def proportion_line(name, spec, height, hl):
+    t = head_target(spec)
+    lo, hi = spec['height'] / (t * (1 + HEAD_RANGE)), spec['height'] / (t * (1 - HEAD_RANGE))
+    if height is None or not hl:
+        return 'WARN %s proportions: not measured' % name
+    ratio = height / hl
+    ok = lo <= ratio <= hi and abs(height - spec['height']) <= 1.5
+    return '%s %s proportions: %.1f cm (planned %.0f), head %.1f cm, %.2f heads tall (real %.2f-%.2f), head scale %.3f' % (
+        'OK' if ok else 'WARN', name, height, spec['height'], hl, ratio, lo, hi, spec.get('_head_scale', 1.0))
+
+
+def fit_proportions(ch, cons, spec, name):
+    """Height and head into the real range (see above). True when the face rig was removed (auto-rig again)."""
+    rerig = False
+    t = head_target(spec)
+    h0, hl0 = measure_edited(ch)
+    if h0 is not None and hl0:
+        log('%s proportions before: %.1f cm (planned %.0f), head %.1f cm (%.2f heads), head scale %.3f' % (name, h0, spec['height'], hl0, h0 / hl0, unreal.ADPMetaHumanTools.get_head_scale(ch)))
+    for _ in range(3):
+        height, hl = measure_edited(ch)
+        if height is None or not hl:
+            log('WARN %s proportions: the edited meshes could not be measured; left as they are' % name)
+            return rerig
+        changed = False
+        if abs(height - spec['height']) > 1.0 and 'height' in cons:
+            c = cons['height']
+            c.is_active = True; c.target_measurement = c.target_measurement + (spec['height'] - height)
+            mhs.set_body_constraints(ch, list(cons.values())); mhs.commit_body_state(ch)
+            changed = True
+        if not (t * (1 - HEAD_RANGE) <= hl <= t * (1 + HEAD_RANGE)):
+            now = unreal.ADPMetaHumanTools.get_head_scale(ch)
+            want = now * min(max(hl, t * (1 - HEAD_AIM)), t * (1 + HEAD_AIM)) / hl
+            r = unreal.ADPMetaHumanTools.set_head_scale(ch, want)
+            if r == 0:
+                log('WARN %s proportions: head scale could not be set' % name)
+            else:
+                rerig = rerig or r == 2
+                changed = changed or abs(unreal.ADPMetaHumanTools.get_head_scale(ch) - now) > 1e-3
+        if not changed:
+            break
+    spec['_head_scale'] = unreal.ADPMetaHumanTools.get_head_scale(ch)
+    height, hl = measure_edited(ch)
+    log(proportion_line(name, spec, height, hl))
+    return rerig
+
+
+def check_built(name, spec):
+    """After the build: the built face measured again (feet on z 0), logged with OK or WARN."""
+    face = mesh_vertices(unreal.load_asset('%s/Built/%s/Face/SKM_%s_FaceMesh' % (OUT, name, name)))
+    if not face:
+        log('WARN %s built proportions: no built face mesh to measure' % name); return
+    top, hl = head_length(face)
+    log(proportion_line(name + ' (built)', spec, top, hl))
+
+
 # ---- what each role wears (owner, 2026-12-01: his Fab MetaHuman outfits, unpacked by Tools/unpack_mhpkg.py into
 # Content/Outfits and Content/outfit_67). Each list is one choice per person; a role not listed keeps Epic's default
 # garment until its clothes arrive (pilots: the Business Casual outfit; ground crew incl. cleaners and gate agents:
@@ -770,10 +881,17 @@ def refit(spec, info):
         body_shape(ch, cons, spec)
         if mismatch:
             log('%s body sex put right: planned %s, the body said %.1f, now %.1f' % (name, 'woman' if spec['female'] else 'man', mf, masc_fem(ch)))
+        rerig = fit_proportions(ch, cons, spec, name)
         dress(ch, spec, info, random.Random(spec['pick'] ^ 0x5A5A))
+        if rerig:   # the head was resized: the face is rigged again (joints only, as when made)
+            rq = unreal.MetaHumanCharacterAutoRiggingRequestParams(); rq.blocking = True; rq.report_progress = False
+            rq.rig_type = unreal.MetaHumanRigType.JOINTS_ONLY
+            mhs.request_auto_rigging(ch, rq)
+            log('%s face rigged again after the head resize' % name)
         # the old build's files go (the preset's hair and beard would stay on disk otherwise)
         if eal.does_directory_exist(OUT + '/Built/' + name): eal.delete_directory(OUT + '/Built/' + name)
         build_and_save(ch, name)
+        check_built(name, spec)
         log('%s refitted: %s, %s, %d, %.0f cm, %s' % (name, spec['role'], 'woman' if spec['female'] else 'man', spec['age'], spec['height'], spec['build']))
     except Exception as e:
         unreal.log_error('ADP_MH: %s refit failed: %s' % (name, e))
@@ -902,6 +1020,7 @@ def make(spec, info):
         if 'height' in cons:
             cons['height'].is_active = True; cons['height'].target_measurement = spec['height']
         body_shape(ch, cons, spec)
+        fit_proportions(ch, cons, spec, name)   # (no rig yet: it is made below)
         # the skin
         sk = unreal.MetaHumanCharacterSkinSettings()
         sp = unreal.MetaHumanCharacterSkinProperties(); sp.u = spec['skin_u']; sp.v = spec['skin_v']; sp.roughness = (0.68 if spec.get('teen') else 0.8) + 0.1 * rng.random()
@@ -919,6 +1038,7 @@ def make(spec, info):
         mhs.request_texture_sources(ch, tq)
         # the game build: optimized, crowd quality; the person and the shared parts saved to disk
         build_and_save(ch, name)
+        check_built(name, spec)
         log('%s made: %s, %s, %d, %.0f cm, %s, from %s' % (name, 'teenager' if spec.get('teen') else spec['role'], ('girl' if spec.get('teen') else 'woman') if spec['female'] else ('boy' if spec.get('teen') else 'man'), spec['age'], spec['height'], spec['build'], os.path.basename(src)))
     except Exception as e:
         unreal.log_error('ADP_MH: %s failed: %s' % (name, e))
