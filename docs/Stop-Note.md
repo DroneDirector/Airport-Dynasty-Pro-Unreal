@@ -9,7 +9,13 @@
 **Half-done**
 - MH_078 refit was stopped mid-way: redo it.
 
-**Next, in this order**
+**Next, in this order** (owner 12-04 evening: the A320 first tomorrow)
+0a. A320 cabin pokes through the skin (owner approved the fix): DoorSurround4L/R, DoorSill4L/R, LiningAftGalley at
+    L4/R4, CeilingAft/SoffitAft in the crown, maybe the L1 surround top. Fix in the cabin generator (A319/A321 share it),
+    every part >=1 cm inside the skin, reimport, after-renders beside F:/ADP-Export/a320fix/cab-*.png. ~45 min.
+0b. Then finish the A320 check, FIND ONLY, report to the owner before fixing: cargo doors, gear doors, avionics/GPU/
+    outflow/APU hatches; nose gear "broken in pieces" (model is whole: look at the stand aircraft in Unreal); black flap
+    under the engine (RAT stow in A320Parts.cpp Rest() or reverser doors?). ~45 min.
 1. `bash Tools/make_metahumans_all.sh 78 91 refit` (lock F:/ADP-Logs/mh_build.lock), ~1h45.
 2. Hole check per person (incl. a ground man), then `python Tools/make_people_layers.py all`.
 3. Daylight pictures of 077-091 with headsets (people_shots.sh, fixed 13:00), whole body + closer hair shots.
