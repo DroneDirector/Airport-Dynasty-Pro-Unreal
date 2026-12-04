@@ -4,6 +4,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Engine/Font.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/SkeletalMesh.h"
 #include "AnimationRuntime.h"
@@ -132,15 +133,21 @@ void UADPPilotKit::ShowName(AActor* A, const FString& Who)
 	if (!T) return;   // (no badge: not a pilot, or the part is not imported)
 	float W = 6.0f, H = 1.1f;
 	for (const FName& Tag : T->ComponentTags) { FString S = Tag.ToString(), L, R; if (S.RemoveFromStart(TEXT("BadgeFace=")) && S.Split(TEXT(","), &L, &R)) { W = FCString::Atof(*L); H = FCString::Atof(*R); } }
-	const FString Text = Who.TrimStartAndEnd().ToUpper();   // (badges are engraved in capitals)
-	// letters 5.5 mm tall, smaller for a long name so it stays inside the rim
-	T->SetWorldSize(0.55f);
+	// "L. MARTIN" when the game knows a surname (hired / staff pilots), else the first name; capitals, as engraved badges are
+	FString Text = Who.TrimStartAndEnd(), F, L;
+	if (Text.Split(TEXT(" "), &F, &L, ESearchCase::IgnoreCase, ESearchDir::FromEnd) && !F.IsEmpty() && !L.IsEmpty()) Text = F.Left(1) + TEXT(". ") + L;
+	Text = Text.ToUpper();
+	// as big as the plate allows: the line box = the inner height, so the capitals (~0.6 of a Roboto line) are ~60 % of it,
+	// centred (Roboto's cap middle sits on the line middle); a long name is narrowed to the plate's width, never made lower
+	T->SetWorldSize(H);
+	T->SetXScale(1.f);
+	T->SetHorizSpacingAdjust(T->Font ? 0.22f * T->Font->GetMaxCharHeight() : 0.f);   // (font units: 22 % of a line)   // (open spacing: far away the font's distance field blurs, close letters run together)
 	T->SetText(FText::FromString(Text));
 	const FVector Sz = T->GetTextLocalSize();   // (0, width, height) at this size
 	const float Wd = float(Sz.Y), Ht = float(Sz.Z);
-	const float K = FMath::Min3(1.f, Wd > 0.f ? W / Wd : 1.f, Ht > 0.f ? FMath::Min(H, 0.75f) / Ht : 1.f);
-	if (K < 1.f) T->SetWorldSize(0.55f * K);
-	ADP_LOG(TEXT("PilotKit: badge of %s reads \"%s\" (%.1f x %.1f mm)"), *A->GetName(), *Text, Wd * K * 10.f, Ht * K * 10.f);
+	const float K = Wd > W && Wd > 0.f ? W / Wd : 1.f;
+	T->SetXScale(K);
+	ADP_LOG(TEXT("PilotKit: badge of %s reads \"%s\" (%.1f x %.1f mm line, caps ~%.1f mm, inner %.1f x %.1f mm, width x%.2f)"), *A->GetName(), *Text, Wd * K * 10.f, Ht * 10.f, Ht * 6.f, W * 10.f, H * 10.f, K);
 }
 
 int32 UADPPilotKit::WearOn(AActor* Person)

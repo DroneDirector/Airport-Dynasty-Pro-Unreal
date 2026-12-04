@@ -163,17 +163,17 @@ def badge_text_material():
     # the font's distance field (masked, no glow), the colour from the text component (vertex colour)
     path = PARTS + '/M_PU_BadgeText'
     if eal.does_asset_exist(path):
-        log('M_PU_BadgeText there already'); return
+        eal.delete_asset(path); log('M_PU_BadgeText remade')
     mel = unreal.MaterialEditingLibrary
     m = unreal.AssetToolsHelpers.get_asset_tools().create_asset('M_PU_BadgeText', PARTS, unreal.Material, unreal.MaterialFactoryNew())
     m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED)
-    m.set_editor_property('opacity_mask_clip_value', 0.5)
+    m.set_editor_property('opacity_mask_clip_value', 0.5)   # (the glyph edge: lower fills letters together when far
     f = mel.create_material_expression(m, unreal.MaterialExpressionFontSampleParameter, -500, 100)
     f.set_editor_property('parameter_name', 'Font')
     f.set_editor_property('font', unreal.load_asset('/Engine/EngineFonts/RobotoDistanceField'))
     vc = mel.create_material_expression(m, unreal.MaterialExpressionVertexColor, -500, -150)
-    met = mel.create_material_expression(m, unreal.MaterialExpressionConstant, -300, 0); met.set_editor_property('r', 1.0)
-    rgh = mel.create_material_expression(m, unreal.MaterialExpressionConstant, -300, 60); rgh.set_editor_property('r', 0.35)
+    met = mel.create_material_expression(m, unreal.MaterialExpressionConstant, -300, 0); met.set_editor_property('r', 0.4)   # (part metal: bright in any light, clear on the black plate
+    rgh = mel.create_material_expression(m, unreal.MaterialExpressionConstant, -300, 60); rgh.set_editor_property('r', 0.4)
     mel.connect_material_property(vc, '', unreal.MaterialProperty.MP_BASE_COLOR)
     mel.connect_material_property(met, '', unreal.MaterialProperty.MP_METALLIC)
     mel.connect_material_property(rgh, '', unreal.MaterialProperty.MP_ROUGHNESS)
