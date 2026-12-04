@@ -994,7 +994,21 @@ def render(objs, fit, pilots, M):
             for p in me.polygons: p.use_smooth = True
             if k == 'cloth':
                 me.materials.append(shirt); me.materials.append(trou)
-                for p in me.polygons: p.material_index = 1 if p.center.z * 100 < waist else 0
+                # colour by the outfit's own pieces (shirt / trousers / belt / shoes are separate shells), never by a
+                # height line: a line cuts whole triangles and draws a fake saw-tooth hem
+                V = np.round(np.array(d[k]['v']), 3); T = np.array(d[k]['t'])
+                _, inv = np.unique(V, axis=0, return_inverse=True); inv = inv.ravel(); par = np.arange(inv.max() + 1)
+                def root(x):
+                    while par[x] != x: par[x] = par[par[x]]; x = par[x]
+                    return x
+                for a, b, c in inv[T]:
+                    ra = root(a); par[root(b)] = ra; par[root(c)] = ra
+                shell = np.array([root(x) for x in inv[T[:, 0]]])
+                dark = {}
+                for s in np.unique(shell):
+                    z = V[T[shell == s].ravel(), 2]
+                    dark[s] = z.max() < waist + 4   # trousers, shoes, belt end below the hem; the shirt reaches the collar
+                for i, p in enumerate(me.polygons): p.material_index = 1 if dark[shell[i]] else 0
             else: me.materials.append(skin)
             o = bpy.data.objects.new('pv_' + k, me); sc.collection.objects.link(o); made.append(o)
         for item, p in ent['parts'].items():
