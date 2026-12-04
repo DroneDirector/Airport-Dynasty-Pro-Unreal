@@ -1,3 +1,24 @@
+## 12-04 ~19:15 stop (owner: the rest of the ground crew tomorrow)
+
+**Done**
+- Headset drawn and facing right (4d488394, 1e8a8ca1): cups on the ears, band over the top, boom at the mouth.
+- Photo shoots at a fixed 13:00, never the PC clock (72475021): sim clock set + held, sky recaptured, few clouds.
+  MH_076 pictures retaken in daylight: F:/ADP-Pictures/people/MH_076_ground_*.png.
+- MH_077 refitted with the new ground clothes.
+
+**Half-done**
+- MH_078 refit was stopped mid-way: redo it.
+
+**Next, in this order**
+1. `bash Tools/make_metahumans_all.sh 78 91 refit` (lock F:/ADP-Logs/mh_build.lock), ~1h45.
+2. Hole check per person (incl. a ground man), then `python Tools/make_people_layers.py all`.
+3. Daylight pictures of 077-091 with headsets (people_shots.sh, fixed 13:00), whole body + closer hair shots.
+4. Headset off/on by IK hand with fades, together with to-do 403 (pilot cap/sunglasses), one shared system.
+Later on his word: stress test, release 0.20.3, cinematic test check (now starts at 13:00, not run).
+
+**Testing issues**: MH_076 views into sleeves/collar/boots (masks can't close, not fixed); December sun low
+(soft light at 13:00, date not changed); cinematic test at 13:00 not run.
+
 ## 12-04 ~18:00 stop (owner: stop after the MH_076 run, wait for his command; no stress test, no publish today)
 Done:
 - Ground crew clothes (commit 521b56c2): GroundOutfit (copy of PilotOutfit: navy shirt, black trousers, its shoes hidden under the boots), boots, yellow vest now really textured (M_ADP_HiVisVest). Bug fixed: after_build never saved the re-materialed vest, so every ground vest stayed grey on disk.
