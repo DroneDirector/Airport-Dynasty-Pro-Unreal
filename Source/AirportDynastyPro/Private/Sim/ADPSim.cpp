@@ -19,6 +19,7 @@
 #include "Containers/Ticker.h"
 #include "Async/Async.h"
 #include "PerfLog.h"
+#include "Site.h"
 
 // -SimSelfTest: a test module (every 60 s, 2 days of catch-up), the career "closed" 3 days ago - checks the catch-up
 // stops at the module's limit, runs in steps without stalling, then goes live; logs the counts and closes the game
@@ -48,6 +49,21 @@ void UADPSim::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	ClockBaseSim = ClockBaseReal = FDateTime::UtcNow();
 	ADP_LOG(TEXT("Sim: the simulation core is up (real clock, speed %.1f)"), SpeedFactor);
+	// -ShotHour=H (photo shoots, cinematic test): the game clock itself at H site time before the world loads, so the sun, the
+	// sky light's first capture, the lamps and everything else reading Now() agree (owner 12-04: shoots never use the PC's
+	// clock - an 18:59 run gave night pictures: the sky light was captured in the dark). -PhotoTour holds it still.
+	{
+		float H = -1.f;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ShotHour="), H) && H >= 0.f)
+		{
+			H = FMath::Clamp(H, 0.f, 23.99f);
+			const FDateTime U = FDateTime::UtcNow();
+			SetClock(U.GetDate() + FTimespan::FromHours(H - ADPSite::UtcOffsetHours(U)));
+			if (FParse::Param(FCommandLine::Get(), TEXT("PhotoTour"))) SetSpeed(0.0);
+			const FDateTime L = Now() + FTimespan::FromHours(ADPSite::UtcOffsetHours(Now()));
+			ADP_LOG(TEXT("Sim: clock set for the shot (-ShotHour=%.2f): %s site time%s"), H, *L.ToString(TEXT("%Y-%m-%d %H:%M")), SpeedFactor == 0.0 ? TEXT(", held still") : TEXT(""));
+		}
+	}
 	ADPWorldData::Load();   // (the airports and aircraft types, on a background thread)
 	ADPWeather::Start();    // (the real world's weather, every 15 minutes)
 	CareerSelfTest();

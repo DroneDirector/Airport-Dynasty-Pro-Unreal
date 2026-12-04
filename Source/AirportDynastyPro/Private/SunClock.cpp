@@ -107,6 +107,9 @@ void ASunClock::Update()
 	if (HourOverride >= 0) { const FDateTime D = When.GetDate(); When = D + FTimespan::FromHours(FMath::Clamp(HourOverride, 0.f, 23.999f) - ADPSite::UtcOffsetHours(When)); }   // (the hour shown is the site's local time: Site.h)
 	SunAt(When, Lat, Lon, El, Az);
 	SunElevation = float(El);
+	// a big change of the sun (a test or shoot setting the hour): the sky light captured again now, not up to 2 minutes later
+	// (12-04: the people pictures at 13:00 kept the night sky captured at load and came out dark)
+	{ static float CapturedEl = -1000.f; if (FMath::Abs(SunElevation - CapturedEl) > 5.f) { CapturedEl = SunElevation; SkyClock = 1000.f; } }
 	ADirectionalLight* Sun = Cast<ADirectionalLight>(UGameplayStatics::GetActorOfClass(this, ADirectionalLight::StaticClass()));
 	if (!Sun) return;
 	// the world's x runs along the runway (its heading from north), y to its right, z up; the light shines from the sun

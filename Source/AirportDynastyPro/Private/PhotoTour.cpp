@@ -1,6 +1,7 @@
 // Photo mode: set views of the airport, each a picture without the interface, then the game closes.
 #include "PhotoTour.h"
 #include "TerminalPlan.h"
+#include "Sim/ADPSim.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
@@ -89,7 +90,10 @@ void APhotoTour::Tick(float Dt)
 		// (-ShotHour=, as the cinematic test takes it, or -SunHour=: never the PC's own clock - owner 12-04, evening pictures were dark)
 		float H = 13.f; if (!FParse::Value(FCommandLine::Get(), TEXT("ShotHour="), H)) FParse::Value(FCommandLine::Get(), TEXT("SunHour="), H);
 		ASunClock::HourOverride = FMath::Clamp(H, 0.f, 23.99f); ASunClock::Refresh();
-		ADP_LOG(TEXT("PhotoTour: the sun held at %.2f h"), ASunClock::HourOverride);
+		{ const UADPSim* Sim = UADPSim::Get(this); const FDateTime N = Sim ? Sim->Now() : FDateTime::UtcNow();
+		  ADP_LOG(TEXT("PhotoTour: the sun held at %.2f h (sim clock %s UTC, speed %.1f; sun %.1f deg)"), ASunClock::HourOverride, *N.ToString(TEXT("%H:%M")), Sim ? Sim->Speed() : -1.0, ASunClock::SunElevation); }
+		// bright midday for the people (owner 12-04): the weather held at few clouds, not the live report of the PC's hour
+		ASunClock::HoldTheme(1);
 	}
 	if (Who.Num()) { PeopleTick(); return; }
 	const int32 Want = Clock < Settle ? -1 : FMath::FloorToInt((Clock - Settle) / Each);
