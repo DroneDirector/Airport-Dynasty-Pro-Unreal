@@ -1,5 +1,5 @@
 # The pilot uniform into Unreal (owner 12-03): run headless in the editor, no person is rebuilt.
-#   UnrealEditor-Cmd AirportDynastyPro.uproject -ExecutePythonScript="Tools/pilot_uniform_unreal.py [check=MH_060_pilot]" -unattended -nullrhi
+#   UnrealEditor-Cmd AirportDynastyPro.uproject -ExecutePythonScript="Tools/pilot_uniform_unreal.py [check=MH_060_pilot]" -unattended -RenderOffscreen -dx12  (check: -nullrhi crashes the MetaHuman spawn; add only=check to skip the import)
 # 1. /Game/Outfits/BusinessCasualOutfit copied to /Game/Outfits/PilotOutfit (the original untouched; owner 12-03 18:47:
 #    copy, not rename), its wardrobe item named WI_OA_PilotOutfit, the copy's trousers material (MI_Pants) made black.
 # 2. The uniform add-ons (Art/PilotUniform/make_pilot_uniform.py -> F:/ADP-Work/pilot-uniform/*.glb, one shape per pilot)
