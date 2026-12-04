@@ -13,6 +13,7 @@ import json, os, stat, struct, sys
 import unreal
 
 REPO = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()).rstrip('/')
+PLACE_PILOTS = json.load(open(os.path.join(REPO, 'Data', 'pilot-uniform-placement.json'))).get('pilots', {})
 SRC, DST = '/Game/Outfits/BusinessCasualOutfit', '/Game/Outfits/PilotOutfit'
 WI_SRC, WI = DST + '/WI_OA_BusinessCasualOutfit', DST + '/WI_OA_PilotOutfit'
 PARTS = '/Game/People/PilotUniform'
@@ -156,6 +157,8 @@ def write_json(fit, found, ax):
             axes = [[c * sc[i] for c in cols[i]] for i in range(3)]
             parts.append({'part': part, 'mesh': a.get_path_name(), 'bone': p['bone'], 'loc': p['location_cm'], 'axes': axes})
             if part in OUT_CM: parts[-1]['out_cm'] = OUT_CM[part]
+            own = PLACE_PILOTS.get(name, {}).get(part, {})   # 12-04: one pilot's own lift (Data/pilot-uniform-placement.json 'pilots')
+            if 'out_cm' in own: parts[-1]['out_cm'] = float(own['out_cm'])
             if part in TILT_DEG: parts[-1]['tilt_deg'] = TILT_DEG[part]
         out['pilots'][name] = {'rank': e['rank'], 'sunglasses': pid not in SUN_NOT, 'parts': parts}
     txt = json.dumps(out, indent=1)

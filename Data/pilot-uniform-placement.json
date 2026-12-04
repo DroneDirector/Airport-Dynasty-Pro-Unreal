@@ -2,8 +2,30 @@
  "about": "Per-sex placement of the pilot chest parts, read by Art/PilotUniform/make_pilot_uniform.py when it fits the parts to each pilot's shirt (bind pose). Sex = Data/people-roster.json 'female'. up_cm moves the part's place up (+) or down (-) the chest before it is fitted to the shirt; the 2.5 mm badge lift (out_cm) stays as it is. Owner 12-04: women's wings up off the bust onto the flat upper chest under the collar line; name badge and crew ID card together down under the bust onto the flat front.",
  "male": {},
  "female": {
-  "Wings": {"up_cm": 7.0},
-  "NameBadge": {"up_cm": -14.0},
-  "CrewID": {"up_cm": -14.0}
+  "Wings": {
+   "up_cm": 7.0
+  },
+  "NameBadge": {
+   "up_cm": -14.0
+  },
+  "CrewID": {
+   "up_cm": -14.0
+  }
+ },
+ "about_pilots": "'pilots': one pilot's own entry, part by part over the sex entry (x_cm moves the part toward the person's left (+)); out_cm = extra lift along the part's normal at run time (Tools/pilot_uniform_unreal.py -> PilotKit). 12-04 MH_069: wings 2 cm in from the shoulder curve (the outer tip was sunk in the posed shirt) with a 2.5 mm lift; badge and ID 5.5 cm up, to just under the bust (they sat at the waist).",
+ "pilots": {
+  "MH_069_pilot": {
+   "Wings": {
+    "up_cm": 7.0,
+    "x_cm": -2.0,
+    "out_cm": 0.25
+   },
+   "NameBadge": {
+    "up_cm": -8.5
+   },
+   "CrewID": {
+    "up_cm": -8.5
+   }
+  }
  }
 }

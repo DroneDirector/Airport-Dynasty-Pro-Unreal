@@ -48,4 +48,12 @@ public:
 	 *  for the face. Returns a one-line report per LOD (sections matched, triangles before -> after) or the failure. */
 	UFUNCTION(BlueprintCallable, Category = "ADP|Clothes")
 	static FString StripHiddenFaces(UObject* Mesh, UTexture2D* Map, float MaxCullValue, float MinKeepValue, float MaxShrinkDistance, bool SkinSlotsOnly);
+
+	/** Head over body at the front of the neck (12-04, women pilots: MH_069's face mesh ended 0.6 cm behind and 0.56 cm above
+	 *  the body's top edge at the front centre, so the open V showed a slit). On a BUILT person, after StripHiddenFaces: the face's
+	 *  lowest skin at the front of the neck is lowered until it reaches WantOverlap cm below the body's front top edge and brought
+	 *  forward to Clear cm in front of the body skin, faded out over Band cm upward and from HalfWidth to 2*HalfWidth cm sideways;
+	 *  every LOD. Returns a one-line report. */
+	UFUNCTION(BlueprintCallable, Category = "ADP|Clothes")
+	static FString OverlapNeckSeam(UObject* FaceMesh, UObject* BodyMesh, float WantOverlap, float Clear, float Band, float HalfWidth);
 };

@@ -243,13 +243,15 @@ def pilot_frames(P):
                     bvhs=[P['bf'], P['bc']])
     rz = cast([P['bc']], Vector((10, 0, 260)), Vector((0, 0, -1)), 400)[0].z
     # per-sex offsets (Data/pilot-uniform-placement.json; the sex = Data/people-roster.json 'female'): up_cm moves a part up the chest
-    off = PLACE.get('female' if P['female'] else 'male', {})
+    off = dict(PLACE.get('female' if P['female'] else 'male', {}))
+    off.update(PLACE.get('pilots', {}).get('MH_%s_pilot' % P['pid'], {}))   # 12-04: one pilot's own entry (part by part) wins
     dz = lambda part: float(off.get(part, {}).get('up_cm', 0.0))
+    dx = lambda part: float(off.get(part, {}).get('x_cm', 0.0))
     for name, x in (('Wings', 9.0), ('NameBadge', -9.0)):
-        o, U, V, N = chest_frame(P, x, rz - 14 + dz(name), Vector((1, 0, 0)))
+        o, U, V, N = chest_frame(P, x + dx(name), rz - 14 + dz(name), Vector((1, 0, 0)))
         F[name] = dict(o=o - U * 3.75 if name == 'Wings' else o - U * 3.5, U=U, V=V, N=N,
                        L=7.5 if name == 'Wings' else 7.0, us=np.linspace(0, 1, 16), vs=np.linspace(-1.0, 1.0, 5), bvhs=[P['bc']])
-    o, U, V, N = chest_frame(P, -9.0, rz - 16.0 + dz('CrewID'), Vector((0, 0, -1)))   # clip on the right breast pocket edge, under the badge
+    o, U, V, N = chest_frame(P, -9.0 + dx('CrewID'), rz - 16.0 + dz('CrewID'), Vector((0, 0, -1)))   # clip on the right breast pocket edge, under the badge
     F['CrewID'] = dict(o=o, U=U, V=V, N=N, L=12.0, us=np.linspace(0, 1, 14), vs=np.linspace(-2.7, 2.7, 7), bvhs=[P['bc']])
     for k, f in F.items():
         uu, vv = np.meshgrid(f['us'] * f['L'], f['vs'], indexing='ij')

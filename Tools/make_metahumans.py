@@ -683,6 +683,7 @@ def dress(ch, spec, info, rng):
         if p.name in ('Greyness', 'Grayness', 'GreyAmount'): p.set_float(value=spec['grey'])
     prim, sec = spec['colours']
     _WORN[ch.get_name()] = (spec.get('role'), spec['colours'], layers)   # (read by after_build)
+    if spec.get('female') and spec.get('role') == 'pilot': _NECK_SEAM.add(ch.get_name())   # (12-04, after_build)
     log('%s outfit parameters: %s' % (ch.get_name(), ', '.join(str(p.name) for p in params(outfit))))
     for p in params(outfit):
         n = str(p.name).lower()
@@ -729,6 +730,7 @@ def build_and_save(ch, name):
 #    the default garment's shorts came through the jeans -> the shorts' slot drawn with the jeans' material; the t-shirt's
 #    B_diffuse_color_1 kept the garment's light blue -> the role's navy on both colour layers.
 _WORN = {}
+_NECK_SEAM = set()
 VEST = '/Game/Outfits/V-Y/WI_V-Y'
 VEST_MATERIAL = '/Game/Outfits/V-Y/V-Y/Material/Material_010'
 
@@ -844,6 +846,14 @@ def after_build(name):
             fix_hair_lods(a)
     role, cols, layers = _WORN.get(name, (None, None, ()))
     strip_head_skin(name, base, layers)
+    if name in _NECK_SEAM:
+        # 12-04 women pilots: the face's lowest skin ended behind and above the body's top edge at the front of the neck
+        # (MH_069: 0.6 cm behind, 0.56 cm above), a slit in the open V; overlap it 1.5 cm like MH_060's own build
+        face = unreal.load_asset('%s/Face/SKM_%s_FaceMesh' % (base, name))
+        body = unreal.load_asset('%s/Body/SKM_%s_BodyMesh' % (base, name))
+        if face and body:
+            log('%s neck seam: %s' % (name, unreal.ADPClothTools.overlap_neck_seam(face, body, 1.5, 0.1, 4.0, 3.0)[-700:]))
+            eal.save_loaded_asset(face, False)
     if role == 'fire': fire_colours(name, base)
     if role == 'ground':
         prim = unreal.LinearColor(cols[0][0], cols[0][1], cols[0][2], 1)

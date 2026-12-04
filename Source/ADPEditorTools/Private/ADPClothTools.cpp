@@ -6,6 +6,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/Texture2D.h"
 #include "Rendering/SkeletalMeshModel.h"
+#include "MeshDescription.h"
 
 IMPLEMENT_MODULE(FDefaultModuleImpl, ADPEditorTools);
 
@@ -226,4 +227,88 @@ FString UADPClothTools::StripHiddenFaces(UObject* Asset, UTexture2D* Map, float 
 	}
 	Mesh->MarkPackageDirty();
 	return R;
+}
+
+// 12-04: women pilots' open V showed a slit at the bottom of the neck - the face mesh's lowest skin ended behind and above
+// the body's top edge (MH_069: 0.6 cm behind, 0.56 cm above; MH_060 overlaps 1.7 cm). The face's bottom band at the front
+// of the neck is lowered and brought forward so it overlaps the body by WantOverlap cm, just in front of the body skin.
+static float AdpSmooth(float E0, float E1, float X)
+{
+	const float T = FMath::Clamp((X - E0) / FMath::Max(E1 - E0, 1e-4f), 0.f, 1.f);
+	return T * T * (3.f - 2.f * T);
+}
+
+FString UADPClothTools::OverlapNeckSeam(UObject* FaceAsset, UObject* BodyAsset, float WantOverlap, float Clear, float Band, float HalfWidth)
+{
+	USkeletalMesh* Face = Cast<USkeletalMesh>(FaceAsset);
+	USkeletalMesh* Body = Cast<USkeletalMesh>(BodyAsset);
+	if (!Face || !Body || !Body->HasMeshDescription(0)) return TEXT("no face/body mesh description");
+	const FMeshDescription* BMD = Body->GetMeshDescription(0);
+	if (!BMD || BMD->IsEmpty()) return TEXT("body mesh description empty");
+	// Body front-centre top edge and the body skin in front of the neck (points kept for the per-point clearance below)
+	TArray<FVector3f> BP;
+	float ZB = -1e9f;
+	{
+		TVertexAttributesConstRef<FVector3f> Pos = BMD->GetVertexPositions();
+		for (const FVertexID V : BMD->Vertices().GetElementIDs())
+		{
+			const FVector3f P = Pos[V];
+			if (P.Y > 2.f && FMath::Abs(P.X) < 2.f * HalfWidth + 1.f) BP.Add(P);
+			if (P.Y > 2.f && FMath::Abs(P.X) < 1.5f) ZB = FMath::Max(ZB, P.Z);
+		}
+	}
+	if (ZB < -1e8f) return TEXT("no body front edge");
+	auto BodyFrontY = [&BP](float X, float Z, float R) { float Y = -1e9f; for (const FVector3f& P : BP) if (FMath::Abs(P.X - X) < R && FMath::Abs(P.Z - Z) < R) Y = FMath::Max(Y, P.Y); return Y; };
+	FString Rep = FString::Printf(TEXT("body front top z %.2f; "), ZB);
+	bool bAny = false;
+	FScopedSkeletalMeshPostEditChange Scope(Face);
+	Face->InvalidateDeriveDataCacheGUID();
+	for (int32 L = 0; L < Face->GetLODNum(); ++L)
+	{
+		if (!Face->HasMeshDescription(L)) { Rep += FString::Printf(TEXT("LOD%d no MD; "), L); continue; }
+		const FMeshDescription* Src = Face->GetMeshDescription(L);
+		if (!Src || Src->IsEmpty()) continue;
+		FMeshDescription MD = *Src;
+		TVertexAttributesRef<FVector3f> Pos = MD.GetVertexPositions();
+		// Face bottom at the front centre, and the bottom profile across the front (0.5 cm columns)
+		float ZF = 1e9f, YF = 0.f;
+		const int32 NB = FMath::CeilToInt(4.f * HalfWidth / 0.5f) + 3;
+		TArray<float> Bottom; Bottom.Init(1e9f, NB);
+		auto Col = [&](float X) { return FMath::Clamp(FMath::FloorToInt((X + 2.f * HalfWidth + 0.5f) / 0.5f), 0, NB - 1); };
+		for (const FVertexID V : MD.Vertices().GetElementIDs())
+		{
+			const FVector3f P = Pos[V];
+			if (P.Y <= 2.f || FMath::Abs(P.X) > 2.f * HalfWidth + 0.5f) continue;
+			Bottom[Col(P.X)] = FMath::Min(Bottom[Col(P.X)], P.Z);
+			if (FMath::Abs(P.X) < 1.5f && P.Z < ZF) { ZF = P.Z; YF = P.Y; }
+		}
+		if (ZF > 1e8f) { Rep += FString::Printf(TEXT("LOD%d no front edge; "), L); continue; }
+		const float Drop = FMath::Max(0.f, ZF - ZB + WantOverlap);
+		const float BY = BodyFrontY(0.f, ZF - Drop, 0.6f);
+		const float DyC = BY > -1e8f ? FMath::Max(0.f, BY + Clear - YF) : 0.f;
+		int32 Moved = 0, Pushed = 0;
+		if (Drop > 0.f || DyC > 0.f)
+		{
+			for (const FVertexID V : MD.Vertices().GetElementIDs())
+			{
+				FVector3f P = Pos[V];
+				const float Wx = 1.f - AdpSmooth(HalfWidth, 2.f * HalfWidth, FMath::Abs(P.X));
+				const float Wy = AdpSmooth(YF - 5.f, YF - 3.f, P.Y);
+				if (Bottom[Col(P.X)] > 1e8f) continue;
+				const float Wz = 1.f - AdpSmooth(0.f, Band, P.Z - Bottom[Col(P.X)]);
+				const float W = Wx * Wy * Wz;
+				if (W <= 0.f) continue;
+				P.Z -= W * Drop; P.Y += W * DyC; ++Moved;
+				const float Y = BodyFrontY(P.X, P.Z, 0.8f);
+				if (Y > -1e8f && P.Y < Y + Clear * W) { P.Y = Y + Clear * W; ++Pushed; }
+				Pos[V] = P;
+			}
+			Face->CreateMeshDescription(L, MoveTemp(MD));
+			Face->CommitMeshDescription(L);
+			bAny = true;
+		}
+		Rep += FString::Printf(TEXT("LOD%d face front bottom y %.2f z %.2f, drop %.2f fwd %.2f, %d moved %d pushed; "), L, YF, ZF, Drop, DyC, Moved, Pushed);
+	}
+	if (bAny) Face->MarkPackageDirty();
+	return Rep;
 }
