@@ -5,11 +5,15 @@
 3. To-do 405: build the terminal gap rooms N1-N7 (two lifts, no chairs on F2, spiral stair, side windows; big
    3.6 m door into the walk-out gate N1-N6; crew badge doors to ramp services + baggage hall; N7 F1 = bus gate for
    remote stands R0-R7). In steps, one builder at a time.
-4. Ground crew MH_078-091 refit, hole checks, light meshes, daylight pictures with headsets (1-3 below).
-5. Headset off/on by IK with to-do 403 (4 below).
-6. After 5: build a NEW WALKING MAP for the whole airport (passenger/crew nav data, paxnav + holomap walls) so the
-   people walk the changed terminal (gap rooms, doors, stairs, lifts, bus gate, old gate stairs gone). Check people
-   really walk the new routes (stair, lifts, big gate doors, bus gate).
+4. To-do 406: build the CREW SECTION (west end of F1, ~62 x 44 m; concept Art/CrewArea/make_concept.py): crew
+   entrance + staff security, 6 changing rooms, lounge + kitchen + TV corner, crew stair + 2 lifts to F2 (wall in
+   front fully open to the corridor), corridor to the apron via the baggage hall to Ramp 9, standby rest room
+   (8 recliners, 4 sleep pods). Owner: high-quality realistic furniture/tables, ALL parts connected.
+5. Ground crew MH_078-091 refit, hole checks, light meshes, daylight pictures with headsets (1-3 below).
+6. Headset off/on by IK with to-do 403 (4 below).
+7. After 6: build a NEW WALKING MAP for the whole airport (passenger/crew nav data, paxnav + holomap walls) so the
+   people walk the changed terminal (gap rooms, crew section, doors, stairs, lifts, bus gate, old gate stairs gone).
+   Check people really walk the new routes (stair, lifts, big gate doors, bus gate, crew section).
 N7 bus gate: ~24 waiting seats along the left + back walls, lane to the apron doors kept clear (owner 12-04: OK).
 
 ## 12-04 ~19:15 stop (owner: the rest of the ground crew tomorrow)
