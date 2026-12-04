@@ -1,3 +1,14 @@
+## 12-04 ~20:15 tomorrow's order (owner: full permission tomorrow, keep working down the list until he says stop)
+
+1. A320 cabin trim fix (0a below).
+2. Finish the A320 check, find only, report first (0b below).
+3. To-do 405: build the terminal gap rooms N1-N7 (two lifts, no chairs on F2, spiral stair, side windows; big
+   3.6 m door into the walk-out gate N1-N6; crew badge doors to ramp services + baggage hall; N7 F1 = bus gate for
+   remote stands R0-R7). In steps, one builder at a time.
+4. Ground crew MH_078-091 refit, hole checks, light meshes, daylight pictures with headsets (1-3 below).
+5. Headset off/on by IK with to-do 403 (4 below).
+Open question for the owner: waiting seats in N7's bus gate (suggested ~24, along the walls, lane kept clear).
+
 ## 12-04 ~19:15 stop (owner: the rest of the ground crew tomorrow)
 
 **Done**
