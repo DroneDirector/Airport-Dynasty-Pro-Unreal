@@ -93,10 +93,12 @@ def upper_hull(u, h):
     return np.interp(u, hu, hh)
 
 # ---------------------------------------------------------------- per-pilot placement frames
-EP_L, EP_W = 13.5, 5.2      # EP_L: longest shoulder-strap run (collar -> shoulder seam) the frame follows; EP_W: widest part
-SL_L, SL_W0, SL_W1 = 8.6, 4.6, 5.2   # slip-on slide (retail 76-86 x 51-57 mm): 86 mm long, 46 mm wide at the collar end, 52 at the sleeve end, 4.5 mm thick
-ST_W = 4.0                    # white shirt-fabric shoulder strap the slide slips onto (the Business Casual shirt has none), button by the collar
-ST_TAB = 2.0                  # owner 12-04: only a short tab of the strap shows between the collar and the slide (was the whole run from the collar: a raised grey block)
+EP_L, EP_W = 11.5, 5.0      # owner 12-04 (2): a straight, flat slide-on board 11.5 cm long (10.0 where the shoulder is shorter), 5.0 cm wide
+EP_LMIN, EP_T = 10.0, 0.45  # shortest board; board thickness 4.5 mm
+EDGE_SLOPE, EDGE_MARGIN = 1.0, 0.5   # shoulder edge = where the shoulder top falls away steeper than 45 deg over 2 cm; the board ends 5 mm inside it
+# (the white shirt strap is no longer a visible part: the board covers it; only its small white button shows at the collar end)
+# per-sex placement offsets of the chest parts (owner 12-04: women's wings up off the bust, badge + ID card under it)
+PLACE = json.load(open(REPO + '/Data/pilot-uniform-placement.json'))
 NU_E, NV_E = 28, 11
 def epaulette_frames(P):
     out = {}
@@ -119,15 +121,27 @@ def epaulette_frames(P):
         while sx < 1.8 and collar_on(R[i0] + Vector((s * sx, 0, 0))): sx += 0.25
         P.setdefault('ep_shift', {})[side] = sx - 0.3
         start = R[i0] + Vector((s * sx, 0, 0))
-        start = P['bc'].ray_cast(Vector((start.x, start.y, 260)), Vector((0, 0, -1)))[0]
-        L = 0; end = start; prev = start
-        for p in R[i0 + 1:]:
-            if abs(p.x) <= abs(start.x) + 0.1: continue
-            if (p.z - prev.z) / max(abs(p.x - prev.x), 1e-3) < -1.0: break     # past 45 deg: the arm
-            seg = (p - prev).length
-            if L + seg > EP_L: end = prev + (p - prev) * ((EP_L - L) / seg); L = EP_L; break
-            L += seg; end = p; prev = p
-        Lp = max(min(L, EP_L), 11.5)   # real 13.5 cm, shorter (down to 11.5) where the shoulder point comes sooner: never down the arm
+        # owner 12-04 (2): the board runs straight across the shoulder top at one depth (the ridge's highest point jumped
+        # front/back on some shirts and turned the board diagonal, off the shoulder); it ends 5 mm inside the shoulder edge
+        y0 = float(np.median([p.y for p in R[i0:] if abs(p.x) <= abs(R[i0].x) + 12.0]))
+        def top(ax):
+            h = P['bc'].ray_cast(Vector((s * ax, y0, 260)), Vector((0, 0, -1)))
+            return h[0]
+        # the cast at y0 may drop into the neck hole near the collar: step out until it lands on the shoulder top
+        x0 = abs(start.x); st = top(x0)
+        while (st is None or st.z < start.z - 3.0) and x0 < abs(start.x) + 3.0:
+            x0 += 0.25; st = top(x0)
+        if st is None: st = start
+        start = st; L = 0.0; end = start; prev = start; hist = []
+        # edge test over a 2 cm baseline (5 mm steps tripped on shirt wrinkles and seams); the first 2 cm never count
+        for ax in np.arange(x0 + 0.5, x0 + 16.01, 0.5):
+            p = top(float(ax))
+            if p is None or p.z < prev.z - 2.0: break
+            if len(hist) >= 4 and (p.z - hist[-4].z) / 2.0 < -EDGE_SLOPE: break
+            L += (p - prev).length; end = p; prev = p
+            if ax - x0 >= 2.0: hist.append(p)   # the collar's own slope (first 2 cm) never counts as the edge
+        run = max(L - EDGE_MARGIN, 0.5)
+        P.setdefault('ep_run', {})[side] = round(run, 2)
         U, V, N = frame(end - start, Vector((0, 0, 1)))
         if V.y < 0: pass    # V points to the back on one side: shapes are made symmetric across V
         # collar end: the strap ends just before the collar (the collar never lies on it). Wherever two cloth sheets lie
@@ -142,11 +156,19 @@ def epaulette_frames(P):
         for uu in np.arange(0.0, 5.01, 0.25):
             if any(double(start + U * float(uu) + V * float(vv)) for vv in np.linspace(-EP_W / 2 - 0.2, EP_W / 2 + 0.2, 11)):
                 cut = uu + 0.35
-        cut = min(cut, Lp - (SL_L + 1.6)) if cut > 0 else 0.0   # always room for the strap's button between collar and slide
+        Lp = min(EP_L, run - cut)
+        if Lp < EP_LMIN:   # short shoulder: the board keeps 10 cm and ends at the edge margin, its collar end over the collar edge
+            Lp = min(EP_LMIN, run); cut = max(0.0, run - Lp)
         P.setdefault('ep_cut', {})[side] = cut
-        start = start + U * cut; Lp = Lp - cut
-        out['Epaulette_' + side] = dict(o=start, U=U, V=V, N=N, L=Lp, L0=EP_L,
-                                        us=np.linspace(0, 1, NU_E), vs=np.linspace(-EP_W / 2, EP_W / 2, NV_E), bvhs=[P['bc']])
+        start = start + U * cut
+        out['Epaulette_' + side] = dict(o=start, U=U, V=V, N=N, L=Lp, L0=EP_L, flat=True,
+                                        us=np.linspace(0, 1, NU_E), vs=np.linspace(-EP_W / 2 - 0.1, EP_W / 2 + 0.1, NV_E), bvhs=[P['bc']])
+    # a pair of boards is one length: the longer one gives up length at its collar end (its shoulder-edge end stays put)
+    m = min(f['L'] for f in out.values())
+    for k, f in out.items():
+        d = f['L'] - m
+        if d > 0.01:
+            f['o'] = f['o'] + f['U'] * d; f['L'] = m; P['ep_cut'][k[-1]] += d
     return out
 
 def chest_frame(P, x, z, Uhint):
@@ -220,15 +242,27 @@ def pilot_frames(P):
     F['Tie'] = dict(o=o, U=U, V=V, N=N, L=Lt, us=np.linspace(0, 1, 90), vs=np.linspace(-2.8, 2.8, 15),
                     bvhs=[P['bf'], P['bc']])
     rz = cast([P['bc']], Vector((10, 0, 260)), Vector((0, 0, -1)), 400)[0].z
+    # per-sex offsets (Data/pilot-uniform-placement.json; the sex = Data/people-roster.json 'female'): up_cm moves a part up the chest
+    off = PLACE.get('female' if P['female'] else 'male', {})
+    dz = lambda part: float(off.get(part, {}).get('up_cm', 0.0))
     for name, x in (('Wings', 9.0), ('NameBadge', -9.0)):
-        o, U, V, N = chest_frame(P, x, rz - 14, Vector((1, 0, 0)))
+        o, U, V, N = chest_frame(P, x, rz - 14 + dz(name), Vector((1, 0, 0)))
         F[name] = dict(o=o - U * 3.75 if name == 'Wings' else o - U * 3.5, U=U, V=V, N=N,
                        L=7.5 if name == 'Wings' else 7.0, us=np.linspace(0, 1, 16), vs=np.linspace(-1.0, 1.0, 5), bvhs=[P['bc']])
-    o, U, V, N = chest_frame(P, -9.0, rz - 16.0, Vector((0, 0, -1)))   # clip on the right breast pocket edge, under the badge
+    o, U, V, N = chest_frame(P, -9.0, rz - 16.0 + dz('CrewID'), Vector((0, 0, -1)))   # clip on the right breast pocket edge, under the badge
     F['CrewID'] = dict(o=o, U=U, V=V, N=N, L=12.0, us=np.linspace(0, 1, 14), vs=np.linspace(-2.7, 2.7, 7), bvhs=[P['bc']])
     for k, f in F.items():
         uu, vv = np.meshgrid(f['us'] * f['L'], f['vs'], indexing='ij')
         f['H'] = field(f['bvhs'], f['o'], f['U'], f['V'], f['N'], f['us'] * f['L'], f['vs'])
+        if f.get('flat'):
+            # owner 12-04 (2): a rigid flat board. Its plane = the best fit to the shirt under its footprint, then raised until
+            # the highest shirt point under it is GAP (+0.2 mm) below its underside: it rests on the shoulder, never in it
+            m = ~np.isnan(f['H'])
+            c = np.linalg.lstsq(np.c_[np.ones(m.sum()), uu[m], vv[m]], f['H'][m], rcond=None)[0]
+            U2 = (f['U'] + f['N'] * float(c[1])).normalized(); N2 = U2.cross(f['V'] + f['N'] * float(c[2])).normalized()
+            f['o'] = f['o'] + f['N'] * float(c[0]); f['U'], f['V'], f['N'] = U2, N2.cross(U2), N2
+            f['H'] = field(f['bvhs'], f['o'], f['U'], f['V'], f['N'], f['us'] * f['L'], f['vs'])
+            f['z0'] = float(np.nanmax(f['H'])) + GAP + 0.02
         if f.get('hull'):
             cen = np.abs(f['vs']) <= 1.6
             col = np.where(f['us'] * f['L'] <= 6.0, np.nanmax(f['H'][:, cen], axis=1), np.nanmax(f['H'], axis=1))
@@ -448,35 +482,26 @@ def dense(outline, step=0.4):
         for k in range(n): out.append((a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n))
     return out
 
-def build_epaulette(name, S, us, vs, bars, M, L=EP_L):
-    # shirt shoulder strap (white cotton, 4.0 cm wide, 0.8 mm thick, 0.3 mm higher than the slide's underside so no faces
-    # share a plane) from the collar end to 5 mm inside the slide; small white button 1.0 cm by the collar.
-    # Slip-on slide 8.6 cm long, 4.6 -> 5.2 cm wide (collar -> sleeve), 4.5 mm thick, navy wool, at the shoulder seam end,
-    # gold bars near the sleeve end. Materials: 0 wool, 1 braid, 2 cotton (strap + button).
-    mb = MB(); zf = lambda x, y: float(sample_S(S, us, vs, np.array([min(max(x, 0.0), L) / L]), np.array([y]))[0])
-    x0s = L - SL_L
-    out = dense(rounded_rect(x0s, L, -SL_W1 / 2, SL_W1 / 2, 0.6), 0.4)
-    out = [(x, y * (SL_W0 + (SL_W1 - SL_W0) * (x - x0s) / SL_L) / SL_W1) for x, y in out]   # taper toward the collar
-    slab(mb, out, lambda x, y: zf(x, y), lambda x, y: zf(x, y) + 0.45, 0, 0, 0, 0.5, bevel=0.03)
-    for k in range(bars):   # bars: 0.8 cm wide, 0.45 cm apart, first 1.0 cm from the sleeve end; 1.0 mm proud of the slide
-        x1 = L - 1.0 - k * 1.25; xa = x1 - 0.8
-        hw = (SL_W0 + (SL_W1 - SL_W0) * (xa - x0s) / SL_L) / 2 - 0.12
+def build_epaulette(name, z0, bars, M, L):
+    # owner 12-04 (2): slip-on slide as a straight, flat board (no bend): L long (11.5 cm, 10 on short shoulders), 5.0 cm
+    # wide, 4.5 mm thick, rounded corners, navy wool, underside on the plane z0 of its frame; gold bars near the sleeve end
+    # (0.8 cm wide, 0.45 cm apart, first 1.0 cm from the end, 1.0 mm proud); the shirt strap under it is not modelled
+    # (covered), only its 9 mm white button shows on the board's collar end. Materials: 0 wool, 1 braid, 2 cotton (button).
+    mb = MB()
+    out = dense(rounded_rect(0.0, L, -EP_W / 2, EP_W / 2, 0.6), 0.4)
+    slab(mb, out, lambda x, y: z0, lambda x, y: z0 + EP_T, 0, 0, 0, 0.5, bevel=0.03)
+    for k in range(bars):
+        x1 = L - 1.0 - k * 1.25; xa = x1 - 0.8; hw = EP_W / 2 - 0.12
         bo = dense(rounded_rect(xa, x1, -hw, hw, 0.12, 3), 0.35)
         n0 = len(mb.v)
-        slab(mb, bo, lambda x, y: zf(x, y) + 0.40, lambda x, y: zf(x, y) + 0.55, 1, 1, 1, 1.0, bevel=0.08)
+        slab(mb, bo, lambda x, y: z0 + EP_T - 0.05, lambda x, y: z0 + EP_T + 0.10, 1, 1, 1, 1.0, bevel=0.08)
         for i in range(n0, len(mb.v)):   # braid UV: U along the bar (1 tile / cm), V across the bar (0..1)
             x, y, _ = mb.v[i]; mb.uv[i] = (y, (x - xa) / 0.8)
-    s0 = len(mb.v)
-    xs = max(0.0, x0s - ST_TAB)   # (12-04: the strap starts ST_TAB before the slide, not at the collar: mostly hidden under the board)
-    so = dense([(x, y) for x, y in rounded_rect(xs, x0s + 0.5, -ST_W / 2, ST_W / 2, 0.5)], 0.4)
-    so = [(x, y * (1.0 - 0.35 * max(0.0, 1.0 - (x - xs) / 1.2) ** 2)) for x, y in so]   # collar end slightly rounded-pointed
-    slab(mb, so, lambda x, y: zf(x, y) + 0.03, lambda x, y: zf(x, y) + 0.11, 2, 2, 2, 0.5, bevel=0.03)
-    bx = xs + 0.75
-    bo = [(bx + 0.5 * math.cos(a), 0.5 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)]
-    slab(mb, bo, lambda x, y: zf(x, y) + 0.08, lambda x, y: zf(x, y) + 0.30 - 0.08 * ((x - bx) ** 2 + y ** 2) / 0.25,
+    bx = 0.9
+    bo = [(bx + 0.45 * math.cos(a), 0.45 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)]
+    slab(mb, bo, lambda x, y: z0 + EP_T - 0.05, lambda x, y: z0 + EP_T + 0.22 - 0.08 * ((x - bx) ** 2 + y ** 2) / 0.2025,
          2, 2, 2, 1.0, bevel=0.12)
-    o = obj_from(name, mb.v, mb.f, mb.uv, M, mb.m); o['strap_n'] = s0
-    return o
+    return obj_from(name, mb.v, mb.f, mb.uv, M, mb.m)
 
 TIE_LIFT = {}
 KB = 4.5                      # knot length along the tie (cm)
@@ -683,10 +708,10 @@ def main():
                   'knot, dimple and blade are one continuous mesh. A small hidden steel clip (material 1) sits behind the knot '
                   'on the collar closure behind the top button. The knot is rigid; only the blade follows the shirt. Black satin '
                   '(sRGB 0.015, roughness 0.3): a dark tie is the airline standard.',
-           'epaulette': 'pilot shirts have shoulder loops: a white 40 mm shirt-fabric strap runs from the shoulder seam toward the '
-                        'collar with a 10 mm white button at the collar end; the navy slip-on slide (86 mm long, 52 mm wide at the '
-                        'sleeve end, 46 mm at the collar end, 4.5 mm thick, gold bars near the sleeve end) covers it from the '
-                        'sleeve end. The shirt mesh has no loop, so the strap is modelled on top of it.',
+           'epaulette': 'owner 12-04 (2): navy slip-on board, straight and flat (rigid, no bend), 115 mm long (100 on short '
+                        'shoulders), 50 mm wide, 4.5 mm thick, gold bars near the sleeve end, from just beside the collar to 5 mm '
+                        'inside the shoulder edge, on clavicle; it covers the shirt strap (not modelled), whose 9 mm white button '
+                        'shows at the collar end.',
            'ranks': 'even id captain (4 bars), odd id first officer (3 bars); Data/people-roster.json has no rank field', 'pilots': {}}
     bones = {'Epaulette_L': 'clavicle_l', 'Epaulette_R': 'clavicle_r', 'Tie': 'spine_05', 'TieBar': 'spine_05',
              'Wings': 'spine_05', 'NameBadge': 'spine_05', 'CrewID': 'spine_05', 'CollarFill': 'spine_05'}
@@ -703,7 +728,9 @@ def main():
             base = item.split('_')[0]; nm = '%s_MH_%s' % (item, pid)
             Sp = conform(f); us, vs, L = f['us'], f['vs'], f['L']; HF[0] = make_hf(f, Sp)
             if base == 'Epaulette':
-                o = build_epaulette(nm, Sp, us, vs, 4 if rank == 'captain' else 3, [M['wool'], M['braid'], M['cotton']], L)
+                o = build_epaulette(nm, f['z0'], 4 if rank == 'captain' else 3, [M['wool'], M['braid'], M['cotton']], L)
+                recalc(o); rs = 'flat board %.1f cm, underside %.2f cm over the fitted plane, shoulder run %.1f cm, collar cut %.2f cm' % (
+                    L, f['z0'], P['ep_run'][item[-1]], P['ep_cut'][item[-1]])
             elif base == 'Tie':
                 SNAPLOG.append('%s %s' % (nm, knot_setup(nm, P, f)))
                 for ks in (1.0,):   # (narrowing the knot was tried in pass 5: no help, the collar tips lie below the knot)
@@ -716,7 +743,7 @@ def main():
             elif base == 'NameBadge': o = build_plate(nm, Sp, us, vs, L, badge_outline, 0.2, [M['enamel'], M['metal']], mi_side=1)
             else:
                 o = build_plate(nm, Sp, us, vs, L, card_outline, 0.1, [M['card'], M['enamel']], mi_side=1, uvs=1.0); fix_card_uv(o)
-            if base != 'Tie': recalc(o); rs = snap(o, f, P, base)
+            if base not in ('Tie', 'Epaulette'): recalc(o); rs = snap(o, f, P, base)
             objs[nm] = o
             SNAPLOG.append('%s %s' % (nm, rs)); print('ADP part', nm, round(time.time() - T0, 1), flush=True)
             R = Matrix((f['U'], f['V'], f['N'])).transposed(); q = R.to_quaternion(); loc = f['o']
@@ -932,6 +959,8 @@ def check_and_place(objs, fit, pilots, report):
                 if h[0] is not None and h[3] < 3.0:
                     if item == 'Tie' and v.co.x * 100 < KB + 1.8 and h[3] < 2.92: nknot += 1
                     else: nunder += 1
+            if not sds:
+                report.append('%s %-12s NO underside point over the shirt found (check not possible)' % (pname, item)); print('ADP no underside', pname, item); continue
             p['clearance_mm'] = [round(dmin * 10, 2), round(dmax * 10, 2)]; p['clearance_p99_mm'] = round(float(np.percentile(sds, 99)) * 10, 2)
             p['over_2mm_pct'] = round(100.0 * sum(1 for x in sds if x > 0.2) / max(len(sds), 1), 1)
             p['verts_under_shirt'] = nunder

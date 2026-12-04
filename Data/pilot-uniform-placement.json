@@ -1,0 +1,9 @@
+{
+ "about": "Per-sex placement of the pilot chest parts, read by Art/PilotUniform/make_pilot_uniform.py when it fits the parts to each pilot's shirt (bind pose). Sex = Data/people-roster.json 'female'. up_cm moves the part's place up (+) or down (-) the chest before it is fitted to the shirt; the 2.5 mm badge lift (out_cm) stays as it is. Owner 12-04: women's wings up off the bust onto the flat upper chest under the collar line; name badge and crew ID card together down under the bust onto the flat front.",
+ "male": {},
+ "female": {
+  "Wings": {"up_cm": 7.0},
+  "NameBadge": {"up_cm": -14.0},
+  "CrewID": {"up_cm": -14.0}
+ }
+}

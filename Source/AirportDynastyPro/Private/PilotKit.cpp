@@ -94,7 +94,9 @@ int32 UADPPilotKit::Wear(AActor* A, USkeletalMeshComponent* Body, const FString&
 			// owner 12-04: the epaulette lifted off the shoulder at its collar end - the fit is made on the shirt's bind pose and
 			// the posed shoulder falls away toward the neck. The rigid board is turned round its sleeve end (mesh +X end,
 			// underside level) so the collar end comes down onto the shirt; the sleeve end stays where it was.
-			const FVector Pv(M->GetBoundingBox().Max.X, 0.0, 0.0);
+			// 12-04 (3): the flat board's sleeve end stood off the posed shoulder (the shirt follows the upper arm down there):
+			// a negative tilt turns it round its collar end (mesh -X end) so the sleeve end comes down instead.
+			const FVector Pv(R.Tilt > 0.f ? M->GetBoundingBox().Max.X : M->GetBoundingBox().Min.X, 0.0, 0.0);
 			PartM = FTranslationMatrix(-Pv) * FRotationMatrix(FRotator(R.Tilt, 0.f, 0.f)) * FTranslationMatrix(Pv) * PartM;
 		}
 		const FTransform Rel(PartM * BoneM.Inverse());

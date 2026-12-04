@@ -23,7 +23,7 @@ BLACK = unreal.LinearColor(0.02, 0.02, 0.03, 1.0)   # (the pilots' trouser colou
 OUT_CM = {'NameBadge': 0.25}
 # (owner 12-04: the epaulettes lifted off the shoulder at the collar end in the posed body. PilotKit turns each board this many
 # degrees round its sleeve end so the collar end comes down onto the shirt.)
-TILT_DEG = {'Epaulette_L': 6.0, 'Epaulette_R': 6.0}
+TILT_DEG = {'Epaulette_L': -6.0, 'Epaulette_R': -6.0}   # 12-04 (3): flat boards, turned round the collar end (sleeve end down)
 SUN_NOT = ('063', '065', '066')                       # (owner 12-03: sunglasses fit 13 pilots, not these three)
 eal = unreal.EditorAssetLibrary
 ARGS = [a for a in sys.argv[1:]]
@@ -85,7 +85,7 @@ def import_parts(fit):
     meshes = sorted({p['mesh'] for e in fit['pilots'].values() for p in e['parts'].values()})
     # parts=<prefix>: only those meshes imported again (12-04: re-importing all ~100 crashed the editor twice)
     only = next((x[6:] for x in ARGS if x.startswith('parts=')), None)
-    redo = [m for m in meshes if not only or m.startswith(only)]
+    redo = [m for m in meshes if not only or any(m.startswith(x) for x in only.split(','))]   # (parts=Epaulette,Wings_MH_069: several prefixes)
     # (.uasset read-only after a commit: cleared first, or the old mesh stays without any error)
     root = os.path.join(REPO, 'Content', PARTS[len('/Game/'):])
     if os.path.isdir(root):
