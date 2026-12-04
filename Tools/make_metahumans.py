@@ -453,7 +453,11 @@ ROLE_OUTFITS = {
     # (owner 12-02, no clothing glitches: a person wears ONLY the clothes he assigned, nothing under them; the MetaHuman
     #  default t-shirt + shorts only for a role he has given no clothes. Ground: his boots and yellow vest, no shirt or
     #  trousers for now (he changes it later). Fire: nothing assigned yet -> the default garment alone)
-    'ground': [('/Game/Outfits/Boots/WI_OA_Boots', '/Game/Outfits/V-Y/WI_V-Y')],
+    # (owner 12-04: ground crew in a dark navy t-shirt, BLACK jeans, their boots and the yellow vest. The shirt + black
+    #  trousers are /Game/Outfits/GroundOutfit, a copy of the pilots' PilotOutfit (Tools/ground_outfit_unreal.py: shirt
+    #  navy, trousers the pilots' black; PilotOutfit untouched). Its shoes are not drawn (the boots are worn): after_build
+    #  gives their slot M_ADP_NoShoes. The vest is drawn with M_ADP_HiVisVest, its own yellow textures.)
+    'ground': [('/Game/Outfits/GroundOutfit/WI_OA_GroundOutfit', '/Game/Outfits/Boots/WI_OA_Boots', '/Game/Outfits/V-Y/WI_V-Y')],
     'fire': [('/Game/Outfits/FireFighter_Cloth/WI_FireFighter_Cloth',)],   # (owner's own firefighter outfit 12-02, nothing under it)
 }
 
@@ -509,6 +513,11 @@ OUTFIT_MASKS = {
         'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotHeadMask.png', '/Game/Outfits/PilotOutfit/Textures/T_ADP_PilotHeadMask', 2.0),
         'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotBodyMask.png', '/Game/Outfits/PilotOutfit/Textures/T_ADP_PilotBodyMask', 2.0),   # (12-04: kept skin at the open V and cuffs pulled in under the cloth edge, Tools/outfit_skin_mask.py --open-edge)
     },
+    # the ground crew's copy (12-04): the pilots' maps (same shirt and trousers), copied with the outfit into its Textures
+    '/Game/Outfits/GroundOutfit/WI_OA_GroundOutfit': {
+        'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotHeadMask.png', '/Game/Outfits/GroundOutfit/Textures/T_ADP_PilotHeadMask', 2.0),
+        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotBodyMask.png', '/Game/Outfits/GroundOutfit/Textures/T_ADP_PilotBodyMask', 2.0),
+    },
     '/Game/Outfits/BusinessCasualOutfit/WI_OA_BusinessCasualOutfit': {
         'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_BusinessCasualHeadMask.png', '/Game/Outfits/BusinessCasualOutfit/Textures/T_ADP_BusinessCasualHeadMask', 2.0),
         'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_BusinessCasualBodyMask.png', '/Game/Outfits/BusinessCasualOutfit/Textures/T_ADP_BusinessCasualBodyMask', 0.0),
@@ -534,6 +543,10 @@ OUTFIT_MASKS_FEMALE = {
         #  pulled. Head F: 8 chin pixels freed 15:30 - the chin skin had been pulled in 2 cm, the notch under her jaw.)
         'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotBodyMaskW.png', '/Game/Outfits/PilotOutfit/Textures/T_ADP_PilotBodyMaskW', 0.0),   # 15:55: arm skin not pulled in; the CUFF is brought onto the forearm (after_build, tuck_cuffs)
     },
+}
+OUTFIT_MASKS_FEMALE['/Game/Outfits/GroundOutfit/WI_OA_GroundOutfit'] = {   # (12-04: the women pilots' maps, same shirt)
+    'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotHeadMaskF.png', '/Game/Outfits/GroundOutfit/Textures/T_ADP_PilotHeadMaskF', 0.0),
+    'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotBodyMaskW.png', '/Game/Outfits/GroundOutfit/Textures/T_ADP_PilotBodyMaskW', 0.0),
 }
 _MASK_FEMALE = [False]   # the sex the outfits' maps were last set for (dress()), read again by strip_head_skin() after the build
 
@@ -575,7 +588,7 @@ def outfit_masks(item_path, female=False):
         # 'keep / shrink' pixel was cut like black (the pilot's stepped neck edge, the holes that never closed).
         # The maps are drawn as linear values (Tools/outfit_skin_mask.py): read them linear. (Owner 12-04: pilots only for
         # now - the other outfits' maps were fitted to the sRGB reading and stay exactly as they are.)
-        if '/PilotOutfit/' in tex and texture.get_editor_property('srgb'):
+        if ('/PilotOutfit/' in tex or '/GroundOutfit/' in tex) and texture.get_editor_property('srgb'):
             texture.set_editor_property('srgb', False)
             eal.save_loaded_asset(texture, False)
             log('%s: read as linear (sRGB off)' % texture.get_name())
@@ -714,7 +727,7 @@ def dress(ch, spec, info, rng):
         if p.name in ('Greyness', 'Grayness', 'GreyAmount'): p.set_float(value=spec['grey'])
     prim, sec = spec['colours']
     _WORN[ch.get_name()] = (spec.get('role'), spec['colours'], layers)   # (read by after_build)
-    if spec.get('female') and spec.get('role') == 'pilot': _NECK_SEAM.add(ch.get_name())   # (12-04, after_build)
+    if spec.get('female') and (spec.get('role') == 'pilot' or GROUND_OUTFIT in layers): _NECK_SEAM.add(ch.get_name())   # (12-04, after_build; ground: the same shirt)
     log('%s outfit parameters: %s' % (ch.get_name(), ', '.join(str(p.name) for p in params(outfit))))
     for p in params(outfit):
         n = str(p.name).lower()
@@ -763,7 +776,9 @@ def build_and_save(ch, name):
 _WORN = {}
 _NECK_SEAM = set()
 VEST = '/Game/Outfits/V-Y/WI_V-Y'
-VEST_MATERIAL = '/Game/Outfits/V-Y/V-Y/Material/Material_010'
+VEST_MATERIAL = '/Game/Outfits/V-Y/M_ADP_HiVisVest'   # (12-04: LevelUp's Material_010 has no texture in its graph -> grey-olive; Tools/ground_outfit_unreal.py)
+GROUND_OUTFIT = '/Game/Outfits/GroundOutfit/WI_OA_GroundOutfit'
+NO_SHOES = '/Game/Outfits/GroundOutfit/M_ADP_NoShoes'   # (the shirt+trousers outfit's own shoes, not worn under the boots)
 
 
 def _top_level(text):
@@ -902,10 +917,12 @@ def after_build(name):
         jeans = next((a for n, a in mis.items() if 'jeans' in n.lower()), None)
         for n, a in mis.items():
             if '_Shirt_' in n:
-                for k in ('diffuse_color_1', 'B_diffuse_color_1'): mel.set_material_instance_vector_parameter_value(a, k, prim)
+                keys = ('BaseColor',) if 'MI_Shirt' in n else ('diffuse_color_1', 'B_diffuse_color_1')   # (GroundOutfit shirt / default t-shirt)
+                for k in keys: mel.set_material_instance_vector_parameter_value(a, k, prim)
                 mel.update_material_instance(a)   # (the call always answers False: read back instead)
-                log('%s: t-shirt colour now %s' % (name, [str(mel.get_material_instance_vector_parameter_value(a, k)) for k in ('diffuse_color_1', 'B_diffuse_color_1')]))
+                log('%s: t-shirt colour now %s' % (name, [str(mel.get_material_instance_vector_parameter_value(a, k)) for k in keys]))
         vest = unreal.load_asset(VEST_MATERIAL) if VEST in layers else None
+        noshoes = unreal.load_asset(NO_SHOES) if GROUND_OUTFIT in layers else None
         for p in eal.list_assets(base + '/Clothing', recursive=False, include_folder=False):
             sk = unreal.load_asset(p.split('.')[0])
             if not isinstance(sk, unreal.SkeletalMesh): continue
@@ -914,13 +931,20 @@ def after_build(name):
                 m = mats[i]   # (a copy: written back below)
                 mi = m.get_editor_property('material_interface')
                 mn = mi.get_name() if mi else ''
-                if '_Short_' in mn and jeans:
+                if 'MI_Shoes' in mn and noshoes:
+                    m.set_editor_property('material_interface', noshoes); hit.append('shoes -> ' + noshoes.get_name())
+                elif 'Material_010' in mn and vest:
+                    m.set_editor_property('material_interface', vest); hit.append('vest -> ' + vest.get_name())
+                elif '_Short_' in mn and jeans:
                     m.set_editor_property('material_interface', jeans); hit.append('shorts -> ' + jeans.get_name())
                 elif (mi is None or mn == 'WorldGridMaterial') and vest:
                     m.set_editor_property('material_interface', vest); hit.append('vest -> ' + vest.get_name())
                 mats[i] = m
             if hit:
                 sk.set_editor_property('materials', mats)
+                # (12-04: setting the materials does not mark the package dirty, so save_directory(only_if_is_dirty) below
+                #  never wrote it: every ground person kept the WorldGridMaterial vest on disk. Saved here explicitly.)
+                eal.save_loaded_asset(sk, False)
                 now = [m.get_editor_property('material_interface') for m in sk.get_editor_property('materials')]
                 log('%s: %s; slots now %s' % (sk.get_name(), ', '.join(hit), sorted({x.get_name() if x else 'None' for x in now})))
     eal.save_directory(base, only_if_is_dirty=True, recursive=True)
@@ -951,7 +975,7 @@ def refit(spec, info):
         if mismatch:
             log('%s body sex put right: planned %s, the body said %.1f, now %.1f' % (name, 'woman' if spec['female'] else 'man', mf, masc_fem(ch)))
         rerig = fit_proportions(ch, cons, spec, name)
-        if spec['female'] and spec['role'] == 'pilot':
+        if spec['female'] and spec['role'] in ('pilot', 'ground'):   # (ground 12-04: the same open-V shirt)
             # (12-04, PILOTS ONLY: MH_069's open V ended on a grey band - Epic's painted top underwear, on by default in the
             #  skin. Off for women pilots, so the V ends on skin; the rest of the skin settings stay as they were.)
             sk = ch.get_editor_property('skin_settings'); sp = sk.skin
