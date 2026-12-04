@@ -1,3 +1,23 @@
+# Stop note - 2026-12-04 ~16:00 (stopped on the owner's word, during release 0.20.3)
+
+**Done**
+- Women pilots (Eva MH_069) skin work committed; pilot shirt left as is (owner may buy a Fab suit).
+- Tools/skin_hole_check.py: per-person hole check, committed.
+- Sunglasses 165/170 mm temples: 15/16 pilots pass.
+- Release prep: 54 duplicate textures merged (306 MB less); /Game/Outfits added to always-cooked (commit 023ee5c4).
+
+**Half-done**
+- Release 0.20.3 (everything since 0.20.2, 151 commits): pc-version.json bumped to 0.20.3 LOCALLY, not pushed.
+  Stopped while baking the light meshes of the 22 people rebuilt today (make_people_layers.py all), before the cook.
+- Sunglasses 066 L unfinished.
+
+**Next**
+1. Re-run the light meshes (make_people_layers.py all), then `bash Tools/release_pc.sh 0.20.3 0.20.2 0.20.1`,
+   exe check, `--upload` (GitHub + PC together).
+2. Then 403 cap/sunglasses, 404 animation blending per the earlier order.
+
+---
+
 # Stop note - 2026-12-03 evening (stopped early on the owner's word)
 
 **Done**
