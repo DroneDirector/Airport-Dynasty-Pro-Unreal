@@ -904,6 +904,13 @@ def refit(spec, info):
         if mismatch:
             log('%s body sex put right: planned %s, the body said %.1f, now %.1f' % (name, 'woman' if spec['female'] else 'man', mf, masc_fem(ch)))
         rerig = fit_proportions(ch, cons, spec, name)
+        if spec['female'] and spec['role'] == 'pilot':
+            # (12-04, PILOTS ONLY: MH_069's open V ended on a grey band - Epic's painted top underwear, on by default in the
+            #  skin. Off for women pilots, so the V ends on skin; the rest of the skin settings stay as they were.)
+            sk = ch.get_editor_property('skin_settings'); sp = sk.skin
+            if sp.show_top_underwear:
+                sp.show_top_underwear = False; sk.skin = sp; mhs.commit_skin_settings(ch, sk)
+                log('%s: top underwear off (open V ends on skin)' % name)
         dress(ch, spec, info, random.Random(spec['pick'] ^ 0x5A5A))
         if rerig:   # the head was resized: the face is rigged again (joints only, as when made)
             rq = unreal.MetaHumanCharacterAutoRiggingRequestParams(); rq.blocking = True; rq.report_progress = False
