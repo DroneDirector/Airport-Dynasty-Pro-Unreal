@@ -12,5 +12,10 @@ Reference looked at (shape, cord, badge placement, visor only):
 
 Dimensions used (published hat sizing, metres in the model):
 - head size 56-58 cm round (size 57 = 57 cm); inner band ring here about 58.5 cm (oval 16.7 x 20.4 cm), a little over a MetaHuman head
-- band 4.7 cm high; crown top 25.3 x 27.6 cm, 11.5 cm high at the front, 8.2 cm at the back; visor 6 cm deep, 38 degrees down
+- band 5.5 cm high; crown wall 3.5 cm more at the front, 2.5 cm at the back; top 25 x 27.4 cm, flat with a 5 mm dome,
+  front raised (10.1 cm rim at the front, 8.0 cm at the back, 10.15 cm overall); visor 5.7 cm deep, 36 degrees down, on the band's lower edge
 - cords 5.3 mm thick (two strands each), side buttons 14 mm, badge 8.3 x 1.9 cm
+
+Shape fix 2026-12-04 (shorter crown, dark navy, visor on the band edge), also looked at:
+- Wikimedia Commons, "Asiana Airlines captains hat (6221725835).jpg" (front: short crown, modest top overhang, steep visor on the band)
+- Wikimedia Commons, "Metropolitan Police peaked cap side.jpg" (side: band height, crown wall ~3-4 cm, top tilted up at the front)

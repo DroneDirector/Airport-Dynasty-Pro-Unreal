@@ -21,11 +21,12 @@ rnd = np.random.default_rng(403)
 
 # ---------------------------------------------------------------- dimensions (metres)
 BX, BY = 0.0865, 0.1045        # band OUTER semi-axes (across, front-back); the shell is 2.5 mm thick inward
-HB = 0.047                     # band height
+HB = 0.055                     # band height (real caps 5-6 cm)
 SHELL_T = 0.0025
-CX, CY, CSHIFT = 0.126, 0.1375, -0.010   # crown top rim semi-axes, crown pulled 1 cm forward over the visor
-def rim_h(th): return 0.0985 + 0.0165 * math.cos(th)   # rim height: 11.5 cm at the front, 8.2 cm at the back
-VIS_D, VIS_TH, VIS_DROP = 0.060, 1.47, math.radians(38)  # visor depth at the front, half angle it spans, droop
+CX, CY, CSHIFT = 0.125, 0.137, -0.012   # crown top rim semi-axes (25 x 27.4 cm), crown pulled 1.2 cm forward over the visor
+H0, H1, DOME = 0.0905, 0.0105, 0.005     # rim height mean / front-back half difference, top dome
+def rim_h(th): return H0 + H1 * math.cos(th)   # rim height: 10.1 cm at the front (stiffened), 8.0 cm at the back
+VIS_D, VIS_TH, VIS_DROP = 0.057, 1.47, math.radians(36)  # visor depth at the front, half angle it spans, droop
 N_AROUND = 128
 
 def oval(th, ax, ay, shift=0.0): return Vector((ax * math.sin(th), -ay * math.cos(th) + shift, 0.0))
@@ -58,8 +59,8 @@ def textures():
     T = {}
     # wool gabardine (crown, band): fine 2/2 twill, about 30 ribs per cm on a 2 cm tile, plus fibre noise
     hw = 0.5 + 0.35 * np.sin(2 * math.pi * (x + y) * 60) + 0.15 * blur(rnd.normal(0, 1, (R, R)), 1)
-    navy = np.array([0.05, 0.06, 0.10])
-    T['wool'] = (navy[None, None] * (0.85 + 0.25 * hw[..., None]), nmap(hw, 1.2), orm(hw, 0.82 + 0.08 * hw, 0.0))
+    navy = np.array([0.035, 0.042, 0.075])   # very dark navy wool
+    T['wool'] = (navy[None, None] * (0.80 + 0.20 * hw[..., None]), nmap(hw, 0.8), orm(hw, 0.72 + 0.08 * hw, 0.0))
     # satin lining: smooth, faint warp lines
     hl = 0.5 + 0.2 * np.sin(2 * math.pi * x * 200) + 0.05 * rnd.normal(0, 1, (R, R))
     T['lining'] = (np.array([0.10, 0.10, 0.12])[None, None] * (0.9 + 0.2 * hl[..., None]), nmap(hl, 0.3), orm(hl, 0.38 + 0.05 * hl, 0.0))
@@ -149,8 +150,10 @@ def shell_profile(th):
     # crown side: cubic Bezier from the band top (going up) to the welt start (going up and out)
     P0, P3 = Bt, Ws
     side = (P3 - P0); side.z = 0
-    P1 = P0 + side * 0.22 + Vector((0, 0, 0.014))                  # the wall leans out from the band at once
-    P2 = P0 + side * 0.80; P2.z = P3.z - 0.007
+    # short crown wall (3-4 cm front, ~2 cm back): leaves the band 50 deg up-out, meets the welt at its own 30 deg
+    L = (P3 - P0).length * 0.35
+    P1 = P0 + (e * math.cos(math.radians(50)) + Vector((0, 0, math.sin(math.radians(50))))) * L
+    P2 = P3 - (e * math.cos(math.radians(30)) + Vector((0, 0, math.sin(math.radians(30))))) * L
     for t in np.linspace(0, 1, 15)[1:]:
         u = 1 - t
         pts.append(P0 * u ** 3 + P1 * 3 * u * u * t + P2 * 3 * u * t * t + P3 * t ** 3)
@@ -160,7 +163,7 @@ def shell_profile(th):
     Wt = Vector((Wc.x, Wc.y, 0)); k0 = (Wt - Ct).length / max((R - Ct).length, 1e-6)
     for k in np.linspace(k0, 0.04, 9)[1:]:
         q = Ct + (R - Ct) * k
-        q.z = 0.0985 + 0.0165 * (-(q.y - CSHIFT) / CY) + 0.0005 + 0.008 * (1 - (k / k0) ** 2)   # tilted plane + dome
+        q.z = H0 + H1 * (-(q.y - CSHIFT) / CY) + 0.0005 + DOME * (1 - (k / k0) ** 2)   # tilted plane (front up) + dome
         pts.append(q)
     return pts
 
@@ -170,7 +173,7 @@ def build_shell(M):
     prof = [shell_profile(th) for th in ths]
     rows = [[bm.verts.new(prof[i][j]) for i in range(N_AROUND)] for j in range(len(prof[0]))]
     grid_faces(bm, rows, True)
-    top = bm.verts.new(Vector((0.0, CSHIFT, 0.0985 + 0.0165 * 0.0 + 0.0085)))
+    top = bm.verts.new(Vector((0.0, CSHIFT, H0 + 0.0005 + DOME)))
     last = rows[-1]
     for i in range(N_AROUND): bm.faces.new((last[i], last[(i + 1) % N_AROUND], top))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -222,7 +225,7 @@ def build_visor(M):
             d = max(VIS_D * max(0.0, 1 - (th / VIS_TH) ** 2) ** 0.55, 0.0025)
             s = d * r / (NR - 1)
             p = B + n * (-0.0012 + s * math.cos(VIS_DROP))               # inner edge tucked 0.4 mm under the band
-            p.z = -0.0004 - s * math.sin(VIS_DROP) - 1.6 * s * s                 # droops and curls down a little to the edge
+            p.z = -0.0004 - s * math.sin(VIS_DROP) - 1.0 * s * s                 # droops and curls down a little to the edge
             ring.append(bm.verts.new(p))
         rows.append(ring)
     grid_faces(bm, rows, False)
@@ -239,7 +242,7 @@ def build_visor(M):
 
 # ---------------------------------------------------------------- twisted gold cords
 CORD_TH = 1.33            # cords run from -CORD_TH to +CORD_TH round the front; the buttons sit at the ends
-CORD_Z = (0.0115, 0.0195)
+CORD_Z = (0.0095, 0.0170)
 HR, SR, PITCH = 0.00135, 0.0013, 0.008      # helix radius, strand radius, twist pitch -> cord 5.3 mm thick
 BTN_Z = sum(CORD_Z) / 2
 
@@ -337,7 +340,7 @@ def wings_parts(S):
     return parts
 
 def build_badge(M, shell):
-    S, ZC, GAP = 1.1, 0.033, 0.0009
+    S, ZC, GAP = 1.1, 0.036, 0.0009
     bvh = tree(shell)
     bm = bmesh.new()
     def place(x, z, h):
@@ -408,7 +411,7 @@ def render(objs):
     light('Key', (-0.6, -0.7, 0.7), 60, 0.6); light('Fill', (0.7, -0.4, 0.3), 18, 0.8); light('Rim', (0.3, 0.8, 0.6), 40, 0.5)
     cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); sc.collection.objects.link(cam); sc.camera = cam
     cam.data.lens = 70
-    for tag, loc in (('front34', (-0.50, -0.80, 0.28)),):
+    for tag, loc in (('front34', (-0.50, -0.80, 0.28)), ('side', (-0.97, -0.08, 0.12))):
         cam.location = loc
         cam.rotation_euler = (Vector((0, -0.04, 0.04)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = out + '/pilotcap_%s.png' % tag
@@ -418,7 +421,7 @@ def render(objs):
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     T = textures()
-    M = {'wool': material('M_Cap_Wool', T['wool'], spec=0.25, sheen=0.0), 'lining': material('M_Cap_Lining', T['lining']),
+    M = {'wool': material('M_Cap_Wool', T['wool'], spec=0.10, sheen=0.0), 'lining': material('M_Cap_Lining', T['lining']),
          'sweat': material('M_Cap_Sweatband', T['sweat']), 'patent': material('M_Cap_Patent', T['patent'], spec=0.6, coat=1.0),
          'under': material('M_Cap_VisorUnder', T['under']), 'gold': material('M_Cap_Gold', T['gold']),
          'cord': material('M_Cap_GoldCord', T['cord'])}
