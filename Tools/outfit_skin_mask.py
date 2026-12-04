@@ -349,6 +349,49 @@ if sys.argv[2] == '--patch':
     Image.fromarray(a).save(img)
     print('%s: %d points through the cloth, %d triangles darkened in %s' % (part, through.sum(), n, img))
     sys.exit(0)
+if sys.argv[2] == '--open-edge':
+    # --open-edge <head.png> <body.png> [margin_cm=3] [band=128] (12-04, PILOTS ONLY: maps read linear, body shrink > 0 in
+    # make_metahumans OUTFIT_MASKS). The pilot's open V and rolled sleeves showed a stepped cut and a gap at the cuffs:
+    # skin the cloth does NOT cover was cut. On the probe (a real refit, missing skin put back) every skin vertex with no
+    # cloth in front (within 6 cm along its normal) is OPEN; every vertex within margin cm of an open one is the BAND
+    # (the skin running on under the cloth edge). Triangles touching an open or band vertex are kept: their cells raised
+    # to >= 40; then each such vertex's own pixel decides its pull-in (Unreal's shrink reads the vertex's pixel):
+    # open 255 (stays), band <band> (pulled in a little under the cloth), through the cloth 0 (pulled in fully).
+    IMG = {'face': sys.argv[3], 'body': sys.argv[4]}
+    MARGIN = float(sys.argv[5]) if len(sys.argv) > 5 else 3.0; BAND = int(sys.argv[6]) if len(sys.argv) > 6 else 128
+    for p in IMG:
+        a = np.array(Image.open(IMG[p]).convert('L')); a0 = a.copy()
+        F, Ft, UV, used, under, through = skin(p, 4.0, 6.0)
+        # open = nothing of the cloth in front within 30 cm along the vertex normal (skin far under loose cloth is not
+        # open just because no cloth vertex is near it); the normals as skin() orients them
+        G, = (np.array(d[p]['v'], float),); fn = np.cross(G[Ft[:, 1]] - G[Ft[:, 0]], G[Ft[:, 2]] - G[Ft[:, 0]]); nn = np.zeros_like(G)
+        for k in range(3): np.add.at(nn, Ft[:, k], fn)
+        nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-12
+        if p == 'face': ref = used[G[used, 2] > G[used, 2].max() - 12]
+        else: z = G[used, 2]; ref = used[(z > np.percentile(z, 55)) & (z < np.percentile(z, 75))]
+        rr = G[ref] - G[ref].mean(0)
+        if p != 'face': rr[:, 2] = 0
+        if np.mean((rr * nn[ref]).sum(1)) < 0: nn = -nn
+        openv = np.zeros(len(F), bool)
+        for i in used:
+            openv[i] = not through[i] and not under[i] and not hit(G[i], nn[i], 30.0)
+        if p == 'body': openv &= G[:, 2] > 15.0   # (the feet are in the shoes: a sole's downward ray misses the shoe, never open)
+        dist, _ = cKDTree(F[openv]).query(F) if openv.any() else (np.full(len(F), 1e9), None)
+        band = np.zeros(len(F), bool); band[used] = (dist[used] <= MARGIN) & ~openv[used]
+        if p == 'body': band &= G[:, 2] > 15.0
+        P = ue_pixels(UV, a.shape[1]); keep = (openv | band)[Ft].any(1)
+        was = simulate(Ft, UV, IMG[p]); new = keep & ~was
+        for tri in Ft[new]:
+            for x, y in cells(P[tri]): a[y, x] = max(a[y, x], 40)
+        vt = np.unique(Ft[keep].ravel()); val = {}
+        for i in vt:
+            v = 0 if through[i] else (255 if openv[i] else (BAND if band[i] else 40))   # (through: full pull-in)
+            k = (P[i, 1], P[i, 0]); val[k] = min(val.get(k, 255), v)
+        for (y, x), v in val.items(): a[y, x] = v
+        Image.fromarray(a).save(IMG[p])
+        print('%s: %d open, %d band (<= %.1f cm under the cloth edge), %d through; %d triangles newly kept, %d pixels changed' % (
+            p, openv.sum(), band.sum(), MARGIN, through.sum(), new.sum(), (a != a0).sum()))
+    sys.exit(0)
 if sys.argv[2] == '--fix-real':
     # --fix-real <head.png> <body.png> [open_value]: the probe is a REAL refit cut by these maps (12-04: the cloth fits up
     # to 6 cm differently once the body is cut, so replays from an uncut person never reached 0/0). What the real build

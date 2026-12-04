@@ -507,7 +507,7 @@ OUTFIT_MASKS = {
     # the pilots' copy of it (12-03): its own maps, at first the same pictures (Art/Outfits/T_ADP_Pilot*Mask.png)
     '/Game/Outfits/PilotOutfit/WI_OA_PilotOutfit': {
         'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotHeadMask.png', '/Game/Outfits/PilotOutfit/Textures/T_ADP_PilotHeadMask', 2.0),
-        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotBodyMask.png', '/Game/Outfits/PilotOutfit/Textures/T_ADP_PilotBodyMask', 0.0),
+        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotBodyMask.png', '/Game/Outfits/PilotOutfit/Textures/T_ADP_PilotBodyMask', 2.0),   # (12-04: kept skin at the open V and cuffs pulled in under the cloth edge, Tools/outfit_skin_mask.py --open-edge)
     },
     '/Game/Outfits/BusinessCasualOutfit/WI_OA_BusinessCasualOutfit': {
         'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_BusinessCasualHeadMask.png', '/Game/Outfits/BusinessCasualOutfit/Textures/T_ADP_BusinessCasualHeadMask', 2.0),
@@ -540,6 +540,15 @@ def outfit_masks(item_path):
         texture = unreal.load_asset(tex)
         if texture is None:
             unreal.log_error('ADP_MH: mask %s could not be imported' % tex); continue
+        # 12-04: the removal reads the map through Texture.Source in the texture's own gamma (GetOnePixelLinear .R).
+        # A PNG imports as sRGB, so grey 40/77 was read as 0.021/0.074 linear - under the 0.1 cut-off - and every grey
+        # 'keep / shrink' pixel was cut like black (the pilot's stepped neck edge, the holes that never closed).
+        # The maps are drawn as linear values (Tools/outfit_skin_mask.py): read them linear. (Owner 12-04: pilots only for
+        # now - the other outfits' maps were fitted to the sRGB reading and stay exactly as they are.)
+        if '/PilotOutfit/' in tex and texture.get_editor_property('srgb'):
+            texture.set_editor_property('srgb', False)
+            eal.save_loaded_asset(texture, False)
+            log('%s: read as linear (sRGB off)' % texture.get_name())
         new = '(Texture="%s",Settings=(MaxCullValue=0.100000,MinKeepValue=0.900000,MaxShrinkDistance=%f))' % (texture.get_path_name(), shrink)
         cur = unreal.ADPClothTools.get_property_text(ep, prop)
         if texture.get_name() in cur and ('MaxShrinkDistance=%f' % shrink) in cur:
@@ -822,7 +831,7 @@ def strip_head_skin(name, base, layers):
         head = OUTFIT_MASKS.get(item, {}).get('HeadHiddenFaceMapTexture')
         tex = unreal.load_asset(head[1]) if head else None
         if tex is None: continue
-        log('%s head skin under %s: %s' % (name, item.rsplit('/', 1)[1], unreal.ADPClothTools.strip_hidden_faces(face, tex, 0.1, 0.9, head[2], True)[:400]))
+        log('%s head skin under %s: %s' % (name, item.rsplit('/', 1)[1], unreal.ADPClothTools.strip_hidden_faces(face, tex, 0.1, 0.9, head[2], True)[-600:]))
         done = True
     if done: eal.save_loaded_asset(face, False)
 
