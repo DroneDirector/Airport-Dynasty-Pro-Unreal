@@ -523,8 +523,16 @@ OUTFIT_MASKS = {
 # V-tip pixels (z < 140 cm) back as well (its ear fix kept). Men keep T_ADP_PilotBodyMask / HeadMask unchanged.
 OUTFIT_MASKS_FEMALE = {
     '/Game/Outfits/PilotOutfit/WI_OA_PilotOutfit': {
-        'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotHeadMaskF.png', '/Game/Outfits/PilotOutfit/Textures/T_ADP_PilotHeadMaskF', 2.0),
-        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotBodyMaskF.png', '/Game/Outfits/PilotOutfit/Textures/T_ADP_PilotBodyMaskF', 2.0),
+        # (owner 12-04 14:00: on Eva the pulled-in skin gave thin forearms below the sleeves and a skin gap behind the
+        # button placket - "they weren't like that original". Women go back to the maps they wore before 12-04: the
+        # Business Casual ones, read sRGB as fitted, body pull-in 0. The F pictures stay in Art/ for reference.)
+        # (the head stays on the women's pilot map: the old Business Casual head map stretched the neck skin into streaks
+        #  under the chin on MH_069, 13:14 picture; only the BODY goes back - normal arms, no pull-in)
+        'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotHeadMaskF.png', '/Game/Outfits/PilotOutfit/Textures/T_ADP_PilotHeadMaskF', 0.0),   # owner 15:55: nothing on the face is pulled in
+        # (15:30: owner wants the arm hidden INSIDE the sleeve. W = that Business Casual body map read linear, plus a grey
+        #  band (77) on the forearm skin under the rolled cuff, pulled in 1 cm so the arm sits inside the sleeve; nothing else
+        #  pulled. Head F: 8 chin pixels freed 15:30 - the chin skin had been pulled in 2 cm, the notch under her jaw.)
+        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotBodyMaskW.png', '/Game/Outfits/PilotOutfit/Textures/T_ADP_PilotBodyMaskW', 0.0),   # 15:55: arm skin not pulled in; the CUFF is brought onto the forearm (after_build, tuck_cuffs)
     },
 }
 _MASK_FEMALE = [False]   # the sex the outfits' maps were last set for (dress()), read again by strip_head_skin() after the build
@@ -877,6 +885,12 @@ def after_build(name):
         if face and body:
             log('%s neck seam: %s' % (name, unreal.ADPClothTools.overlap_neck_seam(face, body, 1.5, 0.1, 4.0, 3.0)[-700:]))
             eal.save_loaded_asset(face, False)
+        # 12-04 owner: "make sure the arm really sits under the sleeve": the rolled cuff (~6.9 cm radius) stood 2.3 cm off the
+        # forearm and the inside of the sleeve showed; the cloth 3 cm above the cuff edge is brought onto the forearm (6 mm off it: the roll keeps its thickness)
+        outfit = unreal.load_asset('%s/Clothing/%s_Outfits' % (base, name))
+        if outfit and body:
+            log('%s cuffs: %s' % (name, unreal.ADPClothTools.tuck_cuffs(outfit, body, 3.0, 0.6, 24.0)[-700:]))
+            eal.save_loaded_asset(outfit, False)
     if role == 'fire': fire_colours(name, base)
     if role == 'ground':
         prim = unreal.LinearColor(cols[0][0], cols[0][1], cols[0][2], 1)

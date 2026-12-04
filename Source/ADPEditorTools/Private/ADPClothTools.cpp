@@ -284,6 +284,9 @@ FString UADPClothTools::OverlapNeckSeam(UObject* FaceAsset, UObject* BodyAsset, 
 		}
 		if (ZF > 1e8f) { Rep += FString::Printf(TEXT("LOD%d no front edge; "), L); continue; }
 		const float Drop = FMath::Max(0.f, ZF - ZB + WantOverlap);
+		// (12-04 15:50) The body's front top must be the neck's edge. Under a closed shirt whose map removes the chest skin it
+		// is found at the waist (MH_069: 85.6 cm, a 43 cm drop) and the chin was dragged into notches: never move that far.
+		if (Drop > Band) { Rep += FString::Printf(TEXT("LOD%d skipped: drop %.2f > band %.2f (body front top is not the neck edge); "), L, Drop, Band); continue; }
 		const float BY = BodyFrontY(0.f, ZF - Drop, 0.6f);
 		const float DyC = BY > -1e8f ? FMath::Max(0.f, BY + Clear - YF) : 0.f;
 		int32 Moved = 0, Pushed = 0;
@@ -310,5 +313,101 @@ FString UADPClothTools::OverlapNeckSeam(UObject* FaceAsset, UObject* BodyAsset, 
 		Rep += FString::Printf(TEXT("LOD%d face front bottom y %.2f z %.2f, drop %.2f fwd %.2f, %d moved %d pushed; "), L, YF, ZF, Drop, DyC, Moved, Pushed);
 	}
 	if (bAny) Face->MarkPackageDirty();
+	return Rep;
+}
+
+static float GTuckDiag[4];   // (no arm found, measured, sum arm radius, sum cuff radius: the report)
+static void AdpTuckSide(TArray<FVector3f>& P, const TArray<FVector3f>& Arm, int32 Side, float Band, float Clear, float MinAbsX, int32& Moved, float& MaxShift, float& ZOut)
+{
+	TArray<int32> Near; float ZMin = 1e9f;
+	for (int32 i = 0; i < P.Num(); ++i) if (P[i].X * Side > MinAbsX && P[i].Z > 80.f && P[i].Z < 125.f) ZMin = FMath::Min(ZMin, P[i].Z);
+	ZOut = ZMin;
+	if (ZMin > 1e8f) return;
+	for (int32 i = 0; i < P.Num(); ++i) if (P[i].X * Side > MinAbsX && P[i].Z >= ZMin && P[i].Z < ZMin + Band) Near.Add(i);
+	TArray<FVector3f> Orig; for (int32 i : Near) Orig.Add(P[i]);
+	for (int32 k = 0; k < Near.Num(); ++k)
+	{
+		const FVector3f V = Orig[k];
+		const float W = 1.f - AdpSmooth(0.f, Band, V.Z - ZMin);
+		if (W <= 0.f) continue;
+		// the cuff ring's own centre in this slice, then only the arm points round it (at cuff height the hip is near too:
+		// taking every point past MinAbsX put the hip in the "arm" and nothing was ever pulled in)
+		FVector2f Cc(0, 0); int32 Nc = 0;
+		for (const FVector3f& O : Orig) if (FMath::Abs(O.Z - V.Z) < 1.f) { Cc += FVector2f(O.X, O.Y); ++Nc; }
+		if (Nc < 4) continue;
+		Cc /= (float)Nc;
+		FVector2f C(0, 0); int32 N = 0;
+		for (const FVector3f& A : Arm) if (A.X * Side > 0.f && FMath::Abs(A.Z - V.Z) < 1.f && FVector2f::Distance(FVector2f(A.X, A.Y), Cc) < 9.f) { C += FVector2f(A.X, A.Y); ++N; }
+		if (N < 6) { ++GTuckDiag[0]; continue; }
+		C /= (float)N;
+		FVector2f D(V.X - C.X, V.Y - C.Y); const float R = D.Size(); if (R < 0.5f) continue; D /= R;
+		float ArmR = -1.f;
+		for (const FVector3f& A : Arm)
+		{
+			if (A.X * Side <= 0.f || FMath::Abs(A.Z - V.Z) > 1.f || FVector2f::Distance(FVector2f(A.X, A.Y), Cc) >= 9.f) continue;
+			const FVector2f Q(A.X - C.X, A.Y - C.Y); const float Along = FVector2f::DotProduct(Q, D);
+			if (Along > 0.f && FMath::Abs(Q.X * D.Y - Q.Y * D.X) < 1.f) ArmR = FMath::Max(ArmR, Along);
+		}
+		if (ArmR < 0.f) continue;
+		float RIn = R;
+		for (const FVector3f& O : Orig)
+		{
+			if (FMath::Abs(O.Z - V.Z) > 0.75f) continue;
+			const FVector2f Q(O.X - C.X, O.Y - C.Y); const float Along = FVector2f::DotProduct(Q, D);
+			if (Along > 0.f && FMath::Abs(Q.X * D.Y - Q.Y * D.X) < 1.2f) RIn = FMath::Min(RIn, Along);
+		}
+		GTuckDiag[1] += 1.f; GTuckDiag[2] += ArmR; GTuckDiag[3] += RIn;
+		// (the rolled cuff has an inner layer already inside the arm: limiting the pull by the innermost layer moved nothing.
+		// Each point outside the arm is pulled to Clear off it; points already inside stay)
+		const float Shift = W * FMath::Max(0.f, R - (ArmR + Clear));
+		if (Shift <= 0.f) continue;
+		P[Near[k]].X -= D.X * Shift; P[Near[k]].Y -= D.Y * Shift; ++Moved; MaxShift = FMath::Max(MaxShift, Shift);
+	}
+}
+
+FString UADPClothTools::TuckCuffs(UObject* OutfitMesh, UObject* BodyMesh, float Band, float Clear, float MinAbsX)
+{
+	// The built person's outfit is a baked skeletal mesh (People/Built/<name>/Clothing/<name>_Outfits), edited like the face
+	USkeletalMesh* Cloth = Cast<USkeletalMesh>(OutfitMesh);
+	USkeletalMesh* Body = Cast<USkeletalMesh>(BodyMesh);
+	if (!Cloth) return FString::Printf(TEXT("outfit is not a skeletal mesh (%s)"), OutfitMesh ? *OutfitMesh->GetClass()->GetName() : TEXT("null"));
+	if (!Body || !Body->HasMeshDescription(0)) return TEXT("no body mesh description");
+	const FMeshDescription* BMD = Body->GetMeshDescription(0);
+	if (!BMD || BMD->IsEmpty()) return TEXT("body mesh description empty");
+	TArray<FVector3f> Arm;
+	{
+		TVertexAttributesConstRef<FVector3f> Pos = BMD->GetVertexPositions();
+		for (const FVertexID V : BMD->Vertices().GetElementIDs()) { const FVector3f P = Pos[V]; if (FMath::Abs(P.X) > MinAbsX - 4.f && P.Z > 70.f && P.Z < 130.f) Arm.Add(P); }
+	}
+	FString Rep = FString::Printf(TEXT("arm pts %d; "), Arm.Num());
+	bool bAny = false;
+	FScopedSkeletalMeshPostEditChange Scope(Cloth);
+	Cloth->InvalidateDeriveDataCacheGUID();
+	for (int32 L = 0; L < Cloth->GetLODNum(); ++L)
+	{
+		if (!Cloth->HasMeshDescription(L)) { Rep += FString::Printf(TEXT("LOD%d no MD; "), L); continue; }
+		const FMeshDescription* Src = Cloth->GetMeshDescription(L);
+		if (!Src || Src->IsEmpty()) continue;
+		FMeshDescription MD = *Src;
+		TVertexAttributesRef<FVector3f> Pos = MD.GetVertexPositions();
+		TArray<FVertexID> Ids; TArray<FVector3f> P;
+		for (const FVertexID V : MD.Vertices().GetElementIDs()) { Ids.Add(V); P.Add(Pos[V]); }
+		int32 Moved = 0;
+		for (int32 Side = -1; Side <= 1; Side += 2)
+		{
+			int32 M = 0; float MaxShift = 0.f, Z = 0.f;
+			FMemory::Memzero(GTuckDiag, sizeof(GTuckDiag));
+			AdpTuckSide(P, Arm, Side, Band, Clear, MinAbsX, M, MaxShift, Z);
+			Moved += M;
+			const float Nm = FMath::Max(1.f, GTuckDiag[1]);
+			Rep += FString::Printf(TEXT("LOD%d %s cuff z %.1f: %d moved, max %.2f cm (no arm %d, measured %d, mean arm r %.2f, cuff r %.2f); "), L, Side > 0 ? TEXT("+x") : TEXT("-x"), Z, M, MaxShift, (int32)GTuckDiag[0], (int32)GTuckDiag[1], GTuckDiag[2] / Nm, GTuckDiag[3] / Nm);
+		}
+		if (Moved == 0) continue;
+		for (int32 i = 0; i < Ids.Num(); ++i) Pos[Ids[i]] = P[i];
+		Cloth->CreateMeshDescription(L, MoveTemp(MD));
+		Cloth->CommitMeshDescription(L);
+		bAny = true;
+	}
+	if (bAny) Cloth->MarkPackageDirty();
 	return Rep;
 }

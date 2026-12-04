@@ -56,4 +56,12 @@ public:
 	 *  every LOD. Returns a one-line report. */
 	UFUNCTION(BlueprintCallable, Category = "ADP|Clothes")
 	static FString OverlapNeckSeam(UObject* FaceMesh, UObject* BodyMesh, float WantOverlap, float Clear, float Band, float HalfWidth);
+
+	/** Rolled sleeves onto the forearm (12-04, owner: "make sure the arm really sits under the sleeve"; MH_069's rolled cuff
+	 *  opening was ~6.9 cm in radius round a ~4.5 cm forearm, so the inside of the sleeve showed). On a BUILT person's outfit mesh (a baked skeletal mesh): per arm
+	 *  (|x| > MinAbsX), the cloth within Band cm above the sleeve's lowest point is moved in toward the forearm until its
+	 *  innermost layer lies Clear cm off the body skin, full at the cuff edge and faded to 0 at Band (layers keep their
+	 *  spacing); every LOD. Returns a one-line report. */
+	UFUNCTION(BlueprintCallable, Category = "ADP|Clothes")
+	static FString TuckCuffs(UObject* OutfitMesh, UObject* BodyMesh, float Band, float Clear, float MinAbsX);
 };
