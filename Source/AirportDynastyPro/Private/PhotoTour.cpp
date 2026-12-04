@@ -5,6 +5,7 @@
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "UnrealClient.h"
 #include "ShaderCompiler.h"
@@ -67,6 +68,10 @@ APhotoTour::APhotoTour()
 void APhotoTour::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	// (owner 12-04: in a picture run he wants to see the subject, never his own character - it is hidden from the first
+	//  frame, also while the world and shaders still load)
+	if (APlayerController* Own = UGameplayStatics::GetPlayerController(this, 0))
+		if (APawn* Me = Own->GetPawn(); Me && !Me->IsHidden()) { Me->SetActorHiddenInGame(true); ADP_LOG(TEXT("PhotoTour: own character %s hidden for the pictures"), *Me->GetName()); }
 	// wait until every material's shaders are compiled (new materials show a grey stand-in until then)
 	if (Shot < 0 && GShaderCompilingManager && GShaderCompilingManager->GetNumRemainingJobs() > 0) { Clock = 0; return; }
 	Clock += Dt;

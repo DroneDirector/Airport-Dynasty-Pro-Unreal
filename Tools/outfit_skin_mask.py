@@ -11,6 +11,7 @@
 #   python Tools/outfit_skin_mask.py <cut_probe.json> --keep-removed <uncut_probe.json> <body.png>   (ALWAYS after drawing from a person the outfit's own map cut)
 #   python Tools/outfit_skin_mask.py <probe.json> --check     (after a rebuild: skin points still outside the cloth)
 #   python Tools/outfit_skin_mask.py <probe.json> --pilot-fix <head.png> <body.png> [tip_cm] [ear_z]   (pilots only: V-tip skin kept in place, no pull-in at the ears)
+#   python Tools/outfit_skin_mask.py <probe.json> --vcut <head.png>   (women pilots: face skin through the shirt below the collar V removed)
 #   python Tools/outfit_skin_mask.py <probe.json> --sim <head.png> <body.png>   (Unreal's removal replayed, then the check)
 # 12-02 lesson: Unreal removes a triangle only if EVERY pixel it touches (corner pixels included) is <= 0.1, and reads the
 # body's u 1-2 one pixel to the right; plain polygon fills at 2048 px removed nothing. The outfit's own body map is the
@@ -567,6 +568,21 @@ if sys.argv[2] == '--fix-real':
             op += 1
         Image.fromarray(a).save(IMG[p])
         print('%s: %d points through -> %d triangles darkened; %d seen holes opened (%d held by the cloth)' % (p, through.sum(), dk, op, stuck))
+    sys.exit(0)
+if sys.argv[2] == '--vcut':
+    # --vcut <head.png> (12-04, women pilots' head map T_ADP_PilotHeadMaskF): face skin still through the closed shirt
+    # just below the collar V (|x| < 4, z 118-134 cm, front; MH_069: 4 points at z 126-127) - every pixel its triangles
+    # touch black (removed). Checked on MH_069 with --sim: 17 more triangles removed, all at that spot, no new holes.
+    p = 'face'; a = np.array(Image.open(sys.argv[3]).convert('L'))
+    F, Ft, UV, used, under, through = skin(p, 4.0, 6.0); P = ue_pixels(UV, a.shape[1])
+    box = (np.abs(F[:, 0]) < 4) & (F[:, 2] > 118) & (F[:, 2] < 134) & (F[:, 1] > 0); vm = through & box
+    # (a pixel also touched by a triangle reaching z 136 or higher is left alone: MH_069's second pass removed a
+    #  front-neck triangle at z 148 that shares pixels with the V's)
+    keep_px = {c for tri in Ft[(F[Ft][:, :, 2] >= 136).any(1)] for c in cells(P[tri])}   # (the neck above the V stays)
+    for tri in Ft[vm[Ft].any(1)]:
+        for x, y in cells(P[tri]):
+            if (x, y) not in keep_px: a[y, x] = 0
+    Image.fromarray(a).save(sys.argv[3]); print('%d skin points through at the V, their triangles removed' % vm.sum())
     sys.exit(0)
 if sys.argv[2] in ('--check', '--sim'):
     # --sim <head.png> <body.png>: first Unreal's removal is replayed on the probe's meshes, then the check runs on what is left.

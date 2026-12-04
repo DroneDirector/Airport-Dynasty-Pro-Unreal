@@ -15,7 +15,7 @@ S="$R/Saved"; GUS="$S/Config/WindowsEditor/GameUserSettings.ini"; KEEP=$(mktemp)
 [ -f "$GUS" ] && cp -p "$GUS" "$KEEP"
 trap '[ -s "$KEEP" ] && cp -p "$KEEP" "$GUS"; rm -f "$KEEP"' EXIT
 SHOTS="$S/Screenshots/WindowsEditor"; mkdir -p "$SHOTS"; START=$(date +%s)
-LIST=$(IFS=,; echo "$*"); LIM=$((180 + 17 * $#))
+LIST=$(IFS=,; echo "$*"); LIM=${ADP_SHOTS_LIM:-$((180 + 17 * $#))}   # (ADP_SHOTS_LIM: more seconds when the first load is slow - 12-04 it took 2 min)
 ADP_LOG=1 timeout $LIM "/c/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe" "$(cygpath -w "$R/AirportDynastyPro.uproject")" -game -PhotoTour -PeopleShots=$LIST -fullscreen -ResX=$SW -ResY=$SH -ForceRes -Site=chablais -LocalTerrain -nosplash -handleensurepercent=0 -log=PeopleShots.log > /dev/null 2>&1
 echo "game ended ($?) after $(( $(date +%s) - START )) s"
 OUT=/f/ADP-Pictures/people; mkdir -p "$OUT"; N=0

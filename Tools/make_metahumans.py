@@ -515,10 +515,32 @@ OUTFIT_MASKS = {
     },
 }
 
+# 12-04 women's variants (one map per outfit is shared by everyone wearing it; the wardrobe item carries ONE map, so the
+# right one is set on the item before each person is built). The pilots' body map from e206017b keeps the skin at the
+# V-neck tip (measured on MH_060, a man); on a woman that UV spot lies under the closed shirt below the collar V and came
+# through it in a ~4 cm wedge (MH_069). T_ADP_PilotBodyMaskF = the pilot map with e206017b's 66 V-tip pixels back to
+# their earlier values (7d094e61's forearm / rib changes kept); T_ADP_PilotHeadMaskF = the head map with e206017b's 27
+# V-tip pixels (z < 140 cm) back as well (its ear fix kept). Men keep T_ADP_PilotBodyMask / HeadMask unchanged.
+OUTFIT_MASKS_FEMALE = {
+    '/Game/Outfits/PilotOutfit/WI_OA_PilotOutfit': {
+        'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotHeadMaskF.png', '/Game/Outfits/PilotOutfit/Textures/T_ADP_PilotHeadMaskF', 2.0),
+        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotBodyMaskF.png', '/Game/Outfits/PilotOutfit/Textures/T_ADP_PilotBodyMaskF', 2.0),
+    },
+}
+_MASK_FEMALE = [False]   # the sex the outfits' maps were last set for (dress()), read again by strip_head_skin() after the build
 
-def outfit_masks(item_path):
-    """The outfit's head and body hidden-face maps set (texture imported once from Art/), before the person is built."""
-    want = OUTFIT_MASKS.get(item_path)
+
+def mask_set(item_path, female):
+    want = OUTFIT_MASKS.get(item_path, {})
+    if female and item_path in OUTFIT_MASKS_FEMALE:
+        want = dict(want, **OUTFIT_MASKS_FEMALE[item_path])
+    return want
+
+
+def outfit_masks(item_path, female=False):
+    """The outfit's head and body hidden-face maps set (texture imported once from Art/), before the person is built.
+    female: a woman's variant of a map (OUTFIT_MASKS_FEMALE) replaces the shared one where there is one."""
+    want = mask_set(item_path, female)
     if not want: return
     wi = unreal.load_asset(item_path)
     p = wi.get_editor_property('pipeline') if wi else None
@@ -660,7 +682,8 @@ def dress(ch, spec, info, rng):
         if not own: log('%s: no outfit of the %s role found (%s)' % (ch.get_name(), spec['role'], ROLE_OUTFITS[spec['role']]))
     chosen = own[rng.randrange(len(own))] if own else pick('Outfits')
     layers = chosen if isinstance(chosen, tuple) else (chosen,)
-    for item in layers: outfit_masks(item)   # (skin under the uniform removed: set on the item before it is worn)
+    _MASK_FEMALE[0] = bool(spec['female'])
+    for item in layers: outfit_masks(item, _MASK_FEMALE[0])   # (skin under the uniform removed: set on the item before it is worn)
     outfit = wear_one(ch, 'Outfits', layers[0])
     trousers = None
     for extra in layers[1:]:   # trousers, boots, vest: added on top in the same slot
@@ -830,7 +853,7 @@ def strip_head_skin(name, base, layers):
     if face is None: return
     done = False
     for item in layers:
-        head = OUTFIT_MASKS.get(item, {}).get('HeadHiddenFaceMapTexture')
+        head = mask_set(item, _MASK_FEMALE[0]).get('HeadHiddenFaceMapTexture')
         tex = unreal.load_asset(head[1]) if head else None
         if tex is None: continue
         log('%s head skin under %s: %s' % (name, item.rsplit('/', 1)[1], unreal.ADPClothTools.strip_hidden_faces(face, tex, 0.1, 0.9, head[2], True)[-600:]))
