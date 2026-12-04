@@ -96,6 +96,7 @@ def upper_hull(u, h):
 EP_L, EP_W = 13.5, 5.2      # EP_L: longest shoulder-strap run (collar -> shoulder seam) the frame follows; EP_W: widest part
 SL_L, SL_W0, SL_W1 = 8.6, 4.6, 5.2   # slip-on slide (retail 76-86 x 51-57 mm): 86 mm long, 46 mm wide at the collar end, 52 at the sleeve end, 4.5 mm thick
 ST_W = 4.0                    # white shirt-fabric shoulder strap the slide slips onto (the Business Casual shirt has none), button by the collar
+ST_TAB = 2.0                  # owner 12-04: only a short tab of the strap shows between the collar and the slide (was the whole run from the collar: a raised grey block)
 NU_E, NV_E = 28, 11
 def epaulette_frames(P):
     out = {}
@@ -330,9 +331,9 @@ def make_textures():
     T['card_bc'] = save_img('T_PU_CrewCard_BC', card[::-1])
     T['card_n'] = T['enamel_n']
     T['card_orm'] = save_img('T_PU_CrewCard_ORM', np.dstack([np.ones((64, 64)), np.full((64, 64), 0.45), np.zeros((64, 64))]), True)
-    # shirt cotton for the collar closure (white, same as the Business Casual shirt colour)
+    # shirt cotton for the collar closure and the strap tab (white as the Business Casual shirt; 12-04: 0.83 read grey beside it)
     hc = rnd.normal(0, 1, (R, R)) * 0.3 + 0.5 + 0.2 * np.sin(2 * math.pi * x * 90)
-    T['cotton_bc'] = save_img('T_PU_Cotton_BC', np.full((R, R, 3), 0.83) * (0.97 + 0.03 * hc[..., None]))
+    T['cotton_bc'] = save_img('T_PU_Cotton_BC', np.full((R, R, 3), 0.90) * (0.97 + 0.03 * hc[..., None]))
     T['cotton_n'] = save_img('T_PU_Cotton_N', normal_from_height(hc, 0.5), True)
     T['cotton_orm'] = save_img('T_PU_Cotton_ORM', np.dstack([np.ones((R, R)), np.full((R, R), 0.85), np.zeros((R, R))]), True)
     return T
@@ -466,11 +467,13 @@ def build_epaulette(name, S, us, vs, bars, M, L=EP_L):
         for i in range(n0, len(mb.v)):   # braid UV: U along the bar (1 tile / cm), V across the bar (0..1)
             x, y, _ = mb.v[i]; mb.uv[i] = (y, (x - xa) / 0.8)
     s0 = len(mb.v)
-    so = dense([(x, y) for x, y in rounded_rect(0.0, x0s + 0.5, -ST_W / 2, ST_W / 2, 0.5)], 0.4)
-    so = [(x, y * (1.0 - 0.35 * max(0.0, 1.0 - x / 1.2) ** 2)) for x, y in so]   # collar end slightly rounded-pointed
+    xs = max(0.0, x0s - ST_TAB)   # (12-04: the strap starts ST_TAB before the slide, not at the collar: mostly hidden under the board)
+    so = dense([(x, y) for x, y in rounded_rect(xs, x0s + 0.5, -ST_W / 2, ST_W / 2, 0.5)], 0.4)
+    so = [(x, y * (1.0 - 0.35 * max(0.0, 1.0 - (x - xs) / 1.2) ** 2)) for x, y in so]   # collar end slightly rounded-pointed
     slab(mb, so, lambda x, y: zf(x, y) + 0.03, lambda x, y: zf(x, y) + 0.11, 2, 2, 2, 0.5, bevel=0.03)
-    bo = [(0.75 + 0.5 * math.cos(a), 0.5 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)]
-    slab(mb, bo, lambda x, y: zf(x, y) + 0.08, lambda x, y: zf(x, y) + 0.30 - 0.08 * ((x - 0.75) ** 2 + y ** 2) / 0.25,
+    bx = xs + 0.75
+    bo = [(bx + 0.5 * math.cos(a), 0.5 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)]
+    slab(mb, bo, lambda x, y: zf(x, y) + 0.08, lambda x, y: zf(x, y) + 0.30 - 0.08 * ((x - bx) ** 2 + y ** 2) / 0.25,
          2, 2, 2, 1.0, bevel=0.12)
     o = obj_from(name, mb.v, mb.f, mb.uv, M, mb.m); o['strap_n'] = s0
     return o

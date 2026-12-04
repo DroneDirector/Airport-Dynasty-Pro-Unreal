@@ -16,7 +16,7 @@
 
 namespace
 {
-	struct FPart { FString Part, Mesh; FName Bone; FMatrix M; float Out = 0.f; };
+	struct FPart { FString Part, Mesh; FName Bone; FMatrix M; float Out = 0.f, Tilt = 0.f; };
 	struct FPilot { FString Rank; bool bSun = false; TArray<FPart> Parts; };
 
 	// Content/Data/pilot-uniform.json, read once: each pilot's parts with their place in the body's bind pose
@@ -56,6 +56,7 @@ namespace
 				const FVector X = C.Num() == 3 ? Vec(C[0]->AsArray()) : FVector::XAxisVector, Y = C.Num() == 3 ? Vec(C[1]->AsArray()) : FVector::YAxisVector, Z = C.Num() == 3 ? Vec(C[2]->AsArray()) : FVector::ZAxisVector;
 				R.M = FMatrix(X * Flip.X, Y * Flip.Y, Z * Flip.Z, Vec(Q->GetArrayField(TEXT("loc"))));
 				double Out = 0.0; if (Q->TryGetNumberField(TEXT("out_cm"), Out)) R.Out = float(Out);   // (moved further out of the shirt along its own normal)
+				double Tilt = 0.0; if (Q->TryGetNumberField(TEXT("tilt_deg"), Tilt)) R.Tilt = float(Tilt);   // (turned down at its -X end round its +X end: epaulettes)
 				P.Parts.Add(R);
 			}
 			T.Add(KV.Key, MoveTemp(P));
@@ -88,6 +89,14 @@ int32 UADPPilotKit::Wear(AActor* A, USkeletalMeshComponent* Body, const FString&
 		const FMatrix BoneM = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Bi).ToMatrixWithScale();
 		FMatrix PartM = R.M;
 		if (R.Out != 0.f) PartM.SetOrigin(R.M.GetOrigin() + R.M.GetUnitAxis(EAxis::Z) * R.Out);
+		if (R.Tilt != 0.f)
+		{
+			// owner 12-04: the epaulette lifted off the shoulder at its collar end - the fit is made on the shirt's bind pose and
+			// the posed shoulder falls away toward the neck. The rigid board is turned round its sleeve end (mesh +X end,
+			// underside level) so the collar end comes down onto the shirt; the sleeve end stays where it was.
+			const FVector Pv(M->GetBoundingBox().Max.X, 0.0, 0.0);
+			PartM = FTranslationMatrix(-Pv) * FRotationMatrix(FRotator(R.Tilt, 0.f, 0.f)) * FTranslationMatrix(Pv) * PartM;
+		}
 		const FTransform Rel(PartM * BoneM.Inverse());
 		UStaticMeshComponent* S = NewObject<UStaticMeshComponent>(A, *FString::Printf(TEXT("PilotKit_%s"), *R.Part));
 		S->SetStaticMesh(M);

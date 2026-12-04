@@ -71,7 +71,7 @@
       1.02,
       2.08
      ],
-     "clearance_p99_mm": 1.92,
+     "clearance_p99_mm": 1.91,
      "over_2mm_pct": 0.1,
      "verts_under_shirt": 0,
      "moved_out_past_collar_cm": 0.75,
@@ -118,7 +118,7 @@
       2.71
      ],
      "clearance_p99_mm": 2.0,
-     "over_2mm_pct": 0.3,
+     "over_2mm_pct": 0.7,
      "verts_under_shirt": 0,
      "moved_out_past_collar_cm": 1.5,
      "strap_shortened_at_collar_cm": 1.6
@@ -782,11 +782,11 @@
       1.0
      ],
      "clearance_mm": [
-      1.22,
-      2.1
+      1.13,
+      2.01
      ],
      "clearance_p99_mm": 1.97,
-     "over_2mm_pct": 0.2,
+     "over_2mm_pct": 0.3,
      "verts_under_shirt": 0,
      "moved_out_past_collar_cm": 1.5,
      "strap_shortened_at_collar_cm": 0.6
@@ -1454,7 +1454,7 @@
       2.5
      ],
      "clearance_p99_mm": 1.95,
-     "over_2mm_pct": 0.7,
+     "over_2mm_pct": 0.8,
      "verts_under_shirt": 0,
      "moved_out_past_collar_cm": 0.0,
      "strap_shortened_at_collar_cm": 2.85
@@ -1741,7 +1741,7 @@
       1.03,
       1.97
      ],
-     "clearance_p99_mm": 1.91,
+     "clearance_p99_mm": 1.9,
      "over_2mm_pct": 0.0,
      "verts_under_shirt": 0,
      "moved_out_past_collar_cm": 1.5,
@@ -2787,10 +2787,10 @@
      ],
      "clearance_mm": [
       1.24,
-      2.21
+      2.23
      ],
-     "clearance_p99_mm": 2.0,
-     "over_2mm_pct": 0.5,
+     "clearance_p99_mm": 2.03,
+     "over_2mm_pct": 1.7,
      "verts_under_shirt": 0,
      "moved_out_past_collar_cm": 0.0,
      "strap_shortened_at_collar_cm": 1.35
@@ -3121,10 +3121,10 @@
      ],
      "clearance_mm": [
       1.25,
-      2.17
+      2.2
      ],
-     "clearance_p99_mm": 2.15,
-     "over_2mm_pct": 4.4,
+     "clearance_p99_mm": 2.0,
+     "over_2mm_pct": 1.1,
      "verts_under_shirt": 0,
      "moved_out_past_collar_cm": 0.0,
      "strap_shortened_at_collar_cm": 2.35
@@ -3455,10 +3455,10 @@
      ],
      "clearance_mm": [
       1.04,
-      2.29
+      2.33
      ],
-     "clearance_p99_mm": 2.12,
-     "over_2mm_pct": 2.8,
+     "clearance_p99_mm": 2.2,
+     "over_2mm_pct": 2.7,
      "verts_under_shirt": 0,
      "moved_out_past_collar_cm": 1.5,
      "strap_shortened_at_collar_cm": 0.6
@@ -3789,9 +3789,9 @@
      ],
      "clearance_mm": [
       1.04,
-      2.09
+      2.07
      ],
-     "clearance_p99_mm": 2.07,
+     "clearance_p99_mm": 2.05,
      "over_2mm_pct": 3.2,
      "verts_under_shirt": 0,
      "moved_out_past_collar_cm": 0.0,
@@ -4080,7 +4080,7 @@
       3.72
      ],
      "clearance_p99_mm": 2.24,
-     "over_2mm_pct": 6.9,
+     "over_2mm_pct": 6.0,
      "verts_under_shirt": 0,
      "moved_out_past_collar_cm": 0.0,
      "strap_shortened_at_collar_cm": 2.85
@@ -4123,10 +4123,10 @@
      ],
      "clearance_mm": [
       1.02,
-      2.1
+      2.11
      ],
-     "clearance_p99_mm": 2.05,
-     "over_2mm_pct": 2.7,
+     "clearance_p99_mm": 2.03,
+     "over_2mm_pct": 2.6,
      "verts_under_shirt": 0,
      "moved_out_past_collar_cm": 0.25,
      "strap_shortened_at_collar_cm": 1.85
@@ -4460,7 +4460,7 @@
       2.16
      ],
      "clearance_p99_mm": 2.15,
-     "over_2mm_pct": 5.5,
+     "over_2mm_pct": 5.3,
      "verts_under_shirt": 0,
      "moved_out_past_collar_cm": 0.0,
      "strap_shortened_at_collar_cm": 2.85
@@ -4794,7 +4794,7 @@
       2.68
      ],
      "clearance_p99_mm": 2.09,
-     "over_2mm_pct": 2.5,
+     "over_2mm_pct": 3.8,
      "verts_under_shirt": 0,
      "moved_out_past_collar_cm": 0.0,
      "strap_shortened_at_collar_cm": 2.35

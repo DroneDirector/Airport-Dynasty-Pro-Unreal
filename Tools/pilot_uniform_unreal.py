@@ -21,6 +21,9 @@ BLACK = unreal.LinearColor(0.02, 0.02, 0.03, 1.0)   # (the pilots' trouser colou
 # (owner 12-04: shirt cloth showed through the name badge in the game. The fit is made on the shirt's bind pose (LOD0),
 # 1.2-1.8 mm clear; the posed, animated shirt rises higher there. The badge is moved this much further out along its normal.)
 OUT_CM = {'NameBadge': 0.25}
+# (owner 12-04: the epaulettes lifted off the shoulder at the collar end in the posed body. PilotKit turns each board this many
+# degrees round its sleeve end so the collar end comes down onto the shirt.)
+TILT_DEG = {'Epaulette_L': 6.0, 'Epaulette_R': 6.0}
 SUN_NOT = ('063', '065', '066')                       # (owner 12-03: sunglasses fit 13 pilots, not these three)
 eal = unreal.EditorAssetLibrary
 ARGS = [a for a in sys.argv[1:]]
@@ -80,13 +83,16 @@ def glb_bounds(path):
 
 def import_parts(fit):
     meshes = sorted({p['mesh'] for e in fit['pilots'].values() for p in e['parts'].values()})
+    # parts=<prefix>: only those meshes imported again (12-04: re-importing all ~100 crashed the editor twice)
+    only = next((x[6:] for x in ARGS if x.startswith('parts=')), None)
+    redo = [m for m in meshes if not only or m.startswith(only)]
     # (.uasset read-only after a commit: cleared first, or the old mesh stays without any error)
     root = os.path.join(REPO, 'Content', PARTS[len('/Game/'):])
     if os.path.isdir(root):
         for dp, _, fs in os.walk(root):
             for f in fs: os.chmod(os.path.join(dp, f), stat.S_IWRITE | stat.S_IREAD)
     manager = unreal.InterchangeManager.get_interchange_manager_scripted()
-    for m in meshes:
+    for m in redo:
         params = unreal.ImportAssetParameters(); params.is_automated = True
         try: params.replace_existing = True
         except Exception: pass
@@ -112,7 +118,7 @@ def import_parts(fit):
             a.set_editor_property('nanite_settings', ns); eal.save_loaded_asset(a, False)
         empty = [i for i, s in enumerate(a.get_editor_property('static_materials')) if not s.material_interface]
         if empty: log('%s: EMPTY material slots %s' % (m, empty))
-    unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
+    eal.save_directory(PARTS, only_if_is_dirty=True, recursive=True)   # (save_dirty_packages crashed 12-04)
     log('parts imported: %d of %d meshes, Nanite on (precision 1/64 cm)' % (len(found), len(meshes)))
     missing = [m for m in meshes if m not in found]
     if missing: log('NOT imported: %s' % missing[:10])
@@ -150,6 +156,7 @@ def write_json(fit, found, ax):
             axes = [[c * sc[i] for c in cols[i]] for i in range(3)]
             parts.append({'part': part, 'mesh': a.get_path_name(), 'bone': p['bone'], 'loc': p['location_cm'], 'axes': axes})
             if part in OUT_CM: parts[-1]['out_cm'] = OUT_CM[part]
+            if part in TILT_DEG: parts[-1]['tilt_deg'] = TILT_DEG[part]
         out['pilots'][name] = {'rank': e['rank'], 'sunglasses': pid not in SUN_NOT, 'parts': parts}
     txt = json.dumps(out, indent=1)
     for d in ('Data', 'Content/Data'):

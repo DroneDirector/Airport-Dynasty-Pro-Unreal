@@ -10,6 +10,7 @@
 #   python Tools/outfit_skin_mask.py <probe.json> --fit <head.png> <body.png> [probe2.json ...]   (darken what still pokes through)
 #   python Tools/outfit_skin_mask.py <cut_probe.json> --keep-removed <uncut_probe.json> <body.png>   (ALWAYS after drawing from a person the outfit's own map cut)
 #   python Tools/outfit_skin_mask.py <probe.json> --check     (after a rebuild: skin points still outside the cloth)
+#   python Tools/outfit_skin_mask.py <probe.json> --pilot-fix <head.png> <body.png> [tip_cm] [ear_z]   (pilots only: V-tip skin kept in place, no pull-in at the ears)
 #   python Tools/outfit_skin_mask.py <probe.json> --sim <head.png> <body.png>   (Unreal's removal replayed, then the check)
 # 12-02 lesson: Unreal removes a triangle only if EVERY pixel it touches (corner pixels included) is <= 0.1, and reads the
 # body's u 1-2 one pixel to the right; plain polygon fills at 2048 px removed nothing. The outfit's own body map is the
@@ -461,6 +462,80 @@ if sys.argv[2] == '--smooth-open':
         q = m['reg'] & ~m['through'] & ~m['seen']
         print('%s: %d vertex pixels set, %d pixels changed; blended pull-in cm p50 %.2f p90 %.2f max %.2f' % (
             p, len(val), (a != m['a0']).sum(), *(np.percentile(sv[q], [50, 90, 100]) if q.any() else (0, 0, 0))))
+    sys.exit(0)
+if sys.argv[2] == '--pilot-fix':
+    # --pilot-fix <head.png> <body.png> [tip_cm=4] [ear_z=154] (12-04, PILOTS ONLY, after --smooth-open; probe = a refit
+    # cut by these maps). Two flaws of the owner's MH_060 pictures:
+    # 1. the bottom of the open V showed a dark gap where the shirt edges meet: the harmonic field pulled the skin in
+    #    there (seen skin only one vertex wide, through-the-cloth skin 1-2 cm away). Every skin vertex not through the
+    #    cloth in the last tip_cm above the V's lowest seen point, out to 0.5 cm beside the seen skin, stays exactly in
+    #    place (0 cm) (2.5 cm out made skin flaps poke sideways through the shirt at the tip, so 0.5 cm); a 3 cm ring round it is blended again between that and the field as it was (the rest untouched).
+    # 2. shards on the ears: --open-edge's band put 128 (1 cm pull-in) on ear vertices (their normal ray hits the
+    #    shoulder cloth, so not 'open', yet within 3 cm of open skin); refits moved them exactly 1.0 cm. Every head vertex
+    #    above ear_z cm and more than 4 cm from any cloth vertex gets no pull-in (255) unless its pixel is shared with
+    #    a vertex nearer the cloth.
+    from scipy.sparse import coo_matrix
+    IMG = {'face': sys.argv[3], 'body': sys.argv[4]}
+    TIP = float(sys.argv[5]) if len(sys.argv) > 5 else 4.0; EARZ = float(sys.argv[6]) if len(sys.argv) > 6 else 154.0
+    FRONT = np.array([0.0, 1.0, 0.0]); M = {}
+    for p in IMG:
+        a = np.array(Image.open(IMG[p]).convert('L'))
+        F, Ft, UV, used, under, through = skin(p, 4.0, 6.0); P = ue_pixels(UV, a.shape[1])
+        nn = np.zeros_like(F); fn = np.cross(F[Ft[:, 1]] - F[Ft[:, 0]], F[Ft[:, 2]] - F[Ft[:, 0]])
+        for k in range(3): np.add.at(nn, Ft[:, k], fn)
+        nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-12
+        u = np.zeros(len(F), bool); u[used] = True
+        box = u & (F[:, 2] > 110) & (F[:, 2] < 155) & (np.abs(F[:, 0]) < 14) & (F[:, 1] > 0) & ~through & (np.abs(nn[:, 1]) > 0.25)
+        seenv = np.zeros(len(F), bool)
+        for i in np.nonzero(box)[0]: seenv[i] = not hit(F[i], FRONT, 40.0)
+        M[p] = dict(a=a, a0=a.copy(), F=F, Ft=Ft, P=P, u=u, through=through, seen=seenv)
+    # the V's tip: the lowest seen skin near the middle line (a lone seen vertex far out at the side is not the V)
+    S_ = np.concatenate([M[p]['F'][M[p]['seen'] & (np.abs(M[p]['F'][:, 0]) < 4)] for p in M])
+    zb = S_[:, 2].min(); xb = S_[S_[:, 2] < zb + 0.5, 0].mean(); print('V tip at z %.1f x %.1f' % (zb, xb))
+    off = {'face': 0, 'body': len(M['face']['F'])}; N = off['body'] + len(M['body']['F'])
+    rows, cols = [], []
+    for p in M:
+        Ft = M[p]['Ft'] + off[p]
+        for i, j in ((0, 1), (1, 2), (2, 0)): rows += [Ft[:, i], Ft[:, j]]; cols += [Ft[:, j], Ft[:, i]]
+    pairs = cKDTree(M['face']['F']).query_ball_tree(cKDTree(M['body']['F']), 0.05)
+    sf = np.array([i for i, l in enumerate(pairs) for _ in l], int); sb = np.array([j for l in pairs for j in l], int) + off['body']
+    rows += [sf, sb]; cols += [sb, sf]; r, c = np.concatenate(rows), np.concatenate(cols)
+    W = coo_matrix((np.ones(len(r)), (r, c)), shape=(N, N)).tocsr(); W.data[:] = 1.0; deg = np.asarray(W.sum(1)).ravel()
+    s = np.zeros(N); core = np.zeros(N, bool); ring = np.zeros(N, bool); X = np.zeros((N, 3))
+    for p in M:
+        m = M[p]; o = off[p]; n = len(m['F']); F = m['F']; X[o:o + n] = F
+        pv = m['a'][m['P'][:, 1], m['P'][:, 0]] / 255.0; s[o:o + n] = 2.0 * (1 - np.clip((pv - 0.1) / 0.8, 0, 1))
+        zs = m['seen'] & (np.abs(F[:, 0] - xb) < 4)
+        hw = np.array([np.abs(F[zs & (np.abs(F[:, 2] - z) < 0.75), 0] - xb).max(initial=0.0) for z in F[:, 2]])
+        cz = m['u'] & ~m['through'] & (F[:, 2] > zb - 1.5) & (F[:, 2] < zb + TIP) & (F[:, 1] > 0) & (np.abs(F[:, 0] - xb) < hw + 0.5)
+        core[o:o + n] = cz
+    tree = cKDTree(X[core]); dc, _ = tree.query(X)
+    for p in M:
+        m = M[p]; o = off[p]; n = len(m['F'])
+        ring[o:o + n] = m['u'] & ~m['through'] & ~core[o:o + n] & (dc[o:o + n] < 3.0) & (m['F'][:, 1] > 0)
+    s[core] = 0.0; fixed = ~ring
+    fp = fixed[sf] | fixed[sb]; fixed[sf] |= fp; fixed[sb] |= fp
+    for _ in range(400): s = np.where(fixed, s, (W @ s) / np.maximum(deg, 1))
+    for p in M:
+        m = M[p]; o = off[p]; n = len(m['F']); a = m['a']; sv = s[o:o + n]; ch = core[o:o + n] | ring[o:o + n]; val = {}
+        for i in np.nonzero(ch)[0]:
+            px = 255 if sv[i] < 0.02 else int(np.clip(np.round((0.1 + 0.8 * (1 - sv[i] / 2.0)) * 255), 26, 255))
+            k = (m['P'][i, 1], m['P'][i, 0]); val[k] = min(val.get(k, 255), px)
+        # (a pixel shared with a vertex through the cloth keeps its value)
+        lock = {(m['P'][i, 1], m['P'][i, 0]) for i in np.nonzero(m['through'])[0]}
+        nset = 0
+        for (y, x), v in val.items():
+            if (y, x) not in lock: a[y, x] = v; nset += 1
+        print('%s: V tip %d vertices kept in place, %d ring vertices blended, %d pixels set' % (p, core[o:o + n].sum(), ring[o:o + n].sum(), nset))
+    m = M['face']; F = m['F']; dcl, _ = vtree.query(F); pv = m['a'][m['P'][:, 1], m['P'][:, 0]]
+    far = m['u'] & (F[:, 2] > EARZ) & (dcl > 4.0); pull = far & (pv > 26) & (pv < 255)
+    near = {(m['P'][i, 1], m['P'][i, 0]) for i in np.nonzero(m['u'] & ~far)[0]}
+    ear = {(m['P'][i, 1], m['P'][i, 0]) for i in np.nonzero(pull)[0]} - near
+    for y, x in ear: m['a'][y, x] = 255
+    print('face: %d vertices above z %.0f far from the cloth were pulled in (ears %d), %d pixels set to 255' % (
+        pull.sum(), EARZ, (pull & (np.abs(F[:, 0]) > 6) & (F[:, 2] > 158)).sum(), len(ear)))
+    for p in M:
+        Image.fromarray(M[p]['a']).save(IMG[p]); print('%s: %d pixels changed in %s' % (p, (M[p]['a'] != M[p]['a0']).sum(), IMG[p]))
     sys.exit(0)
 if sys.argv[2] == '--fix-real':
     # --fix-real <head.png> <body.png> [open_value]: the probe is a REAL refit cut by these maps (12-04: the cloth fits up
