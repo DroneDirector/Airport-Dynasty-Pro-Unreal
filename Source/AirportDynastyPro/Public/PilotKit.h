@@ -18,6 +18,10 @@ public:
 	/** Puts this built pilot's uniform parts on their body (Name = MH_0xx_pilot); returns how many are on. Once per actor. */
 	static int32 Wear(AActor* A, USkeletalMeshComponent* Body, const FString& Name);
 
+	/** The pilot's own name on their name badge (engraved gold letters on the black enamel face), the name the player sees
+	 *  for them: a hired person's staff name, otherwise the first name they give when you talk to them. Again = renamed. */
+	static void ShowName(AActor* A, const FString& Who);
+
 	/** The same for a placed built person (the headless check: Tools/pilot_uniform_unreal.py). */
 	UFUNCTION(BlueprintCallable, Category = "ADP")
 	static int32 WearOn(AActor* Person);

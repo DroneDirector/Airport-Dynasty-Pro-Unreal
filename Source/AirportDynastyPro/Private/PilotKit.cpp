@@ -2,6 +2,8 @@
 #include "ADPLog.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/SkeletalMesh.h"
 #include "AnimationRuntime.h"
@@ -13,7 +15,7 @@
 
 namespace
 {
-	struct FPart { FString Part, Mesh; FName Bone; FMatrix M; };
+	struct FPart { FString Part, Mesh; FName Bone; FMatrix M; float Out = 0.f; };
 	struct FPilot { FString Rank; bool bSun = false; TArray<FPart> Parts; };
 
 	// Content/Data/pilot-uniform.json, read once: each pilot's parts with their place in the body's bind pose
@@ -52,6 +54,7 @@ namespace
 				const TArray<TSharedPtr<FJsonValue>>& C = Q->GetArrayField(TEXT("axes"));
 				const FVector X = C.Num() == 3 ? Vec(C[0]->AsArray()) : FVector::XAxisVector, Y = C.Num() == 3 ? Vec(C[1]->AsArray()) : FVector::YAxisVector, Z = C.Num() == 3 ? Vec(C[2]->AsArray()) : FVector::ZAxisVector;
 				R.M = FMatrix(X * Flip.X, Y * Flip.Y, Z * Flip.Z, Vec(Q->GetArrayField(TEXT("loc"))));
+				double Out = 0.0; if (Q->TryGetNumberField(TEXT("out_cm"), Out)) R.Out = float(Out);   // (moved further out of the shirt along its own normal)
 				P.Parts.Add(R);
 			}
 			T.Add(KV.Key, MoveTemp(P));
@@ -72,14 +75,19 @@ int32 UADPPilotKit::Wear(AActor* A, USkeletalMeshComponent* Body, const FString&
 	for (UStaticMeshComponent* S : Have) if (S->GetName().StartsWith(TEXT("PilotKit_"))) return 0;   // (once)
 	const FReferenceSkeleton& Ref = Body->GetSkeletalMeshAsset()->GetRefSkeleton();
 	int32 On = 0;
+	// owner 12-04: no tie for now - open collar as pilots wear it without one (tie, tie bar and the white closure under the knot stay off)
+	static const TSet<FString> Off = { TEXT("Tie"), TEXT("TieBar"), TEXT("CollarFill") };
 	for (const FPart& R : P->Parts)
 	{
+		if (Off.Contains(R.Part)) continue;
 		const int32 Bi = Ref.FindBoneIndex(R.Bone);
 		UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, *R.Mesh);
 		if (Bi == INDEX_NONE || !M) { ADP_WARN(TEXT("PilotKit: %s %s not put on (%s)"), *Name, *R.Part, Bi == INDEX_NONE ? TEXT("no such bone") : TEXT("mesh not imported")); continue; }
 		// the part's place in the bind pose, taken relative to its bone's bind pose: on the bone it follows the body
 		const FMatrix BoneM = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Bi).ToMatrixWithScale();
-		const FTransform Rel(R.M * BoneM.Inverse());
+		FMatrix PartM = R.M;
+		if (R.Out != 0.f) PartM.SetOrigin(R.M.GetOrigin() + R.M.GetUnitAxis(EAxis::Z) * R.Out);
+		const FTransform Rel(PartM * BoneM.Inverse());
 		UStaticMeshComponent* S = NewObject<UStaticMeshComponent>(A, *FString::Printf(TEXT("PilotKit_%s"), *R.Part));
 		S->SetStaticMesh(M);
 		S->SetupAttachment(Body, R.Bone);
@@ -89,9 +97,50 @@ int32 UADPPilotKit::Wear(AActor* A, USkeletalMeshComponent* Body, const FString&
 		S->RegisterComponent();
 		A->AddInstanceComponent(S);
 		++On;
+		if (R.Part == TEXT("NameBadge"))
+		{
+			// the name, engraved in the badge's enamel face: a text plane on the face's highest point, square to the badge
+			// (reads from the person's right to left = the viewer's left to right, upright on the chest, facing out)
+			const FBox B = M->GetBoundingBox();
+			const FVector U = PartM.GetUnitAxis(EAxis::X), Up = PartM.GetUnitAxis(EAxis::Y), N = PartM.GetUnitAxis(EAxis::Z);   // (mesh Y is flipped: up)
+			const FVector Face = PartM.TransformPosition(FVector(B.GetCenter().X, B.GetCenter().Y, B.Max.Z + 0.012f));
+			const FMatrix TextM(N, -U, Up, Face);   // (a text plane faces +X and reads along -Y)
+			UTextRenderComponent* T = NewObject<UTextRenderComponent>(A, TEXT("PilotKit_NameText"));
+			T->SetupAttachment(Body, R.Bone);
+			T->SetRelativeTransform(FTransform(TextM * BoneM.Inverse()));
+			static UMaterialInterface* Engr = [] { UMaterialInterface* Mi = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/People/PilotUniform/M_PU_BadgeText.M_PU_BadgeText")); if (Mi) Mi->AddToRoot(); return Mi; }();
+			if (Engr) T->SetTextMaterial(Engr); else ADP_WARN(TEXT("PilotKit: M_PU_BadgeText not imported (Tools/pilot_uniform_unreal.py) - %s's badge name in the engine's text material"), *Name);
+			T->SetHorizontalAlignment(EHTA_Center); T->SetVerticalAlignment(EVRTA_TextCenter);
+			T->SetTextRenderColor(FColor(212, 172, 84));   // (brushed gold, as the badge rim: the material takes it as its colour)
+			T->SetCastShadow(false); T->SetCollisionEnabled(ECollisionEnabled::NoCollision); T->SetCanEverAffectNavigation(false); T->SetGenerateOverlapEvents(false);
+			T->ComponentTags.Add(FName(*FString::Printf(TEXT("BadgeFace=%.2f,%.2f"), B.GetSize().X - 0.7f, B.GetSize().Y - 0.62f)));   // (room for the letters inside the rim, cm)
+			T->SetText(FText::GetEmpty());
+			T->RegisterComponent();
+			A->AddInstanceComponent(T);
+		}
 	}
 	ADP_LOG(TEXT("PilotKit: %s (%s) wears %d of %d uniform parts"), *Name, *P->Rank, On, P->Parts.Num());
 	return On;
+}
+
+void UADPPilotKit::ShowName(AActor* A, const FString& Who)
+{
+	if (!A) return;
+	TInlineComponentArray<UTextRenderComponent*> Ts(A);
+	UTextRenderComponent* T = nullptr;
+	for (UTextRenderComponent* X : Ts) if (X->GetName() == TEXT("PilotKit_NameText")) T = X;
+	if (!T) return;   // (no badge: not a pilot, or the part is not imported)
+	float W = 6.0f, H = 1.1f;
+	for (const FName& Tag : T->ComponentTags) { FString S = Tag.ToString(), L, R; if (S.RemoveFromStart(TEXT("BadgeFace=")) && S.Split(TEXT(","), &L, &R)) { W = FCString::Atof(*L); H = FCString::Atof(*R); } }
+	const FString Text = Who.TrimStartAndEnd().ToUpper();   // (badges are engraved in capitals)
+	// letters 5.5 mm tall, smaller for a long name so it stays inside the rim
+	T->SetWorldSize(0.55f);
+	T->SetText(FText::FromString(Text));
+	const FVector Sz = T->GetTextLocalSize();   // (0, width, height) at this size
+	const float Wd = float(Sz.Y), Ht = float(Sz.Z);
+	const float K = FMath::Min3(1.f, Wd > 0.f ? W / Wd : 1.f, Ht > 0.f ? FMath::Min(H, 0.75f) / Ht : 1.f);
+	if (K < 1.f) T->SetWorldSize(0.55f * K);
+	ADP_LOG(TEXT("PilotKit: badge of %s reads \"%s\" (%.1f x %.1f mm)"), *A->GetName(), *Text, Wd * K * 10.f, Ht * K * 10.f);
 }
 
 int32 UADPPilotKit::WearOn(AActor* Person)

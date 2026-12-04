@@ -306,7 +306,7 @@ void AADPPeople::AddPerson(AActor* A)
 			if (Move) { W.Body->SetAnimationMode(EAnimationMode::AnimationSingleNode); W.Body->SetAnimation(Move); W.Body->Play(true); UPaxAnimInstance::Install(W.Body); }   // (ours: the feet on the ground)
 		}
 		ADPLayers::Add(A, W.Body, W.Name);
-		if (W.Role == TEXT("pilot") && W.Body) UADPPilotKit::Wear(A, W.Body, W.Name);   // (epaulettes, tie, wings, badge, ID card: PilotKit.h)
+		if (W.Role == TEXT("pilot") && W.Body && UADPPilotKit::Wear(A, W.Body, W.Name)) UADPPilotKit::ShowName(A, W.First);   // (epaulettes, wings, badge with their name, ID card: PilotKit.h)
 		People.Add(W);
 		ADP_LOG(TEXT("People: %s (%s, %s, %d) - open %.2f, temper %.2f, chat %.2f"), *W.First, *W.Role, W.bFemale ? TEXT("woman") : TEXT("man"), W.Age, W.Open, W.Temper, W.Chat);
 	}
@@ -579,6 +579,7 @@ void AADPPeople::TakeJob(int32 I)
 	const bool bOk = ADPCrew::HireTalk(Sim->World, Job, W->First, W->bFemale, W->Age, W->Name, Sim->Now(), Name);
 	MenuText = bOk ? FString::Printf(TEXT("\"Thank you! See you tomorrow.\"\n\n(%s is on your staff: %s, the first week's pay taken. Their shift and wage are under Crew in the Overview.)"), *Name, *ADPCrew::RoleName(Job)) : FString(TEXT("(Not hired.)"));
 	if (bOk) Say(W->A.Get(), TEXT("Thank you! See you tomorrow."), ETone::Mild);
+	if (bOk) UADPPilotKit::ShowName(W->A.Get(), Name);   // (a pilot's badge: their staff name from now on)
 	MenuOptions = {TEXT("Ask something else"), TEXT("Goodbye")};
 }
 

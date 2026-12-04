@@ -18,6 +18,9 @@ WI_SRC, WI = DST + '/WI_OA_BusinessCasualOutfit', DST + '/WI_OA_PilotOutfit'
 PARTS = '/Game/People/PilotUniform'
 GLB = 'F:/ADP-Work/pilot-uniform'
 BLACK = unreal.LinearColor(0.02, 0.02, 0.03, 1.0)   # (the pilots' trouser colour in make_metahumans.py ROLES)
+# (owner 12-04: shirt cloth showed through the name badge in the game. The fit is made on the shirt's bind pose (LOD0),
+# 1.2-1.8 mm clear; the posed, animated shirt rises higher there. The badge is moved this much further out along its normal.)
+OUT_CM = {'NameBadge': 0.25}
 SUN_NOT = ('063', '065', '066')                       # (owner 12-03: sunglasses fit 13 pilots, not these three)
 eal = unreal.EditorAssetLibrary
 ARGS = [a for a in sys.argv[1:]]
@@ -146,12 +149,37 @@ def write_json(fit, found, ax):
             sc = p.get('scale') or [1, 1, 1]
             axes = [[c * sc[i] for c in cols[i]] for i in range(3)]
             parts.append({'part': part, 'mesh': a.get_path_name(), 'bone': p['bone'], 'loc': p['location_cm'], 'axes': axes})
+            if part in OUT_CM: parts[-1]['out_cm'] = OUT_CM[part]
         out['pilots'][name] = {'rank': e['rank'], 'sunglasses': pid not in SUN_NOT, 'parts': parts}
     txt = json.dumps(out, indent=1)
     for d in ('Data', 'Content/Data'):
         with open(os.path.join(REPO, d, 'pilot-uniform.json'), 'w') as f: f.write(txt)
     log('Data/pilot-uniform.json: %d pilots, %d parts' % (len(out['pilots']), sum(len(v['parts']) for v in out['pilots'].values())))
     return out
+
+
+def badge_text_material():
+    # the pilot's name engraved in the badge (PilotKit.cpp ShowName): lit brushed gold letters cut out of the text plane by
+    # the font's distance field (masked, no glow), the colour from the text component (vertex colour)
+    path = PARTS + '/M_PU_BadgeText'
+    if eal.does_asset_exist(path):
+        log('M_PU_BadgeText there already'); return
+    mel = unreal.MaterialEditingLibrary
+    m = unreal.AssetToolsHelpers.get_asset_tools().create_asset('M_PU_BadgeText', PARTS, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED)
+    m.set_editor_property('opacity_mask_clip_value', 0.5)
+    f = mel.create_material_expression(m, unreal.MaterialExpressionFontSampleParameter, -500, 100)
+    f.set_editor_property('parameter_name', 'Font')
+    f.set_editor_property('font', unreal.load_asset('/Engine/EngineFonts/RobotoDistanceField'))
+    vc = mel.create_material_expression(m, unreal.MaterialExpressionVertexColor, -500, -150)
+    met = mel.create_material_expression(m, unreal.MaterialExpressionConstant, -300, 0); met.set_editor_property('r', 1.0)
+    rgh = mel.create_material_expression(m, unreal.MaterialExpressionConstant, -300, 60); rgh.set_editor_property('r', 0.35)
+    mel.connect_material_property(vc, '', unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(met, '', unreal.MaterialProperty.MP_METALLIC)
+    mel.connect_material_property(rgh, '', unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(f, 'A', unreal.MaterialProperty.MP_OPACITY_MASK)
+    mel.recompile_material(m)
+    log('M_PU_BadgeText made: %s' % eal.save_asset(path))
 
 
 def check(name, fit):
@@ -183,7 +211,9 @@ def check(name, fit):
 
 try:
     fit = json.load(open(os.path.join(REPO, 'Art/PilotUniform/fit.json')))
-    if 'only=check' not in ARGS:
+    if 'only=text' in ARGS: badge_text_material()
+    elif 'only=check' not in ARGS:
+        badge_text_material()
         copy_outfit()
         found = import_parts(fit)
         ax = mesh_axes(found)
