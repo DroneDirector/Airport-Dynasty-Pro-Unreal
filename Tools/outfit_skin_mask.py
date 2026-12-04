@@ -349,6 +349,37 @@ if sys.argv[2] == '--patch':
     Image.fromarray(a).save(img)
     print('%s: %d points through the cloth, %d triangles darkened in %s' % (part, through.sum(), n, img))
     sys.exit(0)
+if sys.argv[2] == '--fix-real':
+    # --fix-real <head.png> <body.png> [open_value]: the probe is a REAL refit cut by these maps (12-04: the cloth fits up
+    # to 6 cm differently once the body is cut, so replays from an uncut person never reached 0/0). What the real build
+    # shows is fixed in place: every kept skin point through the cloth darkened (cells + 1 px round its corners, locked);
+    # every removed triangle seen through an opening (seen() on the REAL removal) opened, the head's pulled in (grey,
+    # open_value, default 40: 26 sat on Unreal's 0.1 cut-off) and the body's white, except locked pixels (the cloth wins).
+    IMG = {'face': sys.argv[3], 'body': sys.argv[4]}; OPEN = int(sys.argv[5]) if len(sys.argv) > 5 else 40
+    for p in IMG:
+        sim = simulate(np.array(d[p]['t'], int), np.array(d[p]['uv'], float), IMG[p])
+        print('%s: replay differs from the real build on %d triangles (%d kept by the replay, removed for real)' % (p, (sim != CUT[p]).sum(), (sim & ~CUT[p]).sum()))
+    s = seen(dict(CUT))
+    for p in IMG:
+        T0 = np.array(d[p]['t'], int); a = np.array(Image.open(IMG[p]).convert('L'))
+        d[p]['t'] = T0[CUT[p]].tolist(); F, Ft, UV, used, under, through = skin(p, 4.0, 6.0); d[p]['t'] = T0.tolist()
+        P = ue_pixels(UV, a.shape[1]); lk = np.zeros(a.shape, bool); dk = op = stuck = 0
+        for tri in Ft[through[Ft].any(1)]:
+            for x, y in cells(P[tri]): a[y, x] = 0; lk[y, x] = True
+            for x, y in P[tri]: a[max(y - 1, 0):y + 2, max(x - 1, 0):x + 2] = 0; lk[max(y - 1, 0):y + 2, max(x - 1, 0):x + 2] = True
+            dk += 1
+        for tri in T0[s[p]]:
+            free = [(x, y) for x, y in cells(P[tri]) if not lk[y, x]]
+            if not free: stuck += 1
+            for x, y in free: a[y, x] = max(a[y, x], OPEN if MAXS[p] else 255)
+            if MAXS[p]:   # (12-04: head triangles with a black corner came out missing even with grey cells - the whole
+                # triangle pulled in evenly: its corner pixels and their 3x3 grey too, unless the cloth holds them)
+                for x, y in P[tri]:
+                    w = (slice(max(y - 1, 0), y + 2), slice(max(x - 1, 0), x + 2)); a[w] = np.where(lk[w], a[w], np.maximum(a[w], OPEN))
+            op += 1
+        Image.fromarray(a).save(IMG[p])
+        print('%s: %d points through -> %d triangles darkened; %d seen holes opened (%d held by the cloth)' % (p, through.sum(), dk, op, stuck))
+    sys.exit(0)
 if sys.argv[2] in ('--check', '--sim'):
     # --sim <head.png> <body.png>: first Unreal's removal is replayed on the probe's meshes, then the check runs on what is left.
     # Two numbers: skin points OUTSIDE the cloth, and see-through holes (removed skin triangles a viewer sees through an
