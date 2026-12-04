@@ -1,3 +1,17 @@
+## 12-04 ~18:00 stop (owner: stop after the MH_076 run, wait for his command; no stress test, no publish today)
+Done:
+- Ground crew clothes (commit 521b56c2): GroundOutfit (copy of PilotOutfit: navy shirt, black trousers, its shoes hidden under the boots), boots, yellow vest now really textured (M_ADP_HiVisVest). Bug fixed: after_build never saved the re-materialed vest, so every ground vest stayed grey on disk.
+- MH_076_ground rebuilt with them; pictures F:/ADP-Pictures/people/MH_076_ground_*.png (sent).
+- Hair test (cinematic): ran to its end, no hair/groom errors in the log.
+Half-done:
+- MH_076 hole check: 56 holes (feet inside the boots = harmless; wrists under the cuffs ~96 cm; neck V 120-128 cm) - not fixed yet.
+- 078-090 were rebuilt 16:xx with the OLD clothes (vest + boots only): to be rebuilt again.
+- Release 0.20.3: pc-version.json bumped locally, not pushed; nothing packaged.
+Next (on his word):
+1. Fix 076's wrist + neck holes in the ground masks, then rebuild MH_077-091 once each, hole check, pictures.
+2. Stress test (packaged, still-only PNG shots) - cancelled for today.
+3. Release 0.20.3 on his word; then 066 L sunglasses, 403, 404, the people-framing camera.
+
 # Stop note - 2026-12-04 ~16:00 (stopped on the owner's word, during release 0.20.3)
 
 **Done**
