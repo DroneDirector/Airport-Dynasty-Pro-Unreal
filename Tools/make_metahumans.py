@@ -514,9 +514,11 @@ OUTFIT_MASKS = {
         'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotBodyMask.png', '/Game/Outfits/PilotOutfit/Textures/T_ADP_PilotBodyMask', 2.0),   # (12-04: kept skin at the open V and cuffs pulled in under the cloth edge, Tools/outfit_skin_mask.py --open-edge)
     },
     # the ground crew's copy (12-04): the pilots' maps (same shirt and trousers), copied with the outfit into its Textures
+    # (12-04 evening: own maps T_ADP_GroundShirt*, started as copies of the pilots' and opened only at the wrists and the
+    #  neck V for the ground crew - skin_hole_check.py --fix --box; the pilots' maps stay as the owner left them)
     '/Game/Outfits/GroundOutfit/WI_OA_GroundOutfit': {
-        'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotHeadMask.png', '/Game/Outfits/GroundOutfit/Textures/T_ADP_PilotHeadMask', 2.0),
-        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotBodyMask.png', '/Game/Outfits/GroundOutfit/Textures/T_ADP_PilotBodyMask', 2.0),
+        'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_GroundShirtHeadMask.png', '/Game/Outfits/GroundOutfit/Textures/T_ADP_GroundShirtHeadMask', 2.0),
+        'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_GroundShirtBodyMask.png', '/Game/Outfits/GroundOutfit/Textures/T_ADP_GroundShirtBodyMask', 2.0),
     },
     '/Game/Outfits/BusinessCasualOutfit/WI_OA_BusinessCasualOutfit': {
         'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_BusinessCasualHeadMask.png', '/Game/Outfits/BusinessCasualOutfit/Textures/T_ADP_BusinessCasualHeadMask', 2.0),
@@ -545,8 +547,8 @@ OUTFIT_MASKS_FEMALE = {
     },
 }
 OUTFIT_MASKS_FEMALE['/Game/Outfits/GroundOutfit/WI_OA_GroundOutfit'] = {   # (12-04: the women pilots' maps, same shirt)
-    'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotHeadMaskF.png', '/Game/Outfits/GroundOutfit/Textures/T_ADP_PilotHeadMaskF', 0.0),
-    'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_PilotBodyMaskW.png', '/Game/Outfits/GroundOutfit/Textures/T_ADP_PilotBodyMaskW', 0.0),
+    'HeadHiddenFaceMapTexture': ('Art/Outfits/T_ADP_GroundShirtHeadMaskF.png', '/Game/Outfits/GroundOutfit/Textures/T_ADP_GroundShirtHeadMaskF', 0.0),
+    'BodyHiddenFaceMapTexture': ('Art/Outfits/T_ADP_GroundShirtBodyMaskW.png', '/Game/Outfits/GroundOutfit/Textures/T_ADP_GroundShirtBodyMaskW', 0.0),
 }
 _MASK_FEMALE = [False]   # the sex the outfits' maps were last set for (dress()), read again by strip_head_skin() after the build
 
@@ -897,8 +899,11 @@ def after_build(name):
         # (MH_069: 0.6 cm behind, 0.56 cm above), a slit in the open V; overlap it 1.5 cm like MH_060's own build
         face = unreal.load_asset('%s/Face/SKM_%s_FaceMesh' % (base, name))
         body = unreal.load_asset('%s/Body/SKM_%s_BodyMesh' % (base, name))
+        # (12-04 evening, ground women: MH_076's face already met the body's top edge (121.66 vs 121.74 cm); the 1.5 cm
+        #  overlap dropped the face's lowest rim 1.41 cm, 0.5-0.9 cm in front of the shirt at the V (back faces seen, the
+        #  hole check's skin specks); without it a slit showed into the collar. Ground: 0.5 cm overlap.)
         if face and body:
-            log('%s neck seam: %s' % (name, unreal.ADPClothTools.overlap_neck_seam(face, body, 1.5, 0.1, 4.0, 3.0)[-700:]))
+            log('%s neck seam: %s' % (name, unreal.ADPClothTools.overlap_neck_seam(face, body, 0.5 if role == 'ground' else 1.5, 0.1, 4.0, 3.0)[-700:]))
             eal.save_loaded_asset(face, False)
         # 12-04 owner: "make sure the arm really sits under the sleeve": the rolled cuff (~6.9 cm radius) stood 2.3 cm off the
         # forearm and the inside of the sleeve showed; the cloth 3 cm above the cuff edge is brought onto the forearm (6 mm off it: the roll keeps its thickness)
