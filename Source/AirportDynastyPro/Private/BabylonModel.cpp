@@ -1825,7 +1825,9 @@ void ABabylonModel::InstancesNamed(const FString& Name, bool bPrefix, TArray<TTu
 		for (int32 I = 0; I < P.Value.Num(); ++I)
 		{
 			const FString& N = P.Value[I];
-			const bool bHit = bPrefix ? N.StartsWith(Name) : (N == Name || (N.StartsWith(Name + TEXT(".")) && N.Len() == Name.Len() + 4));
+			// (an empty prefix = every named part: Unreal's StartsWith says false to an empty prefix, which left the apron
+			// headset with no part names and nothing drawn - 2026-12-04)
+			const bool bHit = bPrefix ? (Name.IsEmpty() || N.StartsWith(Name)) :(N == Name || (N.StartsWith(Name + TEXT(".")) && N.Len() == Name.Len() + 4));
 			if (bHit) Out.Add(MakeTuple(const_cast<UInstancedStaticMeshComponent*>(P.Key), I, N));
 		}
 }

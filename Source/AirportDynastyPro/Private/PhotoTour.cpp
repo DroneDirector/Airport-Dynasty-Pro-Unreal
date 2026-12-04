@@ -86,7 +86,8 @@ void APhotoTour::Tick(float Dt)
 	if (!bSunSet)
 	{
 		bSunSet = true;
-		float H = 13.f; FParse::Value(FCommandLine::Get(), TEXT("SunHour="), H);
+		// (-ShotHour=, as the cinematic test takes it, or -SunHour=: never the PC's own clock - owner 12-04, evening pictures were dark)
+		float H = 13.f; if (!FParse::Value(FCommandLine::Get(), TEXT("ShotHour="), H)) FParse::Value(FCommandLine::Get(), TEXT("SunHour="), H);
 		ASunClock::HourOverride = FMath::Clamp(H, 0.f, 23.99f); ASunClock::Refresh();
 		ADP_LOG(TEXT("PhotoTour: the sun held at %.2f h"), ASunClock::HourOverride);
 	}
