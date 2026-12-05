@@ -2,7 +2,7 @@
    F:/Tools/Blender-4.2/blender.exe -b --python Art/CrewArea/make_crew_section.py
 crew_solid  walls, floors, the core's slab (stair well + lift core left open), the dog-leg stair, the rest room's low
             dark ceiling, the Floor 2 staff lobby's walls        -> Art/TerminalAnnex/crew_solid.fbx
-crew_glass  the staff security screen, the stair's glass guards  -> Art/TerminalAnnex/crew_glass.fbx
+crew_glass  the staff security screen's panes (its frames: crew_solid), the stair's glass guards  -> Art/TerminalAnnex/crew_glass.fbx
 crew_lifts  the two-lift core (make_gap_stairs.core; cars + doors are ATerminalLift's) -> Art/TerminalAnnex/crew_lifts.fbx
 Origins: crew_solid/_glass at the plan's origin, crew_lifts at (LIFT_X1, 0, LIFT_Z).  Check scene:
 F:/ADP-Export/crewarea/crew_section.glb (find_zfight).  No furniture (C2/C3: crew_geom.ZONES stay clear)."""
@@ -12,6 +12,7 @@ sys.path.insert(0, HERE); sys.path.insert(0, ANNEX)
 import bpy
 import make_gap_stairs as GS          # (resets the scene; brings the annex Piece and the lift core)
 import crew_geom as C
+import winframe as WF          # the terminal's one window-frame standard
 Piece = GS.Piece
 S, G = Piece('crew_solid'), Piece('crew_glass')
 T = C.T
@@ -104,9 +105,11 @@ wall('x', ZN_ - LN / 2 - 0.001, C.XH1, C.XK, *H, CLAY, 'MI_T_concrete', t=LN)
 wall('x', ZN_ - LN / 2 - 0.001, C.XK, C.XR - T / 2, *H, TILE, 'MI_T_concrete', caps='1', t=LN)
 wall('x', ZN_ - LN / 2 - 0.001, C.XR + T / 2, C.XE - T / 2, *H, DEEP, 'MI_T_concrete', caps='01', t=LN)
 wall('z', XW_ + LN / 2 + 0.001, C.ZC1 + T / 2, C.ZK - T / 2, *H, 'MI_T_concrete', PAINT, caps='01', t=LN)
-# the staff security screen: glass on a steel head, the lane open (the scanner + its desk come in C2)
-wall('x', C.ZC0, XW_, C.XC, 0.0, C.F1C, 'MI_T_glass', 'MI_T_glass', [(C.SEC_GAP[0], C.SEC_GAP[1], 0.0, 2.75)], caps='', P=G, t=0.02)
-S.box(C.SEC_GAP[0], C.SEC_GAP[1], 2.6, 2.75, C.ZC0 - 0.05, C.ZC0 + 0.05, 'MI_T_steel', sides=('-y', '-z', '+z'))
+# the staff security screen, the lane open (the scanner + its desk come in C2). (2026-12-05, owner: every window in the
+# new sections framed like the upper gate windows) the shared frame standard (Art/TerminalAnnex/winframe.py): corner
+# posts on the outer wall's face and the partition's end at x XC, sill, head under the ceiling, uprights ~1.8 m, the
+# lane's jambs outside it and one transom on the lane's head (2.75, as the opening was) across the whole run
+WF.upright_run(S, G, 'x', C.ZC0, XW_, C.XC, C.F0, C.F1C, openings=[C.SEC_GAP], transoms=(2.75 - WF.FW / 2,), glass='MI_T_glass')
 
 # ---------------- floors ----------------
 FLOOR = {'F1-CREW-CORRIDOR': 'MI_T_crewVinyl', 'F1-CREW-SPINE': 'MI_T_crewVinyl'}
