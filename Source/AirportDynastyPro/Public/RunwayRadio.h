@@ -28,6 +28,7 @@ namespace ADPRunwayRadio
 		AActor* Radio = nullptr; AActor* Driver = nullptr;
 		FString Voice, Callsign, Towing, Twy, To;
 		bool bYou = false;
+		int32 Rwy = 0;   // (the runway crossed: 0 RWY 1, 1 RWY 2 - its name in every line, ASimTraffic::RunwaySpoken)
 	};
 	/** One frame at the holding point. bCall: the request may be said now (crew: always; you: after E). bBusy: the runway may
 	 *  not be crossed; Traffic: why, as the tower says it ("traffic landing"). True: cleared and read back - it may cross. */

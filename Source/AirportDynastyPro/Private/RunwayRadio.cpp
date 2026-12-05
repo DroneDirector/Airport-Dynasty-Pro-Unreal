@@ -97,7 +97,7 @@ namespace ADPRunwayRadio
 		if (bBusy) C.FreeSince = -1.0; else if (C.FreeSince < 0.0) C.FreeSince = Now;
 		if (C.Step == 5) return true;
 		if (Now < C.At || !FreqFree(W)) return false;   // (a line is being said: the next one after it)
-		const FString Rw = ASimTraffic::RunwaySpoken(W), Why = Traffic.IsEmpty() ? FString(TEXT("traffic on the runway")) : Traffic;
+		const FString Rw = ASimTraffic::RunwaySpoken(W, Who.Rwy), Why = Traffic.IsEmpty() ? FString(TEXT("traffic on the runway")) : Traffic;
 		const bool bFree = !bBusy && C.FreeSince >= 0.0 && Now - C.FreeSince >= 10.0;   // (free for 10 s: as the crews' rule before)
 		switch (C.Step)
 		{
@@ -164,7 +164,7 @@ namespace ADPRunwayRadio
 		if (C.Step != 5 && C.Step != 7) return;
 		const double Now = RrNow(W);
 		if (Now < C.At || !FreqFree(W)) return;
-		if (C.Step == 5) { RrLine(W, C, Who, false, FString::Printf(TEXT("%s, %s, runway %s vacated."), *Tower(), *Who.Callsign, *ASimTraffic::RunwaySpoken(W))); C.Step = 7; return; }
+		if (C.Step == 5) { RrLine(W, C, Who, false, FString::Printf(TEXT("%s, %s, runway %s vacated."), *Tower(), *Who.Callsign, *ASimTraffic::RunwaySpoken(W, Who.Rwy))); C.Step = 7; return; }
 		if (C.Step == 7) { RrLine(W, C, Who, true, FString::Printf(TEXT("%s, roger."), *Who.Callsign)); C.Step = 6; }
 	}
 
@@ -172,8 +172,8 @@ namespace ADPRunwayRadio
 	{
 		if (C.bIncursion || C.Step >= 5) return;
 		C.bIncursion = true;
-		ADP_WARN(TEXT("Radio: %s entered runway %s without a crossing clearance (runway incursion)"), *Who.Callsign, *ASimTraffic::RunwaySpoken(W));
-		RrLine(W, C, Who, true, FString::Printf(TEXT("%s, you are on runway %s without clearance, vacate the runway immediately, report vacated."), *Who.Callsign, *ASimTraffic::RunwaySpoken(W)));
+		ADP_WARN(TEXT("Radio: %s entered runway %s without a crossing clearance (runway incursion)"), *Who.Callsign, *ASimTraffic::RunwaySpoken(W, Who.Rwy));
+		RrLine(W, C, Who, true, FString::Printf(TEXT("%s, you are on runway %s without clearance, vacate the runway immediately, report vacated."), *Who.Callsign, *ASimTraffic::RunwaySpoken(W, Who.Rwy)));
 		C.Step = 5;   // (from here: off it, then "vacated")
 	}
 }

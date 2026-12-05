@@ -31,7 +31,7 @@ public:
 	/** A hall another tow holds now (in it, or on the way in or out): not free for one more. */
 	static bool HallTaken(UWorld* W, const FString& HallId);
 	/** A tow is on the runway strip now (between the holding points): no take-off starts (SimTraffic). */
-	static bool OnRunway(UWorld* W, bool bVans = true);   // (bVans: the maintenance vans crossing count too)
+	static bool OnRunway(UWorld* W, bool bVans = true, int32 Rwy = -1);   // (bVans: the maintenance vans crossing count too; Rwy: only that runway's strip - 0 RWY 1, 1 RWY 2 - or -1 either)
 	/** Where the tows cross the runway (plan m): the holding points on the stands' side and on the hangars' side - the
 	 *  maintenance vans cross only there (GSEMaint.cpp). The last tow's crossing is kept; false before any tow was planned. */
 	static bool Crossing(UWorld* W, FVector2f& South, FVector2f& North);

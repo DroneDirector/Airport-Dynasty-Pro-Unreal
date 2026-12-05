@@ -4,6 +4,7 @@
 #include "ADPLog.h"
 #include "BabylonModel.h"
 #include "RoadNetwork.h"
+#include "Airfield.h"
 #include "TerminalPlan.h"
 #include "Engine/World.h"
 #include "Misc/FileHelper.h"
@@ -46,14 +47,18 @@ namespace ADPTown
 		FActorSpawnParameters S; S.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		for (const FBuilding& B : Buildings())
 		{
-			// level, at the highest ground under it (its corners and middle): never sunk into a rise
-			double Z = -1e9;
+			// level, at the highest ground under it (its corners and middle): never sunk into a rise. Never inside the
+			// airfield's fence (2026-12-05, the parallel runway moved it: Data/airfield.json boundary, AAirfield::InsideM) nor
+			// within 120 m outside it - the same keep-out as the trees (Tools/clear_site_trees.py): left out, logged
+			double Z = -1e9, In = -1e9;
 			for (int32 i = 0; i <= 2; ++i) for (int32 j = 0; j <= 2; ++j)
 			{
 				const double Bx = FMath::Lerp(B.Size.X, B.Size.Z, i * 0.5), By = FMath::Lerp(B.Size.Y, B.Size.W, j * 0.5);
 				const FVector2D Q = B.O + B.U * Bx + B.V * By;
 				Z = FMath::Max(Z, ARoadNetwork::GroundAt(Q.X, Q.Y));
+				In = FMath::Max(In, AAirfield::Shared().InsideM(Q.X, Q.Y));
 			}
+			if (In > -120.0) { ADP_WARN(TEXT("Town: %s at plan (%.0f, %.0f) is %s the airfield's fence - left out (town-buildings.json: move it)"), *B.Name, B.O.X, B.O.Y, In > 0.0 ? TEXT("inside") : TEXT("within 120 m of")); continue; }
 			// turned so the model's own y (its Blender north) runs along V: the loader puts a Blender model's +y on the
 			// actor's right (BabylonModel.h), and plan y is the world's -y
 			const FVector Vw(B.V.X, -B.V.Y, 0.0);
