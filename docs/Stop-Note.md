@@ -139,6 +139,10 @@ against the collar in side view (not checked in game). Nothing run in the game.
 8. After: the aircraft stays until investigators release it, is lifted (airbags/cranes) onto a dolly and towed to the
    hangar; runway inspected, foam/debris cleaned, then reopened.
 
+- BUILD STEP B GENERIC (no rebuild later): one emergency type (EEmergency + level Standby / Full / Accident) drives the
+  same chain - tower call, trucks pre-positioned, stop, captain's decision (evacuate by slides / disembark normally at
+  the stand or by stairs + buses), foam only where there is fire risk. Gear-up is the first type plugged in.
+
 ## After the list (owner wishes held until the to-do list is done)
 - 12-05: after a belly landing, mechanics REPAINT the scraped sections (only where paint came off: the scrape state is
   kept on the aircraft by 397's BellyLanding code). The player can do it too as "mechanic for a day", like the other jobs.
@@ -158,3 +162,10 @@ against the collar in side view (not checked in game). Nothing run in the game.
   (sander, spray gun + compressor, rivet gun, hoist, lift motor, airbag inflation, torque-wrench click...).
   NPC mechanics do the whole repair by themselves; the player can take control of any one of them at any moment (and
   hand back), continuing from exactly where that mechanic was - same tools, steps and progress.
+- 12-05: ALL KINDS OF EMERGENCIES, not only gear-up, each in its real procedure: engine failure / engine fire,
+  hydraulic loss, brake fire / hot brakes, burst tyre, smoke or fire in the cabin / cargo hold, bird strike, rejected
+  take-off, pressurisation loss (diversion), medical emergency on board (ambulance at the gate), bomb threat (remote
+  stand), fuel leak, nose-gear steering failure (towed off the runway). MECHANICAL ones only come from BAD MAINTENANCE
+  over time: the existing ADPMaint condition + overdue checks already set a failure chance - emergencies hang on that
+  (a well kept fleet almost never has one). Each type: what the pilots do, the tower's level, which responders, whether
+  slides or a normal disembark, the clean-up and the repair in the hangar.
