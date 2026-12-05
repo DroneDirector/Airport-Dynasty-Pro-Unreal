@@ -1013,7 +1013,7 @@ def refit(spec, info):
 # assigned clothes, nothing under them) with its body + head hidden-face masks (OUTFIT_MASKS). Pilots and cabin crew
 # keep their uniform (no coat is assigned): none for them. Run AFTER the person's refit (the copy is taken from it).
 #   ... "make_metahumans.py civ 1 <i>"
-CIV_ROLES = ('ground', 'security', 'cleaner')   # (catering and cleaning staff are drawn from these faces)
+CIV_ROLES = ('ground', 'security', 'cleaner', 'pilot', 'cabin')   # (catering and cleaning staff are drawn from these faces; pilots + cabin crew too, owner 12-05: they change at the start and end of their duty day)
 
 
 def civ_copy(spec, info):
