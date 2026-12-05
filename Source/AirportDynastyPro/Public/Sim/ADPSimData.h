@@ -530,6 +530,29 @@ USTRUCT() struct FADPVehWear
 	UPROPERTY() FDateTime LastFail;
 };
 
+/** A flight crew's duty day at our airport (to-do 406 C4d): 1-4 of the planned departures (FADPPlanned) flown by the same
+ *  people, back here between them (crew lounge on Floor 1); made from the game's own planned legs by PaxFlow (PaxCrew.cpp
+ *  DutyRoster), saved with the career. Report 60 min before the first departure; the flight duty period within the EASA
+ *  limit (13 h for 2 sectors, 30 min less for each more, 9 h at the least). */
+USTRUCT() struct FADPCrewDuty
+{
+	GENERATED_BODY()
+	UPROPERTY() FString Id;                 // "DUTY-<report yyyymmddHHMM>-<first reg>"
+	UPROPERTY() FString AirlineId;
+	UPROPERTY() TArray<FString> Faces;      // captain, first officer, cabin crew (the people roster's built faces)
+	UPROPERTY() int32 FemBits = 0;          // which of them are women (bit per face)
+	UPROPERTY() TArray<FString> Lockers;    // each one's CABIN locker for the day (their civilian clothes hang in it)
+	UPROPERTY() TArray<FString> Legs;       // the planned departures (FADPPlanned::Id), in order
+	UPROPERTY() TArray<FString> LegNo;      // their flight numbers (for the log and the boards)
+	UPROPERTY() TArray<FString> LegRegs;
+	UPROPERTY() TArray<FDateTime> LegDep;   // off-blocks as planned when the roster was made
+	UPROPERTY() TArray<FDateTime> LegBack;  // expected on-blocks back here (the return leg's; empty: no way back planned)
+	UPROPERTY() TArray<int32> LegState;     // 0 to come, 1 at the gate / away, 2 back here, 3 not theirs any more (cancelled, late, over the limit)
+	UPROPERTY() FDateTime ReportAt;
+	UPROPERTY() FString Where = TEXT("home");   // home | in (crew section) | gate | away | back | done
+	UPROPERTY() int32 Leg = -1;             // the leg flown now / last
+};
+
 USTRUCT() struct FADPWorld
 {
 	GENERATED_BODY()
@@ -577,6 +600,7 @@ USTRUCT() struct FADPWorld
 	UPROPERTY() FDateTime LastGroundNote;
 	UPROPERTY() TArray<FADPVehWear> VehWear;
 	// the beginners the airport hires by itself (to-do 301)
+	UPROPERTY() TArray<FADPCrewDuty> CrewDuties;   // the flight crews' duty days (to-do 406 C4d, PaxCrew.cpp)
 	UPROPERTY() TArray<FString> NoBeginners;   // jobs the player let a beginner of go: not refilled while anybody is left
 	UPROPERTY() bool bBeginnersSaid = false;   // the one notice has been given
 };

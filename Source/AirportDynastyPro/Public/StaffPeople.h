@@ -149,9 +149,10 @@ private:
 		// the crew section (to-do 406 C4a, StaffShift.cpp): their locker, where they are in the shift-start / shift-end chain
 		// (0: not in it), a step within that place (the locker door, the badge gate), its timer and the reaching hand's weight
 		FString Locker; int8 Crew = 0, Sub = 0; float CrewT = 0.f, CrewK = 0.f, HandW = 0.f;
-		// (C4b: Civvies - the built copy of their face in civilian clothes (pilots and cabin crew: the coat over the uniform), empty
-		//  when none is built; bCiv - wearing it now; Flight - a flight crew member of PaxFlow (its key), not a hired worker)
-		FString Civvies, Flight; bool bCiv = false, bGo = false, bWoman = false; int8 FlightK = 0; TSharedPtr<FStreamableHandle> SwapLoad;
+		// (C4b: Civvies - the built copy of their face in civilian clothes (<face>_civ), empty when none is built; bCiv - wearing
+		//  it now; Flight - a flight crew member of PaxFlow (its key), not a hired worker; C4d: bRest - between two flights of
+		//  their duty day, in the crew lounge at place RestSpot)
+		FString Civvies, Flight; bool bCiv = false, bGo = false, bWoman = false, bRest = false; int8 FlightK = 0, RestSpot = -1; TSharedPtr<FStreamableHandle> SwapLoad;
 	};
 	struct FRoom { float BagX = 0.f; int32 Gate = 0; float X0 = 0.f; int8 Dir = 0; int32 Inside = 0; float NextSpawn = 0.f; bool bNoDoor = false; };   // Dir: people going out (1) / in (2) through its one door now
 	TArray<FStaff> Staff;
@@ -187,11 +188,17 @@ private:
 	TArray<FStaff> Flights;
 public:   // (PaxFlow hands its flight crews in and takes them back, C4c)
 	bool FlightRoute() const { return bCrew && ChgX.Num() > 0; }
-	bool FlightIn(const FString& Key, const FString& Face, const FString& Role, bool bWoman, int32 K);
+	/** In at the staff entrance in civilian clothes, the uniform on at the locker (InOutLocker: the duty's locker, kept for the day). */
+	bool FlightIn(const FString& Key, const FString& Face, const FString& Role, bool bWoman, int32 K, FString* InOutLocker = nullptr);
 	void FlightGo(const FString& Key);
 	/** Their body once out on the Floor 2 walk (then no longer here); null while on the way. bGone: not here at all. */
 	AActor* FlightTake(const FString& Key, bool& bGone, int32* OutK = nullptr);
-	bool FlightHome(AActor* A, const FString& Key, const FString& Face, const FString& Role, bool bWoman);
+	bool FlightHome(AActor* A, const FString& Key, const FString& Face, const FString& Role, bool bWoman, const FString& Locker = FString());
+	/** Between two flights of a duty day (C4d): from the F2 staff lobby door down to a free place in the crew lounge; there
+	 *  until FlightGo, then back up and out onto the walk (FlightTake as after the briefing). */
+	bool FlightRest(AActor* A, const FString& Key, const FString& Face, const FString& Role, bool bWoman, int32 K);
+	/** Which members (bits by K) of the keys starting with Prefix rest in (or walk to) the crew lounge. */
+	uint16 FlightResting(const FString& Prefix) const;
 	/** Outside the F2 staff lobby's door on the walk, where PaxFlow hands them over both ways. */
 	static FVector FlightDoor();
 private:

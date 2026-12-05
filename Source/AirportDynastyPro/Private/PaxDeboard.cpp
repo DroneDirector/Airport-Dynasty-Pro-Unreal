@@ -133,10 +133,20 @@ bool APaxFlow::DeboardCabin(int32 Ri)
 	if (R.CrewFace.Num() < R.CrewWant)
 	{
 		R.CrewFace.Reset(); TArray<FSoftObjectPath> Load;
+		// (C4d: the crew of a duty day who flew this aircraft out come back on it - the same people)
+		FADPCrewDuty* Dd = R.DutyId.IsEmpty() ? DutyForArr(R) : DutyFind(R.DutyId);
+		if (Dd && R.DutyId.IsEmpty())
+		{
+			R.DutyId = Dd->Id; R.DutyLeg = Dd->Leg; Dd->Where = TEXT("back");
+			if (Dd->LegState.IsValidIndex(Dd->Leg)) Dd->LegState[Dd->Leg] = 2;
+			ADP_LOG(TEXT("PaxFlow: %s brings duty day %s's crew back from flight %d of %d"), *R.Label, *Dd->Id, Dd->Leg + 1, Dd->Legs.Num());
+			if (Dd->Faces.Num() != R.CrewWant) ADP_WARN(TEXT("PaxFlow: %s - duty day %s has %d crew, the arrival %d: the others are new faces"), *R.Label, *Dd->Id, Dd->Faces.Num(), R.CrewWant);
+		}
 		for (int32 k = 0; k < R.CrewWant; ++k)
 		{
 			FString F;
-			for (int32 t = 0; t < 10; ++t) { F = People->PickRole(k < 2 ? TEXT("pilot") : TEXT("cabin")); if (!R.CrewFace.Contains(F)) break; }
+			if (Dd && Dd->Faces.IsValidIndex(k)) F = Dd->Faces[k];
+			else for (int32 t = 0; t < 10; ++t) { F = People->PickRole(k < 2 ? TEXT("pilot") : TEXT("cabin")); if (!R.CrewFace.Contains(F)) break; }
 			R.CrewFace.Add(F); Load.Append(ADPLayers::Paths(F));
 		}
 		if (Load.Num()) R.CrewLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(Load);
@@ -417,7 +427,7 @@ void APaxFlow::CrewOffDuty(int32 i)
 	FWp W; W.P = To; P.Way.Add(W);   // (bNav false: Follow makes it a walking-map path)
 	P.Do = EDo::CrewHome; P.St = EPx::Walk;
 	P.Stage = FString::Printf(TEXT("flight crew (%s) - off duty, to the crew section"), PaxDeboardT::Role(P.Crew));
-	ADP_LOG(TEXT("PaxFlow: %s (%s) off duty at gate %d - walks %.0f m to the F2 staff lobby door"), *P.Id, PaxDeboardT::Role(P.Crew), R.Gate, FVector::Dist2D(A->GetActorLocation(), To) / 100.f);
+	ADP_LOG(TEXT("PaxFlow: %s (%s) off duty at gate %d - walks %.0f m through the passenger areas (the walking map, no staff-only rooms) to the F2 staff lobby door"), *P.Id, PaxDeboardT::Role(P.Crew), R.Gate, FVector::Dist2D(A->GetActorLocation(), To) / 100.f);
 }
 
 void APaxFlow::CrewHomeIn(int32 i)
@@ -426,7 +436,28 @@ void APaxFlow::CrewHomeIn(int32 i)
 	UStaffPeople* Sp = UStaffPeople::Get(GetWorld());
 	AActor* A = P.A.Get();
 	const TCHAR* CrewRole = P.Crew == 1 ? TEXT("captain") : P.Crew == 2 ? TEXT("fo") : TEXT("fa");
-	if (A && Sp && Sp->FlightHome(A, P.Id, P.Name, CrewRole, P.bFemale))
+	// (C4d: a duty day's crew - to the crew lounge when another flight of the day is still to come, else to their own locker and home)
+	FADPCrewDuty* D = DutyFind(R.DutyId);
+	const int32 K = P.CrewK;
+	FString Locker;
+	if (A && Sp && D && D->Faces.IsValidIndex(K) && D->Faces[K] == P.Name)
+	{
+		const int32 Nx = DutyNext(*D, R.DutyLeg);
+		if (Nx != INDEX_NONE)
+		{
+			if (Sp->FlightRest(A, D->Id + (P.Crew <= 2 ? TEXT("/crew-pilots") : TEXT("/crew-cabin")), P.Name, CrewRole, P.bFemale, K))
+			{
+				ADP_LOG(TEXT("PaxFlow: %s (%s) handed to the crew section at the F2 staff lobby door - same body, down to the crew lounge until flight %d of duty day %s"), *P.Id, PaxDeboardT::Role(P.Crew), Nx + 1, *D->Id);
+				Finish(i, TEXT("(flight crew) into the crew lounge"), true);
+				return;
+			}
+			ADP_WARN(TEXT("PaxFlow: %s - no place in the crew lounge: off duty early, home (duty day %s)"), *P.Id, *D->Id);
+		}
+		else if (D->Where != TEXT("done")) { D->Where = TEXT("done"); ADP_LOG(TEXT("PaxFlow: duty day %s is over - its crew change back into civilian clothes and go home"), *D->Id); }
+		if (D->Lockers.IsValidIndex(K)) Locker = D->Lockers[K];
+	}
+	else if (!R.DutyId.IsEmpty()) ADP_WARN(TEXT("PaxFlow: %s - not one of duty day %s's crew (or it is gone): straight home"), *P.Id, *R.DutyId);
+	if (A && Sp && Sp->FlightHome(A, P.Id, P.Name, CrewRole, P.bFemale, Locker))
 	{
 		ADP_LOG(TEXT("PaxFlow: %s (%s) handed to the crew section at the F2 staff lobby door - same body, on to the locker and the staff entrance"), *P.Id, PaxDeboardT::Role(P.Crew));
 		Finish(i, TEXT("(flight crew) into the crew section"), true);

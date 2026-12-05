@@ -28,6 +28,7 @@
 #include "PaxFlow.generated.h"
 
 class USkeletalMeshComponent;
+struct FADPCrewDuty;
 
 UCLASS()
 class AIRPORTDYNASTYPRO_API APaxFlow : public AActor
@@ -210,6 +211,8 @@ private:
 		int32 CrewWant = -1, CrewMade = 0, CrewAboard = 0; double CrewNextT = 0.0, CrewSince = -1.0, CrewWaitSaid = -100.0; bool bCrewHeldSaid = false; TArray<FString> CrewFace; TSharedPtr<struct FStreamableHandle> CrewLoad;
 		// (C4c: the flight crew through the crew section - StaffPeople walks them in; still in there (bits by CrewK), made (bits), women (bits); sent out: pilots / cabin)
 		bool bCrewSec = false, bCrewSecTried = false, bCrewGoP = false, bCrewGoC = false, bCrewSecLate = false; uint16 CrewSecIn = 0, CrewDone = 0, CrewFem = 0; double CrewSecT = -1.0;
+		// (C4d: the duty day its crew work - FADPCrewDuty::Id in the career, which of its flights this is; -1 none: crew of their own)
+		FString DutyId; int32 DutyLeg = -1;
 		bool bDeCab = false, bDeTried = false; int32 DeOff = 0, DeStuck = 0; double DeNextT = 0.0, DeSaidT = 0.0, DeSince = -1.0;   // (arrivals, PaxDeboard.cpp: seated in the cabin and off front rows first; Crew* above: their crew - made, off)   // (PaxCrew.cpp: the flight crew board first - how many, made, aboard; -1 not decided: passengers held)
 	};
 	struct FGate { int32 N = 0; FString Room; FBox2D Box; FVector2f Jw = FVector2f::ZeroVector; int32 Place = INDEX_NONE; bool bF2 = true;
@@ -375,6 +378,15 @@ private:
 	void CrewOffGate(int32 i);                    // (the old way off duty: to an unseen spot in the gate room)
 	void CrewHomeIn(int32 i);                     // (at the F2 staff lobby door: handed to StaffPeople, else the old way)
 	void CrewSection(int32 Ri);                   // (departures: in through the crew section, out to the gate in good time - PaxCrew.cpp)
+	// The duty day (C4d, owner 12-05, PaxCrew.cpp): 2-4 of the planned flights per crew, saved in the career (FADPWorld::CrewDuties);
+	// in the morning they change at the locker, between flights they wait in the F1 crew lounge, at the end they change back.
+	void DutyRoster();
+	FADPCrewDuty* DutyFind(const FString& Id);
+	FADPCrewDuty* DutyForDep(FRun& R);
+	FADPCrewDuty* DutyForArr(const FRun& R);
+	int32 DutyNext(FADPCrewDuty& D, int32 From);   // (the next flight of the day still to fly, or INDEX_NONE: the day is over)
+	static FString CrewKey(const FRun& R, int32 g);
+	double DutyRosterT = -1e9;
 	void CrewBody(int32 Ri, int32 k, class AActor* A, bool bWalked);
 	bool ArrCab(const FRun& R, const FGate& G, FVector& At, FVector& Mid, FVector& Ro);
 	void ArrWay(FPx& P, FRun& R, const FGate& G, const FVector& Mid, const FVector& Ro);

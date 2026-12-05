@@ -5,8 +5,9 @@
 // corridor to their changing room (badge), their own locker (the door opened by hand, changed behind it, shut by hand),
 // then the briefing room (pilots and cabin crew) or the crew door onto the baggage hall and their ramp room's door
 // (badge) - from there the ramp room's own way out (StaffPeople.cpp WayOut). Off duty the same, backwards.
-// Pilots and cabin crew arrive in uniform under a civilian coat (the coat comes off at the locker); everyone else
-// changes there from civilian clothes. Passengers never come in here (FPlanRoom::bStaffOnly - PaxNav).
+// Everyone changes there from civilian clothes - pilots and cabin crew too, once at the start of their duty day and back
+// at its end; between two flights of the day they wait in the crew lounge (C4d, owner 12-05). Passengers never come in
+// here (FPlanRoom::bStaffOnly - PaxNav).
 // The places: Art/CrewArea/crew_geom.py and crew_furnish.py (plan metres: x east, z north).
 #include "StaffPeople.h"
 #include "People.h"
@@ -50,7 +51,7 @@ namespace
 	FVector CsPlanAt(float X, float Y, float Z) { return FTerminalPlan::ToWorld(X, Y, Z); }
 	// their own civilian clothes (owner 12-02, only assigned clothes): the outfits he gave the PASSENGERS
 	// (Tools/make_metahumans.py ROLE_OUTFITS['passenger']) - worn by a built copy of the face, <face>_civ, made with that
-	// outfit's hidden-face masks (OUTFIT_MASKS); pilots and cabin crew: <face>_coat, the uniform with a coat over it
+	// outfit's hidden-face masks (OUTFIT_MASKS); pilots and cabin crew the same (ce7c55d3: CIV_ROLES has pilot and cabin)
 	const TCHAR* CsMove = TEXT("/Game/People/Anims/BS_Idle_Walk_Run_MH.BS_Idle_Walk_Run_MH");   // (the staff's walk, as StaffPeople.cpp)
 	USkeletalMeshComponent* CsBodyOf(AActor* A) { AADPPeople* P = A ? AADPPeople::Get(A->GetWorld()) : nullptr; AADPPeople::FWho* W = P ? P->Find(A) : nullptr; return W ? W->Body : nullptr; }
 	void CsWalkAnim(AActor* A) { if (USkeletalMeshComponent* B = CsBodyOf(A)) if (UBlendSpace* Mv = LoadObject<UBlendSpace>(nullptr, CsMove)) { B->SetAnimationMode(EAnimationMode::AnimationSingleNode); B->SetAnimation(Mv); B->Play(true); UPaxAnimInstance::Install(B); } }
@@ -59,6 +60,13 @@ namespace
 	int32 CsLockers(const FString& Room) { return Room.Contains(TEXT("-CABIN-")) ? 31 : 19; }
 	bool CsBriefed(const FString& Role) { return Role == TEXT("captain") || Role == TEXT("fo") || Role == TEXT("fa"); }
 	FString CsRoomOf(const FString& Locker) { FString L, R; return Locker.Split(TEXT("/"), &L, &R) ? L : Locker; }
+	// the crew lounge between two flights (C4d; crew_geom.py / crew_furnish.py lounge_items): from the corridor through the
+	// crew hall's sliding door D-F1-CREW-HALL (x -212.6 in z 21), up the hall (x -214.1..-211.1), in by the open doorway
+	// D-F1-CREW-LOUNGE-1 (x -211.1, z 40.5); a lane at z 44.3 between the tables' chairs (z 41.2 +- 0.9) and the sofa
+	// (z 46.6 north, facing the TV); places to stand: 7 along z 43.0 west of the third table, 8 east of the sofa
+	const float CsHallX = -212.6f, CsLngDoorZ = 40.5f, CsLngInX = -210.f, CsLngLaneZ = 44.3f;
+	constexpr int32 CsRestSpots = 15;
+	FVector2f CsRestAt(int32 N) { N = FMath::Clamp(N, 0, CsRestSpots - 1); return N < 7 ? FVector2f(-209.8f + 1.4f * N, 43.f) : FVector2f(N % 2 ? -198.8f : -200.2f, 45.2f + 1.4f * float((N - 7) / 2)); }
 }
 #pragma endregion
 
@@ -209,6 +217,26 @@ void UStaffPeople::CrewLegs(FStaff& S, int32 Part) const
 		Up(CsStLandX, CsLand, CsSt1Z); Up(CsStFootX, 0.f, CsSt1Z); Add(CsSpineX, CsSt1Z); Add(CsSpineX, CsCorrZ);
 		LockerLegs(S, true);
 		break;
+	case 18:   // (C4d, between two flights: in from the walk, down the stair, the spine, the corridor east, the crew hall, the lounge)
+	{
+		const FVector2f Sp = CsRestAt(S.RestSpot);
+		Up(CsLobX, CsF2, 50.9f, true, CsLobX, CsLobZ); Up(CsLobX, CsF2, 42.5f); Up(-234.f, CsF2, 42.5f); Up(-234.f, CsF2, CsSt2Z);
+		Up(CsStFootX, CsF2, CsSt2Z); Up(CsStLandX, CsLand, CsSt2Z); Up(CsLandX, CsLand, CsSt2Z); Up(CsLandX, CsLand, CsSt1Z);
+		Up(CsStLandX, CsLand, CsSt1Z); Up(CsStFootX, 0.f, CsSt1Z); Add(CsSpineX, CsSt1Z); Add(CsSpineX, CsCorrZ);
+		Add(CsHallX, CsCorrZ); Add(CsHallX, 22.2f); Add(CsHallX, CsLngDoorZ); Add(CsLngInX, CsLngDoorZ); Add(CsLngInX, CsLngLaneZ);
+		Add(FMath::Min(Sp.X, -201.4f), CsLngLaneZ); Add(Sp.X, Sp.Y);
+		break;
+	}
+	case 19:   // (C4d, the next flight: from the lounge back the same way, up the stair and straight out of the F2 lobby's badge door)
+	{
+		const FVector2f Sp = CsRestAt(S.RestSpot);
+		Add(FMath::Min(Sp.X, -201.4f), CsLngLaneZ); Add(CsLngInX, CsLngLaneZ); Add(CsLngInX, CsLngDoorZ); Add(CsHallX, CsLngDoorZ);
+		Add(CsHallX, 22.2f); Add(CsHallX, CsCorrZ); Add(CsSpineX, CsCorrZ); Add(CsSpineX, CsSt1Z);
+		Up(CsStFootX, 0.f, CsSt1Z); Up(CsStLandX, CsLand, CsSt1Z); Up(CsLandX, CsLand, CsSt1Z); Up(CsLandX, CsLand, CsSt2Z);
+		Up(CsStLandX, CsLand, CsSt2Z); Up(CsStFootX, CsF2, CsSt2Z); Up(-234.f, CsF2, CsSt2Z); Up(-234.f, CsF2, 42.5f); Up(CsLobX, CsF2, 42.5f);
+		Up(CsLobX, CsF2, 50.9f); Up(CsLobX, CsF2, CsLobZ + 1.4f, true, CsLobX, CsLobZ);
+		break;
+	}
 	case 11:   // (off duty: from the ramp room into the baggage hall, to the crew door, down the spine, along the corridor to their locker)
 		Add(R.BagX, 69.4f); Add(R.BagX, 66.6f, true, R.BagX, 68.f); Add(R.BagX, CsBagLaneZ); Add(CsSpineX, CsBagLaneZ); Add(CsSpineX, CsApronZ - 1.4f, true, CsSpineX, CsApronZ);
 		Add(CsSpineX, CsCorrZ);
@@ -298,13 +326,13 @@ bool UStaffPeople::AtLocker(FStaff& S, float Dt)
 		ABabylonModel::FurnDoorHold(Id, FMath::Max(K, 0.99f));   // (it stays open while they change)
 		if (S.CrewT < 5.f) return false;
 		const bool bFlight = CsBriefed(S.Role), bOff = S.Crew >= 11;
-		// (into the other body behind the open door: the work outfit on duty, their civilian clothes / coat off duty)
+		// (into the other body behind the open door: the work outfit / uniform on duty, their civilian clothes off duty)
 		if (!S.Civvies.IsEmpty() && S.bCiv != bOff)
 		{
 			if (!SwapBody(S, bOff)) { if (S.CrewT < 20.f) return false; ADP_WARN(TEXT("StaffPeople: %s's change at locker %s did not happen in 15 s (%s) - goes on as they are"), *S.Name, *S.Locker, *S.Civvies); }
 		}
 		ADP_LOG(TEXT("StaffPeople: %s %s at locker %s"), *S.Name,
-			bFlight ? (bOff ? TEXT("puts the civilian coat back on over the uniform") : TEXT("hangs the civilian coat up (in uniform under it)"))
+			bFlight ? (bOff ? TEXT("changes out of the uniform into civilian clothes - the duty day is over") : TEXT("changes from civilian clothes into the uniform for the duty day"))
 			: (bOff ? TEXT("changes out of the work outfit into civilian clothes") : TEXT("changes from civilian clothes into the work outfit")), *S.Locker);
 		if (S.Civvies.IsEmpty()) CivviesOf(S.Face, S.Role);   // (none built: they wear the work outfit on the way in and out - said once per face)
 		S.Sub = 2; S.CrewT = 0.f;
@@ -369,16 +397,14 @@ bool UStaffPeople::CrewStep(FStaff& S, float Dt)
 #pragma region CivilianClothes
 FString UStaffPeople::CivviesOf(const FString& Face, const FString& Role) const
 {
-	// (a built copy of the same person: /Game/People/Built/<face>_civ (or _coat)/BP_<same>, made by Tools/make_metahumans.py
-	//  with the passengers' outfit and its masks - the coat: only an item the owner assigned)
-	const bool bFlight = CsBriefed(Role);
-	const FString Name = Face + (bFlight ? TEXT("_coat") : TEXT("_civ"));
+	// (a built copy of the same person: /Game/People/Built/<face>_civ/BP_<same>, made by Tools/make_metahumans.py with the
+	//  passengers' outfit and its masks - pilots and cabin crew too, MH_040..075_civ: Tools/flightcrew_civ_chain.sh)
+	const FString Name = Face + TEXT("_civ");
 	static TMap<FString, bool> Known;
 	const bool* Is = Known.Find(Name);
 	if (!Is) Is = &Known.Add(Name, FPackageName::DoesPackageExist(FString::Printf(TEXT("/Game/People/Built/%s/BP_%s"), *Name, *Name)));
 	if (*Is) return Name;
-	if (bFlight) CrewSay(TEXT("nocoat"), TEXT("StaffPeople: no coat or jacket is assigned on its own - the passengers' techwear jacket is part of the whole techwear outfit (WI_OA_techwearOutfit), not a separate item; pilots and cabin crew walk in and out in uniform (no <face>_coat built)"));
-	else CrewSay(TEXT("nocivvies ") + Face, FString::Printf(TEXT("StaffPeople: no civilian copy %s is built (the passengers' %s with its masks) - %s wears the work outfit on the way in and out"), *Name, *FPackageName::GetShortName(CsCivOutfits[0]), *Face));
+	CrewSay(TEXT("nocivvies ") + Face, FString::Printf(TEXT("StaffPeople: no civilian copy %s is built (the passengers' %s with its masks) - %s wears the work outfit on the way in and out"), *Name, *FPackageName::GetShortName(CsCivOutfits[0]), *Face));
 	return FString();
 }
 
@@ -398,12 +424,12 @@ bool UStaffPeople::SwapBody(FStaff& S, bool bToCiv)
 	Dress(A, S.Look);
 	if (APaxProps::ApronRole(S.Role) && !bToCiv) APaxProps::Headset(A, CsBodyOf(A));
 	if (AADPPeople::FWho* W = P->Find(A)) { FString First, Rest; W->First = S.Name.Split(TEXT(" "), &First, &Rest) ? First : S.Name; }
-	if (!bToCiv || CsBriefed(S.Role)) UADPPilotKit::ShowName(A, S.Name);
+	if (!bToCiv) UADPPilotKit::ShowName(A, S.Name);   // (the name badge belongs to the uniform)
 	CsWalkAnim(A);
 	PaxNav::NoNav(A);
 	Old->Destroy();
 	S.A = A; S.bCiv = bToCiv;
-	ADP_LOG(TEXT("StaffPeople: %s is in %s now (%s)"), *S.Name, bToCiv ? (CsBriefed(S.Role) ? TEXT("the coat") : TEXT("civilian clothes")) : TEXT("the work outfit"), *To);
+	ADP_LOG(TEXT("StaffPeople: %s is in %s now (%s)"), *S.Name, bToCiv ? TEXT("civilian clothes") : CsBriefed(S.Role) ? TEXT("uniform") : TEXT("the work outfit"), *To);
 	return true;
 }
 #pragma endregion
@@ -411,7 +437,7 @@ bool UStaffPeople::SwapBody(FStaff& S, bool bToCiv)
 #pragma region FlightCrews
 FVector UStaffPeople::FlightDoor() { return CsPlanAt(CsLobX, CsF2, CsLobZ + 1.4f); }
 
-bool UStaffPeople::FlightIn(const FString& Key, const FString& Face, const FString& Role, bool bWoman, int32 K)
+bool UStaffPeople::FlightIn(const FString& Key, const FString& Face, const FString& Role, bool bWoman, int32 K, FString* InOutLocker)
 {
 	if (!FlightRoute()) return false;
 	// a CABIN locker of their own for the day: one no hired person and no other flight crew member has
@@ -421,14 +447,16 @@ bool UStaffPeople::FlightIn(const FString& Key, const FString& Face, const FStri
 	if (const UADPSim* Sim = UADPSim::Get(GetWorld())) for (const FADPPerson& P : Sim->World.People) if (!P.Locker.IsEmpty()) Used.Add(P.Locker);
 	for (const FStaff& O : Flights) Used.Add(O.Locker);
 	FStaff S; S.Id = S.Flight = Key; S.Name = Key; S.Role = Role; S.Face = Face; S.bWoman = bWoman; S.FlightK = int8(K); S.bWanted = true;
+	if (InOutLocker && !InOutLocker->IsEmpty() && CsRoomOf(*InOutLocker) == Room && !Used.Contains(*InOutLocker)) S.Locker = *InOutLocker;   // (the duty's own, saved)
 	for (int32 n = CsLockers(Room); n >= 1 && S.Locker.IsEmpty(); --n)   // (from the far end: the hired staff take theirs from the first)
 	{ const FString L = FString::Printf(TEXT("%s/LOCKER-%02d"), *Room, n); if (!Used.Contains(L)) S.Locker = L; }
 	if (S.Locker.IsEmpty()) { CrewSay(TEXT("full ") + Room, FString::Printf(TEXT("StaffPeople: changing room %s is full - flight crew %s go the old way"), *Room, *Key)); return false; }
+	if (InOutLocker) *InOutLocker = S.Locker;
 	S.Civvies = CivviesOf(Face, Role);
 	TArray<FSoftObjectPath> Want = ADPLayers::Paths(S.Civvies.IsEmpty() ? Face : S.Civvies); Want.Add(FSoftObjectPath(CsMove));
 	S.Handle = UAssetManager::GetStreamableManager().RequestAsyncLoad(Want);
 	S.State = EState::Load;
-	ADP_LOG(TEXT("StaffPeople: flight crew %s (%s, %s) comes in through the crew section - locker %s%s"), *Key, *Role, *Face, *S.Locker, S.Civvies.IsEmpty() ? TEXT(", in uniform") : TEXT(", in the coat"));
+	ADP_LOG(TEXT("StaffPeople: flight crew %s (%s, %s) comes in through the crew section - locker %s%s"), *Key, *Role, *Face, *S.Locker, S.Civvies.IsEmpty() ? TEXT(", already in uniform (no civilian copy built)") : TEXT(", in civilian clothes - the uniform goes on at the locker"));
 	Flights.Add(MoveTemp(S));
 	return true;
 }
@@ -452,7 +480,7 @@ AActor* UStaffPeople::FlightTake(const FString& Key, bool& bGone, int32* OutK)
 	return nullptr;
 }
 
-bool UStaffPeople::FlightHome(AActor* A, const FString& Key, const FString& Face, const FString& Role, bool bWoman)
+bool UStaffPeople::FlightHome(AActor* A, const FString& Key, const FString& Face, const FString& Role, bool bWoman, const FString& Locker)
 {
 	if (!A || !FlightRoute()) return false;
 	const FString Room = LockerRoom(Role, bWoman);
@@ -460,6 +488,8 @@ bool UStaffPeople::FlightHome(AActor* A, const FString& Key, const FString& Face
 	if (const UADPSim* Sim = UADPSim::Get(GetWorld())) for (const FADPPerson& P : Sim->World.People) if (!P.Locker.IsEmpty()) Used.Add(P.Locker);
 	for (const FStaff& O : Flights) Used.Add(O.Locker);
 	FStaff S; S.Id = S.Flight = Key; S.Name = Key; S.Role = Role; S.Face = Face; S.bWoman = bWoman;
+	if (!Locker.IsEmpty() && CsRoomOf(Locker) == Room && ChgX.Contains(Room) && !Used.Contains(Locker)) S.Locker = Locker;   // (their own of the morning: their clothes are in it)
+	else if (!Locker.IsEmpty()) ADP_WARN(TEXT("StaffPeople: flight crew %s - their locker %s of the morning is not free or not in %s: another one"), *Key, *Locker, *Room);
 	for (int32 n = CsLockers(Room); n >= 1 && S.Locker.IsEmpty() && ChgX.Contains(Room); --n) { const FString L = FString::Printf(TEXT("%s/LOCKER-%02d"), *Room, n); if (!Used.Contains(L)) S.Locker = L; }
 	if (S.Locker.IsEmpty()) { ADP_WARN(TEXT("StaffPeople: flight crew %s off duty - no free locker in %s; PaxFlow lets them go the old way"), *Key, *Room); return false; }
 	S.Civvies = CivviesOf(Face, Role);
@@ -470,6 +500,29 @@ bool UStaffPeople::FlightHome(AActor* A, const FString& Key, const FString& Face
 	ADP_LOG(TEXT("StaffPeople: flight crew %s (%s) in at the Floor 2 staff lobby after the flight - down to locker %s, then out by the staff entrance (%d legs)"), *Key, *Role, *S.Locker, S.Way.Num());
 	Flights.Add(MoveTemp(S));
 	return true;
+}
+
+bool UStaffPeople::FlightRest(AActor* A, const FString& Key, const FString& Face, const FString& Role, bool bWoman, int32 K)
+{
+	if (!A || !FlightRoute()) return false;
+	TSet<int32> Taken; for (const FStaff& O : Flights) if (O.bRest && !O.Role.IsEmpty()) Taken.Add(O.RestSpot);
+	int32 Spot = INDEX_NONE; for (int32 n = 0; n < CsRestSpots && Spot == INDEX_NONE; ++n) if (!Taken.Contains(n)) Spot = n;
+	if (Spot == INDEX_NONE) { ADP_WARN(TEXT("StaffPeople: flight crew %s (%s) - all %d places in the crew lounge taken: PaxFlow sends them home"), *Key, *Face, CsRestSpots); return false; }
+	FStaff S; S.Id = S.Flight = Key; S.Name = Key; S.Role = Role; S.Face = Face; S.bWoman = bWoman; S.FlightK = int8(K);
+	S.A = A; S.State = EState::Out; S.bRest = true; S.RestSpot = int8(Spot); S.bCiv = false; S.Crew = 0;
+	CsWalkAnim(A);
+	A->SetActorRotation(FRotator(0.f, A->GetActorRotation().Yaw, 0.f));
+	CrewLegs(S, 18);
+	ADP_LOG(TEXT("StaffPeople: flight crew %s (%s, %s) in at the Floor 2 staff lobby between two flights - down to the crew lounge, place %d (%d legs)"), *Key, *Role, *Face, Spot, S.Way.Num());
+	Flights.Add(MoveTemp(S));
+	return true;
+}
+
+uint16 UStaffPeople::FlightResting(const FString& Prefix) const
+{
+	uint16 B = 0;
+	for (const FStaff& S : Flights) if (S.bRest && !S.Role.IsEmpty() && S.Flight.StartsWith(Prefix) && S.FlightK >= 0 && S.FlightK < 16) B |= uint16(1 << S.FlightK);
+	return B;
 }
 
 void UStaffPeople::StepFlight(FStaff& S, float Dt)
@@ -485,12 +538,12 @@ void UStaffPeople::StepFlight(FStaff& S, float Dt)
 		AActor* A = P->Spawn(Who, At, FVector(0.f, -1.f, 0.f).Rotation().Yaw);
 		if (!A) { ADP_WARN(TEXT("StaffPeople: flight crew %s's body %s could not be made at the staff entrance - PaxFlow makes it the old way"), *S.Name, *Who); S.Role.Reset(); return; }
 		A->SetActorLocation(At);
-		UADPPilotKit::ShowName(A, S.Name);
+		if (S.Civvies.IsEmpty()) UADPPilotKit::ShowName(A, S.Name);   // (the name badge on the uniform only)
 		CsWalkAnim(A);
 		PaxNav::NoNav(A);
 		S.A = A; S.bCiv = !S.Civvies.IsEmpty(); S.State = EState::Out; S.Crew = 1; S.Handle.Reset();
 		CrewLegs(S, 1);
-		ADP_LOG(TEXT("StaffPeople: flight crew %s (%s) arrives at the staff entrance%s"), *S.Name, *S.Role, S.bCiv ? TEXT(" in the coat") : TEXT(" in uniform"));
+		ADP_LOG(TEXT("StaffPeople: flight crew %s (%s) arrives at the staff entrance for the duty day%s"), *S.Name, *S.Role, S.bCiv ? TEXT(" in civilian clothes") : TEXT(" in uniform"));
 		return;
 	}
 	if (!S.A.IsValid()) { ADP_WARN(TEXT("StaffPeople: flight crew %s lost their body at crew-section step %d - dropped"), *S.Name, int32(S.Crew)); S.Role.Reset(); return; }
@@ -501,11 +554,19 @@ void UStaffPeople::StepFlight(FStaff& S, float Dt)
 		S.Crew = 0; S.Sub = 0; S.State = EState::Wait;   // (in the F2 lobby, waiting for their aircraft)
 		return;
 	}
+	if (S.State == EState::Out && S.bRest)   // (C4d: on the way down to the crew lounge)
+	{
+		if (!Walk(S, Dt)) return;
+		S.State = EState::Wait; S.Speed = 0.f;
+		ADP_LOG(TEXT("StaffPeople: flight crew %s (%s) waits in the crew lounge (place %d) for the next flight of the duty day"), *S.Name, *S.Face, int32(S.RestSpot));
+		return;
+	}
 	if (S.State == EState::Wait)
 	{
-		Turn(S, FVector(0.f, -1.f, 0.f).Rotation().Yaw, Dt);
+		Turn(S, FVector(0.f, -1.f, 0.f).Rotation().Yaw, Dt);   // (the F2 lobby's door; in the lounge the TV - both north)
 		if (!S.bGo) return;
-		CrewLegs(S, 7); S.State = EState::Back;
+		CrewLegs(S, S.bRest ? 19 : 7); S.State = EState::Back;
+		if (S.bRest) ADP_LOG(TEXT("StaffPeople: flight crew %s (%s) leaves the crew lounge for the next flight - up to the Floor 2 walk (%d legs)"), *S.Name, *S.Face, S.Way.Num());
 		return;
 	}
 	if (S.State == EState::Back && Walk(S, Dt)) { S.State = EState::Ready; S.Speed = 0.f; }

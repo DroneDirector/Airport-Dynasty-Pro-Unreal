@@ -24,6 +24,7 @@
 #include "A320Cabin.h"
 #include "Sim/ADPSim.h"
 #include "Sim/ADPSimData.h"
+#include "Sim/ADPBoards.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/AssetManager.h"
@@ -177,7 +178,7 @@ void APaxFlow::CrewBody(int32 Ri, int32 k, AActor* A, bool bWalked)
 	// (C4c: out of the F2 staff lobby onto the walk - on foot to a place beside their gate's jetway door, waiting there for the aircraft)
 	P.BoardAt = 1.0e12;
 	const int32 Gi = GateRoom(R.Gate);
-	if (R.bOff || R.bGone) { ADP_LOG(TEXT("PaxFlow: %s (%s) - %s is off: straight back through the crew section"), *P.Id, PaxCrewT::RoleWord(P.Crew), *R.Label); CrewOffDuty(i); return; }
+	if (R.bOff || R.bGone || R.CrewWant == 0) { ADP_LOG(TEXT("PaxFlow: %s (%s) - %s %s: straight back through the crew section"), *P.Id, PaxCrewT::RoleWord(P.Crew), *R.Label, R.CrewWant == 0 ? TEXT("has no jetway (no walk to a remote stand yet)") : TEXT("is off")); CrewOffDuty(i); return; }
 	if (!Gates.IsValidIndex(Gi)) { P.St = EPx::Wait; P.Stage = TEXT("flight crew - no gate room, waiting at the staff lobby"); ADP_WARN(TEXT("PaxFlow: %s - gate %d has no room in the plan: %s waits at the F2 staff lobby door"), *R.Label, R.Gate, *P.Id); return; }
 	const FGate& G = Gates[Gi];
 	const float Fy = G.bF2 ? F2Y : 0.f;
@@ -195,47 +196,93 @@ void APaxFlow::CrewSection(int32 Ri)
 	if (R.bArr) return;
 	const double Now = Clock(R);
 	UStaffPeople* Sp = UStaffPeople::Get(GetWorld());
+	DutyRoster();
+	// (C4d: the duty day this flight belongs to - its crew are the day's, in the morning from the staff entrance, later from the lounge)
+	FADPCrewDuty* D = DutyForDep(R);
+	if (D && !R.bCrewSecTried && D->LegState.IsValidIndex(R.DutyLeg) && D->LegState[R.DutyLeg] != 0)
+	{ ADP_WARN(TEXT("PaxFlow: %s - leg %d of duty day %s is no longer theirs: a crew of its own"), *R.Label, R.DutyLeg + 1, *D->Id); R.DutyId.Reset(); R.DutyLeg = -1; D = nullptr; }
+	const uint16 Rest = (D && R.DutyLeg > 0 && Sp) ? Sp->FlightResting(D->Id + TEXT("/")) : 0;
 	// 1) in at the staff entrance: about 100 min before departure (reporting ~90 min, through the badge gate, locker, briefing),
 	//    at once when the flight comes later; never when some of them were made at the gate already
+	//    (a later flight of a duty day: from the crew lounge once the whole crew rests there, at the latest 45 min before)
 	if (!R.bCrewSecTried)
 	{
-		if (R.bOff || R.bGone || (!R.bCalled && Now < R.DepT - 100.0 * 60.0)) return;
+		if (D && R.DutyLeg > 0)
+		{
+			const uint16 Full = uint16((1 << FMath::Clamp(D->Faces.Num(), 0, 15)) - 1);
+			if (!Rest && (R.bOff || R.bGone || D->Where != TEXT("back")))
+			{
+				if (!R.bOff && !R.bGone && Now < R.DepT - 45.0 * 60.0) return;   // (their aircraft not back yet - still time)
+				D->LegState[R.DutyLeg] = 3;
+				ADP_WARN(TEXT("PaxFlow: %s - duty day %s's crew %s (%s): a standby crew from the staff entrance instead"), *R.Label, *D->Id, R.bOff || R.bGone ? TEXT("not needed, the flight is off") : TEXT("are not back from their last flight in time"), *D->Where);
+				R.DutyId.Reset(); R.DutyLeg = -1; D = nullptr;
+			}
+			else if (Rest != Full && !R.bOff && !R.bGone && Now < R.DepT - 45.0 * 60.0) return;   // (the rest of them still on their way to the lounge)
+		}
+		if (!D || R.DutyLeg <= 0) { if (R.bOff || R.bGone || (!R.bCalled && Now < R.DepT - 100.0 * 60.0)) return; }
+		else if (!R.bOff && !R.bGone && !R.bCalled && Now < R.DepT - 75.0 * 60.0) return;
 		R.bCrewSecTried = true;
 		if (R.CrewWant < 0) CrewStart(Ri);
-		if (R.CrewWant <= 0) return;
+		if (D && (R.bOff || R.bGone)) D->LegState[R.DutyLeg] = 3;
+		if (D && R.DutyLeg > 0 && R.CrewWant == 0) { D->LegState[R.DutyLeg] = 3; ADP_WARN(TEXT("PaxFlow: %s - flight %d of duty day %s has no jetway: its crew are not walked to a remote stand yet - they come out of the lounge and go on with the day or home"), *R.Label, R.DutyLeg + 1, *D->Id); }
+		if (R.CrewWant <= 0 && !Rest)
+		{
+			if (D && R.CrewWant == 0) { D->LegState[R.DutyLeg] = 1; D->Leg = R.DutyLeg; D->Where = TEXT("away"); ADP_WARN(TEXT("PaxFlow: %s - duty day %s's first flight has no jetway: its crew are not walked to a remote stand yet, they fly it unseen (back with %s)"), *R.Label, *D->Id, *R.Reg); }
+			return;
+		}
 		if (R.CrewMade > 0) { ADP_LOG(TEXT("PaxFlow: flight crew of %s - %d already made at gate %d: the rest the same way"), *R.Label, R.CrewMade, R.Gate); return; }
 		if (!Sp || !Sp->FlightRoute()) { ADP_WARN(TEXT("PaxFlow: flight crew of %s - %s: they appear at gate %d as before"), *R.Label, !Sp ? TEXT("no StaffPeople") : TEXT("the plan has no crew section (entrance, apron door or changing rooms)"), R.Gate); return; }
 		AADPPeople* People = AADPPeople::Get(GetWorld());
 		if (!People) { ADP_WARN(TEXT("PaxFlow: flight crew of %s - no people system: they appear at gate %d as before"), *R.Label, R.Gate); return; }
+		const int32 Want = FMath::Max(R.CrewWant, D ? D->Faces.Num() : 0);
+		if (D && D->Faces.Num() != R.CrewWant) ADP_WARN(TEXT("PaxFlow: %s - duty day %s has %d crew, the flight wants %d (another aircraft type?): the gate makes up the difference"), *R.Label, *D->Id, D->Faces.Num(), R.CrewWant);
 		R.CrewFace.Reset(); R.CrewFem = 0; TArray<FSoftObjectPath> Load;
-		for (int32 k = 0; k < R.CrewWant && k < 16; ++k)
+		for (int32 k = 0; k < Want && k < 16; ++k)
 		{
 			FString F; bool bF = false;
-			for (int32 t = 0; t < 10; ++t) { F = People->PickRole(k < 2 ? TEXT("pilot") : TEXT("cabin"), &bF); if (!R.CrewFace.Contains(F)) break; }
+			if (D && D->Faces.IsValidIndex(k)) { F = D->Faces[k]; bF = (D->FemBits & (1 << k)) != 0; }
+			else for (int32 t = 0; t < 10; ++t) { F = People->PickRole(k < 2 ? TEXT("pilot") : TEXT("cabin"), &bF); if (!R.CrewFace.Contains(F)) break; }
 			if (F.IsEmpty()) { ADP_WARN(TEXT("PaxFlow: flight crew of %s - no %s in the people roster: no crew section walk"), *R.Label, k < 2 ? TEXT("pilot") : TEXT("cabin crew")); R.CrewFace.Reset(); return; }
 			R.CrewFace.Add(F); if (bF) R.CrewFem |= uint16(1 << k); Load.Append(ADPLayers::Paths(F));
 		}
 		if (Load.Num()) R.CrewLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(Load);   // (the gate fallback's bodies ready too)
-		for (int32 k = 0; k < R.CrewFace.Num(); ++k)
+		if (D && R.DutyLeg > 0)
 		{
-			const FString Key = R.Key + (k < 2 ? TEXT("/crew-pilots") : TEXT("/crew-cabin"));
-			if (Sp->FlightIn(Key, R.CrewFace[k], k == 0 ? TEXT("captain") : k == 1 ? TEXT("fo") : TEXT("fa"), (R.CrewFem & (1 << k)) != 0, k)) R.CrewSecIn |= uint16(1 << k);
-			else ADP_WARN(TEXT("PaxFlow: flight crew of %s - %s (%s) not let into the crew section (reason above): appears at gate %d"), *R.Label, *R.CrewFace[k], k < 2 ? TEXT("pilot") : TEXT("cabin crew"), R.Gate);
+			// (from the crew lounge: those resting there walk; anyone missing appears at the gate as before)
+			R.CrewSecIn = uint16(Rest & ((1 << FMath::Min(R.CrewFace.Num(), 16)) - 1));
+			for (int32 k = 0; k < R.CrewFace.Num(); ++k)
+				if (!(R.CrewSecIn & (1 << k))) ADP_WARN(TEXT("PaxFlow: %s - %s of duty day %s is not in the crew lounge: appears at gate %d"), *R.Label, *R.CrewFace[k], *D->Id, R.Gate);
+			ADP_LOG(TEXT("PaxFlow: %s is flight %d of %d of duty day %s - %d of its crew wait in the crew lounge, %.0f min before departure"), *R.Label, R.DutyLeg + 1, D->Legs.Num(), *D->Id, FMath::CountBits(R.CrewSecIn), (R.DepT - Now) / 60.0);
+		}
+		else
+		{
+			for (int32 k = 0; k < R.CrewFace.Num(); ++k)
+			{
+				FString* Lk = (D && D->Lockers.IsValidIndex(k)) ? &D->Lockers[k] : nullptr;
+				if (Sp->FlightIn(CrewKey(R, k < 2 ? 0 : 1), R.CrewFace[k], k == 0 ? TEXT("captain") : k == 1 ? TEXT("fo") : TEXT("fa"), (R.CrewFem & (1 << k)) != 0, k, Lk)) R.CrewSecIn |= uint16(1 << k);
+				else ADP_WARN(TEXT("PaxFlow: flight crew of %s - %s (%s) not let into the crew section (reason above): appears at gate %d"), *R.Label, *R.CrewFace[k], k < 2 ? TEXT("pilot") : TEXT("cabin crew"), R.Gate);
+			}
+			if (D) { D->Where = TEXT("in"); D->Leg = 0; }
+			ADP_LOG(TEXT("PaxFlow: flight crew of %s (%d) report at the staff entrance %.0f min before departure - %d through the crew section%s"), *R.Label, R.CrewWant, (R.DepT - Now) / 60.0, FMath::CountBits(R.CrewSecIn),
+				D ? *FString::Printf(TEXT(" - the start of duty day %s (%d flights)"), *D->Id, D->Legs.Num()) : TEXT(" (a crew for this flight only)"));
 		}
 		R.bCrewSec = R.CrewSecIn != 0; R.CrewSecT = RealT;
-		ADP_LOG(TEXT("PaxFlow: flight crew of %s (%d) report at the staff entrance %.0f min before departure - %d through the crew section"), *R.Label, R.CrewWant, (R.DepT - Now) / 60.0, FMath::CountBits(R.CrewSecIn));
 	}
+	if (D && R.bGone && D->Where == TEXT("gate") && D->Leg == R.DutyLeg) { D->Where = TEXT("away"); ADP_LOG(TEXT("PaxFlow: %s has left - duty day %s's crew are away on flight %d of %d"), *R.Label, *D->Id, R.DutyLeg + 1, D->Legs.Num()); }
 	if (!R.bCrewSec || !R.CrewSecIn || !Sp) return;
 	// 2) out of the F2 staff lobby in good time: the pilots 75 min before (at the aircraft ~70), the cabin crew 65 (~60);
-	//    at once when the boarding is called earlier (the flight's own timing) or the flight is off (then straight home)
-	const bool bNow = R.bCalled || R.bOff || R.bGone;
-	if (!R.bCrewGoP && (bNow || Now >= R.DepT - 75.0 * 60.0)) { R.bCrewGoP = true; Sp->FlightGo(R.Key + TEXT("/crew-pilots")); ADP_LOG(TEXT("PaxFlow: %s - the pilots leave the crew section for gate %d, %.0f min before departure"), *R.Label, R.Gate, (R.DepT - Now) / 60.0); }
-	if (!R.bCrewGoC && (bNow || Now >= R.DepT - 65.0 * 60.0)) { R.bCrewGoC = true; Sp->FlightGo(R.Key + TEXT("/crew-cabin")); ADP_LOG(TEXT("PaxFlow: %s - the cabin crew leave the crew section for gate %d, %.0f min before departure"), *R.Label, R.Gate, (R.DepT - Now) / 60.0); }
+	//    at once when the boarding is called earlier (the flight's own timing) or the flight is off (then straight home);
+	//    from the crew lounge (a further walk) the pilots 70 min before, the cabin crew 60
+	const bool bNow = R.bCalled || R.bOff || R.bGone || R.CrewWant == 0;
+	const double GoP = R.DutyLeg > 0 ? 70.0 : 75.0, GoC = R.DutyLeg > 0 ? 60.0 : 65.0;
+	if (!R.bCrewGoP && (bNow || Now >= R.DepT - GoP * 60.0)) { R.bCrewGoP = true; Sp->FlightGo(CrewKey(R, 0)); ADP_LOG(TEXT("PaxFlow: %s - the pilots leave the crew section for gate %d, %.0f min before departure"), *R.Label, R.Gate, (R.DepT - Now) / 60.0);
+		if (D && D->LegState.IsValidIndex(R.DutyLeg) && D->LegState[R.DutyLeg] == 0) { D->LegState[R.DutyLeg] = 1; D->Leg = R.DutyLeg; D->Where = TEXT("gate"); } }
+	if (!R.bCrewGoC && (bNow || Now >= R.DepT - GoC * 60.0)) { R.bCrewGoC = true; Sp->FlightGo(CrewKey(R, 1)); ADP_LOG(TEXT("PaxFlow: %s - the cabin crew leave the crew section for gate %d, %.0f min before departure"), *R.Label, R.Gate, (R.DepT - Now) / 60.0); }
 	// 3) their bodies at the lobby door on the walk: handed over (the same body walks on - nobody appears or vanishes)
 	for (int32 g = 0; g < 2; ++g)
 	{
 		if (!(g == 0 ? R.bCrewGoP : R.bCrewGoC)) continue;
-		const FString Key = R.Key + (g == 0 ? TEXT("/crew-pilots") : TEXT("/crew-cabin"));
+		const FString Key = CrewKey(R, g);
 		bool bGone = false; int32 K = INDEX_NONE;
 		for (int32 n = 0; n < 8; ++n)
 		{
@@ -254,6 +301,141 @@ void APaxFlow::CrewSection(int32 Ri)
 		ADP_WARN(TEXT("PaxFlow: flight crew of %s - boarding called, %d still in the crew section after %.0f s (the passengers wait for them)"), *R.Label, FMath::CountBits(R.CrewSecIn), RealT - R.CrewSecT);
 	}
 }
+#pragma endregion
+
+#pragma region Duty
+namespace PaxDutyT
+{
+	// EASA ORO.FTL.205 (acclimatised, best start of the day): 13 h for up to 2 sectors, 30 min less for each further one, never under 9 h
+	double DtyMaxFdpH(int32 Sectors) { return FMath::Max(9.0, 13.0 - 0.5 * FMath::Max(0, Sectors - 2)); }
+	int32 DtyCabinOf(const FADPWorld& W, const FString& Reg)
+	{
+		const FADPAircraft* Ac = W.Aircraft.FindByPredicate([&](const FADPAircraft& X) { return X.Reg == Reg; });
+		return Ac && Ac->TypeId.Contains(TEXT("319")) ? 3 : 4;
+	}
+	const FADPPlanned* DtyBackOf(const FADPWorld& W, const FADPPlanned& P, const FString& Here)
+	{
+		const FADPPlanned* B = nullptr;
+		for (const FADPPlanned& X : W.Planned)
+			if (X.Reg == P.Reg && X.From == P.To && X.To == Here && X.Est > P.Est && X.State == TEXT("planned") && (!B || X.Est < B->Est)) B = &X;
+		return B;
+	}
+}
+
+FString APaxFlow::CrewKey(const FRun& R, int32 g) { return (R.DutyId.IsEmpty() ? R.Key : R.DutyId) + (g == 0 ? TEXT("/crew-pilots") : TEXT("/crew-cabin")); }
+
+FADPCrewDuty* APaxFlow::DutyFind(const FString& Id)
+{
+	UADPSim* Sim = Id.IsEmpty() ? nullptr : UADPSim::Get(this);
+	return Sim ? Sim->World.CrewDuties.FindByPredicate([&](const FADPCrewDuty& D) { return D.Id == Id; }) : nullptr;
+}
+
+FADPCrewDuty* APaxFlow::DutyForDep(FRun& R)
+{
+	if (!R.DutyId.IsEmpty()) return DutyFind(R.DutyId);
+	UADPSim* Sim = R.PlanId.IsEmpty() ? nullptr : UADPSim::Get(this);
+	if (!Sim) return nullptr;
+	for (FADPCrewDuty& D : Sim->World.CrewDuties)
+	{
+		const int32 n = D.Legs.IndexOfByKey(R.PlanId);
+		if (n == INDEX_NONE || !D.LegState.IsValidIndex(n) || D.LegState[n] != 0) continue;
+		R.DutyId = D.Id; R.DutyLeg = n;
+		ADP_LOG(TEXT("PaxFlow: %s is flight %d of %d of duty day %s"), *R.Label, n + 1, D.Legs.Num(), *D.Id);
+		return &D;
+	}
+	return nullptr;
+}
+
+FADPCrewDuty* APaxFlow::DutyForArr(const FRun& R)
+{
+	UADPSim* Sim = UADPSim::Get(this);
+	if (!Sim || R.Reg.IsEmpty()) return nullptr;
+	const FDateTime Now = Sim->Now();
+	FADPCrewDuty* Best = nullptr;
+	for (FADPCrewDuty& D : Sim->World.CrewDuties)
+		if ((D.Where == TEXT("gate") || D.Where == TEXT("away")) && D.LegRegs.IsValidIndex(D.Leg) && D.LegDep.IsValidIndex(D.Leg) && D.LegRegs[D.Leg] == R.Reg
+			&& Now > D.LegDep[D.Leg] + FTimespan::FromMinutes(20.0) && (!Best || D.LegDep[D.Leg] > Best->LegDep[Best->Leg])) Best = &D;
+	return Best;
+}
+
+int32 APaxFlow::DutyNext(FADPCrewDuty& D, int32 From)
+{
+	UADPSim* Sim = UADPSim::Get(this);
+	if (!Sim) return INDEX_NONE;
+	const FDateTime Now = Sim->Now();
+	for (int32 n = FMath::Max(0, From + 1); n < D.Legs.Num() && n < D.LegState.Num(); ++n)
+	{
+		if (D.LegState[n] != 0) continue;
+		const FADPPlanned* P = Sim->World.Planned.FindByPredicate([&](const FADPPlanned& X) { return X.Id == D.Legs[n]; });
+		const double Fdp = P ? (D.LegBack[n] + (P->Est - D.LegDep[n]) - D.ReportAt).GetTotalHours() : 0.0, Max = PaxDutyT::DtyMaxFdpH(2 * (n + 1));
+		const TCHAR* Why = !P || P->State != TEXT("planned") ? TEXT("is no longer planned") : P->Est < Now + FTimespan::FromMinutes(30.0) ? TEXT("leaves too soon to reach it")
+			: Fdp > Max + 0.5 ? TEXT("would take the duty over its limit") : nullptr;
+		if (!Why) { ADP_LOG(TEXT("PaxFlow: duty day %s - next is flight %d of %d (%s, off-blocks %s): the crew wait in the crew lounge"), *D.Id, n + 1, D.Legs.Num(), *D.LegNo[n], *P->Est.ToString(TEXT("%H:%M"))); return n; }
+		D.LegState[n] = 3;
+		ADP_WARN(TEXT("PaxFlow: duty day %s - flight %d (%s) %s (%.1f h of %.1f h): not theirs any more"), *D.Id, n + 1, D.LegNo.IsValidIndex(n) ? *D.LegNo[n] : TEXT("?"), Why, Fdp, Max);
+	}
+	return INDEX_NONE;
+}
+
+void APaxFlow::DutyRoster()
+{
+	// (owner 12-05: a crew fly a day of 2-4 of the flights the schedule plans anyway, out and back with the same aircraft or the
+	//  next one of their airline at least an hour after they are back, within the duty limit; no second scheduler)
+	if (RealT - DutyRosterT < 30.0) return;
+	DutyRosterT = RealT;
+	UADPSim* Sim = UADPSim::Get(this); AADPPeople* People = AADPPeople::Get(GetWorld());
+	if (!Sim || !People) return;
+	FADPWorld& W = Sim->World;
+	const FDateTime Now = Sim->Now(); const FString Here = ADPBoards::HereIcao();
+	const int32 Was = W.CrewDuties.Num();
+	W.CrewDuties.RemoveAll([&](const FADPCrewDuty& D) { return D.LegDep.Num() == 0 || (Now - D.LegDep.Last()).GetTotalHours() > 48.0; });
+	TSet<FString> DyTaken; for (const FADPCrewDuty& D : W.CrewDuties) for (const FString& L : D.Legs) DyTaken.Add(L);
+	TArray<const FADPPlanned*> DyFree;   // (only those whose crew have not set off yet: the first one at least 105 min ahead)
+	for (const FADPPlanned& P : W.Planned)
+		if (P.From == Here && P.State == TEXT("planned") && !DyTaken.Contains(P.Id) && P.Est >= Now + FTimespan::FromMinutes(105.0) && P.Est <= Now + FTimespan::FromHours(16.0)) DyFree.Add(&P);
+	DyFree.Sort([](const FADPPlanned& A, const FADPPlanned& B) { return A.Est < B.Est; });
+	TSet<const FADPPlanned*> DyUsed; int32 DyMade = 0;
+	for (const FADPPlanned* First : DyFree)
+	{
+		if (DyUsed.Contains(First)) continue;
+		FADPCrewDuty D; D.AirlineId = First->AirlineId; D.ReportAt = First->Est - FTimespan::FromMinutes(60.0);
+		const int32 Cab = PaxDutyT::DtyCabinOf(W, First->Reg);
+		for (const FADPPlanned* P = First; P && D.Legs.Num() < 4; )
+		{
+			const FADPPlanned* B = PaxDutyT::DtyBackOf(W, *P, Here);
+			const FDateTime Back = B ? B->Est + FTimespan::FromMinutes(B->BlockMin) : P->Est + FTimespan::FromMinutes(P->BlockMin);
+			if (D.Legs.Num() > 0 && (!B || (Back - D.ReportAt).GetTotalHours() > PaxDutyT::DtyMaxFdpH(2 * (D.Legs.Num() + 1)))) break;
+			D.Legs.Add(P->Id); D.LegNo.Add(P->FlightNo); D.LegRegs.Add(P->Reg); D.LegDep.Add(P->Est); D.LegBack.Add(Back); D.LegState.Add(0); DyUsed.Add(P);
+			if (!B) break;   // (no way back planned: their day ends away)
+			const FDateTime Ready = Back + FTimespan::FromMinutes(60.0);
+			const FADPPlanned* Nx = nullptr;
+			for (const FADPPlanned* X : DyFree) if (!DyUsed.Contains(X) && X->AirlineId == D.AirlineId && X->Est >= Ready && PaxDutyT::DtyCabinOf(W, X->Reg) == Cab) { Nx = X; break; }
+			P = Nx;
+		}
+		const int32 Want = 2 + Cab;
+		TSet<FString> DyBusy;   // (faces on a duty day at the same time - the same person never flies two at once)
+		for (const FADPCrewDuty& O : W.CrewDuties)
+			if (O.Where != TEXT("done") && O.LegBack.Num() && O.LegBack.Last() + FTimespan::FromHours(1.0) > D.ReportAt && O.ReportAt < D.LegBack.Last()) DyBusy.Append(O.Faces);
+		bool bClash = false;
+		for (int32 k = 0; k < Want; ++k)
+		{
+			FString F; bool bF = false;
+			for (int32 t = 0; t < 12; ++t) { bF = false; F = People->PickRole(k < 2 ? TEXT("pilot") : TEXT("cabin"), &bF); if (!F.IsEmpty() && !DyBusy.Contains(F) && !D.Faces.Contains(F)) break; }
+			if (F.IsEmpty()) break;
+			bClash |= DyBusy.Contains(F) || D.Faces.Contains(F);
+			D.Faces.Add(F); if (bF) D.FemBits |= 1 << k; D.Lockers.Add(FString());
+		}
+		if (D.Faces.Num() < Want) { ADP_WARN(TEXT("PaxFlow: no pilot or cabin crew in the people roster - no duty days; every flight gets a crew of its own")); return; }
+		D.Id = FString::Printf(TEXT("DUTY-%s-%s"), *D.ReportAt.ToString(TEXT("%Y%m%d%H%M")), *First->Reg);
+		FString List; for (int32 n = 0; n < D.Legs.Num(); ++n) List += FString::Printf(TEXT("%s%s %s-%s"), n ? TEXT(", ") : TEXT(""), *D.LegNo[n], *D.LegDep[n].ToString(TEXT("%H:%M")), *D.LegBack[n].ToString(TEXT("%H:%M")));
+		ADP_LOG(TEXT("PaxFlow: duty day %s (%s) - report %s, %d flight(s): %s; flight duty %.1f h of %.1f h allowed; crew %s"), *D.Id, *D.AirlineId, *D.ReportAt.ToString(TEXT("%H:%M")), D.Legs.Num(), *List,
+			(D.LegBack.Last() - D.ReportAt).GetTotalHours(), PaxDutyT::DtyMaxFdpH(2 * D.Legs.Num()), *FString::Join(D.Faces, TEXT(" ")));
+		if (bClash) ADP_WARN(TEXT("PaxFlow: duty day %s - too few pilots or cabin crew in the roster: someone also has another duty that day"), *D.Id);
+		W.CrewDuties.Add(MoveTemp(D)); ++DyMade;
+	}
+	if (DyMade || W.CrewDuties.Num() != Was + DyMade) ADP_LOG(TEXT("PaxFlow: crew duty days - %d new, %d in the career"), DyMade, W.CrewDuties.Num());
+}
+
 #pragma endregion
 
 #pragma region Cabin
