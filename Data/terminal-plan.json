@@ -1479,6 +1479,138 @@
    "x1": 551.2,
    "z1": 40,
    "kind": "corridor"
+  },
+  {
+   "id": "F1-GAP-N1",
+   "f": 1,
+   "name": "Gap room N1 (Floor 1)",
+   "x0": -165.62,
+   "z0": 68.1,
+   "x1": -153.23,
+   "z1": 82.0,
+   "kind": "empty",
+   "glass": "n"
+  },
+  {
+   "id": "F2-GAP-N1",
+   "f": 2,
+   "name": "Gap room N1 (Floor 2)",
+   "x0": -165.62,
+   "z0": 68.1,
+   "x1": -153.23,
+   "z1": 78.0,
+   "kind": "empty",
+   "glass": "n"
+  },
+  {
+   "id": "F1-GAP-N2",
+   "f": 1,
+   "name": "Gap room N2 (Floor 1)",
+   "x0": -85.07,
+   "z0": 68.1,
+   "x1": -72.68,
+   "z1": 82.0,
+   "kind": "empty",
+   "glass": "n"
+  },
+  {
+   "id": "F2-GAP-N2",
+   "f": 2,
+   "name": "Gap room N2 (Floor 2)",
+   "x0": -85.07,
+   "z0": 68.1,
+   "x1": -72.68,
+   "z1": 78.0,
+   "kind": "empty",
+   "glass": "n"
+  },
+  {
+   "id": "F1-GAP-N3",
+   "f": 1,
+   "name": "Gap room N3 (Floor 1)",
+   "x0": -4.52,
+   "z0": 68.1,
+   "x1": 7.87,
+   "z1": 82.0,
+   "kind": "empty",
+   "glass": "n"
+  },
+  {
+   "id": "F2-GAP-N3",
+   "f": 2,
+   "name": "Gap room N3 (Floor 2)",
+   "x0": -4.52,
+   "z0": 68.1,
+   "x1": 7.87,
+   "z1": 78.0,
+   "kind": "empty",
+   "glass": "n"
+  },
+  {
+   "id": "F1-GAP-N4",
+   "f": 1,
+   "name": "Gap room N4 (Floor 1)",
+   "x0": 76.03,
+   "z0": 68.1,
+   "x1": 88.42,
+   "z1": 82.0,
+   "kind": "empty",
+   "glass": "n"
+  },
+  {
+   "id": "F2-GAP-N4",
+   "f": 2,
+   "name": "Gap room N4 (Floor 2)",
+   "x0": 76.03,
+   "z0": 68.1,
+   "x1": 88.42,
+   "z1": 78.0,
+   "kind": "empty",
+   "glass": "n"
+  },
+  {
+   "id": "F1-GAP-N5",
+   "f": 1,
+   "name": "Gap room N5 (Floor 1)",
+   "x0": 156.58,
+   "z0": 68.1,
+   "x1": 168.97,
+   "z1": 82.0,
+   "kind": "empty",
+   "glass": "n"
+  },
+  {
+   "id": "F2-GAP-N5",
+   "f": 2,
+   "name": "Gap room N5 (Floor 2)",
+   "x0": 156.58,
+   "z0": 68.1,
+   "x1": 168.97,
+   "z1": 78.0,
+   "kind": "empty",
+   "glass": "n"
+  },
+  {
+   "id": "F1-GAP-N7",
+   "f": 1,
+   "name": "Gap room N7 (Floor 1)",
+   "x0": 323.48,
+   "z0": 68.1,
+   "x1": 335.12,
+   "z1": 82.0,
+   "kind": "empty",
+   "glass": "n"
+  },
+  {
+   "id": "F2-GAP-N7",
+   "f": 2,
+   "name": "Gap room N7 (Floor 2)",
+   "x0": 323.48,
+   "z0": 68.1,
+   "x1": 335.12,
+   "z1": 78.0,
+   "kind": "empty",
+   "glass": "n"
   }
  ],
  "doors": [
