@@ -28,6 +28,24 @@
 
 #pragma region Loading
 
+double FAirfieldData::InsideM(double X, double Y) const
+{
+	if (BoundaryPts.Num() < 3) return FMath::Min(FMath::Min(X - Boundary.X0, Boundary.X1 - X), FMath::Min(Y - Boundary.Y0, Boundary.Y1 - Y));
+	// the outline (2026-12-05: drawn round the parallel runway and the cargo area, clear of the Rhone): distance to its
+	// nearest edge, signed by an even-odd inside test
+	double Best = TNumericLimits<double>::Max();
+	bool bIn = false;
+	for (int32 i = 0, j = BoundaryPts.Num() - 1; i < BoundaryPts.Num(); j = i++)
+	{
+		const double Ax = BoundaryPts[j].X, Ay = BoundaryPts[j].Y, Bx = BoundaryPts[i].X, By = BoundaryPts[i].Y;
+		if ((By > Y) != (Ay > Y) && X < Ax + (Y - Ay) * (Bx - Ax) / (By - Ay)) bIn = !bIn;
+		const double Ex = Bx - Ax, Ey = By - Ay, L2 = Ex * Ex + Ey * Ey;
+		const double T = L2 > 0 ? FMath::Clamp(((X - Ax) * Ex + (Y - Ay) * Ey) / L2, 0.0, 1.0) : 0.0;
+		Best = FMath::Min(Best, FMath::Square(X - Ax - T * Ex) + FMath::Square(Y - Ay - T * Ey));
+	}
+	return bIn ? FMath::Sqrt(Best) : -FMath::Sqrt(Best);
+}
+
 bool FAirfieldData::Load()
 {
 	FString Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/airfield.json"));
@@ -146,6 +164,15 @@ bool FAirfieldData::Load()
 		}
 	const TSharedPtr<FJsonObject> B = R->GetObjectField(TEXT("boundary")), C = R->GetObjectField(TEXT("cargoBuilding"));
 	Boundary = {N(B, TEXT("x0")), N(B, TEXT("y0")), N(B, TEXT("x1")), N(B, TEXT("y1"))};
+	BoundaryPts.Reset();
+	const TArray<TSharedPtr<FJsonValue>>* BP;
+	if (B->TryGetArrayField(TEXT("pts"), BP))
+		for (const TSharedPtr<FJsonValue>& V : *BP)
+		{
+			const TArray<TSharedPtr<FJsonValue>>& Q = V->AsArray();
+			if (Q.Num() >= 2) BoundaryPts.Add(FVector2f(float(Q[0]->AsNumber()), float(Q[1]->AsNumber())));
+		}
+	if (BoundaryPts.Num() < 3) BoundaryPts.Reset();
 	Cargo = {N(C, TEXT("x0")), N(C, TEXT("y0")), N(C, TEXT("x1")), N(C, TEXT("y1"))};
 	LoadRemote(R);
 	return true;
@@ -199,9 +226,10 @@ float AAirfield::GroundAt(float X, float Y)
 	float G = 0.f;
 	if (D.Runways.Num() == 0) G = Of(D.RwyX0, D.RwyX1, D.RwyY, D.RwyW, 7.5f);
 	for (const FAirfieldData::FRunway& Rw : D.Runways) G = FMath::Max(G, Of(Rw.X0, Rw.X1, Rw.Y, Rw.W, Rw.Sh));
-	const float InX = FMath::Min(Smooth(0.f, EdgeFade, X - D.Boundary.X0), Smooth(0.f, EdgeFade, D.Boundary.X1 - X));
-	const float InY = FMath::Min(Smooth(0.f, EdgeFade, Y - D.Boundary.Y0), Smooth(0.f, EdgeFade, D.Boundary.Y1 - Y));
-	float H = G * FMath::Clamp(InX, 0.f, 1.f) * FMath::Clamp(InY, 0.f, 1.f);
+	const float In = D.BoundaryPts.Num() ? Smooth(0.f, EdgeFade, float(D.InsideM(X, Y)))
+		: FMath::Min(Smooth(0.f, EdgeFade, X - D.Boundary.X0), Smooth(0.f, EdgeFade, D.Boundary.X1 - X))
+		* FMath::Min(Smooth(0.f, EdgeFade, Y - D.Boundary.Y0), Smooth(0.f, EdgeFade, D.Boundary.Y1 - Y));
+	float H = G * FMath::Clamp(In, 0.f, 1.f);
 	// a building's level pad: flat at its floor inside, easing back to the grade round it (owner, 2026-11-14: the fire
 	// station's forecourt level with its bays, no step to drive over)
 	for (const FAirfieldData::FPad& Pd : D.Pads)
@@ -1118,9 +1146,13 @@ void AAirfield::Quad(const FName Mat, float X0, float Y0, float X1, float Y1, fl
 	for (int32 j = 0; j <= Ny; ++j)
 		for (int32 i = 0; i <= Nx; ++i)
 			Vertex(S, FMath::Lerp(Xa, Xb, float(i) / Nx), FMath::Lerp(Ya, Yb, float(j) / Ny), Lift, Col);
+	// the airfield's grass only inside the fence's outline (its cells by their centres; the outline lies on the 8 m grid)
+	const FAirfieldData& FD = Shared();
+	const bool bClip = Mat == FName(TEXT("grass")) && FD.BoundaryPts.Num() >= 3;
 	for (int32 j = 0; j < Ny; ++j)
 		for (int32 i = 0; i < Nx; ++i)
 		{
+			if (bClip && FD.InsideM(FMath::Lerp(Xa, Xb, (i + 0.5f) / Nx), FMath::Lerp(Ya, Yb, (j + 0.5f) / Ny)) < 0.0) continue;
 			const int32 A = Base + j * (Nx + 1) + i, B = A + 1, C = A + Nx + 1, Dd = C + 1;
 			Tri(S, A, B, Dd); Tri(S, A, Dd, C);
 		}

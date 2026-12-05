@@ -163,6 +163,8 @@ def heights(lon0, lat0, lon1, lat1, n, flatten=True):
 
 #region Other sites (Site.h): each airport flat inside its fence (plus a margin), blending into the land over blendM
 SITES = []
+KEEP_SITE_H = False
+
 def load_sites():
     af = json.loads((ROOT / 'Data' / 'airfield.json').read_text(encoding='utf-8'))
     b = af['boundary']; mx = (af['runway']['x0'] + af['runway']['x1']) / 2; my = af['runway']['y']
@@ -170,7 +172,7 @@ def load_sites():
     for f in sorted((ROOT / 'Data' / 'Sites').glob('*/site.json')):   # (copied into Content/Data with the rest)
         j = json.loads(f.read_text(encoding='utf-8')); ap = j['airport']; fl = j.get('flatten', {})
         out.append({'id': f.parent.name, 'dir': str(f.parent), 'lat': ap['lat'], 'lon': ap['lon'], 'hdg': ap['hdg'], 'mx': mx, 'my': my,
-                    'box': (b['x0'], b['y0'], b['x1'], b['y1']), 'margin': fl.get('marginM', 120.0), 'blend': fl.get('blendM', 450.0)})
+                    'box': (b['x0'], b['y0'], b['x1'], b['y1']), 'pts': b.get('pts'), 'margin': fl.get('marginM', 120.0), 'blend': fl.get('blendM', 450.0)})
     return out
 
 def site_plan(s, LON, LAT):
@@ -184,8 +186,13 @@ def site_plan(s, LON, LAT):
 def site_blend(s, LON, LAT):
     x, y = site_plan(s, LON, LAT)
     x0, y0, x1, y1 = s['box']; m = s['margin']
-    ox = np.maximum(np.maximum(x0 - m - x, x - x1 - m), 0); oy = np.maximum(np.maximum(y0 - m - y, y - y1 - m), 0)
-    d = np.hypot(ox, oy)
+    if s.get('pts'):   # the fence's own outline (airfield.json boundary.pts, 2026-12-05: clear of the Rhone)
+        import shapely
+        if '_poly' not in s: s['_poly'] = shapely.Polygon(s['pts'])
+        d = np.maximum(shapely.distance(s['_poly'], shapely.points(np.asarray(x, float), np.asarray(y, float))) - m, 0)
+    else:
+        ox = np.maximum(np.maximum(x0 - m - x, x - x1 - m), 0); oy = np.maximum(np.maximum(y0 - m - y, y - y1 - m), 0)
+        d = np.hypot(ox, oy)
     if d.min() >= s['blend']: return None
     k = np.clip(d / s['blend'], 0, 1)
     return k * k * (3 - 2 * k)
@@ -326,8 +333,10 @@ def main():
     ap.add_argument('--workers', type=int, default=max(1, os.cpu_count() - 2))
     ap.add_argument('--minz', type=int, default=0, help='only the levels from this one down (with --bbox)')
     ap.add_argument('--resume', action='store_true', help='keep the tiles this job already made (its stamp), make the rest')
+    ap.add_argument('--keep-site-height', action='store_true', help='keep each site airport level as its terrain.json has it (a fence change must not move the airport)')
     ap.add_argument('--write-layer', action='store_true', help='with --bbox: still write layer.json (the whole world\'s list)')
     a = ap.parse_args()
+    global KEEP_SITE_H; KEEP_SITE_H = a.keep_site_height
     os.environ['ADP_TERRAIN_OUT'] = a.out
     OUT = Path(a.out)
     build_mosaic()
@@ -343,6 +352,8 @@ def main():
     SITES = load_sites()
     for s in SITES:
         s['h'] = round(site_height(s), 2)
+        old = Path(s['dir']) / 'terrain.json'
+        if KEEP_SITE_H and old.exists(): s['h'] = json.loads(old.read_text(encoding='utf-8'))['airportHeight']
         for d in (Path(s['dir']), ROOT / 'Content' / 'Data' / 'Sites' / s['id']):   # (the source and the copy the game reads)
             d.mkdir(parents=True, exist_ok=True)
             (d / 'terrain.json').write_text(json.dumps({'airportHeight': s['h'], 'note': 'WGS84 ellipsoid metres; Tools/MakeTerrain.py'}) + '\n')

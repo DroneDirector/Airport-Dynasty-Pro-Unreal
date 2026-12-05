@@ -48,10 +48,15 @@ print('land rim: %d points outside the globe cut' % len(rim), flush=True)
 # fence line: our airfield ground at its edge, 0)
 B = F['boundary']; fence = box(B['x0'], B['y0'], B['x1'], B['y1'])
 ring = []
-for x in np.arange(B['x0'], B['x1'] + 1, 25.0):
-    for y in (B['y0'], B['y1']): ring.append((x, y, 0.0))
-for y in np.arange(B['y0'], B['y1'] + 1, 25.0):
-    for x in (B['x0'], B['x1']): ring.append((x, y, 0.0))
+if B.get('pts'):   # (the fence's own outline, 2026-12-05)
+    from shapely.geometry import Polygon as _Pg
+    fence = _Pg(B['pts']); ex = fence.exterior
+    for d in np.arange(0, ex.length, 25.0): q = ex.interpolate(d); ring.append((q.x, q.y, 0.0))
+else:
+    for x in np.arange(B['x0'], B['x1'] + 1, 25.0):
+        for y in (B['y0'], B['y1']): ring.append((x, y, 0.0))
+    for y in np.arange(B['y0'], B['y1'] + 1, 25.0):
+        for x in (B['x0'], B['x1']): ring.append((x, y, 0.0))
 report = {}
 for name, P in (('land rim', rim), ('fence line', ring)):
     P = np.array(P)

@@ -1223,11 +1223,32 @@
   "y1": 2181
  },
  "boundary": {
+  "note": "the airport's fence (2026-12-05, parallel runway): 'pts' is its outline (plan m, counter-clockwise, edges along x and y on the airfield grass's 8 m grid from x0/y0), stepped round the Rhone's bend south of RWY 2 and its bank east of RWY 1 (at least 70 m from the river's line); x0..y1 is the outline's box (Tools/airfield_boundary.py, AAirfield::InsideM)",
   "x0": -2000,
   "y0": -170,
   "x1": 2240,
-  "y1": 2430,
-  "blendInsideM": 100
+  "y1": 2398,
+  "blendInsideM": 100,
+  "pts": [
+   [-2000, -170],
+   [2240, -170],
+   [2240, 1310],
+   [1008, 1310],
+   [1008, 1590],
+   [800, 1590],
+   [800, 1846],
+   [712, 1846],
+   [712, 1934],
+   [296, 1934],
+   [296, 2398],
+   [-224, 2398],
+   [-224, 2262],
+   [-1048, 2262],
+   [-1048, 2030],
+   [-1800, 2030],
+   [-1800, 1902],
+   [-2000, 1902]
+  ]
  },
  "ys": {
   "RY": 646,

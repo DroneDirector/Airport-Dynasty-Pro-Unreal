@@ -18,10 +18,14 @@ GATE = (X0 + 150.0, X0 + 176.0)        # the gate's opening in the fence
 BOOM = (X0 + 161.5, X0 + 174.0)
 HALF = 4.25                            # half the road: a 3.5 m lane and a 0.75 m shoulder each side
 
-# the gate straight out, a bend east and along the field's south edge to the main road
+# the gate straight out, a bend east and along the field's south edge to the main road: it ends ON the real 8 m road
+# (swissTLM3D Route de la Porte du Scex, plan (256.8, 2358.7)) right where that road starts over its Rhone bridge to the
+# roundabout on the far bank (plan ~(510, 2790)) - the public network. The road's stretch north of there ran where the
+# cargo apron and the new runway are and is gone (the airport took it); flush road with shoulders, no kerbs.
 GX = (GATE[0] + GATE[1]) / 2
+MAIN = (256.8, 2358.7)                 # the real main road's centreline at its bridge head (swissTLM3D, plan m)
 ROAD = [(GX, FENCE), (GX, FENCE + 21.0), (GX + 7.0, FENCE + 35.0), (GX + 22.0, FENCE + 43.0), (GX + 47.0, FENCE + 46.0),
-        (262.4, FENCE + 49.0)]
+        (GX + 160.0, FENCE + 44.0), MAIN]
 
 
 def length(pts):
@@ -47,7 +51,7 @@ def road():
                    'right': [{'type': 'Driving', 'w': 3.5}, {'type': 'Shoulder', 'w': 0.75}]},
          'paint': [{'kind': 'line', 'side': s, 'edge': 1, 'off': 0.1, 'w': 0.15, 'from': 0.0, 'to': n} for s in ('right', 'left')],
          'step': 4.0,
-         'note': "the cargo terminal's truck court gate out to the public road: swissTLM3D Route de Beau Cret to the Route de la Porte du Scex"}
+         'note': "the cargo terminal's truck court gate out to the public road: straight out, a bend east to the Route de la Porte du Scex at its Rhone bridge (the public road south)"}
     j['roads'] = [x for x in j['roads'] if x.get('id') != 'CARGO-ACCESS'] + [r]
     json.dump(j, open(p, 'w', encoding='utf-8'))
     c = os.path.join(ROOT, 'Content', 'Data', 'Sites', 'chablais', 'roads.json')

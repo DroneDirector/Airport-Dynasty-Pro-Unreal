@@ -209,6 +209,9 @@ def main():
         lo, la = lc.plan_to_lonlat(X, Y, H, O, E, N); e, n = to_lv.transform(lo, la)
         from shapely.geometry import Polygon
         return Polygon(list(zip(e, n)))
+    if B.get('pts'):   # the fence's own outline (2026-12-05), 120 m round it
+        from shapely.geometry import Polygon as _P
+        plan_box = list(_P(B['pts']).buffer(120, join_style=2).exterior.coords)
     ko.append(plan_poly_to_lv(plan_box))
     # our roads (their full width + 2 m) and car parks - NOT the whole custom ground: real trees on it stay (2026-11-21)
     from shapely.geometry import LineString

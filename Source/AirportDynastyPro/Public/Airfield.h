@@ -119,6 +119,10 @@ struct AIRPORTDYNASTYPRO_API FAirfieldData
 	/** On the remote stands' paving (or within Margin of it). */
 	bool OnRemote(const FVector2f& P, float Margin = 0.f) const;
 	FRect Boundary{-2000, -170, 2240, 1505}, Cargo{200, 1231, 590, 1301};
+	/** The fence's own outline (plan m, ccw) when airfield.json draws one ("boundary.pts"; the box above is then its bounds). */
+	TArray<FVector2f> BoundaryPts;
+	/** How far inside the fence (m; negative outside): to its outline when there is one, else to the box. */
+	double InsideM(double X, double Y) const;
 	double Lat = 63.457988, Lon = -18.713703;
 	float ElevFt = 130, Heading = 68;
 	FString RwyEnd0 = TEXT("08"), RwyEnd1 = TEXT("26");   // the runway's names at its x0 and x1 ends (the site's own: Site.h)

@@ -86,6 +86,9 @@ def main():
     R = json.loads((SD / 'roads.json').read_text(encoding='utf-8'))
     B = F['boundary']
     out_ = lambda x, y: min(x - B['x0'], B['x1'] - x, y - B['y0'], B['y1'] - y) < 70.0
+    if B.get('pts'):   # (the fence's own outline, 2026-12-05: how far inside it)
+        import shapely; _fp = shapely.Polygon(B['pts'])
+        out_ = lambda x, y: not _fp.contains(shapely.Point(x, y)) or _fp.exterior.distance(shapely.Point(x, y)) < 70.0
     want = []
     for r in R['roads']:
         P = r['pts']

@@ -1,5 +1,6 @@
 // The grass round the airport (see GrassField.h).
 #include "GrassField.h"
+#include "Airfield.h"
 #if PLATFORM_WINDOWS
 #include "GeoFrame.h"
 #include "Site.h"
@@ -48,6 +49,12 @@ namespace
 		if (W) for (TActorIterator<ACesiumGeoreference> It(W); It; ++It) if (!It->GetName().Contains(TEXT("Default"))) { Kept = *It; return *It; }
 		return nullptr;
 	}
+}
+
+/** Inside the airfield's fence (world cm): its box, and its own outline when it has one (2026-12-05). */
+static bool InAirfield(const FBox2D& Field, float X, float Y)
+{
+	return Field.IsInside(FVector2D(X, Y)) && AAirfield::Shared().InsideM(X / 100.0, -Y / 100.0) > 0.0;
 }
 
 float AGrassField::NearDistance = 45.f;
@@ -360,7 +367,7 @@ bool AGrassField::GroundAt(float X, float Y, float& Z) const
 	FHitResult H;
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(GrassLook), true, this);   // complex: the globe's terrain has only its own shape to hit
 	// (inside the airfield the terrain is cut away: the grass grows on the airfield's own grass there)
-	if (!bAway && Field.IsInside(FVector2D(X, Y)))
+	if (!bAway && InAirfield(Field, X, Y))
 		for (TActorIterator<ACesium3DTileset> It(GetWorld()); It; ++It) Q.AddIgnoredActor(*It);
 	if (!GetWorld()->LineTraceSingleByChannel(H, FVector(X, Y, 30000.f), FVector(X, Y, -5000.f), ECC_Visibility, Q) || !IsGrass(H)) return false;
 	Z = H.ImpactPoint.Z;
@@ -375,7 +382,7 @@ bool AGrassField::LawnAt(float X, float Y, float& Z) const
 	const int32 K = Lawn().Kind(X / 100.0, -Y / 100.0);
 	if (!K) return false;
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(GrassLawn), true, this);
-	if (!bAway && Field.IsInside(FVector2D(X, Y)))
+	if (!bAway && InAirfield(Field, X, Y))
 		for (TActorIterator<ACesium3DTileset> It(GetWorld()); It; ++It) Q.AddIgnoredActor(*It);
 	const double E = K == 2 ? ARoadNetwork::GroundAt(X / 100.0, -Y / 100.0) * 100.0 : 0.0;
 	float Above = TNumericLimits<float>::Max();
@@ -734,7 +741,7 @@ void AGrassField::FillFarCell(UHierarchicalInstancedStaticMeshComponent* K, cons
 			const float X = C.X * FarCell + LX, Y = C.Y * FarCell + LY;
 			const float Rs = R.FRand(), Ry = R.FRandRange(0, 360), Rh = R.FRandRange(0.75f, 0.95f);
 			float S = R.FRandRange(2.8f, 4.0f) * Mult;
-			if (!bAway && Field.IsInside(FVector2D(X, Y))) continue;
+			if (!bAway && InAirfield(Field, X, Y)) continue;
 			if (!bAway && GrassArea().Bare(X / 100.0, -Y / 100.0)) continue;   // (its 20 m ground grid can't see an 8 m road: the map can)
 			const float D = FVector2D::Distance(FVector2D(X, Y), FVector2D(From)), F = FMath::Clamp((Reach - D) / (Reach * 0.25f), 0.f, 1.f);
 			if (F <= 0.f || Rs > F) continue;

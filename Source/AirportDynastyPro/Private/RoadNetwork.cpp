@@ -539,17 +539,15 @@ static double BankLift(double X, double Y)
 	// (none on our own land along the roads: the road lies on it exactly - only where the globe is still the ground)
 	double Zc;
 	if (ALandCorridor::HeightAt(X, Y, Zc)) return 0.0;
-	const FAirfieldData::FRect& B = AAirfield::Shared().Boundary;
-	const double In = FMath::Min(FMath::Min(X - B.X0, B.X1 - X), FMath::Min(Y - B.Y0, B.Y1 - Y));
+	const double In = AAirfield::Shared().InsideM(X, Y);
 	return 1.0 * (1.0 - FMath::SmoothStep(0.0, 60.0, In));
 }
 
 double ARoadNetwork::GroundAt(double X, double Y)
 {
 	const double Field = AAirfield::GroundAt(X, Y);
-	const FAirfieldData::FRect& B = AAirfield::Shared().Boundary;
 	// how far inside the boundary (m; negative outside)
-	const double In = FMath::Min(FMath::Min(X - B.X0, B.X1 - X), FMath::Min(Y - B.Y0, B.Y1 - Y));
+	const double In = AAirfield::Shared().InsideM(X, Y);
 	if (In >= 60.0) return Field;
 	double Z;
 	// our own land along the roads (ALandCorridor, 2026-11-14), else the globe as measured
@@ -951,7 +949,7 @@ bool ARoadNetwork::BuildSome(double Budget)
 		// gap or shadow under it (as the real roads across the sandur, on their banks). Inside the airfield (its ground
 		// drawn by us, exact) there's none.
 		{
-			const FAirfieldData::FRect& FB = AAirfield::Shared().Boundary;
+			const FAirfieldData& FB = AAirfield::Shared();
 			const double SW = 6.0, SD = 5.0, SStep = 4.0;   // (1 m of bank over the land, 4 m into it: the coarser distant levels)
 			for (const bool bR : {true, false})
 			{
@@ -966,7 +964,7 @@ bool ARoadNetwork::BuildSome(double Budget)
 					const FVector EIn = Surface(P_ + R_ * (Sg * (Ed - 0.05) * 100.0));
 					const FVector E = FVector(P_.X + R_.X * Sg * Ed * 100.0, P_.Y + R_.Y * Sg * Ed * 100.0, EIn.Z - 1.0);
 					const double PX = E.X / 100.0, PY = -E.Y / 100.0;
-					const bool bOut = FMath::Min(FMath::Min(PX - FB.X0, FB.X1 - PX), FMath::Min(PY - FB.Y0, FB.Y1 - PY)) < 60.0;
+					const bool bOut = FB.InsideM(PX, PY) < 60.0;
 					double Zc;
 					if (!bOut || ALandCorridor::HeightAt(PX, PY, Zc)) { Prev = -1; continue; }   // (none on our own land)
 					const FVector O = E + R_ * (Sg * SW * 100.0) - FVector(0, 0, SD * 100.0);

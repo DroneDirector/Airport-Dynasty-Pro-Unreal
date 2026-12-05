@@ -193,6 +193,7 @@ def wavy(poly, amp, seed=7):
 def main():
     F, H, O, E, N, U = georef()
     B = F['boundary']; field = box(min(B['x0'], B['x1']), min(B['y0'], B['y1']), max(B['x0'], B['x1']), max(B['y0'], B['y1']))
+    if B.get('pts'): field = Polygon(B['pts'])   # (the fence's own outline, 2026-12-05)
     R = json.loads((site_dir() / 'roads.json').read_text(encoding='utf-8'))
     lines = [LineString([(p[0], p[1]) for p in r['pts']]) for r in R['roads'] if len(r['pts']) > 1]
     lines = [l for l in lines if not field.buffer(-60).contains(l)]

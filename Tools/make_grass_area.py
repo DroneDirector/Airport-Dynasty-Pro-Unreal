@@ -78,6 +78,10 @@ def main():
     # the ring: distance outside the airfield's box, up to RING (inside the box: the airfield's own grass, not ours)
     dx = np.maximum(np.maximum(B['x0'] - X, X - B['x1']), 0)[None, :]; dy = np.maximum(np.maximum(B['y0'] - Y, Y - B['y1']), 0)[:, None]
     d_air = np.hypot(dx, dy)
+    if B.get('pts'):   # (the fence's own outline, 2026-12-05: the distance outside it)
+        import shapely
+        GX_, GY_ = np.meshgrid(X, Y)
+        d_air = shapely.distance(shapely.Polygon(B['pts']), shapely.points(GX_.ravel(), GY_.ravel())).reshape(GX_.shape)
     inside_air = (d_air == 0)
     # our land: its outline filled, then MARGIN round it
     im = Image.new('L', (nx, ny), 0); dr = ImageDraw.Draw(im)

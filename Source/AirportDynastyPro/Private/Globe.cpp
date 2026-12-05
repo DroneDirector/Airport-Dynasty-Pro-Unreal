@@ -127,7 +127,10 @@ void AGlobe::Build(const FAirfieldData& F)
 		const auto& B = F.Boundary;
 		Airfield = FBox2D(FVector2D(FMath::Min(B.X0, B.X1), FMath::Min(B.Y0, B.Y1)), FVector2D(FMath::Max(B.X0, B.X1), FMath::Max(B.Y0, B.Y1)));
 		TArray<FVector> Corners;
-		for (const FVector2D& C : { FVector2D(B.X0, B.Y0), FVector2D(B.X1, B.Y0), FVector2D(B.X1, B.Y1), FVector2D(B.X0, B.Y1) })
+		TArray<FVector2D> Outline;   // (the fence's own outline when airfield.json draws one, else its box)
+		for (const FVector2f& C : F.BoundaryPts) Outline.Add(FVector2D(C));
+		if (Outline.Num() < 3) Outline = { FVector2D(B.X0, B.Y0), FVector2D(B.X1, B.Y0), FVector2D(B.X1, B.Y1), FVector2D(B.X0, B.Y1) };
+		for (const FVector2D& C : Outline)
 			Corners.Add(ADPGeo::ToEarth(G, FTerminalPlan::ToWorld(C.X, 0.f, C.Y)));
 		if (ACesiumCartographicPolygon* Poly = W->SpawnActor<ACesiumCartographicPolygon>(FVector::ZeroVector, FRotator::ZeroRotator, P))
 		{
@@ -411,7 +414,7 @@ void AGlobe::Tick(float Dt)
 	const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (!P) return;
 	const FVector L = P->GetActorLocation();
-	const bool bInside = Airfield.IsInside(FVector2D(L.X / 100.0, -L.Y / 100.0));
+	const bool bInside = Airfield.IsInside(FVector2D(L.X / 100.0, -L.Y / 100.0)) && AAirfield::Shared().InsideM(L.X / 100.0, -L.Y / 100.0) > 0.0;
 	const ECollisionResponse R = bInside ? ECR_Ignore : ECR_Block;
 	Earth->BodyInstance.SetResponseToChannel(ECC_Pawn, R);
 	TArray<UPrimitiveComponent*> Parts; Earth->GetComponents(Parts);

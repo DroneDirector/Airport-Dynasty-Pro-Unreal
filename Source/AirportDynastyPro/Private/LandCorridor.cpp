@@ -216,14 +216,14 @@ int32 ALandCorridor::Build()
 	// ---- where it runs into the airfield: its land eased under the airfield's own ground (10 cm below it, over 40 m
 	// inside the boundary), so the two never fight and the airfield's ground shows ----
 	{
-		const FAirfieldData::FRect& FB = AAirfield::Shared().Boundary;
+		const FAirfieldData& FB = AAirfield::Shared();
 		for (int32 j = 0; j < B.NY; ++j)
 			for (int32 i = 0; i < B.NX; ++i)
 			{
 				float& V = Z[j * B.NX + i];
 				if (FMath::IsNaN(V)) continue;
 				const double X = B.X0 + i * B.Step, Y = B.Y0 + j * B.Step;
-				const double In = FMath::Min(FMath::Min(X - FB.X0, FB.X1 - X), FMath::Min(Y - FB.Y0, FB.Y1 - Y));
+				const double In = FB.InsideM(X, Y);
 				if (In > 0.0) V = float(FMath::Lerp(double(V), AAirfield::GroundAt(X, Y) - 0.10, FMath::SmoothStep(0.0, 40.0, In)));
 			}
 	}
@@ -273,8 +273,8 @@ int32 ALandCorridor::Build()
 			else if (n == 3) { if (!A) AddTri(b, d, c, Bk); else if (!Bq) AddTri(a, d, c, Bk); else if (!C) AddTri(a, b, d, Bk); else AddTri(a, b, c, Bk); }
 		}
 	// the rim (sides used once), for the skirt and the plants along it - not where the band runs into the airfield
-	const FAirfieldData::FRect& FB = AAirfield::Shared().Boundary;
-	auto OnField = [&](int32 K) { const double X = B.X0 + (K % B.NX) * B.Step, Y = B.Y0 + (K / B.NX) * B.Step; return FMath::Min(FMath::Min(X - FB.X0, FB.X1 - X), FMath::Min(Y - FB.Y0, FB.Y1 - Y)) > -5.0; };
+	const FAirfieldData& FB = AAirfield::Shared();
+	auto OnField = [&](int32 K) { const double X = B.X0 + (K % B.NX) * B.Step, Y = B.Y0 + (K / B.NX) * B.Step; return FB.InsideM(X, Y) > -5.0; };
 	TMap<int32, TArray<int32>> ByBlk;
 	for (int32 t = 0; t < Tris3.Num(); ++t) ByBlk.FindOrAdd(Tris3[t].Blk).Add(t);
 	int32 Sct = 0, Tris = 0;
