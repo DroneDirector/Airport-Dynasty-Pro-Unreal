@@ -200,6 +200,14 @@ namespace
 	constexpr float TowCargoSide = 30.f, TowCargoAhead = 6.5f;   // (6.5 m ahead of the stand's nose line: wherever the cargo apron lies)
 
 	// on the runway strip: within the hold distance of its centreline (SimTraffic's 107.5 m hold)
+	// (the parallel runways) the runway a tow at P crosses or holds short of: the one whose centre line is nearest across
+	int32 TowRwyAt(const FAirfieldData& D, const FVector2f& P) { return D.Runways.Num() ? int32(&D.NearestRunway(P) - D.Runways.GetData()) : 0; }
+	bool InRwyStrip(const FAirfieldData& D, const FVector2f& P, int32 Rwy)
+	{
+		if (!D.Runways.IsValidIndex(Rwy)) return false;
+		const FAirfieldData::FRunway& R = D.Runways[Rwy];
+		return FMath::Abs(P.Y - R.Y) < 107.5f && P.X > FMath::Min(R.X0, R.X1) && P.X < FMath::Max(R.X0, R.X1);
+	}
 	bool InStrip(const FAirfieldData& D, const FVector2f& P) { return D.Runways.Num() ? D.InAnyStrip(P, 107.5f) : FMath::Abs(P.Y - D.RwyY) < 107.5f && P.X > D.RwyX0 && P.X < D.RwyX1; }   // (either runway)
 }
 
@@ -250,12 +258,13 @@ bool AHangarTow::Crossing(UWorld* W, FVector2f& South, FVector2f& North)
 	return bTowCrossed;
 }
 
-bool AHangarTow::OnRunway(UWorld* W, bool bVans)
+bool AHangarTow::OnRunway(UWorld* W, bool bVans, int32 Rwy)
 {
 	if (!W) return false;
 	if (bVans) if (const AGSE* G = AGSE::Find(W)) if (G->VanOnStrip()) return true;   // (a maintenance van crossing)
 	const FAirfieldData& D = AAirfield::Shared();
-	for (TActorIterator<AHangarTow> It(W); It; ++It) for (const FJob& J : It->Jobs) if (J.Stage == 1 && (InStrip(D, J.Nose) || InStrip(D, J.Main))) return true;
+	for (TActorIterator<AHangarTow> It(W); It; ++It) for (const FJob& J : It->Jobs)
+		if (J.Stage == 1 && (Rwy < 0 || !D.Runways.IsValidIndex(Rwy) ? InStrip(D, J.Nose) || InStrip(D, J.Main) : InRwyStrip(D, J.Nose, Rwy) || InRwyStrip(D, J.Main, Rwy))) return true;
 	return false;
 }
 
@@ -669,9 +678,11 @@ void AHangarTow::Run(FJob& J, float Dt)
 		if (J.S >= Lg.HoldS - 0.05f)
 		{
 			// (hangar step 6: the tug driver calls the tower; the tower's clearance, read back, lets it cross - never while busy)
-			const bool bVan = AGSE::Find(W) && AGSE::Find(W)->VanOnStrip(), bBusy = ASimTraffic::RunwayBusy(W) || bVan;
+			// (the parallel runways: the runway this holding point is on - its traffic, its name on the radio)
+			const int32 HoldRwy = TowRwyAt(AAirfield::Shared(), LegAt(Lg, Lg.HoldS));
+			const bool bVan = AGSE::Find(W) && AGSE::Find(W)->VanOnStrip(), bBusy = ASimTraffic::RunwayBusy(W, HoldRwy) || bVan;
 			if (J.Radio.Step >= 6) J.Radio = ADPRunwayRadio::FCall();
-			const FString Traffic = ASimTraffic::RunwayBusy(W) ? ASimTraffic::RunwayTraffic(W) : FString(bVan ? TEXT("vehicle crossing") : TEXT(""));
+			const FString Traffic = ASimTraffic::RunwayBusy(W, HoldRwy) ? ASimTraffic::RunwayTraffic(W, HoldRwy) : FString(bVan ? TEXT("vehicle crossing") : TEXT(""));
 			if (ADPRunwayRadio::Hold(W, J.Radio, RadioWho(J, LegAt(Lg, Lg.HoldS)), true, bBusy, Traffic))
 			{ J.bCleared = true; J.bWasOn = false; ADP_LOG(TEXT("HangarTow: %s cleared by the tower to cross the runway"), *J.Reg); }
 			else if (bBusy && (J.WhyT -= Dt) <= 0.f) { J.WhyT = 30.f; ADP_LOG(TEXT("HangarTow: %s holds short of the runway - traffic"), *J.Reg); }
@@ -823,6 +834,7 @@ ADPRunwayRadio::FWho AHangarTow::RadioWho(const FJob& J, const FVector2f& At) co
 	Wh.Callsign = FString::Printf(TEXT("tug %d"), No);
 	Wh.Towing = TEXT("towing ") + ADPRunwayRadio::Spell(J.Reg);
 	Wh.Twy = ADPRunwayRadio::TwyAt(At);
+	Wh.Rwy = TowRwyAt(AAirfield::Shared(), At);   // (the runway it holds short of / crosses / has vacated: its real name)
 	Wh.To = J.bBack ? FString::Printf(TEXT("to stand %s"), *J.Stand) : FString(TEXT("to the hangar"));
 	Wh.bYou = J.bYou;
 	if (Wh.bYou) Wh.Driver = nullptr;   // (you at the wheel: your own words)
@@ -878,14 +890,15 @@ void AHangarTow::YouRun(FJob& J, float Dt, bool bGo, bool bChocked, float Lag)
 	{
 		bMay = false; J.bAtHold = true;
 		if (J.Radio.Step >= 6) { J.Radio = ADPRunwayRadio::FCall(); J.bCallNow = false; }
-		const bool bVan = AGSE::Find(W) && AGSE::Find(W)->VanOnStrip(), bBusy = ASimTraffic::RunwayBusy(W) || bVan;
-		const FString Traffic = ASimTraffic::RunwayBusy(W) ? ASimTraffic::RunwayTraffic(W) : FString(bVan ? TEXT("vehicle crossing") : TEXT(""));
+		const int32 HoldRwy = TowRwyAt(D, J.Nose);   // (the runway you hold short of: its traffic, its name)
+		const bool bVan = AGSE::Find(W) && AGSE::Find(W)->VanOnStrip(), bBusy = ASimTraffic::RunwayBusy(W, HoldRwy) || bVan;
+		const FString Traffic = ASimTraffic::RunwayBusy(W, HoldRwy) ? ASimTraffic::RunwayTraffic(W, HoldRwy) : FString(bVan ? TEXT("vehicle crossing") : TEXT(""));
 		if (J.V >= 0.1f && J.Radio.Step == 0) Why = TEXT("hold short of the runway - stop at the holding point and call the tower");
 		else if (ADPRunwayRadio::Hold(W, J.Radio, RadioWho(J, J.Nose), J.bCallNow, bBusy, Traffic))
 		{
 			J.bCleared = true; bMay = true; J.bWasOn = false;
 			ADP_LOG(TEXT("HangarTow: %s (yours) cleared by the tower to cross the runway"), *J.Reg);
-			AVehicleControls::Note(W, FString::Printf(TEXT("Cleared to cross runway %s - report vacated"), *ASimTraffic::RunwaySpoken(W)));
+			AVehicleControls::Note(W, FString::Printf(TEXT("Cleared to cross runway %s - report vacated"), *ASimTraffic::RunwaySpoken(W, HoldRwy)));
 		}
 		else if (J.Radio.Step == 0) Why = TEXT("holding short of the runway - E: call the tower for the crossing");
 		else if (J.Radio.Step == 2 || J.Radio.Step == 3) Why = FString::Printf(TEXT("hold short of the runway (%s) - the tower will call you"), Traffic.IsEmpty() ? TEXT("waiting") : *Traffic);
