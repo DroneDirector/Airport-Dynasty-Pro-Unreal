@@ -344,5 +344,57 @@
   "why": "as gate 1 (the same piece)",
   "same_as": 10895,
   "boxes": []
+ },
+ {
+  "node": 5670,
+  "why": "the walk-out gates' east wall (gates 10, 12, 5 one piece; 6, 7 copies): the gap rooms' big glass doors (to-do 405) - the wall's faces between z 68 and 82 taken out, rebuilt round the opening by Art/TerminalAnnex/make_gap_rooms.py",
+  "boxes": [
+   [
+    -4.66,
+    -0.05,
+    67.95,
+    -4.55,
+    5.45,
+    82.05
+   ]
+  ]
+ },
+ {
+  "node": 5671,
+  "why": "the walk-out gates' east wall (gates 10, 12, 5 one piece; 6, 7 copies): the gap rooms' big glass doors (to-do 405) - the wall's faces between z 68 and 82 taken out, rebuilt round the opening by Art/TerminalAnnex/make_gap_rooms.py",
+  "boxes": [
+   [
+    -4.61,
+    -0.05,
+    67.95,
+    -4.5,
+    6.05,
+    82.1
+   ]
+  ]
+ },
+ {
+  "node": 6353,
+  "why": "as 5670",
+  "same_as": 5670,
+  "boxes": []
+ },
+ {
+  "node": 7036,
+  "why": "as 5670",
+  "same_as": 5670,
+  "boxes": []
+ },
+ {
+  "node": 6354,
+  "why": "as 5671",
+  "same_as": 5671,
+  "boxes": []
+ },
+ {
+  "node": 7037,
+  "why": "as 5671",
+  "same_as": 5671,
+  "boxes": []
  }
 ]

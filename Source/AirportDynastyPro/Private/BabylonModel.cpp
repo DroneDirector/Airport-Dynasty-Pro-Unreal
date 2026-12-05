@@ -342,7 +342,9 @@ bool ABabylonModel::Place(const FString& Name)
 			Door.bPax = Name == TEXT("Terminal") && Door.bSlide && !Door.Parts.ContainsByPredicate([](const FPart& Pt) { return Pt.Swing != 0; }) && !Door.Id.Contains(TEXT("STAFF"))
 				&& (Door.Id.Contains(TEXT("-ENTR-")) || Door.Id.Contains(TEXT("-ARRIVALS-")) || Door.Id.Contains(TEXT("-SECURITY-")) || Door.Id.StartsWith(TEXT("D-F1-AIRSIDE-"))
 				// gate 13's swing lobby, on everyone's way down to gates 13-16 (2026-11-24): a passenger door, not a staff one
-				|| Door.Id.Contains(TEXT("-SWING-")));
+				|| Door.Id.Contains(TEXT("-SWING-"))
+				// the gap rooms' glass pairs (to-do 405: into the walk-out gates, and gate 17's way in from the gate walkway)
+				|| Door.Id.Contains(TEXT("-GAP-")));
 			Door.AtW = Root->GetComponentTransform().TransformPosition(Door.At);
 			// (a gate's jetway door: for passengers only while its jetway is docked and a flight boards or gets off there)
 			if (Door.bSlide && Door.Id.StartsWith(TEXT("D-F2-GATE-")) && Door.Id.EndsWith(TEXT("-JW")))

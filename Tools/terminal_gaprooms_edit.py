@@ -45,3 +45,46 @@ _n7 = GAPG.GAPS['N7']
 for _r, _z in enumerate((77.8, 79.4, 81.0)):
     for _b, _cx in enumerate((_n7[0] + 1.9, _n7[1] - 2.3)):
         seat_row('F1-GAP-N7/SEATS-%03d' % (_r * 2 + _b + 1), _cx + 15.19, _z, 4, False)
+
+# step B3: the gap rooms' doors (make_gap_rooms.doors - the same table cut their openings and put them on the plan):
+#   the sliding glass pairs are the gates' own apron door (D-F1-GATE-5-1), the badge doors the ramps' staff door
+#   (D-F1-RAMP-1-1: leaf on its hinge, card reader + its light), each stretched to its width and height - the frame's posts
+#   move out (never wider), the leaves and the head's bars widen, what stands outside the posts (the reader) moves with
+#   the post; along a side wall turned a quarter (as the terminal's other doors along z)
+import math
+_ALONG_Z = [0, -0.7071067811865475, 0, 0.7071067811865476]
+
+
+def _is_post(n):
+    s = n.get('scale', [1, 1, 1]); return n['name'].startswith('box') and s[2] > 0.3 and s[1] > 1.5
+
+
+def _stretch(k, w0, h0, w, h, inner=False):
+    for c in N[k].get('children', []):
+        n = N[c]; t = list(n.get('translation', [0, 0, 0])); s = list(n.get('scale', [1, 1, 1]))
+        if _is_post(n): t[0] = math.copysign(w / 2 + 0.05, t[0]); s[1] *= h / h0; t[1] *= h / h0
+        else:
+            if not inner and abs(t[0]) > w0 / 2 + 0.1: t[0] = math.copysign(abs(t[0]) - w0 / 2 + w / 2, t[0])
+            else: t[0] *= w / w0
+            if s[0] > 0.3: s[0] *= w / w0
+            if t[1] > h0 * 0.9: t[1] += h - h0
+            elif s[1] > 1.0: s[1] *= h / h0; t[1] *= h / h0
+        n['translation'] = t; n['scale'] = s
+        if n['name'].startswith('hinge'): _stretch(c, w0, h0, w, h, True)      # (its leaf and handle: from the hinge)
+
+
+def gap_door(src, w0, h0, name, fl, x, y, z, w, h, along_z):
+    d = copy_tree(byname[src], skip=('sign',)); N[d]['name'] = name
+    N[d]['translation'] = [-x, y, z]
+    if along_z: N[d]['rotation'] = list(_ALONG_Z)
+    else: N[d].pop('rotation', None)
+    _stretch(d, w0, h0, w, h)
+    N[byname[fl]]['children'].append(d); log.append('new: door %s (%.1f x %.2f m)' % (name, w, h))
+
+
+for _g, (_x0, _x1) in GAPG.GAPS.items():
+    for _k, (_wall, _c, _w, _h, _y, _typ, _other, _f) in enumerate(GAPG.doors(_g)):
+        _id = ('D-F1-GATE-17-%d' if _g == 'N7' and _f == 1 else 'D-F%d-GAP-%s-%%d' % (_f, _g)) % (_k + 1)
+        _x, _z, _az = (_x0 - 0.005, _c, True) if _wall == 'L' else (_c, GAPG.ZB + GAPG.LIN / 2 if _wall == 'B' else GAPG.ZG, False)
+        _src, _w0, _h0 = ('D-F1-RAMP-1-1', 2.0, 2.25) if _typ == 'secure' else ('D-F1-GATE-5-1', 2.4, 2.7)
+        gap_door(_src, _w0, _h0, _id, 'F%d' % _f, _x, _y + (0.01 if _f == 2 else 0.0), _z, _w, _h, _az)

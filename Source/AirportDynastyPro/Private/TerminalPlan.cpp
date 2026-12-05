@@ -69,6 +69,7 @@ bool FTerminalPlan::Load()
 		D.A = Str(O, TEXT("a")); D.B = Str(O, TEXT("b"));
 		D.Floor = int32(Num(O, TEXT("f"), 1));
 		D.X = Num(O, TEXT("x")); D.Z = Num(O, TEXT("z")); D.Width = Num(O, TEXT("w"), 2);
+		D.H = Num(O, TEXT("h"), 0);
 		D.bAlongX = Str(O, TEXT("along")) != TEXT("z");
 		Doors.Add(D);
 	}

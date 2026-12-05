@@ -18,5 +18,22 @@ for path in (os.path.join(ROOT, 'Data', 'terminal-plan.json'), os.path.join(ROOT
                                'name': 'Gate 17 (bus gate for the remote stands, gap room N7)' if bus else 'Gap room %s (Floor %d)' % (n, f),
                                'x0': round(x0, 2), 'z0': G.ZB, 'x1': round(x1, 2), 'z1': G.ZG if f == 1 else G.ZV,
                                'kind': 'busgate' if bus else 'empty', 'glass': 'n'})
+    # step B3: their doors (make_gap_rooms.doors: the shells' openings and the layout's door nodes come from the same table),
+    # and gates 10 and 12's own apron doors (in the model since the gates were built, never on the plan: their passengers
+    # could not reach their stands through them)
+    P['doors'] = [d for d in P['doors'] if '-GAP-' not in d['id'] and 'GATE-17' not in d['id']
+                  and not d['id'].startswith(('D-F1-GATE-10-', 'D-F1-GATE-12-'))]
+    for n, (x0, x1) in G.GAPS.items():
+        room = {1: BUS_GATE if n == 'N7' else 'F1-GAP-%s' % n, 2: 'F2-GAP-%s' % n}
+        for k, d in enumerate(G.doors(n)):
+            wall, c, w, h, y, typ, other, f = d
+            did = ('D-F1-GATE-17-%d' if n == 'N7' and f == 1 else 'D-F%d-GAP-%s-%%d' % (f, n)) % (k + 1)
+            x, z, along = (x0, c, 'z') if wall == 'L' else (c, G.ZB if wall == 'B' else G.ZG, 'x')
+            P['doors'].append({'id': did, 'f': f, 'a': room[f], 'b': other, 'type': typ, 'w': w, 'h': h,
+                               'x': round(x, 3), 'z': round(z, 3), 'along': along})
+    for g, gx0 in ((10, -205.7), (12, -125.15)):
+        for k, dx in enumerate((8.0, 32.0)):
+            P['doors'].append({'id': 'D-F1-GATE-%d-%d' % (g, k + 1), 'f': 1, 'a': 'F1-GATE-%d' % g, 'b': 'APRON', 'type': 'slide',
+                               'w': 2.4, 'x': round(gx0 + dx, 2), 'z': 82, 'along': 'x'})
     json.dump(P, open(path, 'w', encoding='utf-8'), indent=1)
     print('plan:', path, len(P['rooms']), 'rooms')

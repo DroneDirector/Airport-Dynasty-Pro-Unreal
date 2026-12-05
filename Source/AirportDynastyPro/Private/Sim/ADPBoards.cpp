@@ -52,7 +52,7 @@ int32 ADPBoards::GateFor(const FString& Reg)
 	// (an aircraft on a remote stand - or a ground stand its passengers cannot walk to - boards by bus. The bus gate is
 	// the plan's room of kind "busgate" (gap room N7 on Floor 1: gate 17, to-do 405); it is used once it can be: a door
 	// to the apron for the bus and a way in from the terminal. Until then the old ground gates 5-8 with their walk-out
-	// doors - 10 and 12 have no door to the apron)
+	// doors)
 	static const int32 OldBusGates[] = {5, 6, 7, 8};
 	static const int32 BusGate = []
 	{
@@ -63,12 +63,19 @@ int32 ADPBoards::GateFor(const FString& Reg)
 			if (Rm.Kind != TEXT("busgate") || !Rm.Id.StartsWith(TEXT("F1-GATE-"))) continue;
 			const int32 N = FCString::Atoi(*Rm.Id.Mid(8));
 			bool bApron = false, bWayIn = false;
+			// (a crew badge door is no way in for passengers; the room straight above, joined to it by its own spiral stair
+			//  and lifts - the gap rooms, step B3 - is, once it has a passenger door of its own)
+			TSet<FString> Ins; Ins.Add(Rm.Id);
+			for (const FPlanRoom& Up : TPlan.Rooms)
+				if (Up.Floor == Rm.Floor + 1 && Up.Id.Contains(TEXT("-GAP-")) && FMath::Abs(Up.X0 - Rm.X0) < 0.05f && FMath::Abs(Up.X1 - Rm.X1) < 0.05f) Ins.Add(Up.Id);
 			for (const FPlanDoor& D : TPlan.Doors)
-				if (D.A == Rm.Id || D.B == Rm.Id)
-				{
-					const FString& Other = D.A == Rm.Id ? D.B : D.A;
-					(Other == TEXT("APRON") ? bApron : bWayIn) = true;
-				}
+			{
+				const bool bA = Ins.Contains(D.A), bB = Ins.Contains(D.B);
+				if (bA == bB) continue;
+				const FString& Other = bA ? D.B : D.A;
+				if (Other == TEXT("APRON")) { bApron |= D.A == Rm.Id || D.B == Rm.Id; continue; }
+				if (D.Type != TEXT("secure") && D.Type != TEXT("roller")) bWayIn = true;
+			}
 			for (const FPlanStair& St : TPlan.Stairs) bWayIn |= St.From == Rm.Id || St.To == Rm.Id;
 			if (N > 0 && bApron && bWayIn) { ADP_LOG(TEXT("Boards: the bus gate is gate %d (%s)"), N, *Rm.Id); return N; }
 			ADP_LOG(TEXT("Boards: bus gate %d (%s) not open yet:%s%s - remote stands board from gates 5-8"), N, *Rm.Id,

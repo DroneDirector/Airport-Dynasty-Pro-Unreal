@@ -38,6 +38,44 @@ def holes(name):
 def lean_z(y): return ZG + LEAN * y
 
 
+# step B3 (to-do 405): the doors - one table for the shells here, the layout (Tools/terminal_gaprooms_edit.py) and the
+# plan (Tools/terminal_gaprooms_plan.py). Each: (wall, centre along that wall, width, height, floor y, plan type, the room
+# on the other side, floor). 'L' the left wall (x0): the big glass sliding pair into the walk-out gate, between the stair's
+# foot and the glass; 'B' the back wall (ZB): the crew's badge door into the baggage hall (N7 Floor 2: the passengers' way
+# in from the gate walkway, then down the spiral stair or the lifts to the bus gate); 'A' the Apron View Wall (N7: the bus
+# gate's glass pair to the apron). The right walls (ramp services) get no door yet: their wall pieces are shared with
+# ramps 9 and 14-16, so a cut there would open those rooms' walls too.
+BIG_Z, BIG_W, BIG_H = 79.5, 3.6, 3.0
+LEFT_GATE = {'N1': 'F1-GATE-10', 'N2': 'F1-GATE-12', 'N3': 'F1-GATE-5', 'N4': 'F1-GATE-6', 'N5': 'F1-GATE-7'}
+GATE_WALL = 0.11        # the gate's own wall: its plaster face 0.11 m west of x0 (Data/terminal-cuts.json takes it out)
+
+
+def glass_cols(name):
+    x0, x1 = GAPS[name]; ga, gb = x0 + 0.06, x1 - 0.06
+    NX = max(4, round((gb - ga) / 1.55)); return ga, gb, NX, (gb - ga) / NX
+
+
+def apron_bay(name):
+    """N7's door bay in the bottom row of the Apron View Wall: panes 2 and 3 (columns c0..c1-1), x from .. to"""
+    if name != 'N7': return None
+    ga, gb, NX, PW = glass_cols(name); return (2, 4, ga + 2 * PW, ga + 4 * PW)
+
+
+def doors(name):
+    x0, x1 = GAPS[name]; out = []
+    if name in LEFT_GATE: out.append(('L', BIG_Z, BIG_W, BIG_H, 0.0, 'slide', LEFT_GATE[name], 1))
+    out.append(('B', 330.9 if name == 'N7' else x0 + 2.0, 1.2, 2.25, 0.0, 'secure', 'F1-BAGHALL', 1))
+    if name == 'N7':
+        out.append(('B', 331.25, 1.8, 2.5, F2Y, 'slide', 'F2-WALK', 2))
+        b = apron_bay(name); out.append(('A', (b[2] + b[3]) / 2, 2.4, 2.7, 0.0, 'slide', 'APRON', 1))
+    return out
+
+
+def opening(d):
+    """the hole a door's frame fills: its posts stand 0.1 wide outside the leaves, its head 0.14 over them"""
+    return d[1] - d[2] / 2 - 0.1, d[1] + d[2] / 2 + 0.1, d[4] + d[3] + 0.14
+
+
 if bpy is not None and __name__ == '__main__':
     HERE = os.path.dirname(os.path.abspath(__file__))
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -103,11 +141,37 @@ if bpy is not None and __name__ == '__main__':
         S.box(x0, x1, -0.3, 0.0, ZB, ZG + 0.15, 'MI_T_concrete', sides=('+z',))
         S.box(x0, x1, 0.0, 0.012, ZB, ZG + 0.15, 'MI_T_terrazzo', sides=('+y', '+z'))
         # linings on the neighbours' walls (only the room side and the glass-side end)
-        S.box(x0, a, 0.012, F2CEIL, ZB, ZG, 'MI_T_plaster', sides=('+x', '+z'))
+        D = doors(name); DL = [d for d in D if d[0] == 'L']
+        if DL:
+            # the big door into the walk-out gate: the lining round its opening, the gate's own face drawn again round it
+            # (that wall's faces are cut out of the gate's piece, Data/terminal-cuts.json), the reveal through the wall
+            za, zb, hh = opening(DL[0]); xg = x0 - GATE_WALL
+            for p, q in ((ZB, za), (zb, ZG)): S.box(x0, a, 0.012, F2CEIL, p, q, 'MI_T_plaster', sides=('+x',))
+            S.box(x0, a, hh, F2CEIL, za, zb, 'MI_T_plaster', sides=('+x',))
+            S.box(x0, a, 0.012, F2CEIL, ZB, ZG, 'MI_T_plaster', sides=('+z',))
+            for p, q in ((68.0, za), (zb, 82.0)): S.box(xg, x0, 0.0, F1CEIL, p, q, 'MI_T_plaster', sides=('-x',))
+            S.box(xg, x0, hh, F1CEIL, za, zb, 'MI_T_plaster', sides=('-x',))
+            S.box(xg, x0, 0.0, 6.0, 68.0, 82.0, 'MI_T_white', sides=('+z',))              # the wall's end at the glass
+            qf(S, [(xg, 0.0, za), (a, 0.0, za), (a, hh, za), (xg, hh, za)], 'MI_T_plaster', '+z')
+            qf(S, [(xg, 0.0, zb), (xg, hh, zb), (a, hh, zb), (a, 0.0, zb)], 'MI_T_plaster', '-z')
+            qf(S, [(xg, hh, za), (a, hh, za), (a, hh, zb), (xg, hh, zb)], 'MI_T_plaster', '-y')
+            S.box(xg, x0, 0.0, 0.012, za, zb, 'MI_T_terrazzo', sides=('+y',))             # the threshold
+        else:
+            S.box(x0, a, 0.012, F2CEIL, ZB, ZG, 'MI_T_plaster', sides=('+x', '+z'))
         S.box(b, x1, 0.012, F2CEIL, ZB, ZG, 'MI_T_plaster', sides=('-x', '+z'))
-        # the back wall's lining, both floors (the slab's edge sits against it between)
-        S.box(a, b, 0.012, F1CEIL, ZB, ZB + LIN, 'MI_T_plaster', sides=('+z',))
-        S.box(a, b, F2Y, F2CEIL, ZB, ZB + LIN, 'MI_T_plaster', sides=('+z',))
+        # the back wall's lining, both floors (the slab's edge sits against it between), both its faces, round its doors
+        def back(y0, y1, fl):
+            xs = a
+            for xa, xb, top in sorted(opening(d) for d in D if d[0] == 'B' and d[7] == fl) + [(b, b, None)]:
+                if xa - xs > 1e-4: S.box(xs, xa, y0, y1, ZB, ZB + LIN, 'MI_T_plaster', sides=('+z', '-z'))
+                if top is None: break
+                S.box(xa, xb, top, y1, ZB, ZB + LIN, 'MI_T_plaster', sides=('+z', '-z'))
+                qf(S, [(xa, y0, ZB), (xa, y0, ZB + LIN), (xa, top, ZB + LIN), (xa, top, ZB)], 'MI_T_plaster', '+x')
+                qf(S, [(xb, y0, ZB), (xb, top, ZB), (xb, top, ZB + LIN), (xb, y0, ZB + LIN)], 'MI_T_plaster', '-x')
+                qf(S, [(xa, top, ZB), (xb, top, ZB), (xb, top, ZB + LIN), (xa, top, ZB + LIN)], 'MI_T_plaster', '-y')
+                xs = xb
+        back(0.012, F1CEIL, 1)
+        back(F2Y, F2CEIL, 2)
         # Floor 2: the slab with the stairwell and the lift shafts open
         slab(S, name, a, b)
         S.box(a, b, F2Y - 0.15, F2Y, ZV, ZV + 0.012, 'MI_T_steel', sides=('+y', '+z'))      # the void's fascia lip
@@ -123,17 +187,34 @@ if bpy is not None and __name__ == '__main__':
         gy0, gy1 = 0.10, F2CEIL - 0.10; RH = (gy1 - gy0) / 4
         ga, gb = x0 + 0.06, x1 - 0.06
         NX = max(4, round((gb - ga) / 1.55)); PW = (gb - ga) / NX
-        S.box(x0, x1, 0.012, gy0, ZG - 0.06, ZG + 0.10, 'MI_T_steel', sides=('+y', '-z', '+z'))  # sill
+        BAY = apron_bay(name); DA = [d for d in D if d[0] == 'A']
+        sills = [(x0, x1)]
+        if DA: oa, ob, oh = opening(DA[0]); sills = [(x0, oa), (ob, x1)]
+        for p, q in sills: S.box(p, q, 0.012, gy0, ZG - 0.06, ZG + 0.10, 'MI_T_steel', sides=('+y', '-z', '+z', '-x', '+x'))  # sill
+        if BAY:
+            # N7's apron doors stand upright in the bottom row (the wall leans 7.5 degrees out): the bay's fixed glass beside
+            # the frame, its steel head and the plate up to the leaning row above, the glass wedges at its two sides
+            c0, c1, ba, bb = BAY; ty = gy0 + RH
+            for p, q in ((ba + 0.012, oa), (ob, bb - 0.012)):
+                G.box(p, q, gy0 + 0.003, oh, ZG - 0.01, ZG + 0.01, 'MI_T_glassOuter')
+            S.box(ba + 0.012, bb - 0.012, oh, ty - 0.03, ZG - 0.06, ZG + 0.06, 'MI_T_steel')
+            S.box(ba + 0.012, bb - 0.012, ty - 0.03, ty, ZG - 0.06, lean_z(ty) + 0.02, 'MI_T_steel', sides=('-y', '+y', '-z', '+z'))
+            for wx, way in ((ba + 0.012, '+x'), (bb - 0.012, '-x')):
+                pts = [(wx, gy0 + 0.003, ZG + 0.01), (wx, gy0 + 0.003, lean_z(gy0)), (wx, ty - 0.03, lean_z(ty - 0.03)), (wx, ty - 0.03, ZG + 0.01)]
+                qf(G, pts, 'MI_T_glassOuter', way); qf(G, pts[::-1], 'MI_T_glassOuter', '-x' if way == '+x' else '+x')
         leaned(S, x0, x1, gy1, F2CEIL, -0.06, 0.10, 'MI_T_steel', sides=('-y', '-z', '+z'))              # head
         for r_ in range(4):
             for c_ in range(NX):
+                if BAY and r_ == 0 and BAY[0] <= c_ < BAY[1]: continue
                 leaned(G, ga + c_ * PW + 0.003, ga + (c_ + 1) * PW - 0.003, gy0 + r_ * RH + 0.003, gy0 + (r_ + 1) * RH - 0.003,
                        0.0, 0.02, 'MI_T_glassOuter')
         for c_ in range(1, NX):                                      # glass fins behind each vertical joint
             fx = ga + c_ * PW
-            leaned(G, fx - 0.01, fx + 0.01, gy0 + 0.02, gy1 - 0.02, -0.30, -0.002, 'MI_T_glass')
+            fy0 = gy0 + RH + 0.02 if BAY and BAY[0] < c_ < BAY[1] else gy0 + 0.02          # (none through the door)
+            leaned(G, fx - 0.01, fx + 0.01, fy0, gy1 - 0.02, -0.30, -0.002, 'MI_T_glass')
         for r_ in range(5):                                          # point fixings (spiders' bolts) on every joint
             for c_ in range(NX + 1):
+                if BAY and r_ == 0 and BAY[0] <= c_ <= BAY[1]: continue
                 fy = min(max(gy0 + r_ * RH, gy0 + 0.04), gy1 - 0.04); fx = min(max(ga + c_ * PW, ga + 0.04), gb - 0.04)
                 leaned(S, fx - 0.035, fx + 0.035, fy - 0.035, fy + 0.035, -0.05, 0.035, 'MI_T_chrome')
         # the side windows: the lean's wedge at both ends (z ZG .. lean, from the lining's end), transoms on the rows, the
