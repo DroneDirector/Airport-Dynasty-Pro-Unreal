@@ -66,6 +66,13 @@ rect(c['x0']+CDX,c['y0']+off,c['x1']+CDX,c['y1']+off,(80,230,120,200),(255,255,2
 for h in F['hangars']: rect(h['x']-60+CDX,h['y']+off,h['x']+60+CDX,h['y']+70+off,(80,230,120,200),(255,255,255),2)
 rect(190+CDX,1301+off,675+CDX,1445+off,(80,230,120,70),(140,255,170),1)
 text(-600+CDX,1110+off,'CARGO + HANGARS (new place)',(140,255,170),fb)
+# taxi routes to the moved cargo + hangar aprons: Q0/Q1/Q2 from twy D down to lane K (moved with the block)
+for t in F['taxiways']:
+  if t['id'] in ('Q0','Q1','Q2'):
+    xq=t['pts'][0][0]+CDX;line([[xq,yD],[xq,1086+off]],(140,255,170,230),25);text(xq+20,yD+30,t['id'],(140,255,170))
+  if t['id']=='K':
+    line([[q[0]+CDX,q[1]+off] for q in t['pts']],(140,255,170,230),25)
+text(650+CDX,1086+off-15,'lane K (cargo + hangar fronts)',(140,255,170))
 text(1300,2050,'RHONE (stays where it is)',(120,200,255),fb)
 # dimension
 xd=2350;line([[xd,rw['y']],[xd,y2]],(255,255,255,255),4)

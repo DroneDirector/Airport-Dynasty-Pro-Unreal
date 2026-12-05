@@ -158,6 +158,8 @@ against the collar in side view (not checked in game). Nothing run in the game.
   A350 takes off on it for short/medium flights, full-weight long-haul A350 -> RWY 1. Runway picked per flight weight.
   Owner 12-05 taxiway change: the west B->C link at the runway end is REMOVED; the new B->C link sits at plan
   x -1290 (his red line, ~500 m in from the west end). RWY 2 end connectors C->RWY2->D stay. Owner: "other than that, go ahead".
+  Cargo + hangar access (owner 12-05, gap fixed): connectors Q0/Q1/Q2 and lane K move WITH the cargo block; route =
+  RWY 1 -> twy B -> link -> twy C -> cross RWY 2 (ends or middle) -> twy D -> Q0/Q1/Q2 -> lane K -> cargo apron / hangars.
 - 12-05: after a belly landing, mechanics REPAINT the scraped sections (only where paint came off: the scrape state is
   kept on the aircraft by 397's BellyLanding code). The player can do it too as "mechanic for a day", like the other jobs.
   (The scrape itself is part of 397 and is being built now.)
