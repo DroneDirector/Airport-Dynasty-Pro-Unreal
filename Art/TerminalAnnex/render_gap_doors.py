@@ -38,7 +38,9 @@ def cube(c, size, m):
 for name, (x0, x1) in G.GAPS.items():
     for d in G.doors(name):
         wall, c, w, h, y, typ, other, f = d
-        if wall == 'L': at = lambda u, v, dep: B(x0 - 0.005 + dep, y + v, c + u); sz = lambda su, sv, sd: (sd, su, sv)
+        if wall in 'LR':
+            xw = x0 - 0.005 if wall == 'L' else x1 + 0.005
+            at = lambda u, v, dep, xw=xw: B(xw + dep, y + v, c + u); sz = lambda su, sv, sd: (sd, su, sv)
         else:
             zz = G.ZB + G.LIN / 2 if wall == 'B' else G.ZG
             at = lambda u, v, dep, zz=zz: B(c + u, y + v, zz + dep); sz = lambda su, sv, sd: (su, sd, sv)
@@ -53,11 +55,25 @@ w = bpy.data.worlds.new('w'); w.use_nodes = True; w.node_tree.nodes['Background'
 bpy.ops.object.light_add(type='SUN', rotation=(math.radians(50), 0, math.radians(30))); bpy.context.object.data.energy = 3
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam
 cam.data.lens = 18
-for name, eye, look in (('N1', (G.GAPS['N1'][0] + 10.5, 1.7, 81.6), (G.GAPS['N1'][0] + 0.5, 1.6, 73.0)),
-                        ('N7', (328.6, 2.0, 92.0), (328.6, 2.2, 79.0))):
+# (to-do 405 last step: "new" - the ramp badge door in N1's right wall from inside, and gate 5's closed stair hole; for
+#  that one the old terminal export F:/ADP-Export/terminal.glb comes in round it with its stair S-G1 taken out)
+SHOTS = (('N1', (G.GAPS['N1'][0] + 10.5, 1.7, 81.6), (G.GAPS['N1'][0] + 0.5, 1.6, 73.0)),
+         ('N7', (328.6, 2.0, 92.0), (328.6, 2.2, 79.0)))
+if 'new' in sys.argv:
+    x1 = G.GAPS['N1'][1]
+    SHOTS = (('rampdoor-N1', (x1 - 6.5, 1.7, 79.8), (x1, 1.3, 75.6)),)
+    if 'slab' in sys.argv:
+        bpy.ops.import_scene.gltf(filepath='F:/ADP-Export/terminal.glb')
+        gone = [o for o in bpy.data.objects if o.name.split('.')[0] == 'S-G1' and o.parent and o.parent.name.split('.')[0] == 'F1-GATE-5']
+        kill = set()
+        for o in gone: kill.add(o); kill.update(o.children_recursive)
+        print('SLAB: S-G1 objects out', len(kill))
+        for o in kill: bpy.data.objects.remove(o)
+        SHOTS = (('slab-closed', (-37.5, 7.9, 77.5), (-42.9, 6.0, 74.5)), ('slab-closed-below', (-37.5, 1.7, 76.0), (-42.9, 5.36, 75.0)))
+for name, eye, look in SHOTS:
     for o in list(bpy.data.objects):
         if o.type == 'LIGHT' and o.name.startswith('lamp_'): bpy.data.objects.remove(o)
-    if name == 'N1':           # the room's own ceiling light
+    if name in ('N1', 'rampdoor-N1'):           # the room's own ceiling light
         bpy.ops.object.light_add(type='AREA', location=B(G.GAPS['N1'][0] + 6, 5.2, 75)); L = bpy.context.object
         L.name = 'lamp_in'; L.data.energy = 4000; L.data.size = 8
     cam.location = B(*eye); cam.rotation_euler = (B(*look) - B(*eye)).to_track_quat('-Z', 'Y').to_euler()

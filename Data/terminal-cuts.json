@@ -396,5 +396,109 @@
   "why": "as 5671",
   "same_as": 5671,
   "boxes": []
+ },
+ {
+  "node": 5102,
+  "why": "the ramp services room's west wall onto gap room N2 (to-do 405): its concrete lining faces between z 68 and 82 taken out, rebuilt round the crew's badge door by Art/TerminalAnnex/make_gap_rooms.py (this ramp on its own mesh, Tools/terminal_gaprooms_edit.py)",
+  "boxes": [
+   [
+    -72.59,
+    -0.05,
+    67.95,
+    -72.43,
+    5.45,
+    82.05
+   ]
+  ]
+ },
+ {
+  "node": 5103,
+  "why": "the ramp services room's west wall onto gap room N2 (to-do 405): its white slab faces between z 68 and 82 taken out, rebuilt round the crew's badge door by Art/TerminalAnnex/make_gap_rooms.py (this ramp on its own mesh, Tools/terminal_gaprooms_edit.py)",
+  "boxes": [
+   [
+    -72.7,
+    -0.05,
+    67.95,
+    -72.58,
+    6.05,
+    82.02
+   ]
+  ]
+ },
+ {
+  "node": 5786,
+  "why": "the ramp services room's west wall onto gap room N3 (to-do 405): its white slab faces between z 68 and 82 taken out, rebuilt round the crew's badge door by Art/TerminalAnnex/make_gap_rooms.py (this ramp on its own mesh, Tools/terminal_gaprooms_edit.py)",
+  "boxes": [
+   [
+    7.85,
+    -0.05,
+    67.95,
+    7.97,
+    6.05,
+    82.02
+   ]
+  ]
+ },
+ {
+  "node": 7152,
+  "why": "the ramp services room's west wall onto gap room N5 (to-do 405): its white slab faces between z 68 and 82 taken out, rebuilt round the crew's badge door by Art/TerminalAnnex/make_gap_rooms.py (this ramp on its own mesh, Tools/terminal_gaprooms_edit.py)",
+  "boxes": [
+   [
+    168.95,
+    -0.05,
+    67.95,
+    169.07,
+    6.05,
+    82.02
+   ]
+  ]
+ },
+ {
+  "node": 20825,
+  "why": "as 5102 (gap room N1's ramp door)",
+  "same_as": 5102,
+  "boxes": []
+ },
+ {
+  "node": 5785,
+  "why": "as 5102 (gap room N3's ramp door)",
+  "same_as": 5102,
+  "boxes": []
+ },
+ {
+  "node": 6468,
+  "why": "as 5102 (gap room N4's ramp door)",
+  "same_as": 5102,
+  "boxes": []
+ },
+ {
+  "node": 7151,
+  "why": "as 5102 (gap room N5's ramp door)",
+  "same_as": 5102,
+  "boxes": []
+ },
+ {
+  "node": 23349,
+  "why": "as 5102 (gap room N7's ramp door)",
+  "same_as": 5102,
+  "boxes": []
+ },
+ {
+  "node": 20826,
+  "why": "as 5103 (gap room N1's ramp door)",
+  "same_as": 5103,
+  "boxes": []
+ },
+ {
+  "node": 6469,
+  "why": "as 5103 (gap room N4's ramp door)",
+  "same_as": 5103,
+  "boxes": []
+ },
+ {
+  "node": 23350,
+  "why": "as 7152 (gap room N7's ramp door)",
+  "same_as": 7152,
+  "boxes": []
  }
 ]

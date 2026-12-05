@@ -43,9 +43,14 @@ def lean_z(y): return ZG + LEAN * y
 # on the other side, floor). 'L' the left wall (x0): the big glass sliding pair into the walk-out gate, between the stair's
 # foot and the glass; 'B' the back wall (ZB): the crew's badge door into the baggage hall (N7 Floor 2: the passengers' way
 # in from the gate walkway, then down the spiral stair or the lifts to the bus gate); 'A' the Apron View Wall (N7: the bus
-# gate's glass pair to the apron). The right walls (ramp services) get no door yet: their wall pieces are shared with
-# ramps 9 and 14-16, so a cut there would open those rooms' walls too.
+# gate's glass pair to the apron); 'R' the right wall (x1): the crew's badge door into the ramp services room next door
+# (RAMP_NEXT; its wall pieces are split from ramps 9, 13 and 15/16's in Tools/terminal_gaprooms_edit.py and cut in
+# Data/terminal-cuts.json, the wall drawn again round the door here).
 BIG_Z, BIG_W, BIG_H = 79.5, 3.6, 3.0
+RAMP_NEXT = {'N1': 'F1-RAMP-11', 'N2': 'F1-RAMP-1', 'N3': 'F1-RAMP-2', 'N4': 'F1-RAMP-3', 'N5': 'F1-RAMP-4', 'N7': 'F1-RAMP-14'}
+RAMP_Z = 75.6           # the ramp doors' centre: clear of the lifts (to z 71.2 / 73.8) and N7's seats (from z 77.5)
+RAMP_WALL = 0.23        # the ramp's wall: white slab x1..+0.08, its concrete lining +0.11..+0.23 (the ramp's face)
+STAIRHOLE = (-44.3, -41.5, 69.5, 80.5)      # gate 5's old stair hole in the F2 slab (x0, x1, z0, z1; gates 6/7 +80.55 each)
 LEFT_GATE = {'N1': 'F1-GATE-10', 'N2': 'F1-GATE-12', 'N3': 'F1-GATE-5', 'N4': 'F1-GATE-6', 'N5': 'F1-GATE-7'}
 GATE_WALL = 0.11        # the gate's own wall: its plaster face 0.11 m west of x0 (Data/terminal-cuts.json takes it out)
 
@@ -68,6 +73,7 @@ def doors(name):
     if name == 'N7':
         out.append(('B', 331.25, 1.8, 2.5, F2Y, 'slide', 'F2-WALK', 2))
         b = apron_bay(name); out.append(('A', (b[2] + b[3]) / 2, 2.4, 2.7, 0.0, 'slide', 'APRON', 1))
+    out.append(('R', RAMP_Z, 1.2, 2.25, 0.0, 'secure', RAMP_NEXT[name], 1))      # (last: the other doors keep their ids)
     return out
 
 
@@ -158,7 +164,26 @@ if bpy is not None and __name__ == '__main__':
             S.box(xg, x0, 0.0, 0.012, za, zb, 'MI_T_terrazzo', sides=('+y',))             # the threshold
         else:
             S.box(x0, a, 0.012, F2CEIL, ZB, ZG, 'MI_T_plaster', sides=('+x', '+z'))
-        S.box(b, x1, 0.012, F2CEIL, ZB, ZG, 'MI_T_plaster', sides=('-x', '+z'))
+        DR = [d for d in D if d[0] == 'R']
+        if DR:
+            # the badge door into ramp services: the lining round its opening; the ramp's own wall (white slab, concrete
+            # lining - their faces cut out of the ramp's pieces, Data/terminal-cuts.json) drawn again round it on the
+            # ramp's side, the reveal through both, the threshold
+            za, zb, hh = opening(DR[0]); xr = x1 + RAMP_WALL
+            for p, q in ((ZB, za), (zb, ZG)): S.box(b, x1, 0.012, F2CEIL, p, q, 'MI_T_plaster', sides=('-x',))
+            S.box(b, x1, hh, F2CEIL, za, zb, 'MI_T_plaster', sides=('-x',))
+            S.box(b, x1, 0.012, F2CEIL, ZB, ZG, 'MI_T_plaster', sides=('+z',))
+            for p, q in ((68.0, za), (zb, 82.0)): S.box(x1 + 0.11, xr, 0.0, F1CEIL, p, q, 'MI_T_concrete', sides=('+x',))
+            S.box(x1 + 0.11, xr, hh, F1CEIL, za, zb, 'MI_T_concrete', sides=('+x',))
+            S.box(x1 + 0.11, xr, 0.0, F1CEIL, 68.0, 82.0, 'MI_T_concrete', sides=('+y',))
+            S.box(x1, x1 + 0.08, F1CEIL, 6.0, 68.0, 82.0, 'MI_T_white2', sides=('+x', '+y'))   # the slab over the lining
+            S.box(x1, x1 + 0.08, 0.0, 6.0, 68.0, 82.0, 'MI_T_white2', sides=('+z',))           # its end at the glass
+            qf(S, [(b, 0.0, za), (xr, 0.0, za), (xr, hh, za), (b, hh, za)], 'MI_T_plaster', '+z')
+            qf(S, [(b, 0.0, zb), (b, hh, zb), (xr, hh, zb), (xr, 0.0, zb)], 'MI_T_plaster', '-z')
+            qf(S, [(b, hh, za), (xr, hh, za), (xr, hh, zb), (b, hh, zb)], 'MI_T_plaster', '-y')
+            S.box(x1, xr, 0.0, 0.012, za, zb, 'MI_T_terrazzo', sides=('+y',))             # the threshold
+        else:
+            S.box(b, x1, 0.012, F2CEIL, ZB, ZG, 'MI_T_plaster', sides=('-x', '+z'))
         # the back wall's lining, both floors (the slab's edge sits against it between), both its faces, round its doors
         def back(y0, y1, fl):
             xs = a
@@ -233,7 +258,15 @@ if bpy is not None and __name__ == '__main__':
                     S.box(pa, pb, ty - 0.03, ty + 0.03, ZG, lean_z(ty - 0.03), 'MI_T_steel', sides=('-y', '+y', '-x', '+x'))
         return S.finish(), G.finish()
 
-    objs = []
+    def stairhole_patch():
+        """the old gate stairs' F2 slab holes closed (S-G1..S-G3 out, to-do 405): the oak floor at the slab's 6.008, the
+        F1 ceiling's off-white at 5.36, gate 5's hole exactly (STAIRHOLE); the layout lays it at gates 5-7, 10, 12"""
+        P = Piece('f2_stairhole_patch'); hx0, hx1, hz0, hz1 = STAIRHOLE
+        P.box(hx0, hx1, 5.36, 6.008, hz0, hz1, 'M_WoodFloor', sides=('+y',))
+        P.box(hx0, hx1, 5.36, 6.008, hz0, hz1, 'MI_T_offwhite', sides=('-y',))
+        return P.finish()
+
+    objs = [stairhole_patch()]
     for nm in GAPS: objs += room(nm)
     for o in objs:
         print('GAP', o.name, len(o.data.polygons), 'faces', [m.name for m in o.data.materials])

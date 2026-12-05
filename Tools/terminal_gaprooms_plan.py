@@ -28,12 +28,15 @@ for path in (os.path.join(ROOT, 'Data', 'terminal-plan.json'), os.path.join(ROOT
         for k, d in enumerate(G.doors(n)):
             wall, c, w, h, y, typ, other, f = d
             did = ('D-F1-GATE-17-%d' if n == 'N7' and f == 1 else 'D-F%d-GAP-%s-%%d' % (f, n)) % (k + 1)
-            x, z, along = (x0, c, 'z') if wall == 'L' else (c, G.ZB if wall == 'B' else G.ZG, 'x')
+            x, z, along = ((x0 if wall == 'L' else x1), c, 'z') if wall in 'LR' else (c, G.ZB if wall == 'B' else G.ZG, 'x')
             P['doors'].append({'id': did, 'f': f, 'a': room[f], 'b': other, 'type': typ, 'w': w, 'h': h,
                                'x': round(x, 3), 'z': round(z, 3), 'along': along})
     for g, gx0 in ((10, -205.7), (12, -125.15)):
         for k, dx in enumerate((8.0, 32.0)):
             P['doors'].append({'id': 'D-F1-GATE-%d-%d' % (g, k + 1), 'f': 1, 'a': 'F1-GATE-%d' % g, 'b': 'APRON', 'type': 'slide',
                                'w': 2.4, 'x': round(gx0 + dx, 2), 'z': 82, 'along': 'x'})
+    # the old F2 -> F1 gate stairs at gates 5-7 are gone (the gap rooms' spiral stairs and lifts instead; their slab holes
+    # closed, Tools/terminal_gaprooms_edit.py); S-G4 at gate 8 stays
+    P['stairs'] = [st for st in P['stairs'] if st.get('id') not in ('S-G1', 'S-G2', 'S-G3')]
     json.dump(P, open(path, 'w', encoding='utf-8'), indent=1)
     print('plan:', path, len(P['rooms']), 'rooms')

@@ -85,6 +85,38 @@ def gap_door(src, w0, h0, name, fl, x, y, z, w, h, along_z):
 for _g, (_x0, _x1) in GAPG.GAPS.items():
     for _k, (_wall, _c, _w, _h, _y, _typ, _other, _f) in enumerate(GAPG.doors(_g)):
         _id = ('D-F1-GATE-17-%d' if _g == 'N7' and _f == 1 else 'D-F%d-GAP-%s-%%d' % (_f, _g)) % (_k + 1)
-        _x, _z, _az = (_x0 - 0.005, _c, True) if _wall == 'L' else (_c, GAPG.ZB + GAPG.LIN / 2 if _wall == 'B' else GAPG.ZG, False)
+        _x, _z, _az = ((_x0 - 0.005 if _wall == 'L' else _x1 + 0.005), _c, True) if _wall in 'LR' else             (_c, GAPG.ZB + GAPG.LIN / 2 if _wall == 'B' else GAPG.ZG, False)
         _src, _w0, _h0 = ('D-F1-RAMP-1-1', 2.0, 2.25) if _typ == 'secure' else ('D-F1-GATE-5-1', 2.4, 2.7)
         gap_door(_src, _w0, _h0, _id, 'F%d' % _f, _x, _y + (0.01 if _f == 2 else 0.0), _z, _w, _h, _az)
+
+
+# the ramp badge doors (wall 'R'): the ramps' wall pieces are shared - RAMP-1 and 11 with RAMP-9 (meshes 674/675), RAMP-4
+# and 14 with 13 and 15/16 (734/735) - so the rooms getting a door take their own mesh numbers (3000 + the old one, the
+# same piece and offset in Data/terminal-pieces.json), and only those are cut (Data/terminal-cuts.json): RAMP-9, 13, 15
+# and 16 keep their walls whole
+_SPLIT = {'F1-RAMP-1': (674, 675), 'F1-RAMP-11': (674, 675), 'F1-RAMP-4': (734, 735), 'F1-RAMP-14': (734, 735)}
+_PF = [TW.D('terminal-pieces.json'), TW.D('terminal-pieces-original.json')]
+_PJ = [json.load(open(_f)) for _f in _PF]
+for _i, _n in enumerate(N):
+    _r, _, _part = _n['name'].partition('/STRUCTURE-')
+    if _part in ('concrete', 'white') and _r in _SPLIT and _n.get('mesh') in _SPLIT[_r]:
+        _old = _n['mesh']; _n['mesh'] = 3000 + _old
+        for _pj in _PJ:
+            _o = list(_pj['terminal_mesh_%d' % _old]); _o[0] = _o[0].replace('_cut', '')
+            _pj.setdefault('terminal_mesh_%d' % (3000 + _old), _o)
+        log.append('split: %s on its own mesh %d (its wall gets a gap room badge door)' % (_n['name'], 3000 + _old))
+for _f, _pj in zip(_PF, _PJ): json.dump(_pj, open(_f, 'w'))
+
+# the old F2 -> F1 gate stairs out (to-do 405: the gap rooms' spiral stairs and lifts take their place): S-G1..S-G3 at
+# gates 5-7 and the S-G1 copies at gates 10 and 12, with their balustrades and F2 guards; S-G4 (gate 8 and the east
+# gates' copies) stays. Their F2 slab holes closed by one patch piece (make_gap_rooms.py, gate 5's hole) laid at each.
+_HOLE_DX = {'F1-GATE-5': 0.0, 'F1-GATE-6': 80.55, 'F1-GATE-7': 161.1, 'F1-GATE-10': -161.1, 'F1-GATE-12': -80.55}
+_gone = 0
+for _i, _n in enumerate(N):
+    for _c in list(_n.get('children', [])):
+        if N[_c]['name'] in ('S-G1', 'S-G2', 'S-G3'):
+            _n['children'].remove(_c); _gone += 1; log.append('out: stair %s under %s (gap room stair replaces it)' % (N[_c]['name'], _n['name']))
+for _g, _dx in _HOLE_DX.items():
+    add('F1', 'F1-STAIRHOLE-%s' % _g[3:], 'f2_stairhole_patch')
+    N[-1]['translation'] = [-_dx, 0.0, 0.0]
+log.append('gate stairs out: %d; slab holes closed: %d' % (_gone, len(_HOLE_DX)))
