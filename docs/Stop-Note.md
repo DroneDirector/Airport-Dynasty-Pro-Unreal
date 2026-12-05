@@ -131,3 +131,6 @@ against the collar in side view (not checked in game). Nothing run in the game.
   (scraped skin checked for thinning/cracks, NDT, doubler patches where needed; nacelles/fairings often replaced) -> only
   then paint: wash/degrease, sand the edges, mask, primer, topcoat + livery match (enclosed, ventilated, painters in
   respirators + suits), cure time -> release to service. Grounded for days to weeks; the player as mechanic does the same steps.
+- 12-05: MECHANIC PROGRESS TRACKING (every repair job: paint, mechanical, anything): a progress bar showing how far the
+  job is; a toggle in the progress view that highlights ON THE 3D AIRCRAFT the areas/parts still left (glow or tint on
+  the open sections, gone as each is done); click again to hide it. Native C++ UI, E / pad X like every interaction.
