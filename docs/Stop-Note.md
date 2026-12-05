@@ -126,3 +126,8 @@ against the collar in side view (not checked in game). Nothing run in the game.
 - 12-05: after a belly landing, mechanics REPAINT the scraped sections (only where paint came off: the scrape state is
   kept on the aircraft by 397's BellyLanding code). The player can do it too as "mechanic for a day", like the other jobs.
   (The scrape itself is part of 397 and is being built now.)
+  Owner 12-05: done AS IN THE REAL WORLD, IN THE HANGAR. Real order: aircraft lifted/towed off the runway (airbags or
+  cranes + recovery dolly) -> towed into the hangar -> damage inspection + structural repair to the maker's repair manual
+  (scraped skin checked for thinning/cracks, NDT, doubler patches where needed; nacelles/fairings often replaced) -> only
+  then paint: wash/degrease, sand the edges, mask, primer, topcoat + livery match (enclosed, ventilated, painters in
+  respirators + suits), cure time -> release to service. Grounded for days to weeks; the player as mechanic does the same steps.
