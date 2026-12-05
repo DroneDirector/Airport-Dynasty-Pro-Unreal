@@ -134,3 +134,6 @@ against the collar in side view (not checked in game). Nothing run in the game.
 - 12-05: MECHANIC PROGRESS TRACKING (every repair job: paint, mechanical, anything): a progress bar showing how far the
   job is; a toggle in the progress view that highlights ON THE 3D AIRCRAFT the areas/parts still left (glow or tint on
   the open sections, gone as each is done); click again to hide it. Native C++ UI, E / pad X like every interaction.
+- 12-05: every repair step has its REAL EQUIPMENT, handled by IK (hands on the real grips): e.g. sanders, masking tape +
+  paper, spray guns + hoses, respirators, work platforms / scissor lifts, jacks + airbags, torque wrenches, NDT probes,
+  rivet guns + bucking bars, engine hoists. Own models, real sizes; used the same way by hired mechanics and the player.
