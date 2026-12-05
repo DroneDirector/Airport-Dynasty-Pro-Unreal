@@ -139,3 +139,5 @@ against the collar in side view (not checked in game). Nothing run in the game.
   rivet guns + bucking bars, engine hoists. Own models, real sizes; used the same way by hired mechanics and the player.
   All this equipment gets the YELLOW INTERACT OUTLINE (InteractOutline), and real sound effects where they make sound
   (sander, spray gun + compressor, rivet gun, hoist, lift motor, airbag inflation, torque-wrench click...).
+  NPC mechanics do the whole repair by themselves; the player can take control of any one of them at any moment (and
+  hand back), continuing from exactly where that mechanic was - same tools, steps and progress.
