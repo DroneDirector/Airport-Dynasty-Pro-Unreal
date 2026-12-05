@@ -137,3 +137,5 @@ against the collar in side view (not checked in game). Nothing run in the game.
 - 12-05: every repair step has its REAL EQUIPMENT, handled by IK (hands on the real grips): e.g. sanders, masking tape +
   paper, spray guns + hoses, respirators, work platforms / scissor lifts, jacks + airbags, torque wrenches, NDT probes,
   rivet guns + bucking bars, engine hoists. Own models, real sizes; used the same way by hired mechanics and the player.
+  All this equipment gets the YELLOW INTERACT OUTLINE (InteractOutline), and real sound effects where they make sound
+  (sander, spray gun + compressor, rivet gun, hoist, lift motor, airbag inflation, torque-wrench click...).
