@@ -21,6 +21,15 @@ def _in(hs, s, y):
     return any(h[0] < s < h[1] and h[2] < y < h[3] for h in hs)
 
 
+TILE_H, SK_H, SK_D = 2.1, 0.10, 0.015                # wet walls tiled to 2.1 m; painted walls get a 100 mm walnut skirting
+SKIRTED = ('crewPaint',)
+PAINT, CLAY, DEEP, TILE = 'MI_T_crewPaint', 'MI_T_crewPaintClay', 'MI_T_crewPaintDeep', ('MI_T_tile', 'MI_T_crewPaint')
+
+
+def _band(m, ya, yb):
+    return m if not isinstance(m, tuple) else (m[0] if yb <= TILE_H + 1e-6 else m[1])
+
+
 def wall(along, at, s0, s1, y0, y1, m_neg, m_pos, holes=(), caps=(), P=None, t=T):
     """a partition in the plane z=at (along 'x') or x=at (along 'z'), s0..s1 along it; holes (s0, s1, y0, y1);
     caps: which free ends get a face ('0', '1'); the openings' reveals and heads get theirs"""
@@ -32,46 +41,74 @@ def wall(along, at, s0, s1, y0, y1, m_neg, m_pos, holes=(), caps=(), P=None, t=T
         for h in holes:
             if h[0] <= a + 1e-6 and b <= h[1] + 1e-6:
                 spans = [q for sp in spans for q in ((sp[0], min(sp[1], h[2])), (max(sp[0], h[3]), sp[1])) if q[1] - q[0] > 1e-4]
+        if isinstance(m_neg, tuple) or isinstance(m_pos, tuple):
+            spans = [q for sp in spans for q in ((sp, ) if not sp[0] < TILE_H < sp[1] else ((sp[0], TILE_H), (TILE_H, sp[1])))]
         for ya, yb in spans:
             ym = (ya + yb) / 2
+            mn, mp = (_band(m, ya, yb) for m in (m_neg, m_pos))
             e0 = (abs(a - s0) < 1e-6 and '0' in caps) or _in(holes, a - 0.01, ym)
             e1 = (abs(b - s1) < 1e-6 and '1' in caps) or _in(holes, b + 0.01, ym)
-            low = ya > y0 + 1e-6
+            low = ya > y0 + 1e-6 and abs(ya - TILE_H) > 1e-6
             if along == 'x':
                 box = (a, b, ya, yb, at - t / 2, at + t / 2)
                 n0, n1, sa, sb = '-z', '+z', '-x', '+x'
             else:
                 box = (at - t / 2, at + t / 2, ya, yb, a, b)
                 n0, n1, sa, sb = '-x', '+x', '-z', '+z'
-            P.box(*box, m_neg, sides=(n0,)); P.box(*box, m_pos, sides=(n1,))
+            P.box(*box, mn, sides=(n0,)); P.box(*box, mp, sides=(n1,))
             ends = tuple(s for s, on in ((sa, e0), (sb, e1)) if on) + (('-y',) if low else ())
-            if ends: P.box(*box, m_pos, sides=ends)
+            if ends: P.box(*box, mp, sides=ends)
+            if abs(ya - y0) < 1e-6 and y0 < 0.05 and P is S:
+                for m, sgn in ((mn, -1), (mp, 1)):
+                    if not any(k in m for k in SKIRTED): continue
+                    ta = a + (SK_D if abs(a - s0) < 1e-6 and along == 'z' else 0.0)
+                    tb = b - (SK_D if abs(b - s1) < 1e-6 and along == 'z' else 0.0)
+                    f0 = at + sgn * t / 2; f1 = f0 + sgn * SK_D
+                    lo_, hi_ = min(f0, f1), max(f0, f1)
+                    sk = (ta, tb, 0.0, SK_H, lo_, hi_) if along == 'x' else (lo_, hi_, 0.0, SK_H, ta, tb)
+                    P.box(*sk, 'MI_T_walnut', sides=((n0 if sgn < 0 else n1), '+y', sa, sb))
 
 
 H = (0.0, C.F1C)
 XW_, ZS_, ZN_ = C.XW + 0.06, C.ZS + 0.06, C.ZN - 0.1          # the existing walls' inner faces
 # ---------------- Floor 1 partitions ----------------
-wall('x', C.ZC0, C.XC, C.XE - T / 2, *H, 'MI_T_tile', 'MI_T_white', C.holes_on('x', C.ZC0), caps='0')
-wall('x', C.ZC1, XW_, C.XS0 + T / 2, *H, 'MI_T_white', 'MI_T_plaster', caps='1')
-wall('x', C.ZC1, C.XS1 - T / 2, C.XE - T / 2, *H, 'MI_T_white', 'MI_T_plaster', C.holes_on('x', C.ZC1), caps='0')
-wall('x', C.ZL, C.XR + T / 2, C.XL - T / 2, *H, 'MI_T_navy', 'MI_T_navy')
-wall('x', C.ZK, XW_, C.XS0 + T / 2, *H, 'MI_T_plaster', 'MI_T_concrete', caps='1')
-wall('z', C.XC, ZS_, C.ZC0 - T / 2, *H, 'MI_T_plaster', 'MI_T_tile')
+wall('x', C.ZC0, C.XC, C.XE - T / 2, *H, TILE, PAINT, C.holes_on('x', C.ZC0), caps='0')
+wall('x', C.ZC1, XW_, C.XS0 + T / 2, *H, PAINT, PAINT, caps='1')
+wall('x', C.ZC1, C.XS1 - T / 2, C.XE - T / 2, *H, PAINT, PAINT, C.holes_on('x', C.ZC1), caps='0')
+wall('x', C.ZL, C.XR + T / 2, C.XL - T / 2, *H, DEEP, DEEP)
+wall('x', C.ZK, XW_, C.XS0 + T / 2, *H, PAINT, 'MI_T_concrete', caps='1')
+wall('z', C.XC, ZS_, C.ZC0 - T / 2, *H, PAINT, TILE)
 for k in range(1, 7):
     x = C.changing(k)[0] if k < 6 else C.XR
-    wall('z', x, ZS_, C.ZC0 - T / 2, *H, 'MI_T_tile', 'MI_T_white' if k == 6 else 'MI_T_tile')
-wall('z', C.XS0, C.ZC1 + T / 2, C.ZK - T / 2, *H, 'MI_T_plaster', 'MI_T_white', C.holes_on('z', C.XS0))
-wall('z', C.XS1, C.ZC1 + T / 2, ZN_, *H, 'MI_T_white', 'MI_T_plaster', C.holes_on('z', C.XS1))
-wall('z', C.XR, C.ZC1 + T / 2, ZN_, *H, 'MI_T_white', 'MI_T_navy')
-wall('z', C.XL, C.ZC1 + T / 2, C.ZL - T / 2, *H, 'MI_T_navy', 'MI_T_navy', C.holes_on('z', C.XL))
-wall('z', C.XE, ZS_, ZN_, *H, 'MI_T_white', 'MI_T_white')
+    wall('z', x, ZS_, C.ZC0 - T / 2, *H, TILE, PAINT if k == 6 else TILE)
+wall('z', C.XS0, C.ZC1 + T / 2, C.ZK - T / 2, *H, PAINT, PAINT, C.holes_on('z', C.XS0))
+wall('z', C.XS1, C.ZC1 + T / 2, ZN_, *H, PAINT, CLAY, C.holes_on('z', C.XS1))
+wall('z', C.XR, C.ZC1 + T / 2, ZN_, *H, TILE, DEEP)
+wall('z', C.XL, C.ZC1 + T / 2, C.ZL - T / 2, *H, DEEP, DEEP, C.holes_on('z', C.XL))
+wall('z', C.XE, ZS_, ZN_, *H, PAINT, PAINT)
+# linings on the old outer walls (8 mm, 1 mm off their faces): the lounge's clay, the kitchen's tiles, the rest room's deep
+# blue-grey on the north wall; the briefing room's paint on the west wall (furniture on them: crew_furnish ZN_IN / XW_IN)
+LN = 0.008
+wall('x', ZN_ - LN / 2 - 0.001, C.XS1 + T / 2, C.XK, *H, CLAY, 'MI_T_concrete', caps='0', t=LN)
+wall('x', ZN_ - LN / 2 - 0.001, C.XK, C.XR - T / 2, *H, TILE, 'MI_T_concrete', caps='1', t=LN)
+wall('x', ZN_ - LN / 2 - 0.001, C.XR + T / 2, C.XE - T / 2, *H, DEEP, 'MI_T_concrete', caps='01', t=LN)
+wall('z', XW_ + LN / 2 + 0.001, C.ZC1 + T / 2, C.ZK - T / 2, *H, 'MI_T_concrete', PAINT, caps='01', t=LN)
 # the staff security screen: glass on a steel head, the lane open (the scanner + its desk come in C2)
 wall('x', C.ZC0, XW_, C.XC, 0.0, C.F1C, 'MI_T_glass', 'MI_T_glass', [(C.SEC_GAP[0], C.SEC_GAP[1], 0.0, 2.75)], caps='', P=G, t=0.02)
 S.box(C.SEC_GAP[0], C.SEC_GAP[1], 2.6, 2.75, C.ZC0 - 0.05, C.ZC0 + 0.05, 'MI_T_steel', sides=('-y', '-z', '+z'))
 
 # ---------------- floors ----------------
+FLOOR = {'F1-CREW-CORRIDOR': 'MI_T_crewVinyl', 'F1-CREW-SPINE': 'MI_T_crewVinyl'}
 for (rid, f, nm, x0, z0, x1, z1, kind, fin) in C.ROOMS:
+    fin = FLOOR.get(rid, fin)
     if fin: S.box(max(x0, XW_), x1, 0.0, C.F0, max(z0, ZS_), min(z1, ZN_), fin, sides=('+y',))
+
+# ---------------- crew walkway through the baggage hall (from the crew apron door to the ramp, F1-RAMP-9) ----------------
+WX0, WX1, WZ0, WZ1 = C.DOORS[1][2] - 1.0, C.DOORS[1][2] + 1.0, C.ZN + 0.12, 67.9
+for x in (WX0, WX1 - 0.10): S.box(x, x + 0.10, 0.0, 0.003, WZ0, WZ1, 'MI_T_yellow', sides=('+y',))
+z = WZ0 + 0.6
+while z + 0.5 < WZ1:
+    S.box(WX0 + 0.25, WX1 - 0.25, 0.0, 0.003, z, z + 0.5, 'MI_T_signGreen', sides=('+y',)); z += 1.5
 
 # ---------------- the core: its slab (well + lift core open), the stair, the Floor 2 lobby ----------------
 cx0, cx1, cz0, cz1 = C.CORE
@@ -112,7 +149,7 @@ S.box(w0, w1, C.F2 + 1.05, C.F2 + 1.09, wz1 + 0.0, wz1 + 0.04, 'MI_T_steel')    
 wall('x', C.ZK, XW_, C.XS0 + T / 2, C.F2, C.F2C, 'MI_T_white', 'MI_T_plaster', caps='1')
 wall('z', C.XS0, C.ZK + T / 2, ZN_, C.F2, C.F2C, 'MI_T_plaster', 'MI_T_white')
 # the standby rest room: a low dark ceiling (quiet, dim; the lamps hang under it)
-S.box(C.XR + T / 2, C.XE - T / 2, 3.2, 3.22, C.ZC1 + T / 2, ZN_, 'MI_T_navy', sides=('-y',))
+S.box(C.XR + T / 2, C.XE - T / 2, 3.2, 3.22, C.ZC1 + T / 2, ZN_, DEEP, sides=('-y',))
 
 # ---------------- the lift core ----------------
 LIFTS = GS.core('crew_lifts', lambda u, y, v: (u, y, -3.12 + v), lambda du, dy, dv: (du, dy, dv),
