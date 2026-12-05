@@ -30,6 +30,21 @@ def handle(x, y, z0, z1, along='z'):
         cyl((z0, y - 0.032, x), (z1, y - 0.032, x), 0.006, 'MI_T_steel', 12)
         for z in (z0 + 0.015, z1 - 0.015): cyl((z, y + 0.002, x), (z, y - 0.034, x), 0.004, 'MI_T_steel', 10)
 
+def fin(name, piv):
+    """a moving part (to-do 406 C5): built where it sits in its parent, exported with its pivot (hinge, rail, axis) at the origin"""
+    for o in PARTS:
+        if o.type == 'MESH': o.data.transform(Matrix.Translation(-Vector(piv)))
+    finish(name)
+
+
+def liner(x0, x1, y0, y1, z0, z1, m, t=0.006):
+    """an appliance's / cupboard's inside: five thin panels 2 mm in from the cut cavity's faces (no face shared with it)"""
+    x0 += 0.002; x1 -= 0.002; y1 -= 0.002; z0 += 0.002; z1 -= 0.002
+    box(x0, x1, y1 - t, y1, z0, z1, m, 0.0)                       # back
+    box(x0, x0 + t, y0, y1 - t, z0, z1, m, 0.0); box(x1 - t, x1, y0, y1 - t, z0, z1, m, 0.0)
+    box(x0 + t, x1 - t, y0, y1 - t, z0, z0 + t, m, 0.0); box(x0 + t, x1 - t, y0, y1 - t, z1 - t, z1, m, 0.0)
+
+
 
 # ================================================================ LOUNGE
 # table: oak top 30 mm on a steel column and a cross base with glides
@@ -90,6 +105,8 @@ def screen(name, w, h, d=0.035):
 
 
 screen('crew_tv', 1.44, 0.81)
+# its picture when on (to-do 406 C5: crew_tv_glow, a lit pane 1 mm before the glass; pivot inside the set, scaled up from nothing)
+box(-0.706, 0.706, -0.0935, -0.0925, -0.391, 0.391, 'MI_T_l_FFFFFF', 0.0); fin('crew_tv_glow', (0, -0.07, 0))
 # TV console under it: oak box, two push doors with a reveal, steel legs
 con = box(-0.90, 0.90, -0.42, 0.0, 0.16, 0.58, 'MI_T_oak', 0.004, 2)
 cut(con, [(-0.888, 0.888, -0.43, -0.412, 0.175, 0.565)])
@@ -123,23 +140,39 @@ for k, (sx, sy, top) in enumerate(((0.05, 0.02, 1.75), (-0.06, 0.04, 1.45), (0.0
 finish('crew_plant')
 
 # ================================================================ KITCHEN (the run: model x along the wall, 7.2 m)
+# (to-do 406 C5, owner 12-05 "interactable and openable": every door, drawer and wall-cupboard flap is its own model with
+#  its pivot - crew_kd_door_l/_r (hinge left / right), crew_kd_drawer, crew_kd_pan, crew_kd_lift, crew_kd_dw (dishwasher),
+#  crew_kd_oven - placed as the run's kids by crew_furnish.py; the carcass has the cavities they open on)
 KL, KD, KH, KT = 7.2, 0.60, 0.87, 0.038
-box(0.0, KL, -0.52, -0.002, 0.0, 0.12, 'MI_T_dark', 0.002)                                     # plinth (recessed)
-box(0.0, KL, -0.58, 0.0, 0.118, KH, 'MI_T_offwhite', 0.002)                                     # carcasses
-top = box(-0.01, KL + 0.01, -0.62, 0.0, KH - 0.002, KH + KT, 'MI_T_marbleDark', 0.003, 2)        # worktop 38 mm
 SINK = (2.45, 3.25); HOB = (5.0, 5.6)
+DW, OVEN, PANS, SINKU = 2, 8, 9, (3, 4)
+def ux(i): return 0.6 * i + 0.0015, 0.6 * (i + 1) - 0.0015
+box(0.0, KL, -0.52, -0.002, 0.0, 0.12, 'MI_T_dark', 0.002)                                     # plinth (recessed)
+car = box(0.0, KL, -0.58, 0.0, 0.118, KH, 'MI_T_offwhite', 0.002)                               # carcasses
+holes = []
+for i in range(12):
+    x0, x1 = 0.6 * i + 0.018, 0.6 * (i + 1) - 0.018
+    if i in SINKU: holes.append((x0, x1, -0.59, -0.02, 0.14, KH - 0.215)); continue           # (the bowl hangs above)
+    if i == DW: holes.append((x0, x1, -0.59, -0.02, 0.14, KH - 0.02)); continue
+    if i == OVEN: holes.append((x0, x1, -0.59, -0.02, 0.14, 0.73)); continue
+    if i == PANS: holes += [(x0, x1, -0.59, -0.02, 0.14, 0.455), (x0, x1, -0.59, -0.02, 0.49, KH - 0.02)]; continue
+    holes += [(x0, x1, -0.59, -0.02, 0.14, KH - 0.175), (x0, x1, -0.59, -0.02, KH - 0.14, KH - 0.02)]
+cut(car, holes)
+top = box(-0.01, KL + 0.01, -0.62, 0.0, KH - 0.002, KH + KT, 'MI_T_marbleDark', 0.003, 2)        # worktop 38 mm
 cut(top, [(SINK[0] + 0.03, SINK[1] - 0.03, -0.53, -0.12, KH - 0.01, KH + KT + 0.01)])
-for i in range(12):                                                                            # doors + drawers, 3 mm gaps
-    x0, x1 = 0.6 * i + 0.0015, 0.6 * (i + 1) - 0.0015
-    if i in (3, 4):                                                                            # sink base: two doors
-        box(x0, x1, -0.60, -0.578, 0.125, KH - 0.008, 'MI_T_offwhite', 0.002)
-        handle((x0 + x1) / 2 + (0.24 if i == 3 else -0.24), -0.60, 0.60, 0.80)
-    elif i in (8, 9):                                                                          # pan drawers under the hob
-        for z0, z1 in ((0.125, 0.47), (0.473, KH - 0.008)):
-            box(x0, x1, -0.60, -0.578, z0, z1 - 0.0015, 'MI_T_offwhite', 0.002); handle(z1 - 0.06, -0.60, x0 + 0.15, x1 - 0.15, 'x')
-    else:
-        box(x0, x1, -0.60, -0.578, 0.125, KH - 0.16, 'MI_T_offwhite', 0.002); handle(x1 - 0.04 if i % 2 else x0 + 0.04, -0.60, 0.42, 0.64)
-        box(x0, x1, -0.60, -0.578, KH - 0.157, KH - 0.008, 'MI_T_offwhite', 0.002); handle(KH - 0.07, -0.60, x0 + 0.18, x1 - 0.18, 'x')
+for i in range(12):                                                                            # a shelf in each door cupboard
+    if i in (DW, OVEN, PANS): continue
+    x0, x1 = 0.6 * i + 0.018, 0.6 * (i + 1) - 0.018
+    box(x0 + 0.002, x1 - 0.002, -0.56, -0.025, 0.40, 0.418, 'MI_T_offwhite', 0.001)
+x0, x1 = 0.6 * DW + 0.018, 0.6 * (DW + 1) - 0.018
+liner(x0, x1, -0.59, -0.02, 0.14, KH - 0.02, 'MI_T_steel')                                      # dishwasher tub + two racks
+for z in (0.30, 0.58): rail([(x0 + 0.03, -0.55, z), (x1 - 0.03, -0.55, z), (x1 - 0.03, -0.06, z), (x0 + 0.03, -0.06, z), (x0 + 0.03, -0.55, z)], 0.004, 'MI_T_chrome')
+x0, x1 = 0.6 * OVEN + 0.018, 0.6 * (OVEN + 1) - 0.018
+liner(x0, x1, -0.59, -0.02, 0.14, 0.73, 'MI_T_dark')                                            # oven cavity + its shelf
+rail([(x0 + 0.02, -0.54, 0.42), (x1 - 0.02, -0.54, 0.42), (x1 - 0.02, -0.06, 0.42), (x0 + 0.02, -0.06, 0.42), (x0 + 0.02, -0.54, 0.42)], 0.004, 'MI_T_chrome')
+xo0, xo1 = ux(OVEN)
+box(xo0, xo1, -0.60, -0.578, 0.745, KH - 0.008, 'MI_T_screenBlack', 0.002)                      # oven controls (fixed)
+for dx in (0.12, 0.48): cyl((xo0 + dx, -0.60, 0.80), (xo0 + dx, -0.625, 0.80), 0.018, 'MI_T_chrome', 20)
 # sink bowl (steel, its rim on the worktop) and drain
 b0, b1 = SINK[0] + 0.05, SINK[1] - 0.05
 bowl = box(SINK[0] + 0.01, SINK[1] - 0.01, -0.545, -0.105, KH - 0.20, KH + KT + 0.004, 'MI_T_steel', 0.002)
@@ -150,18 +183,43 @@ box(HOB[0], HOB[1], -0.56, -0.05, KH + KT - 0.002, KH + KT + 0.004, 'MI_T_screen
 for dx, dy, r in ((0.15, -0.18, 0.09), (0.45, -0.18, 0.07), (0.15, -0.42, 0.07), (0.45, -0.42, 0.10)):
     cyl((HOB[0] + dx, dy, KH + KT + 0.0035), (HOB[0] + dx, dy, KH + KT + 0.0045), r, 'MI_T_dark', 32)
     cyl((HOB[0] + dx, dy, KH + KT + 0.0038), (HOB[0] + dx, dy, KH + KT + 0.005), r - 0.006, 'MI_T_screenBlack', 32)
-# wall cabinets on rails into the wall, under-cabinet light strips; the hood over the hob
+# wall cupboards: open boxes of 18 mm boards (their flaps are kids), a shelf, under-cabinet light strips; the hood
 for i in range(12):
     if i in (8, 9): continue
-    x0, x1 = 0.6 * i + 0.0015, 0.6 * (i + 1) - 0.0015
-    box(x0, x1, -0.35, 0.001, 1.45, 2.17, 'MI_T_offwhite', 0.002)
-    box(x0 + 0.001, x1 - 0.001, -0.37, -0.348, 1.452, 2.168, 'MI_T_offwhite', 0.002)
-    handle(1.50, -0.37, x0 + 0.18, x1 - 0.18, 'x')
-    box(x0 + 0.05, x1 - 0.05, -0.30, -0.05, 1.444, 1.4505, 'MI_T_l_FFF4D8', 0.0)
+    x0, x1 = ux(i)
+    box(x0, x0 + 0.018, -0.35, 0.001, 1.45, 2.17, 'MI_T_offwhite', 0.001); box(x1 - 0.018, x1, -0.35, 0.001, 1.45, 2.17, 'MI_T_offwhite', 0.001)
+    box(x0 + 0.018, x1 - 0.018, -0.35, 0.001, 1.45, 1.468, 'MI_T_offwhite', 0.001); box(x0 + 0.018, x1 - 0.018, -0.35, 0.001, 2.152, 2.17, 'MI_T_offwhite', 0.001)
+    box(x0 + 0.018, x1 - 0.018, -0.017, 0.001, 1.468, 2.152, 'MI_T_offwhite', 0.0)
+    box(x0 + 0.019, x1 - 0.019, -0.33, -0.018, 1.80, 1.818, 'MI_T_offwhite', 0.001)
+    box(x0 + 0.05, x1 - 0.05, -0.30, -0.05, 1.444, 1.4495, 'MI_T_l_FFF4D8', 0.0)
 box(HOB[0] - 0.18, HOB[1] + 0.18, -0.50, 0.001, 1.62, 1.68, 'MI_T_steel', 0.004)            # hood canopy + chimney
 box(HOB[0] + 0.15, HOB[1] - 0.15, -0.30, 0.001, 1.679, 2.40, 'MI_T_steel', 0.003)
 box(HOB[0] - 0.15, HOB[1] + 0.15, -0.46, -0.10, 1.615, 1.621, 'MI_T_dark', 0.0)
 finish('crew_kitchen_run')
+W6 = 0.597   # a front's width (3 mm gaps)
+# base door, hinge on its left (pivot: the hinge line on the front's back face, floor level) / on its right
+box(0.0, W6, -0.022, 0.0, 0.125, KH - 0.16, 'MI_T_offwhite', 0.002); handle(W6 - 0.04, -0.022, 0.42, 0.64); fin('crew_kd_door_l', (0, 0, 0))
+box(-W6, 0.0, -0.022, 0.0, 0.125, KH - 0.16, 'MI_T_offwhite', 0.002); handle(-W6 + 0.04, -0.022, 0.42, 0.64); fin('crew_kd_door_r', (0, 0, 0))
+# sink doors (full height)
+box(0.0, W6, -0.022, 0.0, 0.125, KH - 0.008, 'MI_T_offwhite', 0.002); handle(W6 - 0.06, -0.022, 0.60, 0.80); fin('crew_kd_sink_l', (0, 0, 0))
+box(-W6, 0.0, -0.022, 0.0, 0.125, KH - 0.008, 'MI_T_offwhite', 0.002); handle(-W6 + 0.06, -0.022, 0.60, 0.80); fin('crew_kd_sink_r', (0, 0, 0))
+def drawer(z0, z1, deep):
+    """a front with its bar pull and the drawer box behind it (pivot: the front's back face, middle, floor level)"""
+    box(-W6 / 2, W6 / 2, -0.022, 0.0, z0, z1, 'MI_T_offwhite', 0.002); handle(z1 - 0.06, -0.022, -W6 / 2 + 0.17, W6 / 2 - 0.17, 'x')
+    b0, b1, t = z0 + 0.03, z0 + 0.03 + deep, 0.012
+    box(-0.255, 0.255, 0.001, 0.50, b0, b0 + t, 'MI_T_offwhite', 0.0)
+    for x in (-0.255, 0.255 - t): box(x, x + t, 0.001, 0.50, b0 + t, b1, 'MI_T_offwhite', 0.0)
+    box(-0.255 + t, 0.255 - t, 0.50 - t, 0.50, b0 + t, b1, 'MI_T_offwhite', 0.0)
+drawer(KH - 0.157, KH - 0.008, 0.08); fin('crew_kd_drawer', (0, 0, 0))
+drawer(0.125, 0.4685, 0.26); fin('crew_kd_pan_lo', (0, 0, 0))
+drawer(0.4745, KH - 0.008, 0.30); fin('crew_kd_pan_hi', (0, 0, 0))
+# wall-cupboard flap: hinged at its top edge (pivot there), lifts up and out
+box(-W6 / 2 + 0.001, W6 / 2 - 0.001, -0.022, 0.0, -0.716, 0.0, 'MI_T_offwhite', 0.002); handle(-0.668, -0.022, -W6 / 2 + 0.18, W6 / 2 - 0.18, 'x'); fin('crew_kd_lift', (0, 0, 0))
+# dishwasher door (integrated: a cupboard front outside, steel inside) and oven door (glass, steel frame): hinged at the bottom
+box(-W6 / 2, W6 / 2, -0.022, 0.0, 0.0, KH - 0.008 - 0.125, 'MI_T_offwhite', 0.002); box(-0.27, 0.27, 0.0005, 0.006, 0.02, 0.70, 'MI_T_steel', 0.0)
+handle(0.68, -0.022, -0.17, 0.17, 'x'); fin('crew_kd_dw', (0, 0, 0))
+box(-W6 / 2, W6 / 2, -0.024, 0.0, 0.0, 0.61, 'MI_T_steel', 0.002); box(-0.24, 0.24, -0.0255, -0.0235, 0.08, 0.50, 'MI_T_screenBlack', 0.0)
+handle(0.56, -0.024, -0.22, 0.22, 'x'); fin('crew_kd_oven', (0, 0, 0))
 
 # tap: base on the worktop (into it), swan neck, lever
 cyl((0, 0, -0.004), (0, 0, 0.05), 0.026, 'MI_T_chrome', 24)
@@ -171,18 +229,24 @@ ball((0, 0, 0.30), 0.016, 'MI_T_chrome', 16)
 cyl((0.0, 0.0, 0.12), (0.06, 0.03, 0.15), 0.008, 'MI_T_chrome', 12)
 finish('crew_tap')
 
-# fridge-freezer: steel body, two doors with rubber seals in the gaps, full-height bar handles, feet
-box(-0.30, 0.30, -0.66, 0.0, 0.03, 1.86, 'MI_T_steel', 0.004)
-for z0, z1 in ((0.04, 0.70), (0.708, 1.85)):
-    box(-0.297, 0.297, -0.70, -0.664, z0, z1, 'MI_T_steel', 0.006, 2)
-    box(-0.29, 0.29, -0.666, -0.658, z0 + 0.008, z1 - 0.008, 'MI_T_rubber', 0.002)
-    cyl((-0.25, -0.745, z0 + 0.08), (-0.25, -0.745, z1 - 0.08), 0.011, 'MI_T_chrome', 16)
-    for z in (z0 + 0.10, z1 - 0.10): cyl((-0.25, -0.695, z), (-0.25, -0.748, z), 0.007, 'MI_T_chrome', 12)
-box(0.08, 0.24, -0.702, -0.699, 1.55, 1.62, 'MI_T_screenBlack', 0.0)
+# fridge-freezer: steel body with two cavities (white liners, glass shelves), feet; its two doors are kids (to-do 406 C5:
+# crew_fridge_door_lo / _hi, pivot on the hinge at x +0.297 on the body's front face, the handles on the far side)
+fb = box(-0.30, 0.30, -0.66, 0.0, 0.03, 1.86, 'MI_T_steel', 0.004)
+cut(fb, [(-0.27, 0.27, -0.67, -0.05, 0.07, 0.67), (-0.27, 0.27, -0.67, -0.05, 0.74, 1.82)])
+liner(-0.27, 0.27, -0.67, -0.05, 0.07, 0.67, 'MI_T_whiteGloss'); liner(-0.27, 0.27, -0.67, -0.05, 0.74, 1.82, 'MI_T_whiteGloss')
+for z in (0.36, 1.06, 1.30, 1.55): box(-0.258, 0.258, -0.64, -0.062, z, z + 0.005, 'MI_T_glass', 0.0)
 feet((-0.25, 0.25), (-0.60, -0.06), 0.02, 0.035, 'MI_T_rubber')
 finish('crew_fridge')
+for nm, (z0, z1) in (('crew_fridge_door_lo', (0.04, 0.70)), ('crew_fridge_door_hi', (0.708, 1.85))):
+    box(-0.297, 0.297, -0.70, -0.664, z0, z1, 'MI_T_steel', 0.006, 2)
+    box(-0.28, 0.28, -0.6638, -0.6605, z0 + 0.02, z1 - 0.02, 'MI_T_rubber', 0.001)              # the seal on the door's inside
+    cyl((-0.25, -0.745, z0 + 0.08), (-0.25, -0.745, z1 - 0.08), 0.011, 'MI_T_chrome', 16)
+    for z in (z0 + 0.10, z1 - 0.10): cyl((-0.25, -0.695, z), (-0.25, -0.748, z), 0.007, 'MI_T_chrome', 12)
+    if z0 > 0.5: box(0.08, 0.24, -0.702, -0.699, 1.55, 1.62, 'MI_T_screenBlack', 0.0)
+    fin(nm, (0.297, -0.664, 0.0))
 
-# bean-to-cup coffee machine: body, chrome front, spouts, drip tray with grille, display, bean hopper lid
+# bean-to-cup coffee machine: body, chrome front, spouts, drip tray with grille, display, bean hopper lid, a cup on the
+# tray; its brew button (crew_coffee_button, pushed in) and the coffee's stream (crew_coffee_stream, from the spouts) are kids
 box(-0.15, 0.15, -0.44, 0.0, 0.0, 0.42, 'MI_T_dark', 0.01, 3)
 box(-0.145, 0.145, -0.452, -0.43, 0.20, 0.41, 'MI_T_chrome', 0.004)
 box(-0.06, 0.06, -0.50, -0.43, 0.22, 0.26, 'MI_T_dark', 0.006)
@@ -191,17 +255,26 @@ box(-0.12, 0.12, -0.52, -0.36, 0.0, 0.04, 'MI_T_dark', 0.004)
 box(-0.11, 0.11, -0.51, -0.37, 0.039, 0.044, 'MI_T_steel', 0.001)
 box(-0.10, 0.10, -0.455, -0.451, 0.31, 0.38, 'MI_T_screenBlack', 0.0)
 cyl((0.0, -0.14, 0.419), (0.0, -0.14, 0.432), 0.07, 'MI_T_dark', 24)
+cup = cyl((0.0, -0.47, 0.045), (0.0, -0.47, 0.125), 0.036, 'MI_T_whiteGloss', 24, r2=0.04)
+cut(cup, [(-0.034, 0.034, -0.504, -0.436, 0.052, 0.14)])
 finish('crew_coffee')
+cyl((0, 0.003, 0), (0, -0.009, 0), 0.013, 'MI_T_chrome', 20); fin('crew_coffee_button', (0, 0, 0))
+cyl((0, 0, 0), (0, 0, -0.072), 0.0035, 'MI_T_trunk', 10); fin('crew_coffee_stream', (0, 0, 0))
 
-# microwave: box, dark glass window, handle bar, keypad strip, rubber feet
-box(-0.25, 0.25, -0.38, 0.0, 0.01, 0.30, 'MI_T_steel', 0.006)
-box(-0.245, 0.11, -0.392, -0.378, 0.02, 0.29, 'MI_T_dark', 0.004)
-box(-0.21, 0.07, -0.394, -0.391, 0.05, 0.26, 'MI_T_screenBlack', 0.0)
-cyl((0.09, -0.42, 0.05), (0.09, -0.42, 0.26), 0.008, 'MI_T_chrome', 12)
-for z in (0.07, 0.24): cyl((0.09, -0.39, z), (0.09, -0.422, z), 0.005, 'MI_T_chrome', 10)
+# microwave: box with its cavity (turntable), keypad strip, rubber feet; the door (dark frame, window, handle bar) a kid,
+# crew_microwave_door, hinged at x -0.245 on the body's front
+mb = box(-0.25, 0.25, -0.38, 0.0, 0.01, 0.30, 'MI_T_steel', 0.006)
+cut(mb, [(-0.23, 0.10, -0.39, -0.04, 0.03, 0.28)])
+liner(-0.23, 0.10, -0.39, -0.04, 0.03, 0.28, 'MI_T_offwhite', 0.004)
+cyl((-0.065, -0.215, 0.036), (-0.065, -0.215, 0.042), 0.13, 'MI_T_glass', 32)
 box(0.13, 0.235, -0.383, -0.379, 0.03, 0.28, 'MI_T_screenBlack', 0.0)
 feet((-0.21, 0.21), (-0.33, -0.05), 0.012, 0.012, 'MI_T_rubber')
 finish('crew_microwave')
+box(-0.245, 0.11, -0.392, -0.381, 0.02, 0.29, 'MI_T_dark', 0.004)
+box(-0.21, 0.07, -0.394, -0.391, 0.05, 0.26, 'MI_T_screenBlack', 0.0)
+cyl((0.09, -0.42, 0.05), (0.09, -0.42, 0.26), 0.008, 'MI_T_chrome', 12)
+for z in (0.07, 0.24): cyl((0.09, -0.39, z), (0.09, -0.422, z), 0.005, 'MI_T_chrome', 10)
+fin('crew_microwave_door', (-0.245, -0.381, 0.0))
 
 # ================================================================ BRIEFING
 TL_, TW_ = 5.0, 1.30                                                                            # table for 12 (model x along)
@@ -283,8 +356,10 @@ finish('crew_pod_curtain')
 cyl((0, 0.002, 0), (0, -0.012, 0), 0.035, 'MI_T_dark', 24)
 rail([(0, -0.012, 0.0), (0, -0.09, 0.03), (0, -0.14, 0.0)], 0.006, 'MI_T_dark')
 cyl((0, -0.14, 0.0), (0, -0.16, -0.05), 0.028, 'MI_T_dark', 24)
-cyl((0, -0.16, -0.05), (0, -0.162, -0.054), 0.022, 'MI_T_l_FFC870', 24)
+cyl((0, -0.16, -0.05), (0, -0.162, -0.054), 0.022, 'MI_T_whiteGloss', 24)
 finish('crew_pod_lamp')
+# its light when switched on (crew_pod_lamp_glow: a warm disc just off the lens; pivot inside the head)
+cyl((0, -0.1623, -0.0545), (0, -0.1628, -0.0555), 0.021, 'MI_T_l_FFC870', 24); fin('crew_pod_lamp_glow', (0, -0.15, -0.025))
 # ladder (origin on the floor at the stack's front face): two rails, 6 rungs, hooks over the upper pod's lip, brackets
 for x in (-0.17, 0.17):
     cyl((x, -0.12, 0.0), (x, -0.02, 1.36), 0.016, 'MI_T_steel', 16)

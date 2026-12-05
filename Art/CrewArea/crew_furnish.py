@@ -125,7 +125,8 @@ def lounge_items():
              dict(name='ARM-N', asset='crew_sofa_arm', l=(1.75, -2.651, 0), yaw=-90)]
     out.append(dict(name='SECTIONAL', asset=None, p=(-205.5, Y0, 46.6), yaw=0, kids=sofa))
     out.append(dict(name='TV-CONSOLE', asset='crew_tv_console', p=(-205.0, Y0, ZN_IN), yaw=180))
-    out.append(dict(name='TV', asset='crew_tv', p=(-205.0, 1.45, ZN_IN), yaw=180))
+    out.append(dict(name='TV', asset='crew_tv', p=(-205.0, 1.45, ZN_IN), yaw=180,
+                    kids=[dict(name='GLOW', asset='crew_tv_glow', l=(0.0, -0.07, 0.0), yaw=0)]))
     xw = C.XH1 + WALL_IN                                                   # the quiet corner on the hall wall
     out += [dict(name='BOOKSHELF', asset='crew_bookshelf', p=(xw, Y0, 49.2), yaw=-90),
             _armchair('ARMCHAIR-1', (-209.4, Y0, 50.9), 180), _armchair('ARMCHAIR-2', (-209.4, Y0, 47.5), 0),
@@ -222,9 +223,35 @@ def kitchen_items():
     return 'F1-CREW-KITCHEN', [
         dict(name='KITCHEN-RUN', asset='crew_kitchen_run', p=(x, Y0, 45.0), yaw=90,
              kids=[dict(name='TAP', asset='crew_tap', l=(2.85, -0.07, top), yaw=0),
-                   dict(name='COFFEE-MACHINE', asset='crew_coffee', l=(1.0, -0.30, top), yaw=0),
-                   dict(name='MICROWAVE', asset='crew_microwave', l=(6.45, -0.32, top), yaw=0)]),
-        dict(name='FRIDGE', asset='crew_fridge', p=(x, Y0, 45.40), yaw=90)]
+                   dict(name='COFFEE-MACHINE', asset='crew_coffee', l=(1.0, -0.30, top), yaw=0,
+                        kids=[dict(name='BUTTON', asset='crew_coffee_button', l=(0.09, -0.452, 0.255), yaw=0),
+                              dict(name='STREAM', asset='crew_coffee_stream', l=(0.0, -0.47, 0.19), yaw=0)]),
+                   dict(name='MICROWAVE', asset='crew_microwave', l=(6.45, -0.32, top), yaw=0,
+                        kids=[dict(name='DOOR', asset='crew_microwave_door', l=(-0.245, -0.381, 0.0), yaw=0)])] + kitchen_fronts()),
+        dict(name='FRIDGE', asset='crew_fridge', p=(x, Y0, 45.40), yaw=90,
+             kids=[dict(name='DOOR-LO', asset='crew_fridge_door_lo', l=(0.297, -0.664, 0.0), yaw=0),
+                   dict(name='DOOR-HI', asset='crew_fridge_door_hi', l=(0.297, -0.664, 0.0), yaw=0)])]
+
+
+def kitchen_fronts():
+    """to-do 406 C5: the run's doors (pivot on the hinge), drawers, wall-cupboard flaps (pivot on the top edge) and the
+    dishwasher's and oven's doors (pivot on the bottom edge), each its own node (make_crew_rooms.py; BabylonModel opens them)"""
+    out, nd, nr, nl = [], 0, 0, 0
+    for i in range(12):
+        x0, x1, xc = 0.6 * i + 0.0015, 0.6 * (i + 1) - 0.0015, 0.6 * i + 0.3
+        if i == 2: out.append(dict(name='DROP-DW', asset='crew_kd_dw', l=(xc, -0.578, 0.125), yaw=0))
+        elif i == 8: out.append(dict(name='DROP-OVEN', asset='crew_kd_oven', l=(xc, -0.578, 0.128), yaw=0))
+        elif i == 9:
+            for a in ('crew_kd_pan_lo', 'crew_kd_pan_hi'):
+                nr += 1; out.append(dict(name='DRAWER-%02d' % nr, asset=a, l=(xc, -0.578, 0.0), yaw=0))
+        elif i in (3, 4):
+            nd += 1; out.append(dict(name='DOOR-%02d' % nd, asset='crew_kd_sink_l' if i == 3 else 'crew_kd_sink_r', l=(x0 if i == 3 else x1, -0.578, 0.0), yaw=0))
+        else:
+            nd += 1; out.append(dict(name='DOOR-%02d' % nd, asset='crew_kd_door_l' if i % 2 else 'crew_kd_door_r', l=(x0 if i % 2 else x1, -0.578, 0.0), yaw=0))
+            nr += 1; out.append(dict(name='DRAWER-%02d' % nr, asset='crew_kd_drawer', l=(xc, -0.578, 0.0), yaw=0))
+        if i not in (8, 9):
+            nl += 1; out.append(dict(name='LIFT-%02d' % nl, asset='crew_kd_lift', l=(xc, -0.348, 2.168), yaw=0))
+    return out
 
 
 def briefing_items():
@@ -270,7 +297,8 @@ def sleep_items():
         kids = [dict(name='LADDER', asset='crew_pod_ladder', l=(0.30, -PD, 0.0), yaw=0)]
         for j, (z0, z1) in enumerate(((0.10, 1.20), (1.202, 2.30))):
             kids += [dict(name='CURTAIN-%d' % (j + 1), asset='crew_pod_curtain', l=(-0.98, -PD + 0.11, z1 - 0.15), yaw=0),
-                     dict(name='LAMP-%d' % (j + 1), asset='crew_pod_lamp', l=(1.03, -0.62, z0 + 0.62), yaw=-90)]
+                     dict(name='LAMP-%d' % (j + 1), asset='crew_pod_lamp', l=(1.03, -0.62, z0 + 0.62), yaw=-90,
+                          kids=[dict(name='GLOW', asset='crew_pod_lamp_glow', l=(0.0, -0.15, -0.025), yaw=0)])]
         out.append(dict(name='SLEEP-PODS-%d' % (s + 1), asset='crew_pod_stack', p=(C.XE - WALL_IN, Y0, pz), yaw=90, kids=kids))
     out.append(_side_lamp('SIDE-TABLE-1', (-190.4, Y0, 51.3)))
     return 'F1-CREW-SLEEP', out
