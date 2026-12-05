@@ -699,10 +699,11 @@ def dress(ch, spec, info, rng):
     elif tash:
         tash = tashes[mr.randrange(len(tashes))] if tashes else None
     mustache = wear_one(ch, 'Mustache', tash or None)
-    own = ROLE_OUTFITS.get(spec.get('role'))
+    wear_role = spec.get('outfit_role') or spec.get('role')   # (a civilian copy: the work role's hair rules, the passengers' clothes)
+    own = ROLE_OUTFITS.get(wear_role)
     if own:
         own = [p for p in own if all(eal.does_asset_exist(q) for q in (p if isinstance(p, tuple) else (p,)))]
-        if not own: log('%s: no outfit of the %s role found (%s)' % (ch.get_name(), spec['role'], ROLE_OUTFITS[spec['role']]))
+        if not own: log('%s: no outfit of the %s role found (%s)' % (ch.get_name(), wear_role, ROLE_OUTFITS[wear_role]))
     chosen = own[rng.randrange(len(own))] if own else pick('Outfits')
     layers = chosen if isinstance(chosen, tuple) else (chosen,)
     _MASK_FEMALE[0] = bool(spec['female'])
@@ -728,7 +729,7 @@ def dress(ch, spec, info, rng):
         if p.name == 'Melanin': p.set_float(value=spec['hair_melanin'])
         if p.name in ('Greyness', 'Grayness', 'GreyAmount'): p.set_float(value=spec['grey'])
     prim, sec = spec['colours']
-    _WORN[ch.get_name()] = (spec.get('role'), spec['colours'], layers)   # (read by after_build)
+    _WORN[ch.get_name()] = (wear_role, spec['colours'], layers)   # (read by after_build)
     if spec.get('female') and (spec.get('role') == 'pilot' or GROUND_OUTFIT in layers): _NECK_SEAM.add(ch.get_name())   # (12-04, after_build; ground: the same shirt)
     log('%s outfit parameters: %s' % (ch.get_name(), ', '.join(str(p.name) for p in params(outfit))))
     for p in params(outfit):
@@ -1006,6 +1007,41 @@ def refit(spec, info):
 
 
 
+# ---- civilian copies of the staff who change fully at their locker (to-do 406 C4b, StaffShift.cpp CivviesOf/SwapBody):
+# <face>_civ = a copy of the built work character (same face, body, rig, hair, brows, beard, moustache - drawn with the
+# work role's own rules and seed, so the same person) wearing ONLY the passengers' techwear outfit (owner 12-02: only
+# assigned clothes, nothing under them) with its body + head hidden-face masks (OUTFIT_MASKS). Pilots and cabin crew
+# keep their uniform (no coat is assigned): none for them. Run AFTER the person's refit (the copy is taken from it).
+#   ... "make_metahumans.py civ 1 <i>"
+CIV_ROLES = ('ground', 'security', 'cleaner')   # (catering and cleaning staff are drawn from these faces)
+
+
+def civ_copy(spec, info):
+    src = 'MH_%03d_%s' % (spec['i'], spec['role'])
+    name = src + '_civ'
+    if spec['role'] not in CIV_ROLES:
+        log('%s not made: %s keep their uniform (no civilian copy)' % (name, spec['role'])); return
+    if not eal.does_asset_exist(OUT + '/' + src):
+        log('%s not made: %s is not built' % (name, src)); return
+    if eal.does_asset_exist(OUT + '/' + name): eal.delete_asset(OUT + '/' + name)
+    if eal.does_directory_exist(OUT + '/Built/' + name): eal.delete_directory(OUT + '/Built/' + name)
+    eal.duplicate_asset(OUT + '/' + src, OUT + '/' + name)
+    ch = unreal.load_asset(OUT + '/' + name)
+    if not mhs.try_add_object_to_edit(ch):
+        unreal.log_error('ADP_MH: could not edit ' + name); return
+    try:
+        cr = random.Random(spec['pick'] ^ 0xC1F1)
+        cspec = dict(spec, outfit_role='passenger', colours=(cr.choice(PASSENGER_COLOURS), cr.choice(PASSENGER_COLOURS)))
+        dress(ch, cspec, info, random.Random(spec['pick'] ^ 0x5A5A))   # (the refit's own seed: the same hair and beard)
+        build_and_save(ch, name)
+        check_built(name, spec)
+        log('%s made: civilian copy of %s in %s' % (name, src, ROLE_OUTFITS['passenger'][0].rsplit('/', 1)[1]))
+    except Exception as e:
+        unreal.log_error('ADP_MH: %s civilian copy failed: %s' % (name, e))
+    finally:
+        if mhs.is_object_added_for_editing(ch): mhs.remove_object_to_edit(ch)
+
+
 # ---- the player in an outfit (2026-11-13): a copy of the player's character wearing a garment from the clothes
 # pipeline (Tools/make_outfit.py: /Game/Clothes/<Outfit>/WI_<Outfit>), built as MH_900_player_<Outfit> for the
 # wardrobe to swap to. Nothing of the face, skin or hair is redone; the outfit resizes itself to the body.
@@ -1188,6 +1224,9 @@ try:
     if MODE == 'outfit':
         QUALITY = 'MEDIUM'
         player_outfit(args[1])
+    if MODE == 'civ':
+        for i in range(FIRST, FIRST + COUNT):
+            civ_copy(person(i), info)
     if MODE == 'refit':
         for i in range(FIRST, FIRST + COUNT):
             refit(person(i), info)
