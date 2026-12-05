@@ -697,7 +697,21 @@ void UStaffPeople::FindRooms()
 	for (const FPlanDoor& D : Plan.Doors)
 		if (D.Id.StartsWith(TEXT("D-F1-RAMP-")) && D.B == TEXT("APRON") && D.Type == TEXT("secure"))
 		{ FRoom R; R.Gate = FCString::Atoi(*D.Id.Mid(10)); R.X0 = D.X - 5.f; Rooms.Add(R); }
-	ADP_LOG(TEXT("StaffPeople: %d ramp rooms with a staff door onto the apron"), Rooms.Num());
+	// (the crew section, to-do 406 C4a: each ramp room's door from the baggage hall - the staff's way in from the crew
+	//  section - and the crew section's own doors)
+	bool bEntry = false, bApron = false;
+	for (const FPlanDoor& D : Plan.Doors)
+	{
+		if (D.Id == TEXT("D-F1-CREW-ENTRY")) bEntry = true;
+		else if (D.Id == TEXT("D-F1-CREW-APRON")) bApron = true;
+		else if (D.Id.StartsWith(TEXT("D-F1-CREW-CHG-"))) ChgX.Add(D.Id.Mid(2), D.X);
+		else if (D.Id.StartsWith(TEXT("D-F1-RAMP-")) && D.Id.EndsWith(TEXT("-1")) && (D.A == TEXT("F1-BAGHALL") || D.B == TEXT("F1-BAGHALL")))
+			for (FRoom& R : Rooms) if (R.Gate == FCString::Atoi(*D.Id.Mid(10))) R.BagX = D.X;
+	}
+	int32 Bag = 0; for (const FRoom& R : Rooms) if (R.BagX != 0.f) ++Bag;
+	bCrew = bEntry && bApron && ChgX.Num() > 0 && Bag > 0;
+	ADP_LOG(TEXT("StaffPeople: %d ramp rooms with a staff door onto the apron, %d of them with a door from the baggage hall; crew section %s (entrance %d, apron door %d, %d changing rooms)"),
+		Rooms.Num(), Bag, bCrew ? TEXT("in use - staff come on and off duty through it") : TEXT("not in this terminal - staff appear in their ramp room as before"), bEntry, bApron, ChgX.Num());
 }
 
 void UStaffPeople::GiveShift(FADPWorld& W, const FString& Id) const
@@ -902,11 +916,12 @@ void UStaffPeople::Roster(FADPWorld& W, const FDateTime& Now)
 		if (const FExtra* E = Extras.Find(Role)) Count = FMath::Max(Count, E->Need);   // (an extra hand nobody free for - AskExtra)
 		for (int32 k = 0; k < Others.Num() && N < Count; ++k, ++N) Want.Add(Others[k].Value, true);
 	}
+	GiveLockers(W);   // (one locker each in the crew section, kept in their record - StaffShift.cpp)
 	for (FStaff& S : Staff)
 	{
 		const bool* C = Want.Find(S.Id);
 		S.bWanted = C != nullptr;
-		if (C) { S.bCalledIn = *C; if (const FADPPerson* P = SpRec(W, S.Id)) S.Shift = P->Shift; }
+		if (C) { S.bCalledIn = *C; if (const FADPPerson* P = SpRec(W, S.Id)) { S.Shift = P->Shift; if (S.Locker.IsEmpty()) S.Locker = P->Locker; } }
 		else if (S.State == EState::Busy && !S.bOvertime) { S.bOvertime = true; ADP_LOG(TEXT("StaffPeople: %s's shift is over - finishes %s first"), *S.Name, *S.Job); }
 	}
 	for (const TPair<FString, bool>& X : Want)
@@ -925,7 +940,9 @@ void UStaffPeople::Roster(FADPWorld& W, const FDateTime& Now)
 		}
 		// (the ramp room with the fewest of them, the first free place beside its door)
 		int32 Bn = MAX_int32;
-		for (int32 r = 0; r < Rooms.Num(); ++r) { if (Rooms[r].bNoDoor) continue; int32 N = 0; for (const FStaff& O : Staff) if (O.Room == r) ++N; if (N < Bn) { Bn = N; S.Room = r; } }
+		const bool bBagOnly = bCrew && !P->Locker.IsEmpty();   // (through the crew section: only a room they can reach from the baggage hall)
+		S.Locker = P->Locker;
+		for (int32 r = 0; r < Rooms.Num(); ++r) { if (Rooms[r].bNoDoor || (bBagOnly && Rooms[r].BagX == 0.f)) continue; int32 N = 0; for (const FStaff& O : Staff) if (O.Room == r) ++N; if (N < Bn) { Bn = N; S.Room = r; } }
 		if (S.Room == INDEX_NONE) { NeverCame(*P, TEXT("no ramp room has a staff door onto the apron")); continue; }
 		for (S.Slot = 0; Staff.ContainsByPredicate([&](const FStaff& O) { return O.Room == S.Room && O.Slot == S.Slot; }); ++S.Slot) {}
 		Staff.Add(MoveTemp(S));
@@ -1010,6 +1027,16 @@ void UStaffPeople::StepOne(FStaff& S, float Dt)
 	{
 		if (!S.bWanted) { S.Role.Reset(); return; }
 		// made in the ramp room behind its shut door, unseen, one at a time, never two in one frame
+		if (CrewOn(S))
+		{
+			// (through the crew section: out of sight just outside the staff entrance, nobody there)
+			const FVector At = CrewSpawn();
+			if (T < NextBody || !LandUnseen(At)) return;
+			if (AADPPeople* P = AADPPeople::Get(GetWorld())) if (P->AnyoneNear(At, 120.f)) return;
+			S.Crew = 1; Body(S);
+			if (!S.A.IsValid()) S.Crew = 0;
+			return;
+		}
 		if (T < NextBody || T < R.NextSpawn || R.Dir >= 2 || PlayerInRoom(R)) return;
 		const float K = ABabylonModel::StaffDoor(DoorOf(R), false);
 		if (K < 0.f)
@@ -1024,15 +1051,23 @@ void UStaffPeople::StepOne(FStaff& S, float Dt)
 		return;
 	}
 	case EState::Out: case EState::Back:
-		if (S.State == EState::Back && !S.bWanted) { S.State = EState::Leave; WayIn(S); return; }
+		if (S.State == EState::Out && S.Crew > 0) { if (CrewStep(S, Dt)) { S.Crew = 0; WayOut(S); } return; }   // (the crew section first, then out of the ramp room)
+		if (S.State == EState::Back && !S.bWanted) { S.State = EState::Leave; WayIn(S); if (CrewOn(S)) S.Crew = 11; return; }
 		if (Walk(S, Dt)) { S.State = EState::Ready; S.Speed = 0.f; }
 		return;
 	case EState::Ready:
-		if (!S.bWanted && SpPlanZ(S.A->GetActorLocation()) > 83.f) { S.State = EState::Leave; WayIn(S); ADP_LOG(TEXT("StaffPeople: %s goes off shift"), *S.Name); return; }
+		if (!S.bWanted && SpPlanZ(S.A->GetActorLocation()) > 83.f)
+		{
+			S.State = EState::Leave; WayIn(S);
+			if (CrewOn(S)) S.Crew = 11;   // (home through the crew section: their locker, then the staff entrance)
+			ADP_LOG(TEXT("StaffPeople: %s goes off shift%s"), *S.Name, S.Crew ? TEXT(" - through the crew section") : TEXT(""));
+			return;
+		}
 		Turn(S, FVector(0.3f, -1.f, 0.f).Rotation().Yaw, Dt);   // (looking out at the stand)
 		return;
 	case EState::Busy: return;   // (whoever claimed them moves them)
 	case EState::Leave:
+		if (S.Crew > 0) { if (CrewStep(S, Dt)) Gone(S); return; }
 		if (!Walk(S, Dt)) return;
 		// (in the room, unseen: the door shut behind them and you not in there)
 		if (PlayerInRoom(R) || ABabylonModel::StaffDoor(DoorOf(R), false) > 0.05f) return;
@@ -1047,8 +1082,8 @@ void UStaffPeople::Body(FStaff& S)
 	FRoom& R = Rooms.IsValidIndex(S.Room) ? Rooms[S.Room] : NoRoom;
 	AADPPeople* P = AADPPeople::Get(GetWorld()); if (!P) return;
 	NextBody = GetWorld()->GetTimeSeconds() + 0.75f; R.NextSpawn = GetWorld()->GetTimeSeconds() + 4.f;
-	const FVector At = S.bLand ? SpFeet(GetWorld(), nullptr, SpLand(SpLandCarX, SpLandCarZ)) : SpPlan(R.X0 + 2.2f, 71.f);
-	AActor* A = P->Spawn(S.Face, At, FVector(0.f, -1.f, 0.f).Rotation().Yaw);   // (its class is in memory already: the load above)
+	const FVector At = S.bLand ? SpFeet(GetWorld(), nullptr, SpLand(SpLandCarX, SpLandCarZ)) : S.Crew > 0 ? CrewSpawn() : SpPlan(R.X0 + 2.2f, 71.f);
+	AActor* A = P->Spawn(S.Face, At, FVector(0.f, -1.f, 0.f).Rotation().Yaw);   // (facing north: into the ramp room, or in at the staff entrance)   // (its class is in memory already: the load above)
 	if (!A) { S.Role.Reset(); return; }
 	A->SetActorLocation(At);
 	Dress(A, S.Look);   // (the look on their card: another of the same face looks different - FADPPerson::Look)
@@ -1061,6 +1096,12 @@ void UStaffPeople::Body(FStaff& S)
 	PaxNav::NoNav(A);
 	S.A = A; S.State = EState::Out; S.Speed = 0.f;
 	if (S.bLand) { LandWayOut(S); ADP_LOG(TEXT("StaffPeople: %s (%s, %s shift%s) comes on duty at the car park - %s"), *S.Name, *S.Role, *S.Shift, S.bCalledIn ? TEXT(", called in") : TEXT(""), *S.Face); return; }
+	if (S.Crew > 0)
+	{
+		CrewLegs(S, 1);
+		ADP_LOG(TEXT("StaffPeople: %s (%s, %s shift%s) comes on duty at the staff entrance - locker %s, then gate %d - %s"), *S.Name, *S.Role, *S.Shift, S.bCalledIn ? TEXT(", called in") : TEXT(""), *S.Locker, R.Gate, *S.Face);
+		return;
+	}
 	EnterDoor(S, 1);
 	WayOut(S);
 	ADP_LOG(TEXT("StaffPeople: %s (%s, %s shift%s) comes on duty at gate %d - %s"), *S.Name, *S.Role, *S.Shift, S.bCalledIn ? TEXT(", called in") : TEXT(""), R.Gate, *S.Face);
@@ -1248,6 +1289,13 @@ bool UStaffPeople::Walk(FStaff& S, float Dt)
 				const float K = ABabylonModel::StaffDoor(DoorOf(R), true);
 				if (K < 0.97f) bGo = false;
 			}
+		}
+		// (a crew-section door on the way: their badge on its reader, through once it stands open)
+		if (bGo && !S.Way[0].Badge.IsZero())
+		{
+			const float K = ABabylonModel::StaffDoor(S.Way[0].Badge, true);
+			if (K < 0.f) CrewSay(TEXT("nobadge"), FString::Printf(TEXT("StaffPeople: no card-reader door at %s on %s's way through the crew section - walks on"), *S.Way[0].Badge.ToCompactString(), *S.Name));
+			else if (K < 0.97f) bGo = false;
 		}
 		// (round the vehicles in the way)
 		const FVector To = bOpenApron && Tugs.IsValid() ? Tugs->Around(Here, S.Way[0].At) : S.Way[0].At;

@@ -59,6 +59,7 @@ bool FTerminalPlan::Load()
 		const TSharedPtr<FJsonObject> O = V->AsObject();
 		FPlanRoom R;
 		R.Id = Str(O, TEXT("id")); R.Name = Str(O, TEXT("name")); R.Kind = Str(O, TEXT("kind")); R.Glass = Str(O, TEXT("glass"));
+		R.bStaffOnly = R.Id.StartsWith(TEXT("F1-CREW-")) || R.Id.StartsWith(TEXT("F2-CREW-")) || (O->HasTypedField<EJson::Boolean>(TEXT("staffOnly")) && O->GetBoolField(TEXT("staffOnly")));
 		R.Floor = int32(Num(O, TEXT("f"), 1));
 		R.X0 = Num(O, TEXT("x0")); R.Z0 = Num(O, TEXT("z0")); R.X1 = Num(O, TEXT("x1")); R.Z1 = Num(O, TEXT("z1"));
 		Rooms.Add(R);

@@ -1274,3 +1274,11 @@ Not built yet: reversing into the bays, the crew getting out again, hired fire p
 - A DriverPose handed pose that jumps more than 15 deg (or 600 deg/s) on any bone in one frame: eased.
 - Body yaw jumping more than 10 deg (or 540 deg/s) in one frame without a big move: shown as a smooth turn on the root.
 - Twist (shoulder turn) eased in the proxy. The ease goes under the idle movement, grip, hand and feet IK (unchanged).
+
+## C4a - on and off duty through the crew section (to-do 406, 2026-12-05)
+- One locker each (FADPPerson.Locker, saved with the career): GROUND rooms for the apron roles, CABIN for captain/fo/fa, CLEAN for cleaning/catering/security; -M/-F by person; lowest free number; full room logged (StaffShift.cpp GiveLockers).
+- On duty (StaffShift.cpp CrewStep 1-5): spawned unseen outside D-F1-CREW-ENTRY, badge door, badge gate (hand IK on the reader, flaps open), corridor, changing-room door (badge), locker door opened by IK hand, 5 s change behind it, shut by hand; pilots/cabin to the briefing room (20 s), others up the spine, crew apron door, baggage hall lane z 53.6, their ramp room's baghall door (rooms 1-4 only), then the ramp room's old way out.
+- Off duty (CrewStep 11-16): the same backwards; gone unseen outside the entrance.
+- Furniture doors: every F1-CREW-*/DOOR and badge-gate FLAP is a hinged door (BabylonModel bFurn; FurnDoor/FurnDoorHold/FurnDoorOpen); E/X works on them; the closer never shuts on someone in the way.
+- Staff-only: FPlanRoom.bStaffOnly (F1-/F2-CREW-* or "staffOnly"); PaxNav leaves them out.
+- Not yet: civilian clothes/coat assets (logged once per face), staff using WCs/showers/benches, flight crews (PaxCrew, not hired StaffPeople) through the section - C4b.

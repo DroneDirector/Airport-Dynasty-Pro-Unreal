@@ -127,7 +127,7 @@ private:
 	struct FPart { FTransform Base, Parent; TArray<FInst> Inst; float Slide = 0; float Swing = 0; bool bSpin = false; USceneComponent* Sticker = nullptr; FTransform StickerRel; float LastE = -1.f, LastSpin = -1e9f; FTransform LastParent; };   // (Last*: perf 11-29, a part left where it is is not re-sent)
 	// (owner's door rule, 2026-11-12 / to-do 20: only sliding doors open by themselves; every other door with the use key
 	// E / X, shown in the Buttons panel, and a door closer pulls it shut 4 s after you've gone)
-	struct FDoor { FString Id; FVector At; float Reach = 2.6f; float K = 0; TArray<FPart> Parts; bool bSpin = false; bool bSlide = false; bool bOpen = false; float Away = 0.f; bool bPax = false; bool bHand = false; int32 JwGate = 0; int32 JwIx = -2; FVector AtW = FVector::ZeroVector; };   // bPax: a sliding door passengers use (AtW: where, world)
+	struct FDoor { FString Id; FVector At; float Reach = 2.6f; float K = 0; TArray<FPart> Parts; bool bSpin = false; bool bSlide = false; bool bOpen = false; float Away = 0.f; bool bPax = false; bool bHand = false; bool bFurn = false; FVector HandleW = FVector::ZeroVector; int32 JwGate = 0; int32 JwIx = -2; FVector AtW = FVector::ZeroVector; };   // bPax: a sliding door passengers use (AtW: where, world)
 	/** A gate's jetway door: is its jetway (the one whose rotunda is right outside it; JwIx, found once) docked at an aircraft now? */
 	bool JetwayDocked(FDoor& D);
 	/** The no-smoking sticker on an entrance door's sliding leaf (owner, 2026-11-12): a small square on the glass at eye
@@ -151,6 +151,14 @@ public:
 	static bool StaffDoorHold(const FVector& World, float K);
 	/** Where a point on that door's leaf (given where it is with the door shut, world) is now, and how far it is open. */
 	static bool StaffDoorPoint(const FVector& World, const FVector& RestPoint, FVector& Now, float& K);
+	/** The crew section's furniture doors (to-do 406 C4a: a locker's, a shower's or a WC's door, the badge gate's flaps -
+	 *  nodes F1-CREW-.../DOOR and .../FLAP-W/-E), found by their exact node name. Where its hinge is (world), where its
+	 *  handle is now (world, moved with the leaf) and how far it is open. False: no such door in any model. */
+	static bool FurnDoor(const FString& Id, FVector& HingeW, FVector& HandleW, float& K);
+	/** That furniture door moved by a hand on its handle: put at K (0..1) this frame (left alone by its closer while held). */
+	static bool FurnDoorHold(const FString& Id, float K);
+	/** That furniture door opened (a badge gate's flap after the badge tap) or let go to its closer; how far it is open, -1: none. */
+	static float FurnDoorOpen(const FString& Id, bool bOpen);
 	/** For the -UIDoorRule test: a hinged door's place (world) and how many doors slide / swing. */
 	static bool TestHingedDoor(FVector& At, int32& NSlide, int32& NHinged);
 	/** The passengers' sliding doors (entrances, arrivals, security, into the airside lobby) opened now: the walkers' map

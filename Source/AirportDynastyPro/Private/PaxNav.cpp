@@ -430,9 +430,14 @@ void PaxNav::Start(UWorld* W, const FTerminalPlan& Plan, const FBox& Landside)
 		// (the east side, part 1: its entrances, the halls behind them and the link - its other rooms have no doors yet)
 		TEXT("F1-ENTR-EAST1"), TEXT("F1-ENTR-EAST2"), TEXT("F1-ENTR-EAST3"), TEXT("F1-ENTR-EAST4"), TEXT("F1-LINK"), TEXT("F1-EAST-HALL"), TEXT("F1-PROMENADE"), TEXT("F1-COACH-STATION"),
 		TEXT("F2-LANDING"), TEXT("F2-LINK"), TEXT("F2-FOOD"), TEXT("F2-TAXFREE"), TEXT("F2-WALK") };
+	int32 StaffOnly = 0;
 	for (const FPlanRoom& R : Plan.Rooms)
+	{
+		if (R.bStaffOnly) { ++StaffOnly; continue; }   // (the crew section, to-do 406: staff only - never a passenger's way, whatever its kind)
 		if (R.Kind != TEXT("empty") && (Ids.Contains(R.Id) || R.Kind == TEXT("gate2") || R.Kind == TEXT("eatery")))
 			Area(R.Floor, R.X0, R.Z0, R.X1, R.Z1, 0.6f);
+	}
+	ADP_LOG(TEXT("PaxNav: %d staff-only crew rooms left out of the passengers' walkable areas"), StaffOnly);
 	Area(2, 0.f, 8.f, 16.f, 30.f, 0.6f);      // (Floor 2 over the escalators' top: off the landing to the link)
 	Area(1, -82.f, -1.f, 0.f, 52.f, 0.6f);    // (the baggage claim wing - not in the plan file yet - with its belts and the arrivals escalators' foot)
 	// the landside: the pavement in front of the terminal (the arrivals' doors to the departures' entrances) and the car

@@ -132,7 +132,7 @@ protected:
 
 private:
 	enum class EState : uint8 { Load, Wait, Out, Back, Ready, Busy, Leave };   // loading the body; waiting for the room; out of the door; walking back after a job; free; at a job; going home
-	struct FLeg { FVector At; bool bDoor = false; };   // (bDoor: the way to this point goes through the ramp room's door)
+	struct FLeg { FVector At; bool bDoor = false; FVector Badge = FVector::ZeroVector; };   // (Badge: a crew-section card-reader door on the way to this point - its middle; opened by their badge, walked through once it stands open)   // (bDoor: the way to this point goes through the ramp room's door)
 	struct FStaff
 	{
 		FString Id, Name, Role, Face, Shift, Job;
@@ -146,8 +146,11 @@ private:
 		TArray<FLeg> Way;
 		int32 Room = INDEX_NONE, Slot = INDEX_NONE; int32 Idle = 0;   // (Idle: claimed but at no job, looked at every 2 s)
 		float Speed = 0.f, BlockedT = 0.f, SideT = 0.f; FVector SideDir = FVector::ZeroVector;
+		// the crew section (to-do 406 C4a, StaffShift.cpp): their locker, where they are in the shift-start / shift-end chain
+		// (0: not in it), a step within that place (the locker door, the badge gate), its timer and the reaching hand's weight
+		FString Locker; int8 Crew = 0, Sub = 0; float CrewT = 0.f, CrewK = 0.f, HandW = 0.f;
 	};
-	struct FRoom { int32 Gate = 0; float X0 = 0.f; int8 Dir = 0; int32 Inside = 0; float NextSpawn = 0.f; bool bNoDoor = false; };   // Dir: people going out (1) / in (2) through its one door now
+	struct FRoom { float BagX = 0.f; int32 Gate = 0; float X0 = 0.f; int8 Dir = 0; int32 Inside = 0; float NextSpawn = 0.f; bool bNoDoor = false; };   // Dir: people going out (1) / in (2) through its one door now
 	TArray<FStaff> Staff;
 	struct FAsk { FString Key, What, Role, Why; EStaffTask Task = EStaffTask::Gpu; int32 Need = 0; FDateTime When, Since; double Last = 0.0; };
 	TArray<FAsk> Asks;                       // the jobs that wait, the earliest departure first
@@ -169,6 +172,24 @@ private:
 	TWeakObjectPtr<ATugs> Tugs;
 
 	void FindRooms();
+	// the crew section (to-do 406 C4a, StaffShift.cpp): one locker each, kept in their record; on and off duty through the
+	// staff entrance, the badge gate, their changing room and locker (its door by hand) - then the briefing room or the job
+	bool bCrew = false;                      // the plan has the crew section (its entrance and its apron door)
+	TMap<FString, float> ChgX;               // changing room (F1-CREW-CHG-<name>) -> its door's x off the corridor
+	mutable TSet<FString> SaidCrew;                // (warnings said once)
+	void GiveLockers(FADPWorld& W);
+	static FString LockerRoom(const FString& Role, bool bWoman);
+	bool CrewOn(const FStaff& S) const;
+	FVector CrewSpawn() const;
+	/** One step of their way through the crew section; true when that part of the chain is over (on duty: at their ramp
+	 *  room, ready for its way out; off duty: gone home). */
+	bool CrewStep(FStaff& S, float Dt);
+	bool AtLocker(FStaff& S, float Dt);
+	bool AtGate(FStaff& S, float Dt);
+	void CrewHand(FStaff& S, float Dt, bool bOn, const FVector& At, const FVector& Palm, const FVector& Fingers);
+	void LockerLegs(FStaff& S, bool bIn) const;
+	void CrewLegs(FStaff& S, int32 Part) const;
+	void CrewSay(const FString& Key, const FString& Text) const;
 	void Roster(FADPWorld& W, const FDateTime& Now);
 	void GiveShift(FADPWorld& W, const FString& Id) const;
 	void GiveFace(FADPWorld& W, const FString& Id);

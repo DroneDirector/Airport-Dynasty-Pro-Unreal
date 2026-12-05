@@ -12,6 +12,7 @@ struct FPlanRoom
 	int32 Floor = 1;
 	float X0 = 0, Z0 = 0, X1 = 0, Z1 = 0;
 	FString Glass; // sides that are glass: any of n s w e
+	bool bStaffOnly = false; // crew rooms (to-do 406): staff only, never on the passengers' paths (PaxNav skips them)
 };
 
 struct FPlanDoor

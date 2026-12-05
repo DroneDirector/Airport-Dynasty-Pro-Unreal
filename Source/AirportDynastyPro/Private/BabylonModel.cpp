@@ -351,6 +351,39 @@ bool ABabylonModel::Place(const FString& Name)
 			{ const int32 Gn = FCString::Atoi(*Door.Id.Mid(10)); if (Gn > 0 && Gn <= 32) { Door.JwGate = Gn; GateDoorK[Gn] = 0.f; } }
 			if (Door.Parts.Num()) Doors.Add(MoveTemp(Door));
 		}
+		// the crew section's furniture doors (to-do 406 C4a, Art/CrewArea/crew_furnish.py): every locker door, shower and WC
+		// door (.../DOOR, pivot on its hinge) and the badge gate's glass flaps (.../FLAP-W/-E) - doors on hinges like the
+		// others (E / X, the closer, never shut on anyone in the way), small reach; staff open and shut them by hand (FurnDoor*)
+		int32 Furn = 0;
+		for (int32 D = 0; D < Nodes.Num(); ++D)
+		{
+			const FString N = NameOf(D);
+			if (!NodeInTree[D] || !N.StartsWith(TEXT("F1-CREW-")) || !(N.EndsWith(TEXT("/DOOR")) || N.Contains(TEXT("/FLAP-")))) continue;
+			FPart P = MakePart(D);
+			if (!P.Inst.Num()) { ADP_WARN(TEXT("Crew section: furniture door %s has no mesh under it - left fixed"), *N); continue; }
+			const bool bFlap = N.Contains(TEXT("/FLAP-")), bLocker = N.Contains(TEXT("/LOCKER-"));
+			// the leaf's middle, shut (model space): from its meshes' bounds
+			FBox Leaf(ForceInit);
+			for (const FInst& I : P.Inst)
+				if (const UStaticMesh* Sm = I.K ? I.K->GetStaticMesh() : nullptr)
+					Leaf += Sm->GetBoundingBox().TransformBy(I.Rel * NodeWorld[D]);
+			const FVector Hinge = NodeWorld[D].GetLocation(), Mid = Leaf.IsValid ? Leaf.GetCenter() : Hinge;
+			// it opens away from what it closes (the locker's body, the cubicle, the gate's post: its parent's origin)
+			const FVector Body = NodeParent[D] != INDEX_NONE ? NodeWorld[NodeParent[D]].GetLocation() : Hinge;
+			const float Turn = bFlap ? 1.4f : (bLocker ? 1.75f : 1.5f);
+			auto MidAt = [&](float Sw) { FTransform L = P.Base; L.SetRotation(L.GetRotation() * FQuat(FVector::UpVector, Sw)); return (L * P.Parent).TransformPosition(NodeWorld[D].InverseTransformPosition(Mid)); };
+			P.Swing = FVector::DistSquared2D(MidAt(Turn), Body) >= FVector::DistSquared2D(MidAt(-Turn), Body) ? Turn : -Turn;
+			FDoor Door;
+			Door.Id = N; Door.At = Hinge; Door.Reach = bFlap ? 1.f : 0.6f; Door.bFurn = true;
+			// the handle: on the leaf's far edge from the hinge, at its middle's height
+			FVector H = Hinge + (Mid - Hinge).GetSafeNormal2D() * FMath::Max(10.f, 1.75f * float(FVector::Dist2D(Mid, Hinge)));
+			H.Z = bFlap ? Hinge.Z + 90.f : Mid.Z;
+			const FTransform Rt = Root->GetComponentTransform();
+			Door.AtW = Rt.TransformPosition(Door.At); Door.HandleW = Rt.TransformPosition(H);
+			Door.Parts.Add(MoveTemp(P));
+			Doors.Add(MoveTemp(Door)); ++Furn;
+		}
+		if (Furn) ADP_LOG(TEXT("Babylon model %s: %d crew-section furniture doors (lockers, showers, WCs, badge-gate flaps)"), *Name, Furn);
 		ADP_LOG(TEXT("Babylon model %s: %d doors that move"), *Name, Doors.Num());
 		if (Doors.Num()) AllModels.AddUnique(this);   // (its hinged doors open with E / X: UseDoor)
 		// the gate screens (nodes M-F<floor>-G<gate>): their face ("scr"), each its own mesh, for the live gate pictures
@@ -1675,7 +1708,7 @@ float ABabylonModel::StaffDoor(const FVector& World, bool bOpen)
 		if (ABabylonModel* M = W.Get())
 			for (FDoor& D : M->Doors)
 			{
-				if (D.bSlide || D.bSpin || FMath::Abs(D.AtW.Z - World.Z) > 150.f || FVector::DistSquared2D(D.AtW, World) > FMath::Square(200.f)) continue;
+				if (D.bSlide || D.bSpin || D.bFurn || FMath::Abs(D.AtW.Z - World.Z) > 150.f || FVector::DistSquared2D(D.AtW, World) > FMath::Square(200.f)) continue;
 				if (bOpen) { D.bOpen = true; D.Away = 0.f; }
 				return D.K;
 			}
@@ -1687,7 +1720,7 @@ void ABabylonModel::StaffDoorShut(const FVector& World)
 	for (const TWeakObjectPtr<ABabylonModel>& W : AllModels)
 		if (ABabylonModel* M = W.Get())
 			for (FDoor& D : M->Doors)
-				if (!D.bSlide && !D.bSpin && FMath::Abs(D.AtW.Z - World.Z) <= 150.f && FVector::DistSquared2D(D.AtW, World) <= FMath::Square(200.f)) { D.bOpen = false; return; }
+				if (!D.bSlide && !D.bSpin && !D.bFurn && FMath::Abs(D.AtW.Z - World.Z) <= 150.f && FVector::DistSquared2D(D.AtW, World) <= FMath::Square(200.f)) { D.bOpen = false; return; }
 }
 
 namespace
@@ -1704,7 +1737,7 @@ bool ABabylonModel::StaffDoorHold(const FVector& World, float K)
 		if (ABabylonModel* M = W.Get())
 			for (FDoor& D : M->Doors)
 			{
-				if (D.bSlide || D.bSpin || !IsStaffDoorAt(D.AtW, World)) continue;
+				if (D.bSlide || D.bSpin || D.bFurn || !IsStaffDoorAt(D.AtW, World)) continue;
 				D.K = FMath::Clamp(K, 0.f, 1.f); D.bOpen = D.K > 0.02f; D.Away = 0.f; D.bHand = true;
 				const float E = D.K * D.K * (3 - 2 * D.K);
 				for (FPart& Part : D.Parts) M->MovePart(Part, E, 0);
@@ -1719,7 +1752,7 @@ bool ABabylonModel::StaffDoorPoint(const FVector& World, const FVector& RestPoin
 		if (ABabylonModel* M = W.Get())
 			for (FDoor& D : M->Doors)
 			{
-				if (D.bSlide || D.bSpin || !IsStaffDoorAt(D.AtW, World)) continue;
+				if (D.bSlide || D.bSpin || D.bFurn || !IsStaffDoorAt(D.AtW, World)) continue;
 				K = D.K; Now = RestPoint;
 				// (the swinging leaf: the part that turns, in its instances' component frame)
 				for (const FPart& P : D.Parts)
@@ -1734,6 +1767,53 @@ bool ABabylonModel::StaffDoorPoint(const FVector& World, const FVector& RestPoin
 				return true;
 			}
 	return false;
+}
+
+bool ABabylonModel::FurnDoor(const FString& Id, FVector& HingeW, FVector& HandleW, float& K)
+{
+	for (const TWeakObjectPtr<ABabylonModel>& W : AllModels)
+		if (ABabylonModel* M = W.Get())
+			for (const FDoor& D : M->Doors)
+			{
+				if (!D.bFurn || D.Id != Id) continue;
+				HingeW = D.AtW; K = D.K; HandleW = D.HandleW;
+				// (the handle carried round with the leaf: turned about the hinge by the leaf's eased swing)
+				if (D.Parts.Num())
+				{
+					const float E = D.K * D.K * (3 - 2 * D.K);
+					HandleW = D.AtW + FQuat(M->Root->GetComponentTransform().GetRotation().RotateVector(FVector::UpVector), D.Parts[0].Swing * E).RotateVector(D.HandleW - D.AtW);
+				}
+				return true;
+			}
+	return false;
+}
+
+bool ABabylonModel::FurnDoorHold(const FString& Id, float K)
+{
+	for (const TWeakObjectPtr<ABabylonModel>& W : AllModels)
+		if (ABabylonModel* M = W.Get())
+			for (FDoor& D : M->Doors)
+			{
+				if (!D.bFurn || D.Id != Id) continue;
+				D.K = FMath::Clamp(K, 0.f, 1.f); D.bOpen = D.K > 0.02f; D.Away = 0.f; D.bHand = true;
+				const float E = D.K * D.K * (3 - 2 * D.K);
+				for (FPart& Part : D.Parts) M->MovePart(Part, E, 0);
+				return true;
+			}
+	return false;
+}
+
+float ABabylonModel::FurnDoorOpen(const FString& Id, bool bOpen)
+{
+	for (const TWeakObjectPtr<ABabylonModel>& W : AllModels)
+		if (ABabylonModel* M = W.Get())
+			for (FDoor& D : M->Doors)
+			{
+				if (!D.bFurn || D.Id != Id) continue;
+				if (bOpen) { D.bOpen = true; D.Away = 0.f; }
+				return D.K;
+			}
+	return -1.f;
 }
 
 bool ABabylonModel::UseDoor(const APawn* Me)
