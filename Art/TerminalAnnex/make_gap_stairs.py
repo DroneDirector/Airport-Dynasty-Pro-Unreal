@@ -116,9 +116,16 @@ def stair():
     radial_box(S, LAND - math.radians(0.6), 0.30, R_HOLE + 0.10, 0.06, F2, F2 + 0.06, 'MI_T_steel', sides=('top', 'in', 'out', 'neg', 'pos'))
     radial_box(G, LAND - math.radians(0.6), 0.32, R_HOLE + 0.08, 0.016, F2 + 0.04, F2 + 1.025, 'MI_T_glass')
     tube(S, [add((0, F2 + 1.05, 0), RAD(LAND - math.radians(0.6)), r) for r in (0.30, R_HOLE + 0.06)], 0.025, 'MI_T_steel')
-    # the stair's glass ribbon (frameless, 20 mm) and its handrail, bottom tread to the landing
-    GA = arcs(A_START, A_TOP, 0.5 * STEP)
-    bot = lambda a: max(pitch(a) - 0.25, F0 + 0.02); tp = lambda a: pitch(a) + 0.925
+    # the stair's glass ribbon (frameless, 20 mm) and its handrail, bottom tread to the landing.
+    # (2026-12-05: the ribbon's foot was only 0.25 below the nosing - level with the ribs' undersides - and clear glass has no
+    #  edge you can see: from the F1 floor the upper turn's tread ends looked open where the ribbon runs edge-on to you or hides
+    #  above the treads. The glass now reaches 0.42 below the nosing, past the steel pans and ribs, and sits in a steel shoe
+    #  channel along its whole foot: a solid steel line under every tread end, seen from below, from inside and from outside.
+    #  It stops at the steel cheek by the landing instead of running through it.)
+    G_END = A_TOP - math.radians(0.42)
+    GA = arcs(A_START, G_END - math.radians(0.1), 0.5 * STEP)        # the glass ends 5 mm inside its shoe's end caps
+    SA = arcs(A_START - math.radians(0.1), G_END, 0.5 * STEP)
+    bot = lambda a: max(pitch(a) - 0.42, F0 + 0.013); tp = lambda a: pitch(a) + 0.925
     ri, ro = 3.16, 3.18
     for a, b in zip(GA, GA[1:]):
         mid = 0.5 * (a + b)
@@ -128,6 +135,18 @@ def stair():
         qf(G, [P3(ri, a, bot(a)), P3(ri, b, bot(b)), P3(ro, b, bot(b)), P3(ro, a, bot(a))], 'MI_T_glass', (0, -1, 0))
     for a, d in ((GA[0], -1), (GA[-1], 1)):
         qf(G, [P3(ri, a, bot(a)), P3(ro, a, bot(a)), P3(ro, a, tp(a)), P3(ri, a, tp(a))], 'MI_T_glass', add((0, 0, 0), TAN(a), d))
+    # the shoe: a 40 x 62 mm steel channel (10 mm walls) the glass foot sits in, following the pitch, capped at both ends
+    sb = lambda a: bot(a) - 0.012; st = lambda a: bot(a) + 0.05
+    rs0, rs1 = 3.15, 3.19
+    for a, b in zip(SA, SA[1:]):
+        mid = 0.5 * (a + b)
+        qf(S, [P3(rs1, a, sb(a)), P3(rs1, b, sb(b)), P3(rs1, b, st(b)), P3(rs1, a, st(a))], 'MI_T_steel', RAD(mid))
+        qf(S, [P3(rs0, a, sb(a)), P3(rs0, a, st(a)), P3(rs0, b, st(b)), P3(rs0, b, sb(b))], 'MI_T_steel', add((0, 0, 0), RAD(mid), -1))
+        qf(S, [P3(rs0, a, sb(a)), P3(rs0, b, sb(b)), P3(rs1, b, sb(b)), P3(rs1, a, sb(a))], 'MI_T_steel', (0, -1, 0))
+        for r0, r1 in ((rs0, ri), (ro, rs1)):           # the channel's two lips beside the glass
+            qf(S, [P3(r0, a, st(a)), P3(r1, a, st(a)), P3(r1, b, st(b)), P3(r0, b, st(b))], 'MI_T_steel', (0, 1, 0))
+    for a, d in ((SA[0], -1), (SA[-1], 1)):
+        qf(S, [P3(rs0, a, sb(a)), P3(rs1, a, sb(a)), P3(rs1, a, st(a)), P3(rs0, a, st(a))], 'MI_T_steel', add((0, 0, 0), TAN(a), d))
     HA = arcs(A_START, A_TOP + math.radians(1.5), math.radians(3.0))
     tube(S, [P3(3.17, a, pitch(min(a, A_TOP)) + 0.95) for a in HA], 0.025, 'MI_T_steel')
     # the F2 well's guard, 37.5 .. 360 deg: steel shoe on the slab, glass, handrail
