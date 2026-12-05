@@ -40,7 +40,7 @@ def entries():
         lo = 'F1-GATE-17' if n == 'N7' else 'F1-GAP-' + n
         hi = 'F2-GAP-' + n
         out.append({'id': 'S-' + n, 'kind': 'stair', 'from': lo, 'to': hi, 'staff': False, 'path': spiral(cx, cz)})
-        lifts = [(333.62, 69.7), (333.62, 72.5)] if n == 'N7' else [(x1 - 4.3, 69.8), (x1 - 1.5, 69.8)]
+        lifts = [(x1 - 1.5, 69.7), (x1 - 1.5, 72.5)]     # (all six along the east wall since 2026-12-05)
         for j, (x, z) in enumerate(lifts):
             out.append({'id': 'L-%s-%d' % (n, j + 1), 'kind': 'lift', 'from': lo, 'to': hi, 'staff': False,
                         'path': [[r3(x), F1, r3(z)], [r3(x), F2, r3(z)]]})

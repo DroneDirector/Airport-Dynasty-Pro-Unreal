@@ -24,7 +24,7 @@ for _g, (_x0, _x1) in GAPG.GAPS.items():
     for _part in ('SOLID', 'GLASS'):
         add('F1', 'F1-GAP-%s/STAIR-%s' % (_g, _part), 'gap_spiral_%s' % _part.lower())
         N[-1]['translation'] = [-_c[1], 0.0, _c[2]]
-    add('F1', 'F1-GAP-%s/LIFTS' % _g, 'gap_lifts_side' if _g == 'N7' else 'gap_lifts_pair')
+    add('F1', 'F1-GAP-%s/LIFTS' % _g, 'gap_lifts_side')     # (N1-N5 too since 2026-12-05: their F2 walkway door needs the back wall)
     N[-1]['translation'] = [-_x1, 0.0, GAPG.ZB]
     _xs = [_x0 + (_x1 - _x0) * (k + 0.5) / 3 for k in range(3)]
     for _fl, _y, _zs in (('F1', 5.33, (70.5, 74.0, 77.55)), ('F2', 11.33, (70.5, 74.5, 78.3, 81.3))):

@@ -28,11 +28,13 @@ STAIR_R = 3.3
 def holes(name):
     """('circle', cx, cz, r) and ('rect', x0, x1, z0, z1) for the stairwell and the two lift shafts (plan metres)."""
     x0, x1 = GAPS[name]; W = x1 - x0
+    # (2026-12-05: N1-N5's lifts moved from the back wall to the east wall like N7's, one behind the other, so the Floor 2
+    #  doorway from the gate walkway opens between the stair and the lifts - before, the pair along the back wall left
+    #  0.5 m past the stairwell and Floor 2 had no way in: the walk-out gates 5, 6, 7, 10 and 12 had no passenger route)
+    lifts = [('rect', x1 - 2.8, x1 - 0.2, ZB + 0.3, ZB + 2.9), ('rect', x1 - 2.8, x1 - 0.2, ZB + 3.1, ZB + 5.7)]
     if name == 'N7':
-        return [('circle', x0 + 3.5, ZB + 5.0, STAIR_R), ('rect', x1 - 2.8, x1 - 0.2, ZB + 0.3, ZB + 2.9),
-                ('rect', x1 - 2.8, x1 - 0.2, ZB + 3.1, ZB + 5.7)]
-    return [('circle', x0 + 3.75, ZB + 5.4, STAIR_R), ('rect', x1 - 5.6, x1 - 3.0, ZB + 0.3, ZB + 3.1),
-            ('rect', x1 - 2.8, x1 - 0.2, ZB + 0.3, ZB + 3.1)]
+        return [('circle', x0 + 3.5, ZB + 5.0, STAIR_R)] + lifts
+    return [('circle', x0 + 3.75, ZB + 5.4, STAIR_R)] + lifts
 
 
 def lean_z(y): return ZG + LEAN * y
@@ -74,6 +76,8 @@ def doors(name):
         out.append(('B', 331.25, 1.8, 2.5, F2Y, 'slide', 'F2-WALK', 2))
         b = apron_bay(name); out.append(('A', (b[2] + b[3]) / 2, 2.4, 2.7, 0.0, 'slide', 'APRON', 1))
     out.append(('R', RAMP_Z, 1.2, 2.25, 0.0, 'secure', RAMP_NEXT[name], 1))      # (last: the other doors keep their ids)
+    if name != 'N7':    # (2026-12-05) the passengers' way in from the gate walkway, as N7's: down the stair or the lifts to
+        out.append(('B', round(x1 - 4.1, 2), 1.8, 2.5, F2Y, 'slide', 'F2-WALK', 2))     # the walk-out gate (id ...-4)
     return out
 
 
@@ -201,7 +205,7 @@ if bpy is not None and __name__ == '__main__':
         slab(S, name, a, b)
         S.box(a, b, F2Y - 0.15, F2Y, ZV, ZV + 0.012, 'MI_T_steel', sides=('+y', '+z'))      # the void's fascia lip
         # its guard: 1.1 m glass balustrade with a steel handrail (the void's edge is never open)
-        G.box(a, b, F2Y, F2Y + 1.02, ZV - 0.05, ZV - 0.03, 'MI_T_glass', sides=('-z', '+z', '+y'))
+        G.box(a, b, F2Y, F2Y + 1.02, ZV - 0.05, ZV - 0.03, 'MI_T_glass', sides=('-z', '+z'))   # (its top inside the rail's shoe: no face there, it fought the rail's underside)
         S.box(a, b, F2Y + 1.02, F2Y + 1.10, ZV - 0.08, ZV, 'MI_T_steel', sides=('-y', '+y', '-z', '+z'))
         # the roof: soffit, the flat top, the overhang with its white fascia
         S.box(x0, x1, F2CEIL, ROOF, ZB, ZG, 'MI_T_offwhite', sides=('-y',))
