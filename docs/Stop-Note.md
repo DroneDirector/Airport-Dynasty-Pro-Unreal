@@ -156,6 +156,8 @@ against the collar in side view (not checked in game). Nothing run in the game.
   heavy 777 departures cross RWY 2 and use RWY 1 (4 km); lighter ones take off on RWY 2. Taxiways/stands code E+.
   A320/A321/A350 on RWY 2: all land on it; A320 + A321 take off on it (only a full A321XLR on a hot day -> RWY 1);
   A350 takes off on it for short/medium flights, full-weight long-haul A350 -> RWY 1. Runway picked per flight weight.
+  Owner 12-05 taxiway change: the west B->C link at the runway end is REMOVED; the new B->C link sits at plan
+  x -1290 (his red line, ~500 m in from the west end). RWY 2 end connectors C->RWY2->D stay. Owner: "other than that, go ahead".
 - 12-05: after a belly landing, mechanics REPAINT the scraped sections (only where paint came off: the scrape state is
   kept on the aircraft by 397's BellyLanding code). The player can do it too as "mechanic for a day", like the other jobs.
   (The scrape itself is part of 397 and is being built now.)

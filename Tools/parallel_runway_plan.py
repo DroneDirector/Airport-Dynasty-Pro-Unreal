@@ -55,7 +55,10 @@ rect(RX0,y2-30,RX1,y2+30,NEW)
 text(RX0+40,y2-80,'NEW RWY 2: %s x 60 m, code F (A380 / 747-8)'%format(int(RX1-RX0),','),(140,255,170),fb)
 yC=y2-180;line([[RX0+75,yC],[RX1-75,yC]],(140,255,170,230),25);text(RX0+300,yC-60,'new twy C (180 m from RWY 2)',(140,255,170))
 yD=y2+180;line([[RX0+75,yD],[RX1-75,yD]],(140,255,170,230),25);text(RX0+300,yD+20,'new twy D',(140,255,170))
-for xl in (max(RX0+20,-1899),81,min(RX1-20,2061)): line([[xl,906],[xl,yD]],(140,255,170,200),25)
+WL=float(sys.argv[10]) if len(sys.argv)>10 else max(RX0+20,-1899)
+for xl in (WL,81,min(RX1-20,2061)): line([[xl,906],[xl,yC]],(140,255,170,200),25)
+for xl in (RX0+20,81,min(RX1-20,2061)): line([[xl,yC],[xl,yD]],(140,255,170,200),25)
+if len(sys.argv)>10: text(WL+30,(906+yC)/2,'new link (owner 12-05)',(140,255,170))
 off=yD+85-1066  # cargo block moved: apron starts 85 m past twy D
 for a in F['aprons']:
   if a['id']!='APRON-T': rect(a['x0']+CDX,a['y0']+off,a['x1']+CDX,a['y1']+off,(80,230,120,90),(140,255,170),2)
