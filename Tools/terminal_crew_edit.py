@@ -44,17 +44,8 @@ def _grid(x0, x1, z0, z1, nx, nz):
     return [(x0 + (x1 - x0) * (i + 0.5) / nx, z0 + (z1 - z0) * (j + 0.5) / nz) for i in range(nx) for j in range(nz)]
 
 
-_LAMPS = [('F1-CREW-ENTRY', 1, 5.33, _grid(CREW.XW, CREW.XC, CREW.ZS, CREW.ZC0, 3, 2)),
-          ('F1-CREW-STORE', 1, 5.33, _grid(CREW.XR, CREW.XE, CREW.ZS, CREW.ZC0, 2, 1)),
-          ('F1-CREW-CORRIDOR', 1, 5.33, [(-238.0 + 5.0 * i, 19.5) for i in range(12)]),
-          ('F1-CREW-SPINE', 1, 5.33, [(-231.6, z) for z in (25.0, 31.0, 37.0, 43.0, 49.0)]),
-          ('F1-CREW-BRIEFING', 1, 5.33, _grid(CREW.XW, CREW.XS0, CREW.ZC1, CREW.ZK, 2, 3)),
-          ('F1-CREW-CORE', 1, 5.33, [(-240.2, 40.0), (-239.0, 44.6), (-235.5, 44.6), (-240.3, 50.4)]),
-          ('F1-CREW-LOUNGE', 1, 5.33, _grid(CREW.XS1, CREW.XK, CREW.ZC1, CREW.ZN, 6, 6)),
-          ('F1-CREW-KITCHEN', 1, 5.33, _grid(CREW.XK, CREW.XR, CREW.ZC1, CREW.ZN, 1, 5)),
-          ('F1-CREW-REST', 1, 3.13, _grid(CREW.XR, CREW.XE, CREW.ZL, CREW.ZN, 2, 2) + [(-189.1, 22.5), (-183.1, 22.5)]),
-          ('F2-CREW-LOBBY', 2, 11.33, [(-237.0, 40.0), (-237.0, 45.0), (-240.0, 50.4)])]
-_LAMPS += [('F1-CREW-CHG-' + CREW.CR_NAMES[k], 1, 5.33, _grid(*CREW.changing(k), CREW.ZS, CREW.ZC0, 1, 2)) for k in range(6)]
+# to-do 406 C3b: the lamps sit in the suspended ceilings (crew_geom.LAMPS: on the 600 mm tile grid at CEIL)
+_LAMPS = list(CREW.LAMPS)
 for _room, _f, _y, _pts in _LAMPS:
     _k = 0
     for _x, _z in _pts:
@@ -67,6 +58,7 @@ for _room, _f, _y, _pts in _LAMPS:
 
 # the doors (crew_geom.DOORS: the same table cut the openings and puts them on the plan)
 for (_id, _f, _x, _z, _along, _w, _h, _typ, _a, _b) in CREW.DOORS:
+    if _typ == 'open': continue                                          # (a plain opening: no leaf)
     _src, _w0, _h0 = ('D-F1-RAMP-1-1', 2.0, 2.25) if _typ == 'secure' else ('D-F1-GATE-5-1', 2.4, 2.7)
     if abs(_z - CREW.ZS) < 0.01: _z = CREW.ZS - 0.07                    # (in the middle of the outer wall: cedar + concrete)
     gap_door(_src, _w0, _h0, _id, 'F%d' % _f, _x, (CREW.F2 + 0.01) if _f == 2 else 0.0, _z, _w, _h, _along == 'z')

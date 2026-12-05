@@ -86,15 +86,35 @@ def _seat(name, asset, l, yaw, sit, back, kids=()):
                                                                         dict(name='BackIK', asset=None, l=back, yaw=0)])
 
 
+def _chairs4(r=0.66):
+    return [_seat('CHAIR-%d' % (j + 1), 'crew_lounge_chair', l, yaw, (0, -0.02, 0.48), (0, 0.23, 0.48))
+            for j, (l, yaw) in enumerate((((0, r, 0), 0), ((0, -r, 0), 180), ((r, 0, 0), -90), ((-r, 0, 0), 90)))]
+
+
+def _office_chair(name, p, yaw):
+    return dict(name=name, asset='crew_chair_base', p=p, yaw=yaw,
+                kids=[dict(name='BACK', asset='crew_chair_back', l=(0, 0, 0), yaw=0),
+                      dict(name='SitPoint', asset=None, l=(0, -0.02, 0.50), yaw=0),
+                      dict(name='BackIK', asset=None, l=(0, 0.27, 0.50), yaw=0)])
+
+
+def _armchair(name, p, yaw):
+    return dict(name=name, asset='crew_armchair', p=p, yaw=yaw,
+                kids=[dict(name='SitPoint', asset=None, l=(0, -0.10, 0.48), yaw=0),
+                      dict(name='BackIK', asset=None, l=(0, 0.14, 0.50), yaw=0)])
+
+
+def _side_lamp(name, p):
+    """a side table with a warm table lamp on it"""
+    return dict(name=name, asset='crew_side_table', p=p, yaw=0,
+                kids=[dict(name='TABLE-LAMP', asset='crew_table_lamp', l=(0, 0, 0.56), yaw=0)])
+
+
+# C3b: the old 33 x 31 m lounge is cut into the hall, ops room, quiet room, supplies, a second briefing room, fitness,
+# dining (14 x 17, open to the kitchen) and this lounge (14 x 14): sofa + TV, three tables, a reading corner
 def lounge_items():
-    out = []
-    n = 0
-    for px in (-226.0, -222.0, -218.0, -214.0):
-        for pz in (29.0, 33.5, 38.0, 42.5):
-            n += 1
-            ch = [_seat('CHAIR-%d' % (j + 1), 'crew_lounge_chair', l, yaw, (0, -0.02, 0.48), (0, 0.23, 0.48))
-                  for j, (l, yaw) in enumerate((((0, 0.66, 0), 0), ((0, -0.66, 0), 180), ((0.66, 0, 0), -90), ((-0.66, 0, 0), 90)))]
-            out.append(dict(name='TABLE-%02d' % n, asset='crew_lounge_table', p=(px, Y0, pz), yaw=0, kids=ch))
+    out = [dict(name='TABLE-%02d' % (n + 1), asset='crew_lounge_table', p=(px, Y0, 41.2), yaw=0, kids=_chairs4())
+           for n, px in enumerate((-207.5, -203.5, -199.8))]
     cush = lambda dx: [dict(name='SEAT-CUSHION', asset='crew_sofa_seat_cushion', l=(dx, -0.575, 0.295), yaw=0),
                        dict(name='BACK-CUSHION', asset='crew_sofa_back_cushion', l=(dx, -0.30, 0.445), yaw=0)]
     sit = lambda dx: ((dx, -0.55, 0.46), (dx, -0.15, 0.46))
@@ -106,9 +126,94 @@ def lounge_items():
     out.append(dict(name='SECTIONAL', asset=None, p=(-205.5, Y0, 46.6), yaw=0, kids=sofa))
     out.append(dict(name='TV-CONSOLE', asset='crew_tv_console', p=(-205.0, Y0, ZN_IN), yaw=180))
     out.append(dict(name='TV', asset='crew_tv', p=(-205.0, 1.45, ZN_IN), yaw=180))
-    for k, (px, pz) in enumerate(((-229.4, 51.3), (-198.0, 51.3), (-229.4, 21.8), (-203.2, 51.45), (-206.8, 51.45))):
+    xw = C.XH1 + WALL_IN                                                   # the quiet corner on the hall wall
+    out += [dict(name='BOOKSHELF', asset='crew_bookshelf', p=(xw, Y0, 49.2), yaw=-90),
+            _armchair('ARMCHAIR-1', (-209.4, Y0, 50.9), 180), _armchair('ARMCHAIR-2', (-209.4, Y0, 47.5), 0),
+            _side_lamp('SIDE-TABLE-1', (-210.45, Y0, 49.2))]
+    for k, (px, pz) in enumerate(((-198.0, 51.3), (-203.2, 51.45), (-206.8, 51.45))):
         out.append(dict(name='PLANT-%d' % (k + 1), asset='crew_plant', p=(px, Y0, pz), yaw=37 * k))
     return 'F1-CREW-LOUNGE', out
+
+
+def dining_items():
+    out = []
+    for i, px in enumerate((-208.0, -204.1, -200.2)):
+        for j, pz in enumerate((25.5, 29.5, 33.5)):
+            out.append(dict(name='TABLE-%02d' % (3 * i + j + 1), asset='crew_lounge_table', p=(px, Y0, pz), yaw=0, kids=_chairs4()))
+    out.append(dict(name='PLANT-1', asset='crew_plant', p=(-210.4, Y0, 21.8), yaw=20))
+    return 'F1-CREW-DINING', out
+
+
+def ops_items():
+    zw = C.ZO - WALL_IN                                                    # the north wall's face
+    out = []
+    for k, px in enumerate((-227.5, -225.5, -223.5, -221.5, -219.5)):
+        out.append(dict(name='DISPATCH-DESK-%d' % (k + 1), asset='crew_ops_desk', p=(px, Y0, zw), yaw=180))
+        out.append(_office_chair('CHAIR-%d' % (k + 1), (px, Y0, zw - 1.15), 0))
+    for k, (px, a) in enumerate(((-226.5, 'crew_fids_dep'), (-223.5, 'crew_fids_ops'), (-220.5, 'crew_fids_dep'))):
+        out.append(dict(name='FIDS-%d' % (k + 1), asset=a, p=(px, 2.12, zw), yaw=180))
+    out.append(dict(name='FIDS-4', asset='crew_fids_ops', p=(C.XH0 - WALL_IN, 1.65, 30.6), yaw=90))
+    out.append(dict(name='WALL-CLOCK', asset='crew_wall_clock', p=(-222.1, 2.35, C.ZC1 + WALL_IN), yaw=0))
+    for k, px in enumerate((-223.5, -221.9, -220.3)):                    # a back-to-back island of 6 more desks
+        out.append(dict(name='DISPATCH-DESK-%d' % (6 + k), asset='crew_ops_desk', p=(px, Y0, 29.0), yaw=180))
+        out.append(_office_chair('CHAIR-%d' % (6 + k), (px, Y0, 29.0 - 1.15), 0))
+        out.append(dict(name='DISPATCH-DESK-%d' % (9 + k), asset='crew_ops_desk', p=(px, Y0, 29.0), yaw=0))
+        out.append(_office_chair('CHAIR-%d' % (9 + k), (px, Y0, 29.0 + 1.15), 180))
+    for k, px in enumerate((-226.5, -217.0)):
+        out.append(dict(name='TABLE-%d' % (k + 1), asset='crew_lounge_table', p=(px, Y0, 24.2), yaw=0, kids=_chairs4()))
+    out.append(dict(name='PLANT-1', asset='crew_plant', p=(-229.4, Y0, 21.8), yaw=74))
+    return 'F1-CREW-OPS', out
+
+
+def quiet_items():
+    xe = C.XQ - WALL_IN
+    return 'F1-CREW-QUIET', [
+        dict(name='RUG', asset='crew_rug', p=(-225.0, Y0, 37.5), yaw=90),
+        _armchair('ARMCHAIR-1', (-226.3, Y0, 36.4), -90), _armchair('ARMCHAIR-2', (-226.3, Y0, 38.6), -90),
+        _armchair('ARMCHAIR-3', (-223.7, Y0, 36.4), 90), _armchair('ARMCHAIR-4', (-223.7, Y0, 38.6), 90),
+        _side_lamp('SIDE-TABLE-1', (-225.0, Y0, 37.5)), _side_lamp('SIDE-TABLE-2', (-226.4, Y0, 34.4)),
+        _side_lamp('SIDE-TABLE-3', (-223.6, Y0, 40.6)),
+        dict(name='BOOKSHELF-1', asset='crew_bookshelf', p=(xe, Y0, 34.6), yaw=90),
+        dict(name='BOOKSHELF-2', asset='crew_bookshelf', p=(xe, Y0, 40.4), yaw=90),
+        dict(name='PLANT-1', asset='crew_plant', p=(-229.4, Y0, 41.3), yaw=10)]
+
+
+def supplies_items():
+    out = []
+    for k, px in enumerate((-221.3, -220.0, -218.7, -217.4, -216.1)):
+        out.append(dict(name='SHELF-N%d' % (k + 1), asset='crew_shelf_unit', p=(px, Y0, C.ZQ - WALL_IN), yaw=180))
+        out.append(dict(name='SHELF-S%d' % (k + 1), asset='crew_shelf_unit', p=(px, Y0, C.ZO + WALL_IN), yaw=0))
+    for k, pz in enumerate((35.4, 36.7, 38.0, 39.3)):
+        out.append(dict(name='SHELF-W%d' % (k + 1), asset='crew_shelf_unit', p=(C.XQ + WALL_IN, Y0, pz), yaw=-90))
+    return 'F1-CREW-SUPPLIES', out
+
+
+def briefing2_items():
+    cx, cz = -226.1, 47.0
+    ch = []
+    for j in range(6):
+        z = cz - 2.0 + 0.8 * j
+        for px, yaw in ((cx - 1.1, -90), (cx + 1.1, 90)):
+            ch.append(_office_chair('CHAIR-%d' % (len(ch) + 1), (px, Y0, z), yaw))
+    return 'F1-CREW-BRIEFING-2', [dict(name='BRIEFING-TABLE', asset='crew_brief_table', p=(cx, Y0, cz), yaw=90)] + ch + [
+        dict(name='WALL-SCREEN', asset='crew_brief_screen', p=(cx, 1.55, C.ZQ + WALL_IN), yaw=0),
+        dict(name='WHITEBOARD', asset='crew_whiteboard', p=(C.XQ - WALL_IN, 1.45, 47.0), yaw=90),
+        dict(name='WALL-CLOCK', asset='crew_wall_clock', p=(cx, 2.35, ZN_IN + 0.009), yaw=180),
+        dict(name='PLANT-1', asset='crew_plant', p=(-229.4, Y0, 51.3), yaw=0)]
+
+
+def fitness_items():
+    return 'F1-CREW-FITNESS', [
+        dict(name='TREADMILL-1', asset='crew_treadmill', p=(-221.0, Y0, 50.3), yaw=0),
+        dict(name='TREADMILL-2', asset='crew_treadmill', p=(-219.7, Y0, 50.3), yaw=0),
+        dict(name='EXERCISE-BIKE', asset='crew_exercise_bike', p=(-218.2, Y0, 50.8), yaw=0),
+        dict(name='GYM-PRESS', asset='crew_gym_bench', p=(-219.6, Y0, 46.6), yaw=0),
+        dict(name='DUMBBELL-RACK', asset='crew_dumbbell_rack', p=(-218.0, Y0, C.ZQ + WALL_IN), yaw=0),
+        dict(name='MAT-1', asset='crew_gym_mat', p=(-216.2, Y0, 44.0), yaw=0),
+        dict(name='MAT-2', asset='crew_gym_mat', p=(-216.2, Y0, 45.0), yaw=0),
+        dict(name='MAT-3', asset='crew_gym_mat', p=(-216.2, Y0, 49.6), yaw=0),
+        dict(name='WALL-MIRROR', asset='crew_wall_mirror', p=(C.XQ + WALL_IN, Y0 + 0.4, 47.0), yaw=-90),
+        dict(name='WALL-CLOCK', asset='crew_wall_clock', p=(-218.1, 2.35, ZN_IN + 0.009), yaw=180)]
 
 
 def kitchen_items():
@@ -139,29 +244,39 @@ def briefing_items():
 
 
 def rest_items():
+    """the recliner room (z 24..38): 8 recliners along the two side walls, side tables with warm lamps, a rug"""
     out = []
     n = 0
     for px, yaw in ((-190.15, -90), (-180.05, 90)):
-        for pz in (28.0, 31.0, 34.0, 37.0):
+        for pz in (27.0, 30.0, 33.0, 36.0):
             n += 1
             out.append(dict(name='RECLINER-CHAIR-%02d' % n, asset='crew_recliner_body', p=(px, Y0, pz), yaw=yaw,
                             kids=[dict(name='BACK', asset='crew_recliner_back', l=(0, 0.02, 0.40), yaw=0),
                                   dict(name='FOOTREST', asset='crew_recliner_footrest', l=(0, -0.80, 0.33), yaw=0),
                                   dict(name='SitPoint', asset=None, l=(0, -0.40, 0.47), yaw=0),
                                   dict(name='BackIK', asset=None, l=(0, 0.12, 0.47), yaw=0)]))
-        for k, pz in enumerate((29.5, 32.5, 35.5)):
-            out.append(dict(name='SIDE-TABLE-%s%d' % ('W' if yaw < 0 else 'E', k + 1), asset='crew_side_table',
-                            p=(px - 0.35 if yaw < 0 else px + 0.35, Y0, pz), yaw=0))
+        for k, pz in enumerate((28.5, 31.5, 34.5)):
+            out.append(_side_lamp('SIDE-TABLE-%s%d' % ('W' if yaw < 0 else 'E', k + 1), (px - 0.35 if yaw < 0 else px + 0.35, Y0, pz)))
+    out.append(dict(name='RUG', asset='crew_rug', p=(-185.1, Y0, 31.5), yaw=90))
+    out.append(dict(name='PLANT-1', asset='crew_plant', p=(-190.3, Y0, 37.2), yaw=15))
+    return 'F1-CREW-REST', out
+
+
+def sleep_items():
+    """the sleep room (z 38..52): 4 pod stacks (8 pods) along the east wall facing west, a side table + lamp"""
+    out = []
     PD = 1.15
-    for s, px in enumerate((-188.2, -184.0)):
+    for s, pz in enumerate((41.0, 43.5, 46.0, 48.5)):
         kids = [dict(name='LADDER', asset='crew_pod_ladder', l=(0.30, -PD, 0.0), yaw=0)]
         for j, (z0, z1) in enumerate(((0.10, 1.20), (1.202, 2.30))):
             kids += [dict(name='CURTAIN-%d' % (j + 1), asset='crew_pod_curtain', l=(-0.98, -PD + 0.11, z1 - 0.15), yaw=0),
                      dict(name='LAMP-%d' % (j + 1), asset='crew_pod_lamp', l=(1.03, -0.62, z0 + 0.62), yaw=-90)]
-        out.append(dict(name='SLEEP-PODS-%d' % (s + 1), asset='crew_pod_stack', p=(px, Y0, ZN_IN), yaw=180, kids=kids))
-    return 'F1-CREW-REST', out
+        out.append(dict(name='SLEEP-PODS-%d' % (s + 1), asset='crew_pod_stack', p=(C.XE - WALL_IN, Y0, pz), yaw=90, kids=kids))
+    out.append(_side_lamp('SIDE-TABLE-1', (-190.4, Y0, 51.3)))
+    return 'F1-CREW-SLEEP', out
 
 
 def all_rooms():
-    return [room_items(k) for k in range(6)] + [security_items(), lounge_items(), kitchen_items(), briefing_items(), rest_items(),
+    return [room_items(k) for k in range(6)] + [security_items(), lounge_items(), dining_items(), ops_items(), quiet_items(),
+            supplies_items(), briefing2_items(), fitness_items(), kitchen_items(), briefing_items(), rest_items(), sleep_items(),
             ('F1-CREW-CORE', [dict(name='STAIR-RAILS', asset='crew_stair_rails', p=(0.0, 0.0, 0.0), yaw=0)])]

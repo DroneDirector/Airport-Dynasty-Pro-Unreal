@@ -1724,11 +1724,81 @@
    "kind": "crew_core"
   },
   {
+   "id": "F1-CREW-HALL",
+   "f": 1,
+   "name": "Crew hall",
+   "x0": -214.1,
+   "z0": 21.0,
+   "x1": -211.1,
+   "z1": 52.0,
+   "kind": "crew_corridor"
+  },
+  {
+   "id": "F1-CREW-OPS",
+   "f": 1,
+   "name": "Crew room + dispatch",
+   "x0": -230.1,
+   "z0": 21.0,
+   "x1": -214.1,
+   "z1": 33.0,
+   "kind": "crew_ops"
+  },
+  {
+   "id": "F1-CREW-QUIET",
+   "f": 1,
+   "name": "Crew quiet room",
+   "x0": -230.1,
+   "z0": 33.0,
+   "x1": -222.1,
+   "z1": 42.0,
+   "kind": "crew_quiet"
+  },
+  {
+   "id": "F1-CREW-SUPPLIES",
+   "f": 1,
+   "name": "Crew supplies store",
+   "x0": -222.1,
+   "z0": 33.0,
+   "x1": -214.1,
+   "z1": 42.0,
+   "kind": "crew_store"
+  },
+  {
+   "id": "F1-CREW-BRIEFING-2",
+   "f": 1,
+   "name": "Crew briefing room 2",
+   "x0": -230.1,
+   "z0": 42.0,
+   "x1": -222.1,
+   "z1": 52.0,
+   "kind": "crew_briefing"
+  },
+  {
+   "id": "F1-CREW-FITNESS",
+   "f": 1,
+   "name": "Crew fitness room",
+   "x0": -222.1,
+   "z0": 42.0,
+   "x1": -214.1,
+   "z1": 52.0,
+   "kind": "crew_fitness"
+  },
+  {
+   "id": "F1-CREW-DINING",
+   "f": 1,
+   "name": "Crew dining room",
+   "x0": -211.1,
+   "z0": 21.0,
+   "x1": -197.1,
+   "z1": 38.0,
+   "kind": "crew_lounge"
+  },
+  {
    "id": "F1-CREW-LOUNGE",
    "f": 1,
    "name": "Crew lounge",
-   "x0": -230.1,
-   "z0": 21.0,
+   "x0": -211.1,
+   "z0": 38.0,
    "x1": -197.1,
    "z1": 52.0,
    "kind": "crew_lounge"
@@ -1759,6 +1829,16 @@
    "name": "Standby rest room",
    "x0": -191.1,
    "z0": 24.0,
+   "x1": -179.1,
+   "z1": 38.0,
+   "kind": "crew_rest"
+  },
+  {
+   "id": "F1-CREW-SLEEP",
+   "f": 1,
+   "name": "Standby sleep pod room",
+   "x0": -191.1,
+   "z0": 38.0,
    "x1": -179.1,
    "z1": 52.0,
    "kind": "crew_rest"
@@ -2996,9 +3076,9 @@
    "along": "z"
   },
   {
-   "id": "D-F1-CREW-LOUNGE-1",
+   "id": "D-F1-CREW-OPS-1",
    "f": 1,
-   "a": "F1-CREW-LOUNGE",
+   "a": "F1-CREW-OPS",
    "b": "F1-CREW-SPINE",
    "type": "secure",
    "w": 1.2,
@@ -3008,15 +3088,135 @@
    "along": "z"
   },
   {
-   "id": "D-F1-CREW-LOUNGE-2",
+   "id": "D-F1-CREW-HALL",
    "f": 1,
-   "a": "F1-CREW-LOUNGE",
+   "a": "F1-CREW-HALL",
+   "b": "F1-CREW-CORRIDOR",
+   "type": "slide",
+   "w": 2.2,
+   "h": 2.5,
+   "x": -212.6,
+   "z": 21.0,
+   "along": "x"
+  },
+  {
+   "id": "D-F1-CREW-OPS-2",
+   "f": 1,
+   "a": "F1-CREW-OPS",
+   "b": "F1-CREW-HALL",
+   "type": "secure",
+   "w": 1.2,
+   "h": 2.25,
+   "x": -214.1,
+   "z": 28.0,
+   "along": "z"
+  },
+  {
+   "id": "D-F1-CREW-QUIET",
+   "f": 1,
+   "a": "F1-CREW-QUIET",
+   "b": "F1-CREW-SPINE",
+   "type": "secure",
+   "w": 1.2,
+   "h": 2.25,
+   "x": -230.1,
+   "z": 37.5,
+   "along": "z"
+  },
+  {
+   "id": "D-F1-CREW-SUPPLIES",
+   "f": 1,
+   "a": "F1-CREW-SUPPLIES",
+   "b": "F1-CREW-HALL",
+   "type": "secure",
+   "w": 1.2,
+   "h": 2.25,
+   "x": -214.1,
+   "z": 37.5,
+   "along": "z"
+  },
+  {
+   "id": "D-F1-CREW-BRIEFING-2",
+   "f": 1,
+   "a": "F1-CREW-BRIEFING-2",
+   "b": "F1-CREW-SPINE",
+   "type": "secure",
+   "w": 1.2,
+   "h": 2.25,
+   "x": -230.1,
+   "z": 47.0,
+   "along": "z"
+  },
+  {
+   "id": "D-F1-CREW-FITNESS",
+   "f": 1,
+   "a": "F1-CREW-FITNESS",
+   "b": "F1-CREW-HALL",
+   "type": "secure",
+   "w": 1.2,
+   "h": 2.25,
+   "x": -214.1,
+   "z": 47.0,
+   "along": "z"
+  },
+  {
+   "id": "D-F1-CREW-DINING-1",
+   "f": 1,
+   "a": "F1-CREW-DINING",
    "b": "F1-CREW-CORRIDOR",
    "type": "slide",
    "w": 2.4,
-   "h": 2.7,
-   "x": -214.0,
+   "h": 2.5,
+   "x": -204.1,
    "z": 21.0,
+   "along": "x"
+  },
+  {
+   "id": "D-F1-CREW-DINING-2",
+   "f": 1,
+   "a": "F1-CREW-DINING",
+   "b": "F1-CREW-HALL",
+   "type": "open",
+   "w": 1.6,
+   "h": 2.25,
+   "x": -211.1,
+   "z": 30.0,
+   "along": "z"
+  },
+  {
+   "id": "D-F1-CREW-LOUNGE-1",
+   "f": 1,
+   "a": "F1-CREW-LOUNGE",
+   "b": "F1-CREW-HALL",
+   "type": "open",
+   "w": 1.6,
+   "h": 2.25,
+   "x": -211.1,
+   "z": 40.5,
+   "along": "z"
+  },
+  {
+   "id": "D-F1-CREW-LOUNGE-2",
+   "f": 1,
+   "a": "F1-CREW-LOUNGE",
+   "b": "F1-CREW-DINING",
+   "type": "open",
+   "w": 1.6,
+   "h": 2.25,
+   "x": -200.1,
+   "z": 38.0,
+   "along": "x"
+  },
+  {
+   "id": "D-F1-CREW-SLEEP",
+   "f": 1,
+   "a": "F1-CREW-SLEEP",
+   "b": "F1-CREW-REST",
+   "type": "secure",
+   "w": 1.2,
+   "h": 2.25,
+   "x": -185.1,
+   "z": 38.0,
    "along": "x"
   },
   {

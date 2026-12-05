@@ -75,21 +75,32 @@ XW_, ZS_, ZN_ = C.XW + 0.06, C.ZS + 0.06, C.ZN - 0.1          # the existing wal
 wall('x', C.ZC0, C.XC, C.XE - T / 2, *H, TILE, PAINT, C.holes_on('x', C.ZC0), caps='0')
 wall('x', C.ZC1, XW_, C.XS0 + T / 2, *H, PAINT, PAINT, caps='1')
 wall('x', C.ZC1, C.XS1 - T / 2, C.XE - T / 2, *H, PAINT, PAINT, C.holes_on('x', C.ZC1), caps='0')
-wall('x', C.ZL, C.XR + T / 2, C.XL - T / 2, *H, DEEP, DEEP)
+wall('x', C.ZL, C.XR + T / 2, C.XL + T / 2, *H, DEEP, DEEP, caps='1')          # (to the light lock wall's far face: the corner closed)
 wall('x', C.ZK, XW_, C.XS0 + T / 2, *H, PAINT, 'MI_T_concrete', caps='1')
 wall('z', C.XC, ZS_, C.ZC0 - T / 2, *H, PAINT, TILE)
 for k in range(1, 7):
     x = C.changing(k)[0] if k < 6 else C.XR
     wall('z', x, ZS_, C.ZC0 - T / 2, *H, TILE, PAINT if k == 6 else TILE)
 wall('z', C.XS0, C.ZC1 + T / 2, C.ZK - T / 2, *H, PAINT, PAINT, C.holes_on('z', C.XS0))
-wall('z', C.XS1, C.ZC1 + T / 2, ZN_, *H, PAINT, CLAY, C.holes_on('z', C.XS1))
+wall('z', C.XS1, C.ZC1 + T / 2, ZN_, *H, PAINT, PAINT, C.holes_on('z', C.XS1))
+# C3b: the old 33 x 31 m lounge split by real partitions (crew_geom: hall, ops, quiet, supplies, briefing 2, fitness,
+# dining, lounge); the rest room cut into a recliner room and a sleep pod room
+wall('z', C.XH0, C.ZC1 + T / 2, ZN_, *H, PAINT, PAINT, C.holes_on('z', C.XH0))
+wall('z', C.XH1, C.ZC1 + T / 2, ZN_, *H, PAINT, CLAY, C.holes_on('z', C.XH1))
+wall('x', C.ZO, C.XS1 + T / 2, C.XH0 - T / 2, *H, PAINT, PAINT)
+wall('x', C.ZQ, C.XS1 + T / 2, C.XH0 - T / 2, *H, PAINT, PAINT)
+wall('z', C.XQ, C.ZO + T / 2, C.ZQ - T / 2, *H, PAINT, PAINT)
+wall('z', C.XQ, C.ZQ + T / 2, ZN_, *H, PAINT, PAINT)
+wall('x', C.ZD, C.XH1 + T / 2, C.XK, *H, CLAY, CLAY, C.holes_on('x', C.ZD), caps='1')
+wall('x', C.ZP, C.XR + T / 2, C.XE - T / 2, *H, DEEP, DEEP, C.holes_on('x', C.ZP))
 wall('z', C.XR, C.ZC1 + T / 2, ZN_, *H, TILE, DEEP)
 wall('z', C.XL, C.ZC1 + T / 2, C.ZL - T / 2, *H, DEEP, DEEP, C.holes_on('z', C.XL))
 wall('z', C.XE, ZS_, ZN_, *H, PAINT, PAINT)
 # linings on the old outer walls (8 mm, 1 mm off their faces): the lounge's clay, the kitchen's tiles, the rest room's deep
 # blue-grey on the north wall; the briefing room's paint on the west wall (furniture on them: crew_furnish ZN_IN / XW_IN)
 LN = 0.008
-wall('x', ZN_ - LN / 2 - 0.001, C.XS1 + T / 2, C.XK, *H, CLAY, 'MI_T_concrete', caps='0', t=LN)
+wall('x', ZN_ - LN / 2 - 0.001, C.XS1 + T / 2, C.XH1, *H, PAINT, 'MI_T_concrete', caps='0', t=LN)
+wall('x', ZN_ - LN / 2 - 0.001, C.XH1, C.XK, *H, CLAY, 'MI_T_concrete', t=LN)
 wall('x', ZN_ - LN / 2 - 0.001, C.XK, C.XR - T / 2, *H, TILE, 'MI_T_concrete', caps='1', t=LN)
 wall('x', ZN_ - LN / 2 - 0.001, C.XR + T / 2, C.XE - T / 2, *H, DEEP, 'MI_T_concrete', caps='01', t=LN)
 wall('z', XW_ + LN / 2 + 0.001, C.ZC1 + T / 2, C.ZK - T / 2, *H, 'MI_T_concrete', PAINT, caps='01', t=LN)
@@ -148,8 +159,58 @@ S.box(w0, w1, C.F2 + 1.05, C.F2 + 1.09, wz1 + 0.0, wz1 + 0.04, 'MI_T_steel')    
 # the Floor 2 staff lobby: its walls to the shop (south, east), plaster inside
 wall('x', C.ZK, XW_, C.XS0 + T / 2, C.F2, C.F2C, 'MI_T_white', 'MI_T_plaster', caps='1')
 wall('z', C.XS0, C.ZK + T / 2, ZN_, C.F2, C.F2C, 'MI_T_plaster', 'MI_T_white')
-# the standby rest room: a low dark ceiling (quiet, dim; the lamps hang under it)
-S.box(C.XR + T / 2, C.XE - T / 2, 3.2, 3.22, C.ZC1 + T / 2, ZN_, DEEP, sides=('-y',))
+# ---------------- C3b: suspended ceilings at CEIL in every crew room but the stair core ----------------
+# 600 mm tiles on one grid for the whole section (tees on multiples of 0.6 m: main runners along x 12 mm deep, cross tees
+# along z 10 mm - their faces never on each other), the lamps (crew_geom.LAMPS, 1200 x 600 boxes through the tile
+# plane) on the grid, square air diffusers in rows on free tiles; the rest + sleep rooms darker (deep blue-grey tiles)
+t, CE = T / 2, C.CEIL
+CEILS = [(XW_, C.XC - t, ZS_, C.ZC0 - 0.01, 'F1-CREW-ENTRY'), (C.XR + t, C.XE - t, ZS_, C.ZC0 - t, 'F1-CREW-STORE')]
+CEILS += [(C.changing(k)[0] + t, C.changing(k)[1] - t, ZS_, C.ZC0 - t, 'F1-CREW-CHG-' + C.CR_NAMES[k]) for k in range(6)]
+CEILS += [(XW_, C.XC, C.ZC0 + 0.01, C.ZC1 - t, 'F1-CREW-CORRIDOR'), (C.XC, C.XE - t, C.ZC0 + t, C.ZC1 - t, 'F1-CREW-CORRIDOR'),
+          (C.XS0 + t, C.XS1 - t, C.ZC1 - t, ZN_, 'F1-CREW-SPINE'), (XW_, C.XS0 - t, C.ZC1 + t, C.ZK - t, 'F1-CREW-BRIEFING'),
+          (C.XH0 + t, C.XH1 - t, C.ZC1 + t, ZN_, 'F1-CREW-HALL'), (C.XS1 + t, C.XH0 - t, C.ZC1 + t, C.ZO - t, 'F1-CREW-OPS'),
+          (C.XS1 + t, C.XQ - t, C.ZO + t, C.ZQ - t, 'F1-CREW-QUIET'), (C.XQ + t, C.XH0 - t, C.ZO + t, C.ZQ - t, 'F1-CREW-SUPPLIES'),
+          (C.XS1 + t, C.XQ - t, C.ZQ + t, ZN_, 'F1-CREW-BRIEFING-2'), (C.XQ + t, C.XH0 - t, C.ZQ + t, ZN_, 'F1-CREW-FITNESS'),
+          (C.XH1 + t, C.XK, C.ZC1 + t, C.ZD - t, 'F1-CREW-DINING'), (C.XH1 + t, C.XK, C.ZD + t, ZN_, 'F1-CREW-LOUNGE'),
+          (C.XK, C.XR - t, C.ZC1 + t, ZN_, 'F1-CREW-KITCHEN'), (C.XR + t, C.XL - t, C.ZC1 + t, C.ZL - t, 'F1-CREW-REST-LOCK'),
+          (C.XL + t, C.XE - t, C.ZC1 + t, C.ZL + t, 'F1-CREW-REST-ENTRY'), (C.XR + t, C.XE - t, C.ZL + t, C.ZP - t, 'F1-CREW-REST'),
+          (C.XR + t, C.XE - t, C.ZP + t, ZN_, 'F1-CREW-SLEEP')]
+LAMPRECTS = [(x - 0.6, x + 0.6, z - 0.3, z + 0.3) for (_r, f, _y, pts) in C.LAMPS if f == 1 for (x, z) in pts]
+N_VENT = 0
+
+
+def vent(cx, cz):
+    """a square ceiling diffuser on one tile: steel frame, two steel rings stepping up into a dark throat"""
+    for (h, d, y0) in ((0.28, 0.05, CE - 0.018), (0.20, 0.04, CE - 0.013), (0.12, 0.035, CE - 0.008)):
+        for (a0, a1, b0, b1) in ((-h, h, -h, -h + d), (-h, h, h - d, h), (-h, -h + d, -h + d, h - d), (h - d, h, -h + d, h - d)):
+            S.box(cx + a0, cx + a1, y0, CE, cz + b0, cz + b1, 'MI_T_steel', sides=('-y', '-x', '+x', '-z', '+z'))
+    S.box(cx - 0.085, cx + 0.085, CE - 0.004, CE, cz - 0.085, cz + 0.085, 'MI_T_dark', sides=('-y', '-x', '+x', '-z', '+z'))
+
+
+import math
+for (x0, x1, z0, z1, rid) in CEILS:
+    dim = rid in ('F1-CREW-REST', 'F1-CREW-SLEEP', 'F1-CREW-REST-LOCK', 'F1-CREW-REST-ENTRY')
+    S.box(x0, x1, CE, CE + 0.02, z0, z1, DEEP if dim else 'MI_T_white', sides=('-y',))
+    tee = 'MI_T_dark' if dim else 'MI_T_whiteGloss'
+    for k in range(math.ceil(z0 / 0.6), math.floor(z1 / 0.6) + 1):          # main runners (along x)
+        z = 0.6 * k
+        if z0 + 0.05 < z < z1 - 0.05: S.box(x0, x1, CE - 0.012, CE, z - 0.012, z + 0.012, tee, sides=('-y', '-z', '+z'))
+    for k in range(math.ceil(x0 / 0.6), math.floor(x1 / 0.6) + 1):          # cross tees (along z)
+        x = 0.6 * k
+        if x0 + 0.05 < x < x1 - 0.05: S.box(x - 0.012, x + 0.012, CE - 0.010, CE, z0, z1, tee, sides=('-y', '-x', '+x'))
+    if (x1 - x0) < 2.0 and (z1 - z0) < 2.0: continue
+    # diffusers: every 4th tile across, rows every 5th tile, on tiles free of lamps and 0.4 m off the walls
+    for i in range(math.ceil(x0 / 0.6), math.floor(x1 / 0.6)):
+        if i % 4: continue
+        for j in range(math.ceil(z0 / 0.6), math.floor(z1 / 0.6)):
+            if (j % 5) != 2: continue
+            cx, cz = 0.6 * i + 0.3, 0.6 * j + 0.3
+            if not (x0 + 0.4 < cx - 0.3 and cx + 0.3 < x1 - 0.4 and z0 + 0.4 < cz - 0.3 and cz + 0.3 < z1 - 0.4): continue
+            if any(a - 0.05 < cx + 0.3 and cx - 0.3 < b + 0.05 and c - 0.05 < cz + 0.3 and cz - 0.3 < d + 0.05 for (a, b, c, d) in LAMPRECTS): continue
+            vent(cx, cz); N_VENT += 1
+print('CREW ceilings', len(CEILS), 'vents', N_VENT)
+# the spine's ceiling ends where the stair core (full height) opens off it: a bulkhead down to it
+S.box(C.XS0 - t, C.XS0 + t, CE, C.F1C, C.ZK + t, ZN_, 'MI_T_white', sides=('-x', '-y'))
 
 # ---------------- the lift core ----------------
 LIFTS = GS.core('crew_lifts', lambda u, y, v: (u, y, -3.12 + v), lambda du, dy, dv: (du, dy, dv),

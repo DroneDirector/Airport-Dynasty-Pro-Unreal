@@ -14,6 +14,15 @@ XK = -197.1                                      # lounge | kitchen (open)
 XS0, XS1 = -233.1, -230.1                        # the crew spine: corridor -> baggage hall (badge door) -> ramp 9
 ZK = 38.5                                        # briefing room | stair + lift core
 XL = -187.1; ZL = 24.0                           # the rest room's light lock x -191.1..-187.1, z 21..24
+# C3b (owner 12-05: the 33 x 31 m lounge read as an empty hall): the block x XS1..XK split by real partitions -
+#   a crew hall (XH0..XH1) from the corridor north; west of it the crew ops room, the quiet room + supplies store, the
+#   second briefing room + fitness room; east of it the crew dining room (south) and the lounge (north, 14 x 14), both open
+#   to the kitchen; the rest room cut at ZP into a recliner room (south) and a sleep pod room (north)
+XH0, XH1 = -214.1, -211.1                        # the crew hall
+ZO, ZQ, XQ = 33.0, 42.0, -222.1                  # ops | quiet + store | briefing 2 + fitness;  quiet/brief2 | store/fitness
+ZD = 38.0                                        # dining | lounge
+ZP = 38.0                                        # recliner rest room | sleep pod room
+CEIL = 2.85                                      # the suspended ceilings' underside in every crew room (not the stair core)
 # the core: dog-leg stair (2 x 17 risers of 0.1765, going 0.28), mid landing at 3.0 by the west wall, two lifts north
 RISE, GO, NR = (F2 - F0) / 34, 0.28, 17
 SX_FOOT, SX_LAND = -234.7, -234.7 - 16 * GO      # flight 1 foot / landing edge (-239.18)
@@ -41,10 +50,18 @@ ROOMS += [('F1-CREW-STORE', 1, 'Crew store', XR, ZS, XE, ZC0, 'crew_store', 'MI_
           ('F1-CREW-SPINE', 1, 'Crew corridor to the apron', XS0, ZC1, XS1, ZN, 'crew_corridor', 'MI_T_terrazzo'),
           ('F1-CREW-BRIEFING', 1, 'Crew briefing room', XW, ZC1, XS0, ZK, 'crew_briefing', 'MI_T_carpetGrey'),
           ('F1-CREW-CORE', 1, 'Crew stair + lifts', XW, ZK, XS0, ZN, 'crew_core', 'MI_T_terrazzo'),
-          ('F1-CREW-LOUNGE', 1, 'Crew lounge', XS1, ZC1, XK, ZN, 'crew_lounge', 'M_WoodFloor'),
+          ('F1-CREW-HALL', 1, 'Crew hall', XH0, ZC1, XH1, ZN, 'crew_corridor', 'MI_T_crewVinyl'),
+          ('F1-CREW-OPS', 1, 'Crew room + dispatch', XS1, ZC1, XH0, ZO, 'crew_ops', 'MI_T_carpetGrey'),
+          ('F1-CREW-QUIET', 1, 'Crew quiet room', XS1, ZO, XQ, ZQ, 'crew_quiet', 'MI_T_carpetBlue'),
+          ('F1-CREW-SUPPLIES', 1, 'Crew supplies store', XQ, ZO, XH0, ZQ, 'crew_store', 'MI_T_epoxy'),
+          ('F1-CREW-BRIEFING-2', 1, 'Crew briefing room 2', XS1, ZQ, XQ, ZN, 'crew_briefing', 'MI_T_carpetGrey'),
+          ('F1-CREW-FITNESS', 1, 'Crew fitness room', XQ, ZQ, XH0, ZN, 'crew_fitness', 'MI_T_rubber'),
+          ('F1-CREW-DINING', 1, 'Crew dining room', XH1, ZC1, XK, ZD, 'crew_lounge', 'M_WoodFloor'),
+          ('F1-CREW-LOUNGE', 1, 'Crew lounge', XH1, ZD, XK, ZN, 'crew_lounge', 'M_WoodFloor'),
           ('F1-CREW-KITCHEN', 1, 'Crew kitchen', XK, ZC1, XR, ZN, 'crew_kitchen', 'MI_T_tileDark'),
           ('F1-CREW-REST-LOCK', 1, 'Standby rest room light lock', XR, ZC1, XL, ZL, 'crew_rest', 'MI_T_carpetBlue'),
-          ('F1-CREW-REST', 1, 'Standby rest room', XR, ZL, XE, ZN, 'crew_rest', 'MI_T_carpetBlue'),
+          ('F1-CREW-REST', 1, 'Standby rest room', XR, ZL, XE, ZP, 'crew_rest', 'MI_T_carpetBlue'),
+          ('F1-CREW-SLEEP', 1, 'Standby sleep pod room', XR, ZP, XE, ZN, 'crew_rest', 'MI_T_carpetBlue'),
           ('F1-CREW-REST-ENTRY', 1, 'Standby rest room (entry)', XL, ZC1, XE, ZL, 'crew_rest', 'MI_T_carpetBlue'),
           ('F2-CREW-LOBBY', 2, 'Crew stair + lift lobby (Floor 2)', XW, ZK, XS0, ZN, 'crew_core', None)]
 
@@ -53,8 +70,18 @@ ROOMS += [('F1-CREW-STORE', 1, 'Crew store', XR, ZS, XE, ZC0, 'crew_store', 'MI_
 DOORS = [('D-F1-CREW-ENTRY', 1, -236.0, ZS, 'x', 1.6, 2.4, 'secure', 'F1-CREW-ENTRY', 'OUTSIDE'),
          ('D-F1-CREW-APRON', 1, -231.6, ZN, 'x', 1.2, 2.25, 'secure', 'F1-CREW-SPINE', 'F1-BAGHALL'),
          ('D-F1-CREW-BRIEFING', 1, XS0, 30.0, 'z', 1.2, 2.25, 'secure', 'F1-CREW-BRIEFING', 'F1-CREW-SPINE'),
-         ('D-F1-CREW-LOUNGE-1', 1, XS1, 26.0, 'z', 1.2, 2.25, 'secure', 'F1-CREW-LOUNGE', 'F1-CREW-SPINE'),
-         ('D-F1-CREW-LOUNGE-2', 1, -214.0, ZC1, 'x', 2.4, 2.7, 'slide', 'F1-CREW-LOUNGE', 'F1-CREW-CORRIDOR'),
+         ('D-F1-CREW-OPS-1', 1, XS1, 26.0, 'z', 1.2, 2.25, 'secure', 'F1-CREW-OPS', 'F1-CREW-SPINE'),
+         ('D-F1-CREW-HALL', 1, -212.6, ZC1, 'x', 2.2, 2.5, 'slide', 'F1-CREW-HALL', 'F1-CREW-CORRIDOR'),
+         ('D-F1-CREW-OPS-2', 1, XH0, 28.0, 'z', 1.2, 2.25, 'secure', 'F1-CREW-OPS', 'F1-CREW-HALL'),
+         ('D-F1-CREW-QUIET', 1, XS1, 37.5, 'z', 1.2, 2.25, 'secure', 'F1-CREW-QUIET', 'F1-CREW-SPINE'),
+         ('D-F1-CREW-SUPPLIES', 1, XH0, 37.5, 'z', 1.2, 2.25, 'secure', 'F1-CREW-SUPPLIES', 'F1-CREW-HALL'),
+         ('D-F1-CREW-BRIEFING-2', 1, XS1, 47.0, 'z', 1.2, 2.25, 'secure', 'F1-CREW-BRIEFING-2', 'F1-CREW-SPINE'),
+         ('D-F1-CREW-FITNESS', 1, XH0, 47.0, 'z', 1.2, 2.25, 'secure', 'F1-CREW-FITNESS', 'F1-CREW-HALL'),
+         ('D-F1-CREW-DINING-1', 1, -204.1, ZC1, 'x', 2.4, 2.5, 'slide', 'F1-CREW-DINING', 'F1-CREW-CORRIDOR'),
+         ('D-F1-CREW-DINING-2', 1, XH1, 30.0, 'z', 1.6, 2.25, 'open', 'F1-CREW-DINING', 'F1-CREW-HALL'),
+         ('D-F1-CREW-LOUNGE-1', 1, XH1, 40.5, 'z', 1.6, 2.25, 'open', 'F1-CREW-LOUNGE', 'F1-CREW-HALL'),
+         ('D-F1-CREW-LOUNGE-2', 1, -200.1, ZD, 'x', 1.6, 2.25, 'open', 'F1-CREW-LOUNGE', 'F1-CREW-DINING'),
+         ('D-F1-CREW-SLEEP', 1, -185.1, ZP, 'x', 1.2, 2.25, 'secure', 'F1-CREW-SLEEP', 'F1-CREW-REST'),
          ('D-F1-CREW-STORE', 1, -185.1, ZC0, 'x', 1.2, 2.25, 'secure', 'F1-CREW-STORE', 'F1-CREW-CORRIDOR'),
          ('D-F1-CREW-REST-1', 1, -189.1, ZC1, 'x', 1.2, 2.25, 'secure', 'F1-CREW-REST-LOCK', 'F1-CREW-CORRIDOR'),
          ('D-F1-CREW-REST-2', 1, XL, 22.5, 'z', 1.2, 2.25, 'secure', 'F1-CREW-REST-LOCK', 'F1-CREW-REST-ENTRY'),
@@ -77,5 +104,44 @@ ZONES = [(changing(k)[0] + 0.2, ZS + 0.15, changing(k)[1] - 0.2, ZS + 0.75, 'loc
         [(changing(k)[1] - 1.4, ZS + 3.6, changing(k)[1] - 0.1, ZS + 7.5, 'showers') for k in range(6)] + \
         [(changing(k)[0] + 0.3, ZS + 7.0, changing(k)[0] + 2.4, ZC0 - 0.3, 'wc') for k in range(6)] + \
         [(SEC_GAP[0], 12.0, SEC_GAP[1], 17.8, 'staff scanner lane'), (XW + 0.4, 9.0, -237.8, 17.0, 'security desk + trays'),
-         (XS1 + 1.0, 23.0, XK - 1.0, 50.0, 'lounge tables + sofas'), (XK + 0.2, 23.0, XR - 0.2, 51.6, 'kitchen units'),
-         (XR + 0.5, ZL + 0.5, XE - 0.5, 51.5, 'recliners + sleep pods'), (XW + 0.5, 22.0, XS0 - 0.5, 37.8, 'briefing table + screen')]
+         (XH1 + 0.3, ZD + 0.3, XK - 0.3, ZN - 0.3, 'lounge: sofa + TV, 3 tables, quiet corner'),
+         (XH1 + 0.3, ZC1 + 0.3, XK - 0.3, ZD - 0.3, 'dining tables'), (XK + 0.2, 23.0, XR - 0.2, 51.6, 'kitchen units'),
+         (XS1 + 0.3, ZC1 + 0.3, XH0 - 0.3, ZO - 0.3, 'ops desks + flight screens + crew tables'),
+         (XS1 + 0.3, ZO + 0.3, XQ - 0.3, ZQ - 0.3, 'quiet armchairs + reading lamps'), (XQ + 0.3, ZO + 0.3, XH0 - 0.3, ZQ - 0.3, 'shelving'),
+         (XS1 + 0.3, ZQ + 0.3, XQ - 0.3, ZN - 0.3, 'briefing 2 table + screen'), (XQ + 0.3, ZQ + 0.3, XH0 - 0.3, ZN - 0.3, 'gym'),
+         (XR + 0.5, ZL + 0.5, XE - 0.5, ZP - 0.3, 'recliners + side tables'), (XR + 0.5, ZP + 0.3, XE - 0.3, ZN - 0.3, 'sleep pods'), (XW + 0.5, 22.0, XS0 - 0.5, 37.8, 'briefing table + screen')]
+
+
+def g6(v, off=0.0):
+    """the ceiling grid (600 mm tiles, one grid for the whole section: tees on multiples of 0.6 m)"""
+    import math
+    return 0.6 * math.floor((v - off) / 0.6 + 0.5) + off
+
+
+def _lgrid(x0, x1, z0, z1, nx, nz):
+    """lamps nx x nz over a room, each snapped to the ceiling grid (1200 x 600 panels: centre on a tee across x)"""
+    return [(g6(x0 + (x1 - x0) * (i + 0.5) / nx), g6(z0 + (z1 - z0) * (j + 0.5) / nz, 0.3)) for i in range(nx) for j in range(nz)]
+
+
+LAMP_Y = CEIL - 0.015                            # the lamp's 40 mm box sits through the tile plane (no face on a face)
+# ceiling lamps per room: room, floor, height, points (Tools/terminal_crew_edit.py adds them; the C++ lamp code lights them)
+LAMPS = [('F1-CREW-ENTRY', 1, LAMP_Y, _lgrid(XW, XC, ZS, ZC0, 3, 3)),
+         ('F1-CREW-STORE', 1, LAMP_Y, _lgrid(XR, XE, ZS, ZC0, 3, 2)),
+         ('F1-CREW-CORRIDOR', 1, LAMP_Y, [(g6(-238.0 + 4.0 * i), 19.5) for i in range(15)]),
+         ('F1-CREW-SPINE', 1, LAMP_Y, [(-231.6, g6(z, 0.3)) for z in (23.5, 28.0, 32.5, 37.0)] + [(-231.6, g6(z, 0.3)) for z in (42.0, 46.5, 51.0)]),
+         ('F1-CREW-BRIEFING', 1, LAMP_Y, _lgrid(XW, XS0, ZC1, ZK, 2, 4)),
+         ('F1-CREW-CORE', 1, 5.33, [(-240.2, 40.0), (-239.0, 44.6), (-235.5, 44.6), (-240.3, 50.4)]),
+         ('F1-CREW-HALL', 1, LAMP_Y, [(g6((XH0 + XH1) / 2), g6(z, 0.3)) for z in (24.0, 29.0, 34.0, 39.0, 44.0, 49.0)]),
+         ('F1-CREW-OPS', 1, LAMP_Y, _lgrid(XS1, XH0, ZC1, ZO, 4, 3)),
+         ('F1-CREW-QUIET', 1, LAMP_Y, _lgrid(XS1, XQ, ZO, ZQ, 2, 2)),
+         ('F1-CREW-SUPPLIES', 1, LAMP_Y, _lgrid(XQ, XH0, ZO, ZQ, 2, 2)),
+         ('F1-CREW-BRIEFING-2', 1, LAMP_Y, _lgrid(XS1, XQ, ZQ, ZN, 2, 3)),
+         ('F1-CREW-FITNESS', 1, LAMP_Y, _lgrid(XQ, XH0, ZQ, ZN, 2, 3)),
+         ('F1-CREW-DINING', 1, LAMP_Y, _lgrid(XH1, XK, ZC1, ZD, 3, 4)),
+         ('F1-CREW-LOUNGE', 1, LAMP_Y, _lgrid(XH1, XK, ZD, ZN, 3, 3)),
+         ('F1-CREW-KITCHEN', 1, LAMP_Y, _lgrid(XK, XR, ZC1, ZN, 1, 6)),
+         ('F1-CREW-REST', 1, LAMP_Y, _lgrid(XR, XE, ZL, ZP, 2, 2) + [(g6(-189.1), 22.5), (g6(-183.1), 22.5)]),
+         ('F1-CREW-SLEEP', 1, LAMP_Y, _lgrid(XR, XE, ZP, ZN, 2, 2)),
+         ('F2-CREW-LOBBY', 2, 11.33, [(-237.0, 40.0), (-237.0, 45.0), (-240.0, 50.4)])]
+LAMPS += [('F1-CREW-CHG-' + CR_NAMES[k], 1, LAMP_Y, _lgrid(*changing(k), ZS, ZC0, 2, 3)) for k in range(6)]
+DIM_ROOMS = ('F1-CREW-REST', 'F1-CREW-SLEEP')       # warm + dim (the render's; the game's lamp code has its own levels)
