@@ -115,5 +115,5 @@ against the collar in side view (not checked in game). Nothing run in the game.
 
 ## Queued 12-05 (owner wishes, after C5 openables + C6 duty day)
 - C7 ramp rooms 5+: a door into the baggage hall for every ramp room (after the walk-map chain, which bakes the same map).
-- C8 staff break needs: benches, WCs, showers used when they want; shower = undress to underwear, cubicle closed, towel, dress again.
-  Needs an underwear garment (own model, fitted to the MetaHuman body) + `<face>_under` copies (MH build, ~7 min/face).
+- C8 staff break needs: benches, WCs, showers used when they want; shower = fully undressed with a censor blur
+  on bottom, genitals and breasts (follows the bones), cubicle closed, towel, dress again. `<face>_nude` copies (MH build, ~7 min/face).
