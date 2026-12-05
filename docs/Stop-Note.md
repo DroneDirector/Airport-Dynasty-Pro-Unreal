@@ -150,7 +150,10 @@ against the collar in side view (not checked in game). Nothing run in the game.
 - 12-05: PARALLEL RUNWAY on the cargo side (study: docs/Plans/parallel-runway-A-1035m.jpg / -B-760m.jpg,
   Tools/parallel_runway_plan.py). Current runway, passenger terminal + apron stay; cargo, its apron/taxiways + hangars
   move past the new runway. The Rhone bends close at both ends: A = 1,035 m apart, 2,500 m long (landings on both);
-  B = 760 m apart, 3,250 m long (one lands, one takes off). Owner to choose A or B.
+  B = 760 m apart, 3,250 m long (one lands, one takes off).
+  OWNER CHOSE A (12-05), and it must take Boeing 777s (777F freighters): 2,500 m is enough to land a 777 at full
+  landing weight (~2,000-2,100 m needed); a full-weight 777F take-off needs ~2,800-3,000 m at 377 m elevation, so
+  heavy 777 departures cross RWY 2 and use RWY 1 (4 km); lighter ones take off on RWY 2. Taxiways/stands code E+.
 - 12-05: after a belly landing, mechanics REPAINT the scraped sections (only where paint came off: the scrape state is
   kept on the aircraft by 397's BellyLanding code). The player can do it too as "mechanic for a day", like the other jobs.
   (The scrape itself is part of 397 and is being built now.)
