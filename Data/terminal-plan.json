@@ -1591,14 +1591,14 @@
    "glass": "n"
   },
   {
-   "id": "F1-GAP-N7",
+   "id": "F1-GATE-17",
    "f": 1,
-   "name": "Gap room N7 (Floor 1)",
+   "name": "Gate 17 (bus gate for the remote stands, gap room N7)",
    "x0": 323.48,
    "z0": 68.1,
    "x1": 335.12,
    "z1": 82.0,
-   "kind": "empty",
+   "kind": "busgate",
    "glass": "n"
   },
   {

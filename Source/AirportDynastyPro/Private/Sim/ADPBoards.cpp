@@ -5,6 +5,8 @@
 #include "Site.h"
 #include "Sim/ADPGround.h"
 #include "PaxFlow.h"
+#include "TerminalPlan.h"
+#include "ADPLog.h"
 #include "Dom/JsonObject.h"
 
 namespace
@@ -47,9 +49,35 @@ bool ADPBoards::Live(const UObject* Ctx)
 
 int32 ADPBoards::GateFor(const FString& Reg)
 {
-	// (an aircraft on a remote stand boards by bus from one of the bus gates - the gates without a jetway)
-	static const int32 BusGates[] = {5, 6, 7, 8};   // (10 and 12 have no door to the apron)
-	return BusGates[GetTypeHash(Reg) % UE_ARRAY_COUNT(BusGates)];
+	// (an aircraft on a remote stand - or a ground stand its passengers cannot walk to - boards by bus. The bus gate is
+	// the plan's room of kind "busgate" (gap room N7 on Floor 1: gate 17, to-do 405); it is used once it can be: a door
+	// to the apron for the bus and a way in from the terminal. Until then the old ground gates 5-8 with their walk-out
+	// doors - 10 and 12 have no door to the apron)
+	static const int32 OldBusGates[] = {5, 6, 7, 8};
+	static const int32 BusGate = []
+	{
+		FTerminalPlan TPlan;
+		if (!TPlan.Load()) return 0;
+		for (const FPlanRoom& Rm : TPlan.Rooms)
+		{
+			if (Rm.Kind != TEXT("busgate") || !Rm.Id.StartsWith(TEXT("F1-GATE-"))) continue;
+			const int32 N = FCString::Atoi(*Rm.Id.Mid(8));
+			bool bApron = false, bWayIn = false;
+			for (const FPlanDoor& D : TPlan.Doors)
+				if (D.A == Rm.Id || D.B == Rm.Id)
+				{
+					const FString& Other = D.A == Rm.Id ? D.B : D.A;
+					(Other == TEXT("APRON") ? bApron : bWayIn) = true;
+				}
+			for (const FPlanStair& St : TPlan.Stairs) bWayIn |= St.From == Rm.Id || St.To == Rm.Id;
+			if (N > 0 && bApron && bWayIn) { ADP_LOG(TEXT("Boards: the bus gate is gate %d (%s)"), N, *Rm.Id); return N; }
+			ADP_LOG(TEXT("Boards: bus gate %d (%s) not open yet:%s%s - remote stands board from gates 5-8"), N, *Rm.Id,
+				bApron ? TEXT("") : TEXT(" no door to the apron"), bWayIn ? TEXT("") : TEXT(" no way in"));
+		}
+		return 0;
+	}();
+	if (BusGate > 0) return BusGate;
+	return OldBusGates[GetTypeHash(Reg) % UE_ARRAY_COUNT(OldBusGates)];
 }
 
 FString ADPBoards::FlightNumber(const FString& AirlineCode, const FString& RouteId, int32 LegIdx)
