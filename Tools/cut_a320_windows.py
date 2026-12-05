@@ -194,4 +194,8 @@ print('FlightGear inner skin faces moved:', len(iid), flush=True)
 if '--blend' in sys.argv: bpy.ops.wm.save_as_mainfile(filepath=os.path.splitext(DST)[0] + '-cut.blend')
 bpy.ops.export_scene.gltf(filepath=DST, export_format='GLB', export_apply=False, export_yup=True)
 print('saved', DST, os.path.getsize(DST))
+# every node at the origin (owner 12-05: the hinge parts' origins sat on their hinges; Unreal keeps each mesh in its node's
+# frame and the game places node-named parts at the identity - the nose gear stood in pieces): Tools/bake_glb_nodes.py
+import subprocess
+print(subprocess.run(['python', os.path.join(ROOT, 'Tools', 'bake_glb_nodes.py'), DST, DST], capture_output=True, text=True).stdout.strip())
 # #endregion

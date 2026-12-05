@@ -43,6 +43,12 @@ for _n in ('Fuselage', 'DoorL1', 'DoorR1', 'DoorL4', 'DoorR4'):
     _m = _o.data; _m.calc_loop_triangles(); _b = len(_V)
     _V += [_o.matrix_world @ v.co for v in _m.vertices]; _T += [tuple(_b + i for i in t.vertices) for t in _m.loop_triangles]
 SKIN_OUT = BVHTree.FromPolygons(_V, _T)
+_o = bpy.data.objects.get('WindowPanesOuter'); PANES = None      # the outer panes too, for the reveal guard (as the checker)
+if _o is not None:
+    _m = _o.data; _m.calc_loop_triangles()
+    PANES = BVHTree.FromPolygons([_o.matrix_world @ v.co for v in _m.vertices], [t.vertices[:] for t in _m.loop_triangles])
+    _b = len(_V); _V += [_o.matrix_world @ v.co for v in _m.vertices]; _T += [tuple(_b + i for i in t.vertices) for t in _m.loop_triangles]
+SKIN_RAY = BVHTree.FromPolygons(_V, _T)                          # skin + outer panes: the checker's ray skin
 for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
 _cache = {}
 def skin_r(s, ang):
@@ -425,7 +431,8 @@ def soffit_section(s_, side):
     sg = -1 if side < 0 else 1; xe = ceil_edge(s_); xl = abs(W(s_, SOFF_H - 0.03, side).x)
     pts = [(sg * xl, SOFF_H - 0.03)]
     for i in range(1, 9):
-        t = i / 8; pts.append((sg * (xl + (xe - xl) * t - 0.06 * math.sin(math.pi * t)), SOFF_H - 0.03 + (2.10 - SOFF_H + 0.03) * (t ** 0.8)))
+        t = i / 8; pts.append((sg * (xl + (xe - xl) * t - 0.06 * math.sin(math.pi * t)), SOFF_H - 0.03 + (2.096 - SOFF_H + 0.03) * (t ** 0.8)))
+    pts.append((sg * (xe - 0.02), 2.096))   # its top laps 2 cm under the ceiling's edge, 4 mm down (2026-12-05: met it at 2.10 and fought)
     return pts
 def soffit(name, side, s0, s1):
     bm = bmesh.new(); n = max(3, int((s1 - s0) / 0.3)); secs = []
@@ -437,7 +444,7 @@ def soffit(name, side, s0, s1):
             q = [secs[j][i], secs[j][i + 1], secs[j + 1][i + 1], secs[j + 1][i]]
             f_ = bm.faces.new(q if side > 0 else q[::-1]); f_.material_index = 0
     sg = -1 if side < 0 else 1
-    rbox(bm, M(sg * (ceil_edge((s0 + s1) / 2) - 0.03), (s0 + s1) / 2, 2.105), (0.05, s1 - s0 - 0.02, 0.012), 0.004, mi=1)   # cove light
+    rbox(bm, M(sg * (ceil_edge((s0 + s1) / 2) - 0.05), (s0 + s1) / 2, 2.088), (0.05, s1 - s0 - 0.02, 0.012), 0.004, mi=1)   # cove light (under the ceiling's edge, clear of it: 2026-12-05 it stood up through CeilingAft)
     return obj(name, bm, [M_LIN, M_MOOD])
 # where there are no bins, the lining runs up behind the soffit; behind the galleys and lavatories it runs from the floor
 def lining_band(name, side, s0, s1, h0, h1, out=0.0):
@@ -446,11 +453,13 @@ def lining_band(name, side, s0, s1, h0, h1, out=0.0):
 for side in (-1, 1):
     sd = 'LR'[side > 0]
     soffit(f'SoffitFwd{sd}', side, CW, B0 + 0.01); soffit(f'SoffitAft{sd}', side, B1 - 0.01, AB)
-    lining_band(f'LiningFwdGalley{sd}', side, CW, 4.45, 0.0, 2.02)
+    lining_band(f'LiningFwdGalley{sd}', side, CW, 4.45, 0.0, SOFF_H - 0.025, 0.003)
     lining_band(f'LiningFwdBin{sd}', side, SIDE_SPAN[0], B0 + 0.02, BIN_H - 0.03, SOFF_H - 0.025, 0.004)   # behind the bay's top, the soffit's wall edge and the first bin (laps)   # behind the bay's top and the soffit's wall edge (5 mm laps)
-    lining_band(f'LiningAftLav{sd}', side, SIDE_SPAN[1], 29.12, 0.0, 2.02)
+    lining_band(f'LiningAftLav{sd}', side, SIDE_SPAN[1], 29.12, 0.0, SOFF_H - 0.025, 0.003)
     lining_band(f'LiningAftBin{sd}', side, B1, SIDE_SPAN[1] + 0.001, BIN_H - 0.03, SOFF_H - 0.025, 0.004)   # behind the bay's top and the soffit's wall edge (5 mm laps)
-    lining_band(f'LiningAftGalley{sd}', side, 30.22, AB, 0.0, 2.02)
+    lining_band(f'LiningAftGalley{sd}', side, 30.22, AB, 0.0, SOFF_H - 0.03, 0.003)
+    # (2026-12-05: the floor-high bands stop 5 mm into the soffit's wall edge; up to 2.02 m they lay in the soffit's own
+    #  face from 1.92 m up - LiningAftGalleyL/SoffitAftL overlapped; 3 mm behind it, as the bin bands; the aft galley's band ends at the soffit's edge: its first strip runs along the wall there)
 # door sills: the floor carried out to the door frame
 for d_ in (LAY['doors']['1']['s'], LAY['doors']['4']['s']):
     for side in (-1, 1):
@@ -893,6 +902,20 @@ for name, o in ALL.items():
         if r_ > lim:
             k = lim / r_; q = M(p.x * k, s_, HC + (h_ - HC) * k); v.co = Mi_ @ q; n_ += 1
     if n_: pulled[name] = n_; o.data.update()
+def skin_ray(s_, ang):
+    """The checker's measure: nearest outward-facing outer-skin face on the ray from the cabin axis (or the nearer neighbour ray at a seam)."""
+    o_ = Vector((0, 5.16 - s_, zfloor(s_) + HC)); rays = []
+    for da in (0.0, -0.03, 0.03):
+        d2 = Vector((math.cos(ang + da), 0, math.sin(ang + da))); q_ = o_ + d2 * 0.9; rr = None
+        for _ in range(12):
+            loc, nr, i, dist = SKIN_RAY.ray_cast(q_, d2, 2.0)
+            if loc is None: break
+            if nr.dot(d2) > 0: rr = (loc - o_).length; break
+            q_ = loc + d2 * 0.002
+        rays.append(rr)
+    sd_ = [x for x in rays[1:] if x is not None]; rs_ = rays[0]
+    if sd_ and (rs_ is None or rs_ > min(sd_) + 0.03): rs_ = min(sd_)
+    return rs_
 # the window reveals stay as they meet the seals, but no reveal corner comes closer than SKIN_GAP to the metal itself
 # (a guard: such points step straight inward; the 2026-12-05 build found none)
 for name, o in ALL.items():
@@ -904,8 +927,39 @@ for name, o in ALL.items():
             if r_ < 1.3: break
             loc, nr, i, dist = SKIN_OUT.find_nearest(p, SKIN_GAP)
             need = 0.0 if loc is None else SKIN_GAP + 0.001 - dist
+            if PANES is not None:                                       # 12 mm off the outer pane (SidewallR_00: 8.8 mm)
+                loc, nr, i, dist = PANES.find_nearest(p, 0.012)
+                if loc is not None: need = max(need, 0.0121 - dist)
             if need <= 0: break
             k = (r_ - need) / r_; v.co = Mi_ @ M(p.x * k, s_, HC + (h_ - HC) * k); n_ += 1
+        # ...and along the ray from the cabin axis (as the checker measures): >= 12 mm inside the skin there too
+        # (2026-12-05: SidewallR_00, by door 1 where the nose narrows, had 4 points at 8.8 mm on that ray)
+        p = Mw_ @ v.co; s_ = 5.16 - p.y; h_ = p.z - zfloor(s_); r_ = math.hypot(p.x, h_ - HC)
+        if r_ >= 1.3:
+            ang = math.atan2(h_ - HC, p.x); o_ = Vector((0, 5.16 - s_, zfloor(s_) + HC)); rays = []
+            for da in (0.0, -0.03, 0.03):                               # the checker's own rays, uncached (skin_r is cached)
+                d2 = Vector((math.cos(ang + da), 0, math.sin(ang + da))); q_ = o_ + d2 * 0.9; rr = None
+                for _ in range(12):
+                    loc, nr, i, dist = SKIN_RAY.ray_cast(q_, d2, 2.0)
+                    if loc is None: break
+                    if nr.dot(d2) > 0: rr = (loc - o_).length; break
+                    q_ = loc + d2 * 0.002
+                rays.append(rr)
+            sd_ = [x for x in rays[1:] if x is not None]; rs_ = rays[0]
+            if sd_ and (rs_ is None or rs_ > min(sd_) + 0.03): rs_ = min(sd_)
+            lim = 9.0 if rs_ is None else rs_ - 0.012
+            if r_ > lim: k = lim / r_; v.co = Mi_ @ M(p.x * k, s_, HC + (h_ - HC) * k); n_ += 1
+    # face middles too (the checker measures them): a face whose middle lies closer than 12 mm moves its corners in
+    for pg in o.data.polygons:
+        p = Mw_ @ pg.center; s_ = 5.16 - p.y; h_ = p.z - zfloor(s_); r_ = math.hypot(p.x, h_ - HC)
+        if r_ < 1.3: continue
+        rs_ = skin_ray(s_, math.atan2(h_ - HC, p.x))
+        if rs_ is None or r_ <= rs_ - 0.012: continue
+        dr = r_ - (rs_ - 0.012)
+        for vi in pg.vertices:
+            v = o.data.vertices[vi]; q = Mw_ @ v.co; sq = 5.16 - q.y; hq = q.z - zfloor(sq); rq = math.hypot(q.x, hq - HC)
+            k = (rq - dr) / rq; v.co = Mi_ @ M(q.x * k, sq, HC + (hq - HC) * k)
+        n_ += 1
     if n_: pulled[name] = n_; o.data.update()
 print('pulled inside the skin:', pulled, flush=True)
 # #endregion
