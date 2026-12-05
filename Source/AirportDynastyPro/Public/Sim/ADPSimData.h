@@ -201,6 +201,7 @@ USTRUCT() struct FADPPerson
 	UPROPERTY() FString Face;              // their body in the 3D airport (a built MetaHuman; ground staff, to-do 206 - StaffPeople.h)
 	UPROPERTY() int32 Look = 0;            // that body varied (0: as built; more: hair colour, beard, clothes' shade - UStaffPeople::Dress), so two never look alike
 	UPROPERTY() FString Locker;            // their own locker in the crew section (to-do 406 C4a): "<changing room>/LOCKER-nn", e.g. "F1-CREW-CHG-GROUND-M/LOCKER-07"; empty: none yet
+	UPROPERTY() FString Civvies;           // their own civilian clothes (to-do 406 C4b): one of the outfits the owner gave the passengers, fixed per person; worn to and from the locker (StaffShift.cpp)
 	UPROPERTY() double DutyMin = 0.0;      // minutes on duty since the last rest (pilots)
 	UPROPERTY() FDateTime RestUntil;       // resting until (also: sick until, notice until)
 	UPROPERTY() FString Training;          // the type rating being trained for (empty: none)

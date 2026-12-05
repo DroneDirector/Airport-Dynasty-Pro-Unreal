@@ -132,7 +132,7 @@ protected:
 
 private:
 	enum class EState : uint8 { Load, Wait, Out, Back, Ready, Busy, Leave };   // loading the body; waiting for the room; out of the door; walking back after a job; free; at a job; going home
-	struct FLeg { FVector At; bool bDoor = false; FVector Badge = FVector::ZeroVector; };   // (Badge: a crew-section card-reader door on the way to this point - its middle; opened by their badge, walked through once it stands open)   // (bDoor: the way to this point goes through the ramp room's door)
+	struct FLeg { FVector At; bool bDoor = false; bool bFeet = false; FVector Badge = FVector::ZeroVector; };   // (Badge: a crew-section card-reader door on the way to this point - its middle; opened by their badge, walked through once it stands open)   // (bDoor: the way to this point goes through the ramp room's door)
 	struct FStaff
 	{
 		FString Id, Name, Role, Face, Shift, Job;
@@ -149,6 +149,9 @@ private:
 		// the crew section (to-do 406 C4a, StaffShift.cpp): their locker, where they are in the shift-start / shift-end chain
 		// (0: not in it), a step within that place (the locker door, the badge gate), its timer and the reaching hand's weight
 		FString Locker; int8 Crew = 0, Sub = 0; float CrewT = 0.f, CrewK = 0.f, HandW = 0.f;
+		// (C4b: Civvies - the built copy of their face in civilian clothes (pilots and cabin crew: the coat over the uniform), empty
+		//  when none is built; bCiv - wearing it now; Flight - a flight crew member of PaxFlow (its key), not a hired worker)
+		FString Civvies, Flight; bool bCiv = false, bGo = false, bWoman = false; int8 FlightK = 0; TSharedPtr<FStreamableHandle> SwapLoad;
 	};
 	struct FRoom { float BagX = 0.f; int32 Gate = 0; float X0 = 0.f; int8 Dir = 0; int32 Inside = 0; float NextSpawn = 0.f; bool bNoDoor = false; };   // Dir: people going out (1) / in (2) through its one door now
 	TArray<FStaff> Staff;
@@ -178,6 +181,23 @@ private:
 	TMap<FString, float> ChgX;               // changing room (F1-CREW-CHG-<name>) -> its door's x off the corridor
 	mutable TSet<FString> SaidCrew;                // (warnings said once)
 	void GiveLockers(FADPWorld& W);
+	// the flight crews through the crew section (C4b): PaxFlow hands their faces in, they come in at the staff entrance,
+	// leave their coat at a CABIN locker, are briefed and wait in the Floor 2 staff lobby until PaxFlow lets them go out
+	// onto the Floor 2 walk (FlightGo) and takes their body there (FlightTake); after the flight the other way (FlightHome)
+	TArray<FStaff> Flights;
+	bool FlightRoute() const { return bCrew && ChgX.Num() > 0; }
+	bool FlightIn(const FString& Key, const FString& Face, const FString& Role, bool bWoman, int32 K);
+	void FlightGo(const FString& Key);
+	/** Their body once out on the Floor 2 walk (then no longer here); null while on the way. bGone: not here at all. */
+	AActor* FlightTake(const FString& Key, bool& bGone);
+	bool FlightHome(AActor* A, const FString& Key, const FString& Face, const FString& Role, bool bWoman);
+	/** Outside the F2 staff lobby's door on the walk, where PaxFlow hands them over both ways. */
+	static FVector FlightDoor();
+	void StepFlight(FStaff& S, float Dt);
+	/** The built civilian copy of a face (its name), empty and said once when none. */
+	FString CivviesOf(const FString& Face, const FString& Role) const;
+	/** Changes them into the other body behind the open locker door (the work outfit or the civilian clothes); false while it loads. */
+	bool SwapBody(FStaff& S, bool bToCiv);
 	static FString LockerRoom(const FString& Role, bool bWoman);
 	bool CrewOn(const FStaff& S) const;
 	FVector CrewSpawn() const;

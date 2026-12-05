@@ -1282,3 +1282,13 @@ Not built yet: reversing into the bays, the crew getting out again, hired fire p
 - Furniture doors: every F1-CREW-*/DOOR and badge-gate FLAP is a hinged door (BabylonModel bFurn; FurnDoor/FurnDoorHold/FurnDoorOpen); E/X works on them; the closer never shuts on someone in the way.
 - Staff-only: FPlanRoom.bStaffOnly (F1-/F2-CREW-* or "staffOnly"); PaxNav leaves them out.
 - Not yet: civilian clothes/coat assets (logged once per face), staff using WCs/showers/benches, flight crews (PaxCrew, not hired StaffPeople) through the section - C4b.
+
+## C4b - flight crew through the crew section, civilian clothes (to-do 406, 2026-12-05)
+- Same StaffShift chain (CrewStep/CrewLegs), no second one. UStaffPeople::Flights holds pilots and cabin crew (FlightIn / FlightGo / FlightTake / FlightHome / StepFlight in StaffShift.cpp).
+- On duty: staff entrance, badge gate, free CABIN locker (coat off, 5 s), briefing (20 s), crew core stair up, waiting spot in the F2 staff lobby, then the D-F2-CREW-LOBBY badge door onto F2-WALK. Off duty: CrewLegs part 17 back down to the locker and out.
+- Stairs and Floor 2: legs with bFeet follow the leg height (straight line, no step IK yet).
+- Civilian clothes: FADPPerson.Civvies (saved with the career), handed out in GiveLockers from the passenger outfits only (techwear). Swap at the locker through SwapBody into the built copy `<face>_civ` / `<face>_coat`.
+- NOT yet: those built copies (MetaHuman build with the techwear outfit + its masks); until then CivviesOf logs once and people stay in work clothes.
+- No coat asset is assigned: the techwear jacket is only part of the whole outfit. Logged once ("nocoat").
+- NOT yet: PaxFlow hookup (StepCrew -> FlightIn/FlightGo/FlightTake, CrewOffDuty -> FlightDoor/FlightHome); PaxCrew still spawns crew at AgentSpot.
+- Compiled only, NOT run.

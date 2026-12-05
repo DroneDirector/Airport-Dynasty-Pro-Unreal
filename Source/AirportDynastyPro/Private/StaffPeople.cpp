@@ -955,7 +955,7 @@ void UStaffPeople::Tick(float Dt)
 {
 	ADP_PERF_SCOPE("staff people (each 2 s)", 2.f);
 	Super::Tick(Dt);
-	if (!On() && !Staff.Num()) return;
+	if (!On() && !Staff.Num() && !Flights.Num()) return;
 	if ((Poll -= Dt) <= 0.f)
 	{
 		Poll = 2.f + (bRooms ? 0.f : 0.55f);   // (not in the frame of the flights' own two-second look)
@@ -966,6 +966,8 @@ void UStaffPeople::Tick(float Dt)
 		UADPSim* Sim = UADPSim::Get(GetWorld());
 		if (Sim && Sim->IsRunning() && Tugs.IsValid()) { if (!bRolesChecked && bRooms) { bRolesChecked = true; CheckRoles(); } DropOldAsks(); Roster(Sim->World, Sim->Now()); CheckClaims(); }
 	}
+	for (FStaff& S : Flights) StepFlight(S, Dt);   // (pilots and cabin crew through the crew section, C4b)
+	Flights.RemoveAll([](const FStaff& S) { return S.Role.IsEmpty(); });
 	if (!Tugs.IsValid()) return;
 	for (FStaff& S : Staff) StepOne(S, Dt);
 	Staff.RemoveAll([](const FStaff& S) { return S.Role.IsEmpty(); });   // (gone home, or never came)
@@ -1324,7 +1326,8 @@ bool UStaffPeople::Walk(FStaff& S, float Dt)
 	if (Want > 0.f)
 	{
 		FVector P = Here + Dir * FMath::Min(Dist, S.Speed * Dt);
-		P.Z = S.bLand ? FMath::FInterpTo(Here.Z, SpFeet(GetWorld(), A, P).Z, Dt, 12.f) : SpPlan(P.X / 100.f, SpPlanZ(P)).Z;   // (a kerb in a step, not a jump)
+		if (S.Way.Num() && S.Way[0].bFeet) P.Z = Here.Z + (S.Way[0].At.Z - Here.Z) * FMath::Min(1.f, S.Speed * Dt / FMath::Max(Dist, 1.f));   // (stairs and Floor 2: along the leg)
+		else P.Z = S.bLand ? FMath::FInterpTo(Here.Z, SpFeet(GetWorld(), A, P).Z, Dt, 12.f) : SpPlan(P.X / 100.f, SpPlanZ(P)).Z;   // (a kerb in a step, not a jump)
 		A->SetActorLocation(P);
 		A->SetActorRotation(FMath::RInterpTo(A->GetActorRotation(), FRotator(0.f, Dir.Rotation().Yaw - 90.f, 0.f), Dt, 6.f));
 	}
