@@ -117,6 +117,7 @@ private:
 		bool bTakeoffOk = false, bLandOk = false, bTaxiInOk = false;
 		// (the parallel runways: the one it uses - 0 RWY 1, 1 RWY 2 - its exit's x on landing, the heights along an arrival's
 		//  route, and a runway crossing: the route on from the holding point, held there until the tower clears the crossing)
+		float DtgBase = 0.f, DtgFaf = 0.f; uint8 SpdStep = 0; bool bQueued = false;   // (the arrival's speed steps: metres to go at the final course / the final approach fix; 0 = VAPP throughout)
 		int32 Rwy = 0, CrossRwy = INDEX_NONE; float ExitX = 81.f; TArray<float> PathAlt; TArray<FVector2f> After; FString Proc, Via;   // (the parallel runways: its runway, the one it crosses, its exit, the arrival heights, the route after a crossing, its procedure, the taxi clearance route)
 		// the engines' heat haze (to-do 379): three rings of shimmer behind each engine (M_HeatHaze), the far two only with
 		// power; Thrust 0 off .. 1 take-off power, eased as the engines spool

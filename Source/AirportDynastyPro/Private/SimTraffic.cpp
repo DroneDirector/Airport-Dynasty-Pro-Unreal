@@ -69,11 +69,16 @@ namespace
 		float SpoilerDelayS, FreeRollDec;    // ground spoilers + autobrake about 2 s after the mains touch; the free roll till then
 		float BrakeLowDry, BrakeMedDry, BrakeWetFactor, BrakeSnowFactor;   // autobrake LOW / MED on dry (m/s2); the stop's length wet, on snow
 		float VacateKt;                      // the autobrake off and the exit reached at taxi speed
+		// the arrival's speed steps (IAS): at most 250 kt below FL100 (ICAO / Swiss airspace), about 210 kt from the initial
+		// approach fix, 180 kt on the base / intercept turn (joined to the final course), then the final approach speed
+		// (VAPP, landing flaps) at the final approach fix; slowed down at ApprDecMs2 (about 0.8 kt/s level at idle with
+		// the flaps coming out), each step begun early enough to be reached at its point
+		float BelowFL100Kt, IafKt, BaseKt, ApprDecMs2;
 	};
 	const FAcPerf AcPerfTab[] =
 	{
-		//  type        taxi  turn  stand push turnR  ref   empty  pax   fuelD fuelA min   max    Vr     V2     +10   accel  climb  cruise top    VLS    +min +max  TD     roll   climb flare spoil free  LOW   MED  wet   snow vacate
-		{ TEXT("A320"), 20.f, 10.f, 5.f, 3.f, 22.f,   64.f, 42.6f, 0.1f, 8.f, 3.5f, 50.f, 78.f,  143.f, 147.f, 10.f, 457.f, 250.f, 450.f, 350.f, 134.f, 5.f, 15.f, 132.f, 1.75f, 0.5f, 1.4f, 2.f, 0.4f, 1.7f, 3.f, 1.4f, 2.f, 20.f },
+		//  type        taxi  turn  stand push turnR  ref   empty  pax   fuelD fuelA min   max    Vr     V2     +10   accel  climb  cruise top    VLS    +min +max  TD     roll   climb flare spoil free  LOW   MED  wet   snow vacate   <250  IAF    base   dec
+		{ TEXT("A320"), 20.f, 10.f, 5.f, 3.f, 22.f,   64.f, 42.6f, 0.1f, 8.f, 3.5f, 50.f, 78.f,  143.f, 147.f, 10.f, 457.f, 250.f, 450.f, 350.f, 134.f, 5.f, 15.f, 132.f, 1.75f, 0.5f, 1.4f, 2.f, 0.4f, 1.7f, 3.f, 1.4f, 2.f, 20.f, 250.f, 210.f, 180.f, 0.4f },
 	};
 	const FAcPerf& PerfFor(const FString& Type)
 	{
@@ -96,6 +101,19 @@ namespace
 		return AWindSocks::WindKt * FMath::Cos(FMath::DegreesToRadians(AWindSocks::WindFrom - float(Hdg))) * KtMs;
 	}
 	float VappMs(const FAcPerf& Pf, float MassT, float Head) { return (Pf.VlsKt * MassK(Pf, MassT) + FMath::Clamp(Head / KtMs / 3.f, Pf.VappMinAddKt, Pf.VappMaxAddKt)) * KtMs; }
+	// the arrival's IAS target (m/s) DtgM metres before the touchdown: the step in force, or a higher speed from which the
+	// next steps are still reached at their points slowing at ApprDecMs2 (v^2 = v_step^2 + 2 a d); DtgBase / DtgFaf: the
+	// distances to go at the joining of the final course and at the final approach fix (0: no route - VAPP throughout)
+	float ArrivalIasMs(const FAcPerf& Pf, float Vapp, float DtgM, float DtgBase, float DtgFaf, float HeightM)
+	{
+		if (DtgFaf <= 0.f || DtgM <= DtgFaf) return Vapp;
+		const float A2 = 2.f * Pf.ApprDecMs2;
+		float V = FMath::Max(Pf.IafKt * KtMs, Vapp);
+		if (DtgBase > DtgFaf) V = FMath::Min(V, FMath::Sqrt(FMath::Square(FMath::Max(Pf.BaseKt * KtMs, Vapp)) + A2 * FMath::Max(0.f, DtgM - DtgBase)));
+		V = FMath::Min(V, FMath::Sqrt(FMath::Square(Vapp) + A2 * (DtgM - DtgFaf)));
+		if (HeightM < 3048.f) V = FMath::Min(V, Pf.BelowFL100Kt * KtMs);
+		return V;
+	}
 	float TouchdownLossMs(const FAcPerf& Pf) { return FMath::Max(0.f, Pf.VlsKt + Pf.VappMinAddKt - Pf.TouchdownKt) * KtMs; }   // (about 7 kt lost in the flare)
 	// the runway's surface: the site's weather (live report, else the built-in climate) and the ground's own wetness; dry by default
 	enum class ERwyCond : uint8 { Dry, Wet, Snow };
@@ -776,7 +794,16 @@ bool ASimTraffic::ArrivalRoute(FMove& M, bool bToX1) const
 		if (O.Phase == EPhase::Approach && O.Rwy == M.Rwy && FVector2f::Distance(O.Nose, Pts[0]) < 8000.f) return false;
 	M.Path = MoveTemp(Pts); M.PathAlt = MoveTemp(Alt); M.Proc = Name; M.Step = 1;
 	M.Nose = M.Path[0]; M.Main = M.Nose - (M.Path[1] - M.Path[0]).GetSafeNormal() * Wheelbase; M.Height = M.PathAlt[0];
-	const float Hd = HeadMs(bToX1); M.Speed = VappMs(PerfFor(M.TypeId), M.MassT, Hd) - Hd;   // (groundspeed)
+	// (the speed steps: the distance to go at the joining of the final course - the first point on the runway's centre line
+	// counted back from the final approach fix - and at the final approach fix; it arrives at the initial fix at about 210 kt)
+	const int32 NP = M.Path.Num(); const float CY = M.Path[NP - 1].Y;
+	M.DtgFaf = FVector2f::Distance(M.Path[NP - 2], M.Path[NP - 1]); M.DtgBase = M.DtgFaf;
+	for (int32 i = NP - 2; i > 0 && FMath::Abs(M.Path[i - 1].Y - CY) < 3.f; --i) M.DtgBase += FVector2f::Distance(M.Path[i - 1], M.Path[i]);
+	M.SpdStep = 1;
+	const FAcPerf& Pf = PerfFor(M.TypeId); const float Hd = HeadMs(bToX1);
+	float Dtg = 0.f; for (int32 i = 1; i < NP; ++i) Dtg += FVector2f::Distance(M.Path[i - 1], M.Path[i]);
+	M.Speed = ArrivalIasMs(Pf, VappMs(Pf, M.MassT, Hd), Dtg, M.DtgBase, M.DtgFaf, M.Height) - Hd;   // (groundspeed)
+	ADP_LOG(TEXT("Traffic: %s on %s at %.0f kt IAS, %.0f m up: 180 kt from %.1f km out, VAPP at the final approach fix %.1f km out"), *M.Reg, *M.Proc, (M.Speed + Hd) / KtMs, M.Height, M.DtgBase / 1000.f, M.DtgFaf / 1000.f);
 	return true;
 }
 
@@ -853,7 +880,7 @@ bool ASimTraffic::Advance(FMove& M, float Dt)
 			if (bLanding && O.Phase == EPhase::Taxi && O.bTakeoffOk) return TEXT("traffic departing");
 			if (bAcross) return TEXT("traffic crossing the runway");
 		}
-		if (AHangarTow::OnRunway(GetWorld())) return TEXT("traffic crossing the runway");
+		if (AHangarTow::OnRunway(GetWorld(), true, Rw)) return TEXT("traffic crossing the runway");
 		return FString();
 	};
 	auto Taken = [&](bool bLanding) { return TakenOn(M.Rwy, bLanding); };
@@ -1012,6 +1039,15 @@ bool ASimTraffic::Advance(FMove& M, float Dt)
 	// (on the runway and in the air the table's speeds are IAS: the groundspeed M.Speed is the IAS less the headwind)
 	else if (M.Phase == EPhase::Roll) Want = M.Clock < 4.f ? 0.f : VrMs(Pf, M.MassT) + 20.f * KtMs - Head;   // (a moment lined up, then the take-off power: never reached before lift-off)
 	else if (M.Phase == EPhase::Climb) Want = M.b10k ? M.Speed : M.Height < Pf.AccelHeightM ? V2Ms(Pf, M.MassT) + Pf.InitClimbAddKt * KtMs - Head : FMath::Min(Pf.ClimbKt, Pf.TopKt) * KtMs - Head;   // (V2+10, then 250 kt below FL100; the -AirplaneTest jump keeps its speed for its fixed turn)
+	else if (M.Phase == EPhase::Approach && M.DtgFaf > 0.f && M.Step < M.Path.Num() - 1)
+	{
+		// (on its arrival route: the speed steps by the distance to go along the route - 210, 180, VAPP at the final approach fix)
+		float Dtg = FVector2f::Distance(M.Nose, M.Path[M.Step]);
+		for (int32 i = M.Step + 1; i < M.Path.Num(); ++i) Dtg += FVector2f::Distance(M.Path[i - 1], M.Path[i]);
+		Want = ArrivalIasMs(Pf, VappMs(Pf, M.MassT, Head), Dtg, M.DtgBase, M.DtgFaf, M.Height) - Head;
+		if (Dtg <= M.DtgFaf + 50.f && M.SpdStep < 3) { M.SpdStep = 3; ADP_LOG(TEXT("Traffic: %s at the final approach fix, %.0f kt IAS (VAPP %.0f kt), %.0f m up"), *M.Reg, (M.Speed + Head) / KtMs, VappMs(Pf, M.MassT, Head) / KtMs, M.Height); }
+		else if (Dtg <= M.DtgBase && M.SpdStep < 2) { M.SpdStep = 2; ADP_LOG(TEXT("Traffic: %s established on the final course, %.0f kt IAS"), *M.Reg, (M.Speed + Head) / KtMs); }
+	}
 	else if (M.Phase == EPhase::Approach) Want = VappMs(Pf, M.MassT, Head) - (M.Height < FlareM ? TouchdownLossMs(Pf) : 0.f) - Head;   // (VAPP; idle in the flare to touch down about 7 kt slower)
 	else if (M.Phase == EPhase::Rollout) Want = FMath::Abs(M.Nose.X - M.ExitX) < 80.f ? TurnTaxi : Pf.VacateKt * KtMs;   // (about 10 kt for the turn off at the exit)
 	else if (M.Step < M.Path.Num())
@@ -1035,6 +1071,32 @@ bool ASimTraffic::Advance(FMove& M, float Dt)
 		}
 	}
 	if (bTaxiInHeld) Want = M.Step >= 1 ? 0.f : FMath::Min(Want, FMath::Max(0.4f, FMath::Sqrt(FVector2f::Distance(M.Nose, M.Path[0]))));   // (waits on the exit for its taxi clearance)
+	// (the parallel runways) one aircraft per holding point and per exit, the others queued behind on the taxiway: taxiing, it
+	// stops about 25 m short of the tail of one ahead going its way (within 150 m, within 20 m of its line), and short of a
+	// holding point / exit already taken - one standing within 30 m of where its own leg ends - from whichever side it comes
+	if ((M.Phase == EPhase::Taxi || M.Phase == EPhase::TaxiIn) && M.Path.IsValidIndex(M.Step))
+	{
+		ADP_PERF_SCOPE("Traffic.HoldQueue", 0.5f);
+		const FVector2f Fw = (M.Nose - M.Main).GetSafeNormal(), End = M.Path.Last();
+		float Room = TNumericLimits<float>::Max(); const FMove* By = nullptr;
+		for (const FMove& O : Moves)
+		{
+			if (&O == &M || !(O.Phase == EPhase::Taxi || O.Phase == EPhase::TaxiIn || O.Phase == EPhase::Rollout || O.Phase == EPhase::Roll || O.Phase == EPhase::Push)) continue;
+			const FVector2f OFw = (O.Nose - O.Main).GetSafeNormal(), R = O.Main - M.Nose;
+			const float Along = FVector2f::DotProduct(R, Fw), Side = FMath::Abs(Fw.X * R.Y - Fw.Y * R.X);
+			// (its tail about 20 m behind its main gear, this nose 5 m ahead of the nose wheel, 20 m between them: 45 m)
+			if (Along > 0.f && Along < 150.f && Side < 20.f && FVector2f::DotProduct(Fw, OFw) > 0.3f) { const float D = Along - 45.f; if (D < Room) { Room = D; By = &O; } }
+			// (the holding point / exit taken: kept 60 m from the one standing there, nose to nose)
+			if (O.Speed < 0.3f && FVector2f::Distance(O.Nose, End) < 30.f && FVector2f::Distance(M.Nose, End) < 200.f && FVector2f::Distance(M.Nose, End) > 5.f)
+			{ const float D = FVector2f::Distance(M.Nose, O.Nose) - 60.f; if (D < Room) { Room = D; By = &O; } }
+		}
+		if (By)
+		{
+			Want = FMath::Min(Want, Room <= 0.f ? 0.f : FMath::Sqrt(2.f * 0.5f * Room));
+			if (Room < 5.f && !M.bQueued) { M.bQueued = true; ADP_LOG(TEXT("Traffic: %s holds in the queue %.0f m behind %s at %s"), *M.Reg, Room + 45.f, *By->Reg, *ADPRunwayRadio::TwyAt(M.Nose)); }
+		}
+		else if (M.bQueued) { M.bQueued = false; ADP_LOG(TEXT("Traffic: %s moves up in the queue"), *M.Reg); }
+	}
 	// the rates (m/s2, the table): the take-off roll by the mass (thrust over mass), the line-up turn as before, the climb's
 	// acceleration, the flare's idle; the landing roll: a free roll till the spoilers and autobrake come on, then the
 	// autobrake chosen at touchdown on this surface (reversers in to about 70 kt, then the brakes alone - Spoilers()),
@@ -1043,6 +1105,7 @@ bool ASimTraffic::Advance(FMove& M, float Dt)
 	if (M.Phase == EPhase::Roll) Rate = M.Step < M.Path.Num() - 1 ? 2.6f : Pf.RollAcc * Pf.RefMassT / FMath::Clamp(M.MassT, Pf.MinMassT, Pf.MaxMassT);
 	else if (M.Phase == EPhase::Climb && M.Height >= Pf.AccelHeightM) Rate = Pf.ClimbAcc;
 	else if (M.Phase == EPhase::Approach && M.Height < FlareM) Rate = Pf.FlareDec;
+	else if (M.Phase == EPhase::Approach) Rate = M.Speed > Want ? Pf.ApprDecMs2 : 0.5f;   // (slowing with the flaps; never a jump)
 	if (M.Phase == EPhase::Rollout)
 	{
 		float Dec = M.NoseT < Pf.SpoilerDelayS ? Pf.FreeRollDec : M.AbDec;
