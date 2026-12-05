@@ -1,6 +1,7 @@
 // The interaction outline (InteractOutline.h).
 #include "InteractOutline.h"
 #include "ADPLog.h"
+#include "PerfLog.h"
 #include "BabylonModel.h"
 #include "Hangar.h"
 #include "Wardrobe.h"
@@ -125,6 +126,11 @@ void AInteractOutline::Tick(float Dt)
 		};
 		for (const FThing& T : Found) if (!(T.Key >= (uint64(1) << 62) && T.Key < (uint64(1) << 62) + 1000000 && ASeats::IsSatOn(int32(T.Key - (uint64(1) << 62))))) Consider(T.C.Get(), T.Item, T.Key);
 		if (AWashHose* H = AWashHose::First()) if (!AWashHose::Held()) { UInstancedStaticMeshComponent* K = nullptr; int32 I = INDEX_NONE; if (H->GunOnHook(K, I)) { Consider(K, I, uint64(UPTRINT(H))); for (const auto& L : H->CoilPieces()) Consider(L.Key, L.Value, uint64(UPTRINT(H))); } }
+		// crew-section furniture (owner 12-05: everything usable there outlined): the locker / door / drawer / flap / switch /
+		// curtain / recliner / coffee button E or X would use now - the same pick as the HUD's prompt, so outline and prompt agree
+		{ ADP_PERF_SCOPE("Outline.Furn", 0.3f); FString W; bool bO = false; UPrimitiveComponent* FM = nullptr; int32 FI = INDEX_NONE;
+		  if (PC && ABabylonModel::UseNear(Me->GetPawnViewLocation(), PC->GetControlRotation().Vector(), W, bO, &FM, &FI) && FM)
+			  Near.Add(FNear{FM, FI, 0.f, uint64(UPTRINT(FM)) * 4099u + uint64(FI + 1), 2.f}); }   // (Aim 2: it is the one in front of you)
 		// the one you look at: its piece nearest the middle of the view (within about 20 degrees), then all its pieces
 		float BestAim = FMath::Cos(FMath::DegreesToRadians(20.f)); uint64 BestKey = 0; bool bAny = false;
 		for (const FNear& N : Near) if (N.Aim > BestAim) { BestAim = N.Aim; BestKey = N.Key; bAny = true; }
