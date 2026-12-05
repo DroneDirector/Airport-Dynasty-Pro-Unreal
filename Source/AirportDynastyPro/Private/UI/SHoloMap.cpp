@@ -19,6 +19,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Styling/CoreStyle.h"
 #include "TowerADC.h"
+#include "Airfield.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Dom/JsonObject.h"
@@ -356,6 +357,22 @@ int32 SHoloMap::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSla
 		Line(B.Min, FVector2f(B.Max.X, B.Min.Y), C, T, Off); Line(FVector2f(B.Max.X, B.Min.Y), B.Max, C, T, Off);
 		Line(B.Max, FVector2f(B.Min.X, B.Max.Y), C, T, Off); Line(FVector2f(B.Min.X, B.Max.Y), B.Min, C, T, Off);
 	};
+
+	// the airfield under it all, faint: both runways (outline, centre line), the taxiways' centre lines, the aprons
+	{
+		const FAirfieldData& AF = AAirfield::Shared();
+		const FLinearColor RwyC(0.55f, 0.84f, 1.f, 0.42f), TwyC(1.f, 0.85f, 0.35f, 0.28f), ApC(0.55f, 0.84f, 1.f, 0.18f);
+		for (const FAirfieldData::FRunway& Rw : AF.Runways)
+		{
+			const float H = Rw.W * 0.5f;
+			Rect(FBox2f(FVector2f(FMath::Min(Rw.X0, Rw.X1), Rw.Y - H), FVector2f(FMath::Max(Rw.X0, Rw.X1), Rw.Y + H)), RwyC, 1.4f);
+			for (float X = FMath::Min(Rw.X0, Rw.X1) + 60.f; X < FMath::Max(Rw.X0, Rw.X1) - 60.f; X += 60.f) Line(FVector2f(X, Rw.Y), FVector2f(X + 30.f, Rw.Y), RwyC, 1.f);
+		}
+		for (const FAirfieldData::FTwy& T : AF.Taxiways)
+			for (int32 k = 0; k + 1 < T.Pts.Num(); ++k) Line(T.Pts[k], T.Pts[k + 1], TwyC, 1.f);
+		for (const FAirfieldData::FRect& A : AF.Aprons)
+			Rect(FBox2f(FVector2f(FMath::Min(A.X0, A.X1), FMath::Min(A.Y0, A.Y1)), FVector2f(FMath::Max(A.X0, A.X1), FMath::Max(A.Y0, A.Y1))), ApC, 1.f);
+	}
 
 	int32 BF = 0;
 	const int32 InB = BuildingAt(Player, BF);

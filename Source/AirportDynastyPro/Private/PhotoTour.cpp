@@ -37,6 +37,15 @@ namespace
 		{TEXT("Terminal_Front"), FVector(-90, 75, -170), FVector(75, 8, 15)},
 		{TEXT("Jetways"),        FVector(58, 12, 120),   FVector(28, 4, 95)},
 	};
+	// -AerialShots: the airfield from above, both runways (RWY 1 at plan y 646, RWY 2 at y 1681), the links and the cargo area
+	const FView Aerial[] = {
+		{TEXT("Aerial_Both"),      FVector(150, 1100, -700),  FVector(-100, 0, 1250)},
+		{TEXT("Aerial_Top"),       FVector(-200, 2600, 900),  FVector(-200, 0, 1250)},
+		{TEXT("Aerial_RWY2_West"), FVector(-2500, 380, 1550), FVector(-900, 0, 1681)},
+		{TEXT("Aerial_RWY2_East"), FVector(1250, 420, 1950),  FVector(-150, 0, 1650)},
+		{TEXT("Aerial_Links"),     FVector(-600, 520, 1150),  FVector(-150, 0, 1650)},
+		{TEXT("Aerial_Cargo"),     FVector(500, 300, 2420),   FVector(-300, 0, 2000)},
+	};
 	constexpr float Settle = 25.f, Each = 6.f;
 	// the people pictures (owner 12-02: outside on the apron, airliners and the terminal behind): a person on the apron
 	// behind the tails of stands 10 and 11, halfway between their centre lines (airfield plan x, y; the stands' boxes
@@ -101,9 +110,11 @@ void APhotoTour::Tick(float Dt)
 	Shot = Want;
 	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
 	if (!PC) return;
-	if (Shot >= UE_ARRAY_COUNT(Views)) { FGenericPlatformMisc::RequestExit(false); return; }
+	const bool bAerial = FParse::Param(FCommandLine::Get(), TEXT("AerialShots"));
+	const int32 NumViews = bAerial ? UE_ARRAY_COUNT(Aerial) : UE_ARRAY_COUNT(Views);
+	if (Shot >= NumViews) { FGenericPlatformMisc::RequestExit(false); return; }
 	// the camera at this view
-	const FView& V = Views[Shot];
+	const FView& V = bAerial ? Aerial[Shot] : Views[Shot];
 	const FVector From = FTerminalPlan::ToWorld(V.From.X, V.From.Y, V.From.Z), To = FTerminalPlan::ToWorld(V.To.X, V.To.Y, V.To.Z);
 	FActorSpawnParameters P;
 	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

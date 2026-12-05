@@ -80,8 +80,14 @@ void AWindSocks::Build()
 
 	// on the pilots' left as they land: on 08 (flying +x) that is the far side of the runway (y up), on 26 the
 	// terminal's side; both outside the strip, between the runway and the parallel taxiway
-	const FVector2D Spots[2] = {{D.RwyX0 + ThresholdIn + SockIn, D.RwyY + SockOut}, {D.RwyX1 - ThresholdIn - SockIn, D.RwyY - SockOut}};
-	for (int32 i = 0; i < 2; ++i)
+	TArray<FVector2D> Spots = {{D.RwyX0 + ThresholdIn + SockIn, D.RwyY + SockOut}, {D.RwyX1 - ThresholdIn - SockIn, D.RwyY - SockOut}};
+	// the parallel runway's two (thresholds not displaced; 135 m out: its taxiways C and D run 180 m from its centre line)
+	for (int32 r = 1; r < D.Runways.Num(); ++r)
+	{
+		const FAirfieldData::FRunway& Rw = D.Runways[r];
+		Spots.Add({Rw.X0 + SockIn, Rw.Y + 135.f}); Spots.Add({Rw.X1 - SockIn, Rw.Y - 135.f});
+	}
+	for (int32 i = 0; i < Spots.Num(); ++i)
 	{
 		FSock S;
 		S.Foot = FTerminalPlan::ToWorld(Spots[i].X, AAirfield::GroundAt(Spots[i].X, Spots[i].Y), Spots[i].Y);   // on the grade beside the runway

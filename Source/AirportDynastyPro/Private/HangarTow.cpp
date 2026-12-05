@@ -197,10 +197,10 @@ namespace
 	// the depot road meets taxilane T here (TugTow.cpp HtRoad): the hangar tug's way onto the taxiways
 	constexpr float TowRoadX = -245.f;
 	// beside a cargo stand's nose, clear of its wingtip and its neighbour's (the hangar tug's way in and out there)
-	constexpr float TowCargoSide = 30.f, TowCargoFront = 1222.5f;
+	constexpr float TowCargoSide = 30.f, TowCargoAhead = 6.5f;   // (6.5 m ahead of the stand's nose line: wherever the cargo apron lies)
 
 	// on the runway strip: within the hold distance of its centreline (SimTraffic's 107.5 m hold)
-	bool InStrip(const FAirfieldData& D, const FVector2f& P) { return FMath::Abs(P.Y - D.RwyY) < 107.5f && P.X > D.RwyX0 && P.X < D.RwyX1; }
+	bool InStrip(const FAirfieldData& D, const FVector2f& P) { return D.Runways.Num() ? D.InAnyStrip(P, 107.5f) : FMath::Abs(P.Y - D.RwyY) < 107.5f && P.X > D.RwyX0 && P.X < D.RwyX1; }   // (either runway)
 }
 
 namespace
@@ -490,7 +490,7 @@ bool AHangarTow::Start(FJob& J, bool bBack)
 	TArray<FVector2f> TugIn, TugHome, TugCargo;
 	if (TowNetRoute(Net, Net.Near(RoadJ), Net.Near(HJoin), TugIn)) TugIn.Insert(RoadJ, 0);
 	if (TowNetRoute(Net, Net.Near(HJoin), Net.Near(RoadJ), TugHome)) TugHome.Add(RoadJ);   // (its last point is the stand's line, left out: TugTow.cpp HangarHome)
-	if (St->bCargo && TowNetRoute(Net, Net.Near(RoadJ), Net.Near(CgJoin), TugCargo)) { TugCargo.Insert(RoadJ, 0); TugCargo.Add(FVector2f(Sx + TowCargoSide, TowCargoFront)); }
+	if (St->bCargo && TowNetRoute(Net, Net.Near(RoadJ), Net.Near(CgJoin), TugCargo)) { TugCargo.Insert(RoadJ, 0); TugCargo.Add(FVector2f(Sx + TowCargoSide, St->Nose + TowCargoAhead)); }
 	// along K the hangar is passed, then the aircraft is pushed back round into it: which way it comes along K
 	const FVector2f Pre = Route[Route.Num() - 2];
 	const float E = FMath::Abs(Hx - Pre.X) > 1.f ? (Hx > Pre.X ? 1.f : -1.f) : 1.f;
@@ -856,7 +856,7 @@ void AHangarTow::YouRun(FJob& J, float Dt, bool bGo, bool bChocked, float Lag)
 	if (Lag > 10.f) { bMay = false; Why = FString::Printf(TEXT("a wing walker is %.0f m from his wingtip"), Lag); }
 	else if (Lag > 4.f) Cap = 2.5f / 3.6f * 100.f;   // (the walkers keep pace: 2.5 km/h)
 	// the runway: held short 107.5 m from its centre line until nothing rolls, lands or takes off, then 10 s more (as the crew's)
-	auto ByStrip = [&D](const FVector2f& P) { return FMath::Abs(P.Y - D.RwyY) < 113.5f && P.X > D.RwyX0 && P.X < D.RwyX1; };
+	auto ByStrip = [&D](const FVector2f& P) { return D.Runways.Num() ? D.InAnyStrip(P, 113.5f) : FMath::Abs(P.Y - D.RwyY) < 113.5f && P.X > D.RwyX0 && P.X < D.RwyX1; };
 	const bool bOn = InStrip(D, J.Nose) || InStrip(D, J.Main), bBy = ByStrip(J.Nose) || ByStrip(J.Main);
 	// (hangar step 6: you call the tower at the holding point - E; its clearance, read back, lets you cross - never while busy)
 	J.bAtHold = false;

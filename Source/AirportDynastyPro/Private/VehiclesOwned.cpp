@@ -44,7 +44,7 @@ FString ADPOwned::PlaceOf(UWorld* W, const FVector& At, const FVector& Home)
 	for (const FAirfieldData::FStand& S : D.Stands) { const float Dd = FVector2f::Distance(P, FVector2f(S.X, S.Nose)); if (Dd < Bd) { Bd = Dd; Best = &S; } }
 	if (Best) return FString::Printf(TEXT("at stand %s"), *Best->Id);
 	for (const FAirfieldData::FHangarSite& H : D.Hangars) if (FVector2f::Distance(P, FVector2f(H.X, H.Y)) < 70.f) return FString::Printf(TEXT("at hangar %s"), *H.Id);
-	if (FMath::Abs(P.Y - D.RwyY) < 107.5f && P.X > D.RwyX0 && P.X < D.RwyX1) return TEXT("on the runway strip");
+	if (D.Runways.Num() ? D.InAnyStrip(P, 107.5f) : FMath::Abs(P.Y - D.RwyY) < 107.5f && P.X > D.RwyX0 && P.X < D.RwyX1) return TEXT("on the runway strip");
 	return TEXT("on the apron");
 }
 

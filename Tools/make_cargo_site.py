@@ -1,6 +1,7 @@
 # The cargo terminal's site data (run again after the layout changes; it replaces its own entries, nothing else):
-#  - Data/Sites/chablais/roads.json: CARGO-ACCESS, the truck court's gate out to the public road - the real Route de
-#    Beau Cret (swissTLM3D, a 4 m road that runs right past the court) west to the main Route de la Porte du Scex
+#  - Data/Sites/chablais/roads.json: CARGO-ACCESS, the truck court's gate out to the public road - since the parallel
+#    runway (option A, cargo moved 400 m west and 880 m south) straight out of the gate, a bend east and on to the
+#    main road (swissTLM3D, the 8 m road east of the court)
 #  - Data/holomap-buildings.json: CARGO TERMINAL - the shed's outline and fire walls, the truck court's fence with its
 #    gate, the barrier's boom and the access road's first stretch (to where it meets Beau Cret)
 # Plan metres throughout (x along the airport, y south). The layout's numbers: Art/CargoTerminal/cargo_layout.py.
@@ -9,16 +10,18 @@ import json, math, os, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'Art', 'CargoTerminal'))
 import cargo_layout as CL
-X0, Y0 = 200.0, 1231.0                 # the model's origin in plan (Airfield.h Cargo; yaw 180: model x -> plan x, y -> y)
+_CB = json.load(open(os.path.join(ROOT, 'Data', 'airfield.json'), encoding='utf-8'))['cargoBuilding']
+X0, Y0 = float(_CB['x0']), float(_CB['y0'])   # the model's origin in plan (airfield.json cargoBuilding; yaw 180: model x -> plan x, y -> y)
 L, D, YARD = CL.L, CL.D, CL.YARD_D       # the shed's length and depth, the truck court's depth
-FENCE = Y0 + D + YARD                  # 1441
+FENCE = Y0 + D + YARD                  # 2321
 GATE = (X0 + 150.0, X0 + 176.0)        # the gate's opening in the fence
 BOOM = (X0 + 161.5, X0 + 174.0)
 HALF = 4.25                            # half the road: a 3.5 m lane and a 0.75 m shoulder each side
 
-# the gate straight out, a bend onto Beau Cret, then its swissTLM3D line to the main road
-ROAD = [(363.0, FENCE), (363.0, 1462.0), (356.0, 1478.0), (338.0, 1490.0), (300.0, 1501.0), (250.0, 1510.0),
-        (14.3, 1554.6), (-75.1, 1588.6), (-286.2, 1615.6), (-524.6, 1613.8)]
+# the gate straight out, a bend east and along the field's south edge to the main road
+GX = (GATE[0] + GATE[1]) / 2
+ROAD = [(GX, FENCE), (GX, FENCE + 21.0), (GX + 7.0, FENCE + 35.0), (GX + 22.0, FENCE + 43.0), (GX + 47.0, FENCE + 46.0),
+        (262.4, FENCE + 49.0)]
 
 
 def length(pts):

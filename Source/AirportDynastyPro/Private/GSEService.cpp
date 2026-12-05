@@ -239,6 +239,10 @@ const TArray<FServiceSpec>& ADPService::All()
 			Mv.Task = TEXT("maint"); Mv.Model = TEXT("MaintenanceVan"); Mv.Points = TEXT("maintenancevan"); Mv.Label = TEXT("maintenance van"); Mv.Role = TEXT("mech"); Mv.Team = EStaffTask::Maint; Mv.MaxPeople = 1; Mv.bMaint = true;   // (a hired mechanic, to-do 311)
 			Mv.Lat = -19.5f; Mv.Aft = 8.f;   // (the brake rider's: on the right, 1.5 m beyond the wingtip - outside the tow's way)
 			Mv.HomeX = -355.f; Mv.HomeY = 1225.f; Mv.HomeHx = 1.f; Mv.HomeHy = 0.f;
+			{   // (from the data: midway between the first two hangars, 6 m out from their door line - wherever the hangar apron lies)
+				const TArray<FAirfieldData::FHangarSite>& Hs = AAirfield::Shared().Hangars;
+				if (Hs.Num() >= 2) { Mv.HomeX = (Hs[0].X + Hs[1].X) * 0.5f; Mv.HomeY = Hs[0].Y - 6.f; }
+			}
 			Mv.HalfL = 300.f; Mv.HalfW = 103.f; Mv.TurnR = 620.f; Mv.MaxSteer = 36.f; Mv.DoorDeg = 68.f; Mv.PlayerSpeed = 830.f;
 			Mv.Doors = {{TEXT("SlideDoor"), TEXT("PIV_SlideDoor"), TEXT("IK_Handle_SlideDoor_Out"), TEXT("IK_Stand_SlideDoor"), 0.f, true},
 				{TEXT("RearDoorR"), TEXT("PIV_RearDoorR"), TEXT("IK_Handle_RearDoorR_Out"), TEXT("IK_Stand_RearDoorR"), -100.f, false},

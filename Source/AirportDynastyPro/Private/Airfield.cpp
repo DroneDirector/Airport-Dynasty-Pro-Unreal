@@ -46,6 +46,23 @@ bool FAirfieldData::Load()
 	ElevFt = N(Ap, TEXT("elevFt"), 130); Heading = N(Ap, TEXT("hdg"), 68);
 	if (TSharedPtr<FJsonObject> Si = ADPSite::Info(ADPSite::Id()))
 	{ const TArray<TSharedPtr<FJsonValue>>* E; if (Si->TryGetArrayField(TEXT("runwayEnds"), E) && E->Num() == 2) { RwyEnd0 = (*E)[0]->AsString(); RwyEnd1 = (*E)[1]->AsString(); } }
+	// every runway: RWY 1 as above (its ends' names the site's), then the parallel one ("runway2", its own ends' names)
+	Runways.Reset();
+	auto AddRunway = [&](const TSharedPtr<FJsonObject>& O, const FString& E0, const FString& E1)
+	{
+		FRunway W; W.X0 = N(O, TEXT("x0")); W.X1 = N(O, TEXT("x1")); W.Y = N(O, TEXT("y")); W.W = N(O, TEXT("w"), 60); W.Sh = N(O, TEXT("sh"), 7.5);
+		O->TryGetStringField(TEXT("id"), W.Id); W.End0 = E0; W.End1 = E1;
+		const TArray<TSharedPtr<FJsonValue>>* E;
+		if (W.End0.IsEmpty() && O->TryGetArrayField(TEXT("ends"), E))
+			for (const TSharedPtr<FJsonValue>& V : *E)
+			{
+				FString Id; V->AsObject()->TryGetStringField(TEXT("id"), Id);
+				(FMath::Abs(N(V->AsObject(), TEXT("x")) - W.X0) < FMath::Abs(N(V->AsObject(), TEXT("x")) - W.X1) ? W.End0 : W.End1) = Id;
+			}
+		Runways.Add(W);
+	};
+	AddRunway(Rw, RwyEnd0, RwyEnd1);
+	if (R->HasTypedField<EJson::Object>(TEXT("runway2"))) AddRunway(R->GetObjectField(TEXT("runway2")), FString(), FString());
 	for (const TSharedPtr<FJsonValue>& V : R->GetArrayField(TEXT("taxiways")))
 	{
 		const TSharedPtr<FJsonObject> O = V->AsObject();
@@ -171,13 +188,20 @@ const FAirfieldData& AAirfield::Shared()
 float AAirfield::GroundAt(float X, float Y)
 {
 	const FAirfieldData& D = Shared();
-	const float Dy = FMath::Abs(Y - D.RwyY), HalfW = D.RwyW / 2 + 7.5f;
-	const float P = ProfileAt((X - D.RwyX0) / (D.RwyX1 - D.RwyX0));
-	const float Crown = Dy < HalfW ? CrownM * (1.f - FMath::Square(Dy / HalfW)) : 0.f;
-	const float Reach = 1.f - Smooth(GradeFull, GradeGone, Dy);
+	// each runway its own profile and crown (the parallel one too); where their grades meet the higher one holds
+	auto Of = [X, Y](float X0, float X1, float Ry, float W, float Sh)
+	{
+		const float Dy = FMath::Abs(Y - Ry), HalfW = W / 2 + Sh;
+		const float P = ProfileAt((X - X0) / (X1 - X0));
+		const float Crown = Dy < HalfW ? CrownM * (1.f - FMath::Square(Dy / HalfW)) : 0.f;
+		return (P + Crown) * (1.f - Smooth(GradeFull, GradeGone, Dy));
+	};
+	float G = 0.f;
+	if (D.Runways.Num() == 0) G = Of(D.RwyX0, D.RwyX1, D.RwyY, D.RwyW, 7.5f);
+	for (const FAirfieldData::FRunway& Rw : D.Runways) G = FMath::Max(G, Of(Rw.X0, Rw.X1, Rw.Y, Rw.W, Rw.Sh));
 	const float InX = FMath::Min(Smooth(0.f, EdgeFade, X - D.Boundary.X0), Smooth(0.f, EdgeFade, D.Boundary.X1 - X));
 	const float InY = FMath::Min(Smooth(0.f, EdgeFade, Y - D.Boundary.Y0), Smooth(0.f, EdgeFade, D.Boundary.Y1 - Y));
-	float H = (P + Crown) * Reach * FMath::Clamp(InX, 0.f, 1.f) * FMath::Clamp(InY, 0.f, 1.f);
+	float H = G * FMath::Clamp(InX, 0.f, 1.f) * FMath::Clamp(InY, 0.f, 1.f);
 	// a building's level pad: flat at its floor inside, easing back to the grade round it (owner, 2026-11-14: the fire
 	// station's forecourt level with its bays, no step to drive over)
 	for (const FAirfieldData::FPad& Pd : D.Pads)
@@ -374,6 +398,15 @@ void AAirfield::PaveTaxiways(bool bModelSite)
 {
 	const float RY = D.RwyY, HW = D.RwyW / 2, HWo = HW + 7.5f, Shoulder = 7.5f;
 	const float Rx0 = D.RwyX0, Rx1 = D.RwyX1;
+	// every runway (the parallel one too): its pavement, shoulders, lead-on curves and where the centre lines stop
+	TArray<FAirfieldData::FRunway> Rws = D.Runways;
+	if (Rws.Num() == 0) { FAirfieldData::FRunway W; W.X0 = Rx0; W.X1 = Rx1; W.Y = RY; W.W = D.RwyW; Rws.Add(W); }
+	auto RwyOf = [&Rws](const FVector2f& Q) -> const FAirfieldData::FRunway&
+	{
+		int32 Best = 0;
+		for (int32 i = 1; i < Rws.Num(); ++i) if (FMath::Abs(Q.Y - Rws[i].Y) < FMath::Abs(Q.Y - Rws[Best].Y)) Best = i;
+		return Rws[Best];
+	};
 	// the model's own aprons (with the Babylon terminal): nothing of ours is drawn on them
 	auto OnModelApron = [&](const FVector2f& P, float Margin)
 	{
@@ -412,10 +445,11 @@ void AAirfield::PaveTaxiways(bool bModelSite)
 			const FVector2f In = (Nx - E).GetSafeNormal();
 			const float Len = (Nx - E).Size();
 			// onto the runway's centre line: lead-on and lead-off curves both ways, where the runway goes on
-			if (FMath::Abs(E.Y - RY) < 1.f && FMath::Abs(In.X) < 0.2f && Len > 70.f)
+			const FAirfieldData::FRunway& ER = RwyOf(E);
+			if (FMath::Abs(E.Y - ER.Y) < 1.f && FMath::Abs(In.X) < 0.2f && Len > 70.f)
 			{
 				for (const float S : {-1.f, 1.f})
-					if (E.X + S * 60.f > Rx0 + 30.f && E.X + S * 60.f < Rx1 - 30.f) AddArc(E, In, FVector2f(S, 0.f), 60.f, L.W / 2);
+					if (E.X + S * 60.f > ER.X0 + 30.f && E.X + S * 60.f < ER.X1 - 30.f) AddArc(E, In, FVector2f(S, 0.f), 60.f, L.W / 2);
 				continue;
 			}
 			// onto another taxiway's or taxilane's side (a T, not the corner where two end: those have their own curves)
@@ -437,6 +471,11 @@ void AAirfield::PaveTaxiways(bool bModelSite)
 
 	// ---- the grid of fields over the whole paving
 	float X0 = Rx0 - 100.f, X1 = Rx1 + 100.f, Y0 = RY - HWo - 40.f, Y1 = RY + HWo + 40.f;
+	for (const FAirfieldData::FRunway& W : Rws)
+	{
+		X0 = FMath::Min(X0, W.X0 - 100.f); X1 = FMath::Max(X1, W.X1 + 100.f);
+		Y0 = FMath::Min(Y0, W.Y - W.W / 2 - W.Sh - 40.f); Y1 = FMath::Max(Y1, W.Y + W.W / 2 + W.Sh + 40.f);
+	}
 	for (const FPiece& P : Pieces) for (const FVector2f& Q : P.Pts) { X0 = FMath::Min(X0, Q.X - 40.f); X1 = FMath::Max(X1, Q.X + 40.f); Y0 = FMath::Min(Y0, Q.Y - 40.f); Y1 = FMath::Max(Y1, Q.Y + 40.f); }
 	for (const FAirfieldData::FRect& A : D.Aprons) { X0 = FMath::Min(X0, FMath::Min(A.X0, A.X1) - 40.f); X1 = FMath::Max(X1, FMath::Max(A.X0, A.X1) + 40.f); Y0 = FMath::Min(Y0, FMath::Min(A.Y0, A.Y1) - 40.f); Y1 = FMath::Max(Y1, FMath::Max(A.Y0, A.Y1) + 40.f); }
 	constexpr float St = 2.5f;
@@ -466,8 +505,12 @@ void AAirfield::PaveTaxiways(bool bModelSite)
 		for (const FAirfieldData::FRect& A : D.Aprons) Ap = FMath::Min(Ap, BoxSd(Q, A.X0, A.Y0, A.X1, A.Y1));
 		Out[FTaxi] = Taxi;
 		Out[FApron] = Ap;
-		Out[FRwy] = BoxSd(Q, Rx0, RY - HW, Rx1, RY + HW);
-		Out[FRwyOuter] = BoxSd(Q, Rx0 - 60.f, RY - HWo, Rx1 + 60.f, RY + HWo);
+		Out[FRwy] = Out[FRwyOuter] = 1e4f;
+		for (const FAirfieldData::FRunway& W : Rws)
+		{
+			Out[FRwy] = FMath::Min(Out[FRwy], BoxSd(Q, W.X0, W.Y - W.W / 2, W.X1, W.Y + W.W / 2));
+			Out[FRwyOuter] = FMath::Min(Out[FRwyOuter], BoxSd(Q, W.X0 - 60.f, W.Y - W.W / 2 - W.Sh, W.X1 + 60.f, W.Y + W.W / 2 + W.Sh));
+		}
 		// fillets where the taxiways meet the runway and the aprons; the shoulders round the outside of it all
 		Out[FPave] = SMin(SMin(Taxi, Out[FRwy], 8.f), Ap, 10.f);
 		Out[FShoulder] = SMin(SMin(Taxi - Shoulder, Out[FRwyOuter], 10.f), Ap, 10.f);
@@ -537,10 +580,10 @@ void AAirfield::PaveTaxiways(bool bModelSite)
 			FVector2f A = P.Pts[k], B = P.Pts[k + 1];
 			if (!P.bArc)
 			{
-				auto In = [&](const FVector2f& Q) { return FMath::Abs(Q.Y - RY) < HWo && Q.X > Rx0 - 60.f && Q.X < Rx1 + 60.f; };
+				auto In = [&](const FVector2f& Q) { const FAirfieldData::FRunway& W = RwyOf(Q); return FMath::Abs(Q.Y - W.Y) < W.W / 2 + W.Sh && Q.X > W.X0 - 60.f && Q.X < W.X1 + 60.f; };
 				if (In(A) && In(B)) continue;
-				if (In(A)) A.Y = B.Y < RY ? RY - HWo : RY + HWo;
-				if (In(B)) B.Y = A.Y < RY ? RY - HWo : RY + HWo;
+				if (In(A)) { const FAirfieldData::FRunway& W = RwyOf(A); A.Y = B.Y < W.Y ? W.Y - W.W / 2 - W.Sh : W.Y + W.W / 2 + W.Sh; }
+				if (In(B)) { const FAirfieldData::FRunway& W = RwyOf(B); B.Y = A.Y < W.Y ? W.Y - W.W / 2 - W.Sh : W.Y + W.W / 2 + W.Sh; }
 			}
 			if (OnModelApron(A, -1.f) && OnModelApron(B, -1.f) && !P.bArc) continue;   // the taxilanes there: Aprons()
 			if ((B - A).Size() <= 0.05f) continue;
@@ -669,7 +712,7 @@ void AAirfield::PaveTaxiways(bool bModelSite)
 				float V[NF];
 				Fields(Q, 1e4f, V);
 				P.Add(Q); Out.Add(Nm);
-				Flags.Add(FVector2f(V[FApron] < 3.f ? 0.f : 1.f, (V[FRwyOuter] < 3.f && (Q.X < Rx0 || Q.X > Rx1)) ? 1.f : 0.f));
+				Flags.Add(FVector2f(V[FApron] < 3.f ? 0.f : 1.f, (V[FRwyOuter] < 3.f && (Q.X < RwyOf(Q).X0 || Q.X > RwyOf(Q).X1)) ? 1.f : 0.f));
 				Lift.Add(V[FRwyOuter] < 1.f ? -0.025f : V[FApron] < 1.f ? -0.04f : -0.036f);
 			}
 			EdgePoly(P, Out, Flags, Lift, !(bClosed && FirstMasked == INDEX_NONE));
@@ -1170,40 +1213,53 @@ bool AAirfield::Build(bool bModelSite)
 	// grass edge round all the paving, riding the grade
 	PaveTaxiways(bModelSite);
 	// the runway: shoulders, pavement, centre line dashes, edge lines, threshold bars, designators, touchdown marks
-	const float RY = D.RwyY, HW = D.RwyW / 2;
-	Quad("concrete", D.RwyX0 - 60, RY - HW - 7.5f, D.RwyX1 + 60, RY + HW + 7.5f, -0.025f);
-	Quad("asphalt", D.RwyX0, RY - HW, D.RwyX1, RY + HW, -0.02f);
-	for (float X = D.RwyX0 + 400; X < D.RwyX1 - 400; X += 50) Quad("paintwhite", X, RY - 0.45f, X + 30, RY + 0.45f, -0.008f);
-	for (const float S : {-1.f, 1.f}) Quad("paintwhite", D.RwyX0, RY + S * (HW - 0.6f) - 0.45f, D.RwyX1, RY + S * (HW - 0.6f) + 0.45f, -0.008f);
+	// (both runways the same: RWY 1 and the parallel one, option A)
+	TArray<FAirfieldData::FRunway> Rws = D.Runways;
+	if (Rws.Num() == 0) { FAirfieldData::FRunway W; W.X0 = D.RwyX0; W.X1 = D.RwyX1; W.Y = D.RwyY; W.W = D.RwyW; W.End0 = D.RwyEnd0; W.End1 = D.RwyEnd1; Rws.Add(W); }
+	for (const FAirfieldData::FRunway& Rw : Rws)
+	{
+	const float RY = Rw.Y, HW = Rw.W / 2, RX0 = Rw.X0, RX1 = Rw.X1;
+	Quad("concrete", RX0 - 60, RY - HW - Rw.Sh, RX1 + 60, RY + HW + Rw.Sh, -0.025f);
+	Quad("asphalt", RX0, RY - HW, RX1, RY + HW, -0.02f);
+	for (float X = RX0 + 400; X < RX1 - 400; X += 50) Quad("paintwhite", X, RY - 0.45f, X + 30, RY + 0.45f, -0.008f);
+	for (const float S : {-1.f, 1.f}) Quad("paintwhite", RX0, RY + S * (HW - 0.6f) - 0.45f, RX1, RY + S * (HW - 0.6f) + 0.45f, -0.008f);
 	for (const float End : {0.f, 1.f})
 	{
-		const float X0 = End ? D.RwyX1 - 6 - 30 : D.RwyX0 + 6, Dir = End ? -1.f : 1.f;
+		const float X0 = End ? RX1 - 6 - 30 : RX0 + 6, Dir = End ? -1.f : 1.f;
 		// the threshold's piano keys: 16 bars, 30 m long
 		for (int32 k = 0; k < 16; ++k)
 		{
-			const float Y = RY - HW + 3 + k * ((D.RwyW - 6) / 16) + (k >= 8 ? 1.8f : 0);
+			const float Y = RY - HW + 3 + k * ((Rw.W - 6) / 16) + (k >= 8 ? 1.8f : 0);
 			Quad("paintwhite", X0, Y, X0 + 30, Y + 1.8f, -0.008f);
 		}
 		// the touchdown zone marks
 		for (int32 k = 0; k < 6; ++k)
 		{
-			const float X = (End ? D.RwyX1 : D.RwyX0) + Dir * (400 + k * 150);
+			const float X = (End ? RX1 : RX0) + Dir * (400 + k * 150);
 			for (const float S : {-1.f, 1.f}) Quad("paintwhite", X, RY + S * 10 - 1.5f, X + Dir * 22.5f, RY + S * 10 + 1.5f, -0.008f);
 		}
-		// the designator painted on the runway, read from an aircraft landing
-		UTextRenderComponent* Num = NewObject<UTextRenderComponent>(this);
-		Num->SetupAttachment(Root);
-		Num->SetText(FText::FromString(End ? D.RwyEnd1 : D.RwyEnd0));
-		Num->SetHorizontalAlignment(EHTA_Center);
-		Num->SetVerticalAlignment(EVRTA_TextCenter);
-		Num->SetWorldSize(1800.f);
-		Num->SetTextRenderColor(FColor::White);
-		const float NX = (End ? D.RwyX1 : D.RwyX0) + Dir * 60;
-		const FVector At = FTerminalPlan::ToWorld(NX, GroundAt(NX, RY) - 0.008f + Sink, RY);
-		const FVector2f Sl = SlopeAt(NX, RY);
-		Num->SetRelativeLocationAndRotation(At, FRotator(90.f - FMath::RadiansToDegrees(FMath::Atan(Sl.X)) * (End ? -1.f : 1.f), End ? 0.f : 180.f, 0));
-		Num->RegisterComponent();
-		AddInstanceComponent(Num);
+		// the designator painted on the runway, read from an aircraft landing: on parallel runways the number with its
+		// letter (L/R) under it, nearer the threshold (ICAO Annex 14 5.2.2)
+		const FString Name = End ? Rw.End1 : Rw.End0;
+		int32 Digits = 0; while (Digits < Name.Len() && FChar::IsDigit(Name[Digits])) ++Digits;
+		const FString Number = Name.Left(Digits > 0 ? Digits : Name.Len()), Letter = Digits > 0 ? Name.Mid(Digits) : FString();
+		for (int32 Part = 0; Part < (Letter.IsEmpty() ? 1 : 2); ++Part)
+		{
+			UTextRenderComponent* Num = NewObject<UTextRenderComponent>(this);
+			Num->SetupAttachment(Root);
+			Num->SetText(FText::FromString(Part == 0 ? Number : Letter));
+			Num->SetHorizontalAlignment(EHTA_Center);
+			Num->SetVerticalAlignment(EVRTA_TextCenter);
+			Num->SetWorldSize(1800.f);
+			Num->SetTextRenderColor(FColor::White);
+			const float NX = (End ? RX1 : RX0) + Dir * (Letter.IsEmpty() ? 60.f : Part == 0 ? 84.f : 60.f);
+			const FVector At = FTerminalPlan::ToWorld(NX, GroundAt(NX, RY) - 0.008f + Sink, RY);
+			const FVector2f Sl = SlopeAt(NX, RY);
+			Num->SetRelativeLocationAndRotation(At, FRotator(90.f - FMath::RadiansToDegrees(FMath::Atan(Sl.X)) * (End ? -1.f : 1.f), End ? 0.f : 180.f, 0));
+			Num->RegisterComponent();
+			AddInstanceComponent(Num);
+		}
+	}
 	}
 	// the runway-holding positions, as painted on real airports (reference photos: Boston, Mumbai, FAA AC 150/5340-1M; ICAO
 	// Annex 14 5.2.10 pattern A): four yellow lines across the taxiway, 30 cm wide and 15 cm apart, the two solid ones on
@@ -1214,7 +1270,10 @@ bool AAirfield::Build(bool bModelSite)
 	// 0.9 m from the hold line, read by the pilot coming up to it, the designator of the runway end on the pilot's left first
 	for (const FVector2f& H : D.Holds)
 	{
-		const float S = D.RwyY > H.Y ? 1.f : -1.f;   // towards the runway
+		const FAirfieldData::FRunway* HR = D.Runways.Num() ? &D.NearestRunway(H) : nullptr;   // (the runway this hold guards)
+		const float HRY = HR ? HR->Y : D.RwyY;
+		const FString E0 = HR ? HR->End0 : D.RwyEnd0, E1 = HR ? HR->End1 : D.RwyEnd1;
+		const float S = HRY > H.Y ? 1.f : -1.f;   // towards the runway
 		const float Half = 12.5f, LW = 0.30f, Gap = 0.15f, Depth = 4 * LW + 3 * Gap;
 		Quad("paintblack", H.X - Half - 0.3f, H.Y - Depth / 2 - 0.3f, H.X + Half + 0.3f, H.Y + Depth / 2 + 0.3f, -0.0203f, 2.f);   // on black, as on the real ones
 		for (int32 k = 0; k < 4; ++k)
@@ -1230,8 +1289,9 @@ bool AAirfield::Build(bool bModelSite)
 				const float Ya = Hold0 - S * A, Yb = Hold0 - S * FMath::Min(A + 2.7f, 45.f);
 				Quad("paintyellow", H.X + Side * 0.30f - 0.075f, FMath::Min(Ya, Yb), H.X + Side * 0.30f + 0.075f, FMath::Max(Ya, Yb), -0.018f, 3.f);
 			}
-		const FString Txt = S > 0.f ? D.RwyEnd0 + TEXT("-") + D.RwyEnd1 : D.RwyEnd1 + TEXT("-") + D.RwyEnd0;   // coming up from the south (+y), the 08 end is on the left
-		constexpr float TextH = 3.2f, Margin = 0.5f, TextW = 9.6f;
+		const FString Txt = S > 0.f ? E0 + TEXT("-") + E1 : E1 + TEXT("-") + E0;   // coming up from the south (+y), the x0 end is on the left
+		constexpr float TextH = 3.2f, Margin = 0.5f;
+		const float TextW = 1.92f * Txt.Len();   // (9.6 m for 33-15; the L/R letters make it longer)
 		const float Near = Hold0 - S * 0.9f, Far = Near - S * (TextH + 2 * Margin), Cy = (Near + Far) / 2;
 		for (const float Side : {-1.f, 1.f})
 		{

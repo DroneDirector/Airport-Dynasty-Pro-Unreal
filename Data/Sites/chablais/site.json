@@ -15,8 +15,8 @@
     "town": "Villeneuve"
   },
   "runwayEnds": [
-    "33",
-    "15"
+    "33R",
+    "15L"
   ],
   "utcOffset": 1,
   "euSummerTime": true,

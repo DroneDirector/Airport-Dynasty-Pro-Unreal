@@ -46,15 +46,22 @@ void AGroundDecals::Place(const FAirfieldData& F)
 		Add(Stain, St.X + R.FRandRange(-0.3f, 0.3f), St.Nose + B * 5.6f, 1.1f, 0.9f, R.FRandRange(0.f, 360.f), R.FRand() * 10.f, 0.55f);
 	}
 	// rubber in both touchdown zones (150 - 650 m in from each end), along the main wheels' two tracks, in pieces
-	const float Dx = F.RwyX1 - F.RwyX0;
+	// (on every runway: RWY 1 and the parallel one)
+	TArray<FVector3f> Rws; for (const FAirfieldData::FRunway& Rw : F.Runways) Rws.Add(FVector3f(Rw.X0, Rw.X1, Rw.Y));
+	if (!Rws.Num()) Rws.Add(FVector3f(F.RwyX0, F.RwyX1, F.RwyY));
+	for (const FVector3f& Rw : Rws)
+	{
+	const float RwX0 = Rw.X, RwX1 = Rw.Y, RwY = Rw.Z;
+	const float Dx = RwX1 - RwX0;
 	for (const int32 End : {0, 1})
 		for (int32 k = 0; k < 10; ++k)
 		{
 			const float Along = 150.f + k * 50.f + R.FRandRange(-10.f, 10.f);
-			const float X = End == 0 ? F.RwyX0 + Along : F.RwyX1 - Along;
+			const float X = End == 0 ? RwX0 + Along : RwX1 - Along;
 			for (const float Track : {-3.8f, 3.8f})
-				Add(Tyre, X, F.RwyY + Track + R.FRandRange(-1.2f, 1.2f), R.FRandRange(35.f, 55.f), R.FRandRange(2.2f, 3.2f), Dx >= 0 ? 0.f : 180.f, R.FRand() * 10.f, R.FRandRange(0.35f, 0.75f) * (1.f - k * 0.06f));
+				Add(Tyre, X, RwY + Track + R.FRandRange(-1.2f, 1.2f), R.FRandRange(35.f, 55.f), R.FRandRange(2.2f, 3.2f), Dx >= 0 ? 0.f : 180.f, R.FRand() * 10.f, R.FRandRange(0.35f, 0.75f) * (1.f - k * 0.06f));
 		}
+	}
 	// repair patches: a few on each apron
 	for (const FAirfieldData::FRect& A : F.Aprons)
 		for (int32 k = 0; k < 2; ++k)

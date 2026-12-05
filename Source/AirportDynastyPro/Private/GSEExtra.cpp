@@ -132,7 +132,7 @@ void AGSE::ExtraBoxes(TArray<FExtraBox>& Out, const FADPWorld* Wd, const FString
 bool AGSE::ExtraFits(const FExtraBox& B, const TArray<FExtraBox>& Others, FString& Why) const
 {
 	const FAirfieldData& D = AAirfield::Shared(); const float R = FMath::Sqrt(B.L * B.L + B.W * B.W);
-	if (B.P.X > D.RwyX0 - 60.f && B.P.X < D.RwyX1 + 60.f && FMath::Abs(B.P.Y - D.RwyY) < 107.5f + R) { Why = TEXT("on the runway strip"); return false; }
+	if (D.Runways.Num() ? D.InAnyStrip(B.P, 107.5f + R, 60.f) : (B.P.X > D.RwyX0 - 60.f && B.P.X < D.RwyX1 + 60.f && FMath::Abs(B.P.Y - D.RwyY) < 107.5f + R)) { Why = TEXT("on the runway strip"); return false; }
 	for (const FAirfieldData::FTwy& T : D.Taxiways) for (int32 k = 0; k + 1 < T.Pts.Num(); ++k) if (ExSeg(B.P, T.Pts[k], T.Pts[k + 1]) < T.W * 0.5f + R) { Why = FString::Printf(TEXT("on taxiway %s"), *T.Id); return false; }
 	for (const FAirfieldData::FRoad& T : D.Roads) for (int32 k = 0; k + 1 < T.Pts.Num(); ++k) if (ExSeg(B.P, T.Pts[k], T.Pts[k + 1]) < T.W * 0.5f + R) { Why = TEXT("on a road"); return false; }
 	for (const FAirfieldData::FStand& S : D.Stands)

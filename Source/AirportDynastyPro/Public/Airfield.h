@@ -63,6 +63,32 @@ struct AIRPORTDYNASTYPRO_API FAirfieldData
 	struct FHangarSite { FString Id, Size; float X = 0, Y = 0; bool bOpen = false; };
 
 	float RwyX0 = -1919, RwyX1 = 2081, RwyY = 646, RwyW = 60;
+	/** Every runway (Data/airfield.json "runway", then "runway2": the parallel one, option A): [0] is RWY 1, the same as
+	 *  RwyX0/RwyX1/RwyY/RwyW above. Its two ends' names (End0 at X0, End1 at X1) and its shoulders (Sh, each side). */
+	struct FRunway { FString Id, End0, End1; float X0 = 0, X1 = 0, Y = 0, W = 60, Sh = 7.5f; };
+	TArray<FRunway> Runways;
+	/** The runway P is on: within MarginY of its pavement's edges across, MarginX of its ends along (nullptr: none). */
+	const FRunway* RunwayAt(const FVector2f& P, float MarginY = 0.f, float MarginX = 0.f) const
+	{
+		for (const FRunway& R : Runways)
+			if (P.X > FMath::Min(R.X0, R.X1) - MarginX && P.X < FMath::Max(R.X0, R.X1) + MarginX && FMath::Abs(P.Y - R.Y) < R.W * 0.5f + MarginY) return &R;
+		return nullptr;
+	}
+	bool OnAnyRunway(const FVector2f& P, float MarginY = 0.f, float MarginX = 0.f) const { return RunwayAt(P, MarginY, MarginX) != nullptr; }
+	/** In any runway's strip: within Half (the 107.5 m hold distance) of its centre line, between its ends. */
+	bool InAnyStrip(const FVector2f& P, float Half = 107.5f, float MarginX = 0.f) const
+	{
+		for (const FRunway& R : Runways)
+			if (FMath::Abs(P.Y - R.Y) < Half && P.X > FMath::Min(R.X0, R.X1) - MarginX && P.X < FMath::Max(R.X0, R.X1) + MarginX) return true;
+		return false;
+	}
+	/** The runway whose centre line is nearest P across (RWY 1 when there is only one). */
+	const FRunway& NearestRunway(const FVector2f& P) const
+	{
+		int32 Best = 0;
+		for (int32 i = 1; i < Runways.Num(); ++i) if (FMath::Abs(P.Y - Runways[i].Y) < FMath::Abs(P.Y - Runways[Best].Y)) Best = i;
+		return Runways[Best];
+	}
 	float AY = 386, BY = 906, TY = 206, KY = 1086;
 	TArray<FTwy> Taxiways;
 	TArray<FStand> Stands;   // (only the built ones: "built": false in the layout is left out here, so nothing that uses stands sees it)
