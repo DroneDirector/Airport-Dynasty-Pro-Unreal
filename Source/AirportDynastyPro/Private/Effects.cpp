@@ -128,7 +128,12 @@ namespace ADPEffects
 		{
 			TArray<UInstancedStaticMeshComponent*> Ks; It->GetComponents(Ks);
 			const int32 End = FMath::RoundToInt(TaxiM(GQ[TaxiwayLights]) * 100.f);
-			for (UInstancedStaticMeshComponent* K : Ks) { K->SetVisibility(GOn[TaxiwayLights]); K->SetCullDistances(FMath::RoundToInt(End * 0.85f), End); }
+			for (UInstancedStaticMeshComponent* K : Ks)
+			{
+				// (the runway and approach lights are seen from the approach: at least 3x as far, never under 8 km)
+				const int32 E2 = K->GetName().StartsWith(TEXT("Twy")) ? End : FMath::Max(End * 3, 800000);
+				K->SetVisibility(GOn[TaxiwayLights]); K->SetCullDistances(FMath::RoundToInt(E2 * 0.85f), E2);
+			}
 		}
 		for (TActorIterator<AAdverts> It(W); It; ++It)
 		{
