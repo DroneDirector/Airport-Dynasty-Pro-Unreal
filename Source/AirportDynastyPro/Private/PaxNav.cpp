@@ -436,6 +436,10 @@ void PaxNav::Start(UWorld* W, const FTerminalPlan& Plan, const FBox& Landside)
 		if (R.bStaffOnly) { ++StaffOnly; continue; }   // (the crew section, to-do 406: staff only - never a passenger's way, whatever its kind)
 		if (R.Kind != TEXT("empty") && (Ids.Contains(R.Id) || R.Kind == TEXT("gate2") || R.Kind == TEXT("eatery")))
 			Area(R.Floor, R.X0, R.Z0, R.X1, R.Z1, 0.6f);
+		// (to-do 405: the gap rooms N1-N7 on both floors - built, with floors, their spiral stairs walked on the map - and the
+		//  bus gate (gate 17, N7 Floor 1); the Floor 1 and Floor 2 boxes meet, so the spiral stair between them is one walk)
+		else if (R.Id.Contains(TEXT("-GAP-")) || R.Kind == TEXT("busgate"))
+			Area(R.Floor, R.X0, R.Z0, R.X1, R.Z1, 0.6f);
 	}
 	ADP_LOG(TEXT("PaxNav: %d staff-only crew rooms left out of the passengers' walkable areas"), StaffOnly);
 	Area(2, 0.f, 8.f, 16.f, 30.f, 0.6f);      // (Floor 2 over the escalators' top: off the landing to the link)
@@ -663,6 +667,24 @@ int32 PaxNav::Legs(UWorld* W, FString* Summary)
 		Leg(FString::Printf(TEXT("escalators' top -> %s -> its jetway door"), *R.Id), { Top, Gi, Ga });
 		Leg(FString::Printf(TEXT("%s's jetway door -> arrivals escalators' top"), *R.Id), { Ga, ArrTop });
 	}
+	// ---- the bus gate (to-do 405, gate 17 in gap room N7): off the Floor 2 walk through its sliding door, down the spiral stair
+	//      (the plan's walkStairs walk line) to Floor 1 and the bus door to the apron; and back up for the arrivals
+	for (const FPlanRoom& R : Plan.Rooms)
+	{
+		if (R.Kind != TEXT("busgate")) continue;
+		const FPlanStair* St = Plan.WalkStairs.FindByPredicate([&](const FPlanStair& S) { return S.From == R.Id && S.Kind == TEXT("stair"); });
+		const FPlanDoor* InD = St ? Plan.Doors.FindByPredicate([&](const FPlanDoor& D) { return D.Floor == 2 && ((D.A == St->To && D.B == TEXT("F2-WALK")) || (D.B == St->To && D.A == TEXT("F2-WALK"))); }) : nullptr;
+		const FPlanDoor* ApronD = Plan.Doors.FindByPredicate([&](const FPlanDoor& D) { return (D.A == R.Id && D.B == TEXT("APRON")) || (D.B == R.Id && D.A == TEXT("APRON")); });
+		if (!St || !InD || !ApronD) { ++All; Not += (Not.IsEmpty() ? TEXT("") : TEXT(", ")) + R.Id + TEXT(" (no walk stair, Floor 2 door or apron door in the plan)"); ADP_WARN(TEXT("PaxNav leg FAILED %s: the plan has no %s"), *R.Id, !St ? TEXT("walk stair") : !InD ? TEXT("door from the Floor 2 walk") : TEXT("door to the apron")); continue; }
+		TArray<FVector> Down = { Top, Up(InD->X, InD->Z - 1.5f), Up(InD->X, InD->Z + 1.5f) };
+		for (int32 k = St->Path.Num() - 1; k >= 0; --k) Down.Add(FTerminalPlan::ToWorld(St->Path[k].X, St->Path[k].Y + 0.1f, St->Path[k].Z));
+		Down.Add(F1(ApronD->X, ApronD->Z - 1.5f));
+		Leg(FString::Printf(TEXT("escalators' top -> %s's door -> spiral stair %s -> %s's apron door"), *St->To, *St->Id, *R.Id), Down);
+		TArray<FVector> Back; for (int32 k = Down.Num() - 1; k >= 1; --k) Back.Add(Down[k]);
+		Back.Add(ArrTop);
+		Leg(FString::Printf(TEXT("%s's apron door -> up spiral stair %s -> arrivals escalators' top"), *R.Id, *St->Id), Back);
+	}
+	Leg(TEXT("SHUT: the Floor 2 walk into the crew stair + lift lobby"), { Up(-240.f, 56.f), Up(-240.f, 48.f) }, true);
 	// ---- out: the arrivals escalators' foot -> every belt -> the doors -> a car
 	const FVector ArrFoot = F1(-77.18f, 37.46f - 1.6f);
 	const float Claim[] = {-60.8f, -48.15f, -35.5f, -22.85f, -10.2f};

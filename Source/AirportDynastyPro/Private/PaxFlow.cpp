@@ -1884,7 +1884,19 @@ void APaxFlow::AddPlanWay(FPx& P, int32 FromPlace, const FVector& FromPlan, int3
 	if (FromPlace == INDEX_NONE) FromPlace = PxPlaceAt(Map, FromPlan);
 	if (ToPlace == INDEX_NONE) ToPlace = PxPlaceAt(Map, ToPlan);
 	TArray<FVector> Pts;
-	if (FromPlace == INDEX_NONE || ToPlace == INDEX_NONE || !Map.Way(FromPlace, FromPlan, ToPlace, ToPlan, Pts)) { Pts.Reset(); Pts.Add(ToPlan); }
+	// (to-do 405/406: the flight crew walk as staff; a passenger never through the crew section nor a badge door - only where
+	//  the plan has no other way does a passenger's way still use a badge door, as before, and that is logged once per pair)
+	bool bWay = false;
+	if (FromPlace != INDEX_NONE && ToPlace != INDEX_NONE)
+	{
+		if (P.Crew) bWay = Map.Way(FromPlace, FromPlan, ToPlace, ToPlan, Pts, FWalkMap::Staff);
+		else if (!(bWay = Map.Way(FromPlace, FromPlan, ToPlace, ToPlan, Pts, FWalkMap::Pax)) && (bWay = Map.Way(FromPlace, FromPlan, ToPlace, ToPlan, Pts, FWalkMap::PaxBadge)))
+		{
+			static TSet<int64> Told; bool bTold = false; Told.Add(int64(FromPlace) << 32 | ToPlace, &bTold);
+			if (!bTold) ADP_WARN(TEXT("PaxFlow: no passenger way from %s to %s without a staff door - the plan's only way uses one (a door or stair for passengers is missing there)"), *Map.Places[FromPlace].Id, *Map.Places[ToPlace].Id);
+		}
+	}
+	if (!bWay) { Pts.Reset(); Pts.Add(ToPlan); }
 	for (int32 k = 0; k < Pts.Num(); ++k)
 	{
 		FWp W; W.P = PW(Pts[k].X, Pts[k].Y, Pts[k].Z);

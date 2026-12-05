@@ -14,7 +14,7 @@ void FWalkMap::Build(const FTerminalPlan& Plan)
 	Places.Reset();
 	Portals.Reset();
 	for (const FPlanRoom& R : Plan.Rooms)
-		Places.Add({R.Id, R.Kind, R.X0, R.Z0, R.X1, R.Z1, Plan.FloorY(R.Floor), false});
+		Places.Add({R.Id, R.Kind, R.X0, R.Z0, R.X1, R.Z1, Plan.FloorY(R.Floor), false, R.bStaffOnly});
 	// the outside areas the doors lead to: the kerb in front, the apron behind the pier, the jetways
 	auto Outside = [&](const FString& Id, float X0, float Z0, float X1, float Z1, float Y)
 	{
@@ -34,7 +34,9 @@ void FWalkMap::Build(const FTerminalPlan& Plan)
 		const int32 A = Find(D.A), B = Find(D.B);
 		if (A == INDEX_NONE || B == INDEX_NONE) continue;
 		const FVector P(D.X, Plan.FloorY(D.Floor), D.Z);
-		Portals.Add({A, B, P, P});
+		FPortal Po{A, B, P, P};
+		Po.bBadge = D.Type == TEXT("secure") || D.Type == TEXT("roller");
+		Portals.Add(Po);
 	}
 	for (const FPlanStair& S : Plan.Stairs)
 	{
@@ -47,7 +49,21 @@ void FWalkMap::Build(const FTerminalPlan& Plan)
 		else if (S.Dir == TEXT("x-")) { Bottom = FVector(S.X1 + 0.5f, 0, ZC); Top = FVector(S.X0 - 0.5f, Plan.F2Y, ZC); }
 		else if (S.Dir == TEXT("z+")) { Bottom = FVector(XC, 0, S.Z0 - 0.5f); Top = FVector(XC, Plan.F2Y, S.Z1 + 0.5f); }
 		else                          { Bottom = FVector(XC, 0, S.Z1 + 0.5f); Top = FVector(XC, Plan.F2Y, S.Z0 - 0.5f); }
-		Portals.Add({A, B, Bottom, Top});
+		FPortal Po{A, B, Bottom, Top}; Po.Len = FVector::Dist(Bottom, Top);
+		Portals.Add(Po);
+	}
+	// the stairs that are models of their own (the gap rooms' spiral stairs, the crew core's dog-leg): along their walk line.
+	// (their lifts are rides, not walks: not openings here until people ride them)
+	for (const FPlanStair& S : Plan.WalkStairs)
+	{
+		if (S.Kind == TEXT("lift") || S.Path.Num() < 2) continue;
+		const int32 A = Find(S.From), B = Find(S.To);
+		if (A == INDEX_NONE || B == INDEX_NONE) continue;
+		FPortal Po{A, B, S.Path[0], S.Path.Last()};
+		for (int32 k = 1; k < S.Path.Num() - 1; ++k) Po.Mid.Add(S.Path[k]);
+		for (int32 k = 1; k < S.Path.Num(); ++k) Po.Len += FVector::Dist(S.Path[k - 1], S.Path[k]);
+		Po.bBadge = S.bStaff;
+		Portals.Add(Po);
 	}
 	PlacePortals.SetNum(Places.Num());
 	for (TArray<int32>& L : PlacePortals) L.Reset();
@@ -69,10 +85,12 @@ FVector FWalkMap::RandomIn(int32 Place, FRandomStream& Rng) const
 
 #pragma region Finding a way
 
-bool FWalkMap::Way(int32 From, const FVector& P0, int32 To, const FVector& P1, TArray<FVector>& Out) const
+bool FWalkMap::Way(int32 From, const FVector& P0, int32 To, const FVector& P1, TArray<FVector>& Out, EWho Who) const
 {
 	Out.Reset();
 	if (From == To) { Out.Add(P1); return true; }
+	// (a passenger never into the crew section, to-do 406 - not even as the end of the way)
+	if (Who != Staff && Places.IsValidIndex(To) && Places[To].bStaff) return false;
 	// nodes: each opening crossed one way (even: from A into B, ending at PB; odd: from B into A, ending at PA)
 	const int32 N = Portals.Num() * 2;
 	TArray<float> Dist;
@@ -92,7 +110,9 @@ bool FWalkMap::Way(int32 From, const FVector& P0, int32 To, const FVector& P1, T
 			const int32 Node = Pi * 2 + (P.A == Room ? 0 : 1);
 			if (Parent != INDEX_NONE && Node / 2 == Parent / 2) continue;
 			if (Places[RoomOf(Node)].bOutside && RoomOf(Node) != To) continue; // never walk through an outside area
-			const float D = Base + FVector::Dist(At, StartOf(Node)) + FVector::Dist(StartOf(Node), EndOf(Node));
+			if (Who != Staff && Places[RoomOf(Node)].bStaff) continue;          // the crew section: staff only
+			if (Who == Pax && P.bBadge) continue;                               // a badge door: not for passengers
+			const float D = Base + FVector::Dist(At, StartOf(Node)) + FMath::Max(P.Len, FVector::Dist(StartOf(Node), EndOf(Node)));
 			if (D < Dist[Node]) { Dist[Node] = D; Prev[Node] = Parent; }
 		}
 	};
@@ -119,6 +139,8 @@ bool FWalkMap::Way(int32 From, const FVector& P0, int32 To, const FVector& P1, T
 	for (const int32 Node : Chain)
 	{
 		Out.Add(StartOf(Node));
+		const TArray<FVector>& Mid = Portals[Node / 2].Mid;   // (a turning stair's walk line: up from A, down from B)
+		for (int32 k = 0; k < Mid.Num(); ++k) Out.Add(Node % 2 ? Mid[Mid.Num() - 1 - k] : Mid[k]);
 		if (!StartOf(Node).Equals(EndOf(Node), 0.01f)) Out.Add(EndOf(Node));
 	}
 	Out.Add(P1);

@@ -39,6 +39,11 @@ struct FPlanStair
 	FString Id, Dir; // x+ x- z+ z-: the way the steps rise
 	FString From, To; // the room at the bottom and the room at the top
 	float X0 = 0, Z0 = 0, X1 = 0, Z1 = 0;
+	/** (walkStairs only: stairs that are models of their own - the gap rooms' spiral stairs, the crew core's dog-leg) the
+	 *  walk line from the bottom to the top, plan metres (x, height, z), both ends included; Kind "stair" or "lift" */
+	TArray<FVector> Path;
+	FString Kind;
+	bool bStaff = false; // staff only (the crew core): never on a passenger's way
 };
 
 struct FPlanPoint
@@ -56,6 +61,10 @@ struct FTerminalPlan
 	TArray<FPlanDoor> Doors;
 	TArray<FPlanPoint> Columns, Lifts, Stands;
 	TArray<FPlanStair> Stairs;
+	/** "walkStairs" (to-do 405/406, the walking map): floor links that are models of their own and never built from the
+	 *  plan (TerminalBuilder builds and cuts only Stairs) - the gap rooms' spiral stairs and lifts, the crew core's stair and
+	 *  lifts. The walking map (FWalkMap) walks the stairs; the lifts are listed for the checks and the lift riders. */
+	TArray<FPlanStair> WalkStairs;
 	/** "busGateNavReady": the passengers' walking map knows the way to the Floor 1 bus gate (gap room N7: spiral stair and
 	 *  lifts). Off until the walking-map step builds it and NPCs ride lifts; until then remote stands board from gates 5-8. */
 	bool bBusGateNavReady = false;
