@@ -422,6 +422,8 @@ exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'terminal_hal
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'terminal_boards_edit.py'), encoding='utf-8').read())
 # the gap rooms N1-N5, N7 (to-do 405, step A): their shells and lamps - last, so every other node keeps its index
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'terminal_gaprooms_edit.py'), encoding='utf-8').read())
+# to-do 406 C1: the crew section at the F1 west end
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'terminal_crew_edit.py'), encoding='utf-8').read())
 json.dump(L, open(OUT, 'w'))
 print('\n'.join(log))
 print('layout written:', OUT)

@@ -156,13 +156,24 @@ cyl(P, 0, 0, 0.2, 0.0, 0.02, 'MI_T_brass', n=12); cyl(P, 0, 0, 0.025, 0.02, 0.72
 S = piece('tf_shell_solid'); G = piece('tf_shell_glass'); FL = piece('tf_floor'); AU = piece('tf_aurora'); rnd = random.Random(23)
 # ---- Floor 1 (empty for now): floor, walls (cedar outside), its ceiling, the slab ----
 S.box(X0, X1, -0.3, 0.0, Z0, Z1 - 0.1, 'MI_T_concrete')
-S.box(X0, X1, 5.4, 5.42, Z0, Z1 - 0.1, 'MI_T_offwhite', sides=('-y',))
-S.box(X0, X1, 5.42, F2 - 0.01, Z0, Z1 - 0.1, 'MI_T_concrete', sides=('-x', '+x', '-z'))
-for (a, b, c, d) in ((X0 - 0.2, X1, Z0 - 0.2, Z0), (X0 - 0.2, X0, Z0, Z1)):
-    S.box(a, b, 0.0, ROOF - 0.4, c, d, 'MI_T_cedar')
-S.box(X0, X1, 0.0, F2, Z0, Z0 + 0.06, 'MI_T_concrete', sides=('+z',)); S.box(X0, X0 + 0.06, 0.0, F2, Z0, Z1, 'MI_T_concrete', sides=('+x',))
+# (to-do 406 C1: the crew section's stair + lift core, x X0..-233.1 z 38.5..51.9, has its own slab - Art/CrewArea/
+#  make_crew_section.py; the crew entrance is a door in the south wall at x -236.0 - Art/CrewArea/crew_geom.py)
+import sys as _sys; _sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'CrewArea')); import crew_geom as CREW
+CRX, CRZ = CREW.CORE[1], CREW.CORE[2]
+for (sa, sb, sc, sd, sides) in ((X0, X1, Z0, CRZ, ('-x', '+x', '-z')), (CRX, X1, CRZ, Z1 - 0.1, ('+x',))):
+    S.box(sa, sb, 5.4, 5.42, sc, sd, 'MI_T_offwhite', sides=('-y',))
+    S.box(sa, sb, 5.42, F2 - 0.01, sc, sd, 'MI_T_concrete', sides=sides)
+EH = CREW.hole(CREW.DOORS[0])                                       # the crew entrance (s0, s1, y0, y1)
+S.box(X0 - 0.2, X0, 0.0, ROOF - 0.4, Z0, Z1, 'MI_T_cedar')
+for (a, b, y0, y1) in ((X0 - 0.2, EH[0], 0.0, ROOF - 0.4), (EH[1], X1, 0.0, ROOF - 0.4), (EH[0], EH[1], EH[3], ROOF - 0.4)):
+    S.box(a, b, y0, y1, Z0 - 0.2, Z0, 'MI_T_cedar', sides='all' if y0 == 0.0 else ('-y', '+y', '-z', '+z'))
+for (a, b, y0, y1) in ((X0, EH[0], 0.0, F2), (EH[1], X1, 0.0, F2), (EH[0], EH[1], EH[3], F2)):
+    S.box(a, b, y0, y1, Z0, Z0 + 0.06, 'MI_T_concrete', sides=('+z',) + (('-y',) if y0 > 0 else ()))
+S.box(EH[0], EH[1], 0.0, EH[3], Z0, Z0 + 0.06, 'MI_T_concrete', sides=('-x', '+x'))   # the entrance's reveals
+S.box(X0, X0 + 0.06, 0.0, F2, Z0, Z1, 'MI_T_concrete', sides=('+x',))
 # ---- Floor 2: the oak floor (the walkway's own matte wood), the walls inside, the dark plenum, the roof ----
-FL.box(X0, X1, F2 - 0.01, F2, Z0, Z1 - 0.1, 'M_WoodFloor', sides=('+y',))     # the walkway's own oak
+for (sa, sb, sc, sd) in ((X0, X1, Z0, CRZ), (CRX, X1, CRZ, Z1 - 0.1)):
+    FL.box(sa, sb, F2 - 0.01, F2, sc, sd, 'M_WoodFloor', sides=('+y',))     # the walkway's own oak (not over the crew core)
 S.box(X0, X1, F2, CEIL, Z0, Z0 + 0.06, 'MI_T_plaster', sides=('+z',)); S.box(X0, X0 + 0.06, F2, CEIL, Z0, Z1, 'MI_T_plaster', sides=('+x',))
 # the shop's east wall at XS: plaster both sides (the hall's side white), full height to the plenum
 S.box(XS - 0.1, XS + 0.1, F2, CEIL + 0.6, Z0, Z1 - 0.1, 'MI_T_plaster', sides=('-x',)); S.box(XS - 0.1, XS + 0.1, F2, CEIL + 0.6, Z0, Z1 - 0.1, 'MI_T_white', sides=('+x', '+z', '-z'))
@@ -330,13 +341,15 @@ for px in (446, 544, 642, 740, 838, 936, 1034, 1132, 1230, 1328, 1426, 1524):
     place('tf_plinth', PX(px), Z1 - 1.2)        # facing the walkway through the glass
 
 # ---------------- out: one FBX per piece, the places for the layout ----------------
+ONLY = [n for n in os.environ.get('ADP_TF_ONLY', '').split(',') if n]     # (re-export only these pieces: no place file, no .blend)
 for name, P in PIECES.items():
+    if ONLY and name not in ONLY: continue
     o = P.finish()
     print('TF', name, len(o.data.polygons), 'faces', len(o.data.materials), 'materials')
     for xo in bpy.context.selected_objects: xo.select_set(False)
     o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.export_scene.fbx(filepath=os.path.join(HERE, name + '.fbx'), use_selection=True, object_types={'MESH'},
                              apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='FACE', path_mode='STRIP')
-json.dump({'pieces': sorted(PIECES), 'place': PLACE}, open(os.path.join(HERE, 'taxfree_place.json'), 'w'), indent=1)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'TaxFree.blend'))
+if not ONLY: json.dump({'pieces': sorted(PIECES), 'place': PLACE}, open(os.path.join(HERE, 'taxfree_place.json'), 'w'), indent=1)
+if not ONLY: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'TaxFree.blend'))
 print('TF done', len(PLACE), 'placed')

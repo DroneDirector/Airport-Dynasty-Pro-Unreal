@@ -207,6 +207,9 @@ void AADPGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 							};
 							for (float X1 : GapX1) { GapLift(X1 - 4.3f, 69.8f, 90.f, 2.8f); GapLift(X1 - 1.5f, 69.8f, 90.f, 2.8f); }
 							GapLift(335.12f - 1.5f, 69.7f, 0.f, 2.6f); GapLift(335.12f - 1.5f, 72.5f, 0.f, 2.6f);
+							// to-do 406 C1: the crew section's two lifts (F1 crew core -> the F2 staff lobby, doors south onto the core;
+							// Art/CrewArea/crew_geom.py LIFT_CARS, their shaft is the crew_lifts piece)
+							GapLift(-237.6f, 50.3f, -90.f, 2.8f); GapLift(-234.8f, 50.3f, -90.f, 2.8f);
 						}
 						// the roller doors (owner 2026-11-21, Departure-Baggage-v2): the departure baggage block's 8 m door onto the
 						// baggage hall, and ramp services 13's two 4 m doors (the departures vehicle passage) - RollerDoor.h
