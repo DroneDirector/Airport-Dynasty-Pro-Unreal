@@ -4,6 +4,7 @@
  "F1CEIL": 5.4,
  "F2CEIL": 11.4,
  "ROOF": 12,
+ "busGateNavReady": false,
  "spawn": {
   "x": 79,
   "z": 2.8,

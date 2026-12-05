@@ -55,6 +55,9 @@ struct FTerminalPlan
 	TArray<FPlanDoor> Doors;
 	TArray<FPlanPoint> Columns, Lifts, Stands;
 	TArray<FPlanStair> Stairs;
+	/** "busGateNavReady": the passengers' walking map knows the way to the Floor 1 bus gate (gap room N7: spiral stair and
+	 *  lifts). Off until the walking-map step builds it and NPCs ride lifts; until then remote stands board from gates 5-8. */
+	bool bBusGateNavReady = false;
 
 	/** Height of a floor's walking surface in metres. */
 	float FloorY(int32 Floor) const { return Floor >= 2 ? F2Y : 0.f; }

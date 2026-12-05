@@ -58,6 +58,14 @@ int32 ADPBoards::GateFor(const FString& Reg)
 	{
 		FTerminalPlan TPlan;
 		if (!TPlan.Load()) return 0;
+		// (safety switch: the bus gate is reached only by the gap room's spiral stair and lifts. The walking map (paxnav)
+		//  does not know them yet and no passenger rides a lift yet, so a flight sent there would strand its passengers.
+		//  The walking-map step sets "busGateNavReady": true in Data/terminal-plan.json once that way is walkable)
+		if (!TPlan.bBusGateNavReady)
+		{
+			ADP_LOG(TEXT("Boards: bus gate closed - terminal-plan busGateNavReady is off (the walking map has no way to the gap room stair/lifts yet); remote stands board from gates 5-8"));
+			return 0;
+		}
 		for (const FPlanRoom& Rm : TPlan.Rooms)
 		{
 			if (Rm.Kind != TEXT("busgate") || !Rm.Id.StartsWith(TEXT("F1-GATE-"))) continue;

@@ -44,6 +44,8 @@ bool FTerminalPlan::Load()
 	F1Ceil = Num(Root, TEXT("F1CEIL"), 5.4f);
 	F2Ceil = Num(Root, TEXT("F2CEIL"), 11.4f);
 	Roof = Num(Root, TEXT("ROOF"), 12);
+	bBusGateNavReady = false;
+	Root->TryGetBoolField(TEXT("busGateNavReady"), bBusGateNavReady);
 
 	const TSharedPtr<FJsonObject>* Sp;
 	if (Root->TryGetObjectField(TEXT("spawn"), Sp))
