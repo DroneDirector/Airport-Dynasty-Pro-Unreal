@@ -27,12 +27,22 @@ F = LAY['floor']; SLOPE = (F['h_door4'] - F['h_door1']) / (F['s_door4'] - F['s_d
 def zfloor(s): return F['h_door1'] + (s - F['s_door1']) * SLOPE
 def M(x, s, h): return Vector((x, 5.16 - s, zfloor(s) + h))       # cabin (x, s, h) -> model frame
 INSET = LAY['lining_inset']; HC = LAY['centre_above_floor']
+SKIN_GAP = 0.013                                                  # every cabin part stays this far inside the outer skin (owner: >= 1 cm)
 # #endregion
 
 # #region ── The skin, measured: lining radius by station and angle ──
 bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'Art', 'A320', 'A320.glb'))
 FUS = bpy.data.objects['Fuselage']; me = FUS.data; me.calc_loop_triangles(); MW = FUS.matrix_world
 SKIN = BVHTree.FromPolygons([MW @ v.co for v in me.vertices], [t.vertices[:] for t in me.loop_triangles])
+# the outer skin as the outside sees it: the fuselage plus the four door panels (in a door zone the fuselage has a hole and
+# the door IS the skin; measured on the fuselage alone the door surrounds and sills of door 4 stood out through the doors)
+_V, _T = [], []
+for _n in ('Fuselage', 'DoorL1', 'DoorR1', 'DoorL4', 'DoorR4'):
+    _o = bpy.data.objects.get(_n)
+    if _o is None: continue
+    _m = _o.data; _m.calc_loop_triangles(); _b = len(_V)
+    _V += [_o.matrix_world @ v.co for v in _m.vertices]; _T += [tuple(_b + i for i in t.vertices) for t in _m.loop_triangles]
+SKIN_OUT = BVHTree.FromPolygons(_V, _T)
 for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
 _cache = {}
 def skin_r(s, ang):
@@ -50,6 +60,22 @@ def skin_r(s, ang):
     loc, n, i, dist = SKIN.ray_cast(p, d, 0.5)
     while loc is not None and (loc - o).length < 2.3:
         best = (loc - o).length; p = loc + d * 0.003; loc, n, i, dist = SKIN.ray_cast(p, d, 0.5)
+    # ...but never beyond the nearest outward-facing outer skin (fuselage or door panel): the farthest hit could be the fin
+    # root above the aft crown (2.0-2.6 m) or a door frame behind a door hole. Three rays a hair apart, the smallest, so a
+    # seam in the skin (the crown centre line at the fin) is not read as open sky. Follows every type's own section/taper.
+    rays = []
+    for da in (0.0, -0.03, 0.03):
+        d2 = Vector((math.cos(ang + da), 0, math.sin(ang + da))); p = o + d2 * 0.9; r_ = None
+        for _ in range(12):
+            loc, n, i, dist = SKIN_OUT.ray_cast(p, d2, 2.0)
+            if loc is None: break
+            if n.dot(d2) > 0: r_ = (loc - o).length; break
+            p = loc + d2 * 0.002
+        rays.append(r_)
+    side_ = [r_ for r_ in rays[1:] if r_ is not None]
+    near = rays[0]
+    if side_ and (near is None or near > min(side_) + 0.03): near = min(side_)   # a seam/gap: the neighbours' skin
+    if near is not None: best = min(best, near)
     _cache[key] = best; return best
 def lining_pt(s, ang, extra=0.0):
     r = skin_r(s, ang) - INSET - extra
@@ -328,7 +354,7 @@ def door_surround(name, side, s0, s1, ds0, ds1, dh=1.86, extra_h=None):
     grid_surface(bm, lambda u, v: W(s0 + (ds0 - s0) * u, BIN_H + (extra_h - BIN_H) * v, side), 2, 4, flip=side > 0)
     grid_surface(bm, lambda u, v: W(ds1 + (s1 - ds1) * u, BIN_H + (extra_h - BIN_H) * v, side), 2, 4, flip=side > 0)
     # the jamb: the opening's edge carried out to the skin
-    jv0 = [bm.verts.new(W(p[0], p[1], side)) for p in op]; jv1 = [bm.verts.new(W(p[0], p[1], side, INSET + 0.006)) for p in op]
+    jv0 = [bm.verts.new(W(p[0], p[1], side)) for p in op]; jv1 = [bm.verts.new(W(p[0], p[1], side, INSET - SKIN_GAP)) for p in op]
     for i in range(len(op) - 1):
         q = [jv0[i], jv0[i + 1], jv1[i + 1], jv1[i]]; f_ = bm.faces.new(q if side < 0 else q[::-1]); f_.material_index = 0
     # assist handle beside the door and an EXIT sign above it
@@ -428,7 +454,7 @@ for side in (-1, 1):
 # door sills: the floor carried out to the door frame
 for d_ in (LAY['doors']['1']['s'], LAY['doors']['4']['s']):
     for side in (-1, 1):
-        bm = bmesh.new(); grid_surface(bm, lambda u, v, d_=d_, side=side: W(d_[0] - 0.02 + (d_[1] - d_[0] + 0.04) * u, 0.004, side, (INSET + 0.01) * v), 4, 2, flip=side < 0)
+        bm = bmesh.new(); grid_surface(bm, lambda u, v, d_=d_, side=side: W(d_[0] - 0.02 + (d_[1] - d_[0] + 0.04) * u, 0.004, side, (INSET - SKIN_GAP) * v), 4, 2, flip=side < 0)
         obj(f'DoorSill{"14"[d_ is LAY["doors"]["4"]["s"]]}{"LR"[side > 0]}', bm, [M_ALU])
 # under-bin strip (the PSU rail) along each side and one PSU over every row
 def psu_rail(name, side):
@@ -853,21 +879,39 @@ for o in list(bpy.data.objects):
 # Towards the nose (and the tail) the fuselage roof and walls come lower and closer than in the middle of the cabin: any
 # cabin part reaching past the skin is pulled in to sit 15 mm inside it. (The door surrounds reach the door frames on
 # purpose, the window reveals stop at the seals, and seats and the like never come near, so those are left alone.)
-SKIP = ('DoorSurround', 'DoorSill', 'CockpitDoor', 'Sidewall', 'Seat', 'IK_', 'RowPlacard', 'PSU', 'JumpSeat')
+# 2026-12-05: the door surrounds and sills too (they reached past the door panels at door 4); the pull keeps every part
+# SKIN_GAP + 2 mm inside, and Tools/check_a320_cabin_skin.py measures the result against the real skin.
+SKIP = ('CockpitDoor', 'Sidewall', 'Seat', 'IK_', 'RowPlacard', 'PSU', 'JumpSeat')
 pulled = {}
 for name, o in ALL.items():
     if name.startswith(SKIP) or o.type != 'MESH': continue
     Mw_ = o.matrix_world; Mi_ = Mw_.inverted(); n_ = 0
     for v in o.data.vertices:
         p = Mw_ @ v.co; s_ = 5.16 - p.y; h_ = p.z - zfloor(s_); r_ = math.hypot(p.x, h_ - HC)
-        if r_ < 1.45: continue
-        ang = math.atan2(h_ - HC, p.x); lim = skin_r(s_, ang) - 0.015
+        if r_ < 0.9: continue
+        ang = math.atan2(h_ - HC, p.x); lim = skin_r(s_, ang) - SKIN_GAP - 0.002
         if r_ > lim:
             k = lim / r_; q = M(p.x * k, s_, HC + (h_ - HC) * k); v.co = Mi_ @ q; n_ += 1
+    if n_: pulled[name] = n_; o.data.update()
+# the window reveals stay as they meet the seals, but no reveal corner comes closer than SKIN_GAP to the metal itself
+# (a guard: such points step straight inward; the 2026-12-05 build found none)
+for name, o in ALL.items():
+    if not name.startswith('Sidewall') or o.type != 'MESH': continue
+    Mw_ = o.matrix_world; Mi_ = Mw_.inverted(); n_ = 0
+    for v in o.data.vertices:
+        for _ in range(3):
+            p = Mw_ @ v.co; s_ = 5.16 - p.y; h_ = p.z - zfloor(s_); r_ = math.hypot(p.x, h_ - HC)
+            if r_ < 1.3: break
+            loc, nr, i, dist = SKIN_OUT.find_nearest(p, SKIN_GAP)
+            need = 0.0 if loc is None else SKIN_GAP + 0.001 - dist
+            if need <= 0: break
+            k = (r_ - need) / r_; v.co = Mi_ @ M(p.x * k, s_, HC + (h_ - HC) * k); n_ += 1
     if n_: pulled[name] = n_; o.data.update()
 print('pulled inside the skin:', pulled, flush=True)
 # #endregion
 
-bpy.ops.export_scene.gltf(filepath=os.path.join(ART, 'a320cabin.glb'), export_format='GLB', export_yup=True)
-print('saved', os.path.join(ART, 'a320cabin.glb'), os.path.getsize(os.path.join(ART, 'a320cabin.glb')), 'objects', len(ALL), flush=True)
+# (a trial build goes to its own file: ADP_CABIN_OUT=<path>; the real one is Art/A320/Cabin/a320cabin.glb)
+OUT_GLB = os.environ.get('ADP_CABIN_OUT') or os.path.join(ART, 'a320cabin.glb')
+bpy.ops.export_scene.gltf(filepath=OUT_GLB, export_format='GLB', export_yup=True)
+print('saved', OUT_GLB, os.path.getsize(OUT_GLB), 'objects', len(ALL), flush=True)
 # #endregion
