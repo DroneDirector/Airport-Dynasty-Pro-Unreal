@@ -303,7 +303,7 @@ void AAirTraffic::Tick(float Dt)
 			break;
 		case EState::Holding:
 			// waits at the holding position until the runway is free
-			if (RunwayUser == INDEX_NONE) { RunwayUser = i; Plan(P, EState::TakeOff); }
+			if (RunwayUser[P.Rwy] == INDEX_NONE) { RunwayUser[P.Rwy] = i; Plan(P, EState::TakeOff); }
 			break;
 		case EState::TakeOff:
 		{
@@ -315,12 +315,12 @@ void AAirTraffic::Tick(float Dt)
 			P.Pos += Dir * P.Speed * Dt;
 			P.Heading = FMath::Atan2(Dir.Z, Dir.X);
 			Place(P.Root, P.Pos, P.Heading);
-			if (P.Pos.X > F.RwyX0 + 2600 && RunwayUser == i) RunwayUser = INDEX_NONE; // clear of the runway
+			if (P.Pos.X > F.RwyX0 + 2600 && RunwayUser[P.Rwy] == i) RunwayUser[P.Rwy] = INDEX_NONE; // clear of the runway
 			if (FVector::Dist(P.Pos, Far) < 200) Plan(P, EState::Away);
 			break;
 		}
 		case EState::Away:
-			if ((P.Timer -= Dt) <= 0 && RunwayUser == INDEX_NONE) { RunwayUser = i; Plan(P, EState::Approach); }
+			if ((P.Timer -= Dt) <= 0 && RunwayUser[P.Rwy] == INDEX_NONE) { RunwayUser[P.Rwy] = i; Plan(P, EState::Approach); }
 			break;
 		case EState::Approach:
 			if (Follow(P, Dt, ApproachSpeed)) Plan(P, EState::Rollout);
@@ -331,7 +331,7 @@ void AAirTraffic::Tick(float Dt)
 			const float Left = FVector::Dist(P.Pos, P.Path.Last());
 			const float Want = FMath::Max(12.f, FMath::Sqrt(2.f * 2.4f * FMath::Max(0.f, Left - 150)) + 12.f);
 			P.Speed = FMath::Min(P.Speed, Want);
-			if (Follow(P, Dt, FMath::Min(P.Speed, Want))) { if (RunwayUser == i) RunwayUser = INDEX_NONE; Plan(P, EState::TaxiIn); }
+			if (Follow(P, Dt, FMath::Min(P.Speed, Want))) { if (RunwayUser[P.Rwy] == i) RunwayUser[P.Rwy] = INDEX_NONE; Plan(P, EState::TaxiIn); }
 			break;
 		}
 		case EState::TaxiIn:

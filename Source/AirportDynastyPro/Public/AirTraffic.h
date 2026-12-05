@@ -39,11 +39,12 @@ private:
 		float Heading = 0;      // radians in the plan: the way the nose points
 		float Speed = 0, Timer = 0, Turn = 200;
 		bool bBackwards = false;
+		int32 Rwy = 0;          // the runway it uses (index of RunwayUser)
 		TArray<FVehicle> Vehicles;
 	};
 	TArray<FPlane> Planes;
 	FAirfieldData F;
-	int32 RunwayUser = INDEX_NONE;
+	int32 RunwayUser[2] = {INDEX_NONE, INDEX_NONE};   // (one per runway: the parallel runways are used independently; this older traffic flies runway 1 only)
 	FRandomStream Rng;
 
 	USceneComponent* MakeAirliner(int32 Livery);

@@ -1,5 +1,6 @@
 // The simulation's flights at our airport in 3D - see SimTraffic.h.
 #include "SimTraffic.h"
+#include "ADPProcedures.h"
 #include "PaxFlow.h"
 #include "Tugs.h"
 #include "HangarTow.h"
@@ -229,36 +230,41 @@ bool ASimTraffic::Airborne(UWorld* W, const FString& Reg)
 
 bool ASimTraffic::Moving(const UWorld* W, const FString& Reg) { return ADPParked::Coming.Contains(Reg); }
 
-bool ASimTraffic::RunwayBusy(const UWorld* W)
-{
-	if (!W) return false;
-	for (TActorIterator<ASimTraffic> It(const_cast<UWorld*>(W)); It; ++It)
-		for (const FMove& M : It->Moves)
-		{
-			if (M.Phase == EPhase::Roll || M.Phase == EPhase::Rollout || (M.Phase == EPhase::Approach && M.Height < 400.f) || (M.Phase == EPhase::Climb && M.Height < 100.f)) return true;
-			if ((M.Phase == EPhase::Taxi || M.Phase == EPhase::TaxiIn) && (FMath::Abs(M.Nose.Y - It->F.RwyY) < 100.f || FMath::Abs(M.Main.Y - It->F.RwyY) < 100.f)) return true;   // (lined up, or crossing / vacating)
-		}
-	return false;
-}
+bool ASimTraffic::RunwayBusy(const UWorld* W, int32 Rwy) { return !RunwayTraffic(W, Rwy).IsEmpty(); }
 
-FString ASimTraffic::RunwayTraffic(const UWorld* W)
+FString ASimTraffic::RunwayTraffic(const UWorld* W, int32 Rwy)
 {
+	// (per runway since the parallel one: what lands, rolls, takes off on it, or is lined up, crossing or vacating it)
 	if (!W) return FString();
 	for (TActorIterator<ASimTraffic> It(const_cast<UWorld*>(W)); It; ++It)
 		for (const FMove& M : It->Moves)
 		{
-			if (M.Phase == EPhase::Rollout || (M.Phase == EPhase::Approach && M.Height < 400.f)) return TEXT("traffic landing");
-			if (M.Phase == EPhase::Roll || (M.Phase == EPhase::Climb && M.Height < 100.f)) return TEXT("traffic departing");
-			if ((M.Phase == EPhase::Taxi || M.Phase == EPhase::TaxiIn) && (FMath::Abs(M.Nose.Y - It->F.RwyY) < 100.f || FMath::Abs(M.Main.Y - It->F.RwyY) < 100.f)) return TEXT("traffic on the runway");
+			if (Rwy < 0 || M.Rwy == Rwy)
+			{
+				if (M.Phase == EPhase::Rollout || (M.Phase == EPhase::Approach && M.Height < 400.f)) return TEXT("traffic landing");
+				if (M.Phase == EPhase::Roll || (M.Phase == EPhase::Climb && M.Height < 100.f)) return TEXT("traffic departing");
+			}
+			if (M.Phase != EPhase::Taxi && M.Phase != EPhase::TaxiIn) continue;
+			const int32 N = FMath::Max(It->F.Runways.Num(), 1);
+			for (int32 r = 0; r < N; ++r)
+			{
+				if (Rwy >= 0 && r != Rwy) continue;
+				const FAirfieldData::FRunway Rw = ADPProcedures::Runway(It->F, r);
+				const bool bAlong = FMath::Min(M.Nose.X, M.Main.X) < FMath::Max(Rw.X0, Rw.X1) + 60.f && FMath::Max(M.Nose.X, M.Main.X) > FMath::Min(Rw.X0, Rw.X1) - 60.f;
+				if (bAlong && (FMath::Abs(M.Nose.Y - Rw.Y) < 100.f || FMath::Abs(M.Main.Y - Rw.Y) < 100.f)) return TEXT("traffic on the runway");   // (lined up, or crossing / vacating)
+			}
 		}
 	return FString();
 }
 
-FString ASimTraffic::RunwaySpoken(const UWorld* W)
+FString ASimTraffic::RunwaySpoken(const UWorld* W, int32 Rwy)
 {
-	// the end in use from the real wind (RunwayToX1), its number from the site's runway heading (as the pushback clearance)
+	// the end in use from the real wind (RunwayToX1, the same for both parallel runways), its name from Data/airfield.json
+	// ("33L"), spoken with its side ("three three left"); without names: its number from the site's runway heading
 	bool bToX1 = true;
-	if (W) for (TActorIterator<ASimTraffic> It(const_cast<UWorld*>(W)); It; ++It) { bToX1 = It->RunwayToX1(); break; }
+	const ASimTraffic* T = nullptr;
+	if (W) for (TActorIterator<ASimTraffic> It(const_cast<UWorld*>(W)); It; ++It) { T = *It; bToX1 = It->RunwayToX1(); break; }
+	if (T) { const FString End = ADPProcedures::EndName(T->F, Rwy, bToX1); if (!End.IsEmpty()) return ADPProcedures::Spoken(End); }
 	double Hdg = 336.0; if (TSharedPtr<FJsonObject> Ab = ADPSite::AirportBlock()) Ab->TryGetNumberField(TEXT("hdg"), Hdg);
 	const double H = FMath::Fmod(bToX1 ? Hdg : Hdg + 180.0, 360.0);
 	const int32 Rw = FMath::RoundToInt(H / 10.0) == 0 ? 36 : FMath::RoundToInt(H / 10.0);
@@ -395,6 +401,7 @@ void ASimTraffic::Sync()
 			if (!St) { ADP_WARN(TEXT("Traffic: %s leaves unseen - no stand on record and none free"), *Fl.Reg); continue; }
 			FMove M; M.FlightId = Fl.Id; M.Reg = Fl.Reg; M.bDeparture = true; M.Stand = St->Id; M.Phase = EPhase::Push; M.TypeId = A ? A->TypeId : FString(); M.MassT = MassFor(PerfFor(M.TypeId), Fl.Pax + Fl.PaxJ + Fl.PaxF, true);
 			// at the stand: nose tyre on the stop bar, the body behind it, pushed straight back onto the taxilane
+			M.Rwy = PickRunway(M, Fl, St->bCargo);   // (to-do runway 2: cargo on RWY 2, the heavy long-haul on the 4 km RWY 1)
 			M.Nose = St->Frame().P(0.f, 0.f); M.Main = St->Frame().P(0.f, Wheelbase);
 			// pushed back and turned (as a real pushback): straight back from the stand, then the tail swung round a 40 m arc (PushRadius) so the
 			// aircraft ends on the taxilane facing the way it will taxi (towards the runway end in use) - the main gear's way
@@ -415,11 +422,27 @@ void ASimTraffic::Sync()
 		}
 		// arrivals here: from about 9 minutes before on-blocks (the approach, the landing, the taxi in)
 		const FDateTime OnBlocks = Fl.DepAt + FTimespan::FromMinutes(Fl.DurMin + Fl.HoldMin);
-		if (Fl.To == Here && Fl.Diverted.IsEmpty() && (OnBlocks - Now).GetTotalMinutes() <= 9.0 && (OnBlocks - Now).GetTotalMinutes() > 0.0)
+		// (flying its standard arrival: from up to about 16 minutes before, as soon as the route's own flying time plus the taxi in is left)
+		if (Fl.To == Here && Fl.Diverted.IsEmpty() && (OnBlocks - Now).GetTotalMinutes() <= 16.0 && (OnBlocks - Now).GetTotalMinutes() > 0.0)
 		{
-			Seen.Add(Fl.Id);
 			FMove M; M.FlightId = Fl.Id; M.Reg = Fl.Reg; M.bDeparture = false; M.Phase = EPhase::Approach; M.TypeId = A ? A->TypeId : FString(); M.MassT = MassFor(PerfFor(M.TypeId), Fl.Pax + Fl.PaxJ + Fl.PaxF, false);
 			M.Stand = A ? A->Stand : FString();
+			{
+				const FAirfieldData::FStand* ASt = F.Stands.FindByPredicate([&](const FAirfieldData::FStand& S) { return S.Id == M.Stand; });
+				M.Rwy = PickRunway(M, Fl, ASt && ASt->bCargo);
+			}
+			if (ArrivalRoute(M, bToX1))
+			{
+				const float FlyMin = ADPProcedures::Length(M.Path) / FMath::Max(M.Speed, 40.f) / 60.f;
+				if ((OnBlocks - Now).GetTotalMinutes() > FlyMin + 6.0) continue;   // (not yet: it joins its arrival when the flight's own time says so)
+				Seen.Add(Fl.Id);
+				ADP_LOG(TEXT("Traffic: %s on the %s arrival to runway %s (%.0f km, about %.0f min)"), *M.Reg, *M.Proc, *ADPProcedures::EndName(F, M.Rwy, bToX1), ADPProcedures::Length(M.Path) / 1000.f, FlyMin);
+				Moves.Add(M); ADPParked::Coming.Add(Fl.Reg);
+				continue;
+			}
+			if ((OnBlocks - Now).GetTotalMinutes() > 9.0) continue;
+			Seen.Add(Fl.Id);
+			M.Rwy = 0;
 			// a straight-in 3 degree approach to the touchdown zone (500 m past the threshold), 12 km out (630 m: the gear comes down at 600 m)
 			const float Dir = bToX1 ? 1.f : -1.f, Thr = bToX1 ? X0 : X1, TD = Thr + Dir * 500.f, From = 12000.f;
 			M.Nose = FVector2f(TD - Dir * From, RY); M.Main = M.Nose - FVector2f(Dir * Wheelbase, 0.f);
@@ -621,7 +644,7 @@ FString ASimTraffic::TestPhase(const UWorld* W, const FString& Reg)
 			case EPhase::Climb: return M.Height < 100.f ? TEXT("climb") : !M.b10k ? TEXT("away") : FMath::Abs(M.Bank) > 5.f ? TEXT("turn") : TEXT("high");   // (high / turn: after the -AirplaneTest jump)
 			case EPhase::Approach: return TEXT("final");
 			case EPhase::Rollout: return TEXT("rollout");
-			case EPhase::TaxiIn: return FMath::Abs(M.Nose.Y - It->F.RwyY) < 140.f && FMath::Abs(M.Nose.X - 81.f) < 30.f ? TEXT("vacate") : TEXT("taxiin");
+			case EPhase::TaxiIn: return FMath::Abs(M.Nose.Y - ADPProcedures::Runway(It->F, M.Rwy).Y) < 140.f && FMath::Abs(M.Nose.X - M.ExitX) < 30.f ? TEXT("vacate") : TEXT("taxiin");
 			default: return TEXT("stand");
 			}
 		}
@@ -633,9 +656,50 @@ void ASimTraffic::TaxiOutPath(FMove& M)
 	// the tug has let go; taxi along T to the connector, up to A, along A to the holding point of the runway end in use
 	const bool bToX1 = RunwayToX1();
 	const float Dir = bToX1 ? 1.f : -1.f, RY = F.RwyY, LineUp = bToX1 ? F.RwyX0 + 20.f : F.RwyX1 - 20.f;
+	M.After.Reset(); M.CrossRwy = INDEX_NONE;
 	const FAirfieldData::FStand* MySt = F.Stands.FindByPredicate([&](const FAirfieldData::FStand& S) { return S.Id == M.Stand; });
 	const bool bCargoSt = MySt && MySt->bCargo;
 	M.Step = 0; M.Path.Reset();
+	if (bCargoSt && F.Runways.Num() > 1)
+	{
+		// (the parallel runway) the cargo apron's own runway: along K, down a Q link onto D, along D and round its curve to
+		// the holding point of runway 2's end in use. The heavy ones (PickRunway: the 4 km runway 1) along D to D2, short of
+		// runway 2 - crossed on its clearance (Advance) - then C2, BC2, along B and round its curve to runway 1's holding point
+		const FAirfieldData::FRunway Rw2 = ADPProcedures::Runway(F, 1);
+		const FAirfieldData::FTwy* TwD = F.Find(TEXT("D")); const FAirfieldData::FTwy* TwC = F.Find(TEXT("C"));
+		const float TwDY = TwD && TwD->Pts.Num() ? TwD->Pts[0].Y : Rw2.Y + 180.f, TwCY = TwC && TwC->Pts.Num() ? TwC->Pts[0].Y : Rw2.Y - 180.f;
+		auto CurveIn = [&](const TCHAR* Id) { const FAirfieldData::FTwy* Cv = F.Find(Id); if (Cv) for (int32 i = Cv->Pts.Num() - 1; i >= 0; --i) M.Path.Add(FVector2f(Cv->Pts[i].X, Cv->Pts[i].Y)); return Cv != nullptr; };
+		if (M.Rwy == 1)
+		{
+			const float LineUp2 = bToX1 ? Rw2.X0 + 20.f : Rw2.X1 - 20.f;
+			const FAirfieldData::FTwy* Lk = F.Find(bToX1 ? TEXT("Q0") : TEXT("Q2"));
+			const float Lx = Lk && Lk->Pts.Num() ? Lk->Pts[0].X : bToX1 ? -930.f : 220.f;
+			M.Path = {FVector2f(M.Nose.X - Dir * 40.f, F.KY), FVector2f(Lx, F.KY), FVector2f(Lx, TwDY)};
+			if (!CurveIn(bToX1 ? TEXT("CURVE-D-D1") : TEXT("CURVE-D-D3"))) M.Path.Add(FVector2f(LineUp2 + Dir * 55.f, TwDY));
+			M.Path.Add(FVector2f(LineUp2, Rw2.Y + HoldStop));
+			return;
+		}
+		// (the first link to D ahead the way it faces after the push - never back past the stand)
+		const float Go = -Dir, From = M.Nose.X + Go * 40.f;
+		float Lx = bToX1 ? -930.f : 220.f; bool bAhead = false;
+		for (const TCHAR* Q : {TEXT("Q0"), TEXT("Q1"), TEXT("Q2")})
+			if (const FAirfieldData::FTwy* Lk = F.Find(Q)) if (Lk->Pts.Num())
+			{
+				const float Qx = Lk->Pts[0].X;
+				if ((Qx - From) * Go >= 0.f && (!bAhead || (Qx - From) * Go < (Lx - From) * Go)) { Lx = Qx; bAhead = true; }
+			}
+		M.Path = {FVector2f(M.Nose.X - Dir * 40.f, F.KY), FVector2f(Lx, F.KY), FVector2f(Lx, TwDY), FVector2f(81.f, TwDY), FVector2f(81.f, Rw2.Y + HoldStop)};
+		M.After = {FVector2f(81.f, TwCY), FVector2f(81.f, F.BY)};
+		if (!CurveIn(bToX1 ? TEXT("CURVE-B-B1") : TEXT("CURVE-B-B3")))
+		{
+			// (no curve data: straight along B to its end; CurveIn added to Path - moved to After here)
+			M.After.Add(FVector2f(LineUp - Dir * 40.f, F.BY));
+		}
+		else { const int32 Nc = F.Find(bToX1 ? TEXT("CURVE-B-B1") : TEXT("CURVE-B-B3"))->Pts.Num(); for (int32 i = M.Path.Num() - Nc; i < M.Path.Num(); ++i) M.After.Add(M.Path[i]); M.Path.SetNum(M.Path.Num() - Nc); }
+		M.After.Add(FVector2f(LineUp, RY + HoldStop));
+		M.CrossRwy = 1;
+		return;
+	}
 	if (bCargoSt)
 	{
 		// the cargo apron: along K to its end towards the runway end in use, down to B, along B and round its curve to the holding point
@@ -659,6 +723,61 @@ void ASimTraffic::TaxiOutPath(FMove& M)
 		for (int32 i = Cv->Pts.Num() - 1; i >= 0; --i) M.Path.Add(FVector2f(Cv->Pts[i].X, Cv->Pts[i].Y));
 	else M.Path.Add(FVector2f(LineUp - Dir * 40.f, F.AY));
 	M.Path.Add(FVector2f(LineUp, RY - HoldStop));
+}
+
+// (the parallel runways, real-world use) the air temperature at the field, for the hot-day rule (cached a minute)
+static float PickTempC()
+{
+	static float TempC = 15.f; static double Next = 0.0;
+	const double TNow = FPlatformTime::Seconds();
+	if (TNow < Next) return TempC;
+	Next = TNow + 60.0;
+	if (const TSharedPtr<FJsonObject> Ap = ADPSite::AirportBlock())
+	{
+		double La = 0, Lo = 0; FString Icao; Ap->TryGetNumberField(TEXT("lat"), La); Ap->TryGetNumberField(TEXT("lon"), Lo); Ap->TryGetStringField(TEXT("icao"), Icao);
+		TempC = float(ADPWeather::At(Icao, La, Lo, FDateTime::UtcNow()).TempC);
+	}
+	return TempC;
+}
+
+int32 ASimTraffic::PickRunway(const FMove& M, const FADPFlight& Fl, bool bCargo) const
+{
+	if (F.Runways.Num() < 2) return 0;
+	const FADPTypeInfo* Ty = ADPWorldData::Type(M.TypeId);
+	const bool bFreighter = Ty && Ty->Seats == 0;
+	if (M.bDeparture)
+	{
+		// the cargo side's own runway (2, 2,500 m) - except what needs the 4 km runway 1: a full-weight 777 freighter, a
+		// full-weight long-haul A350, a full A321XLR on a hot day (their take-off distances, as real crews plan them)
+		if (!bCargo && !bFreighter) return 0;
+		const FAcPerf& Pf = PerfFor(M.TypeId);
+		const bool bFullMass = Pf.MaxMassT > 1.f && M.MassT >= 0.9f * Pf.MaxMassT;
+		const FString Id = M.TypeId + (Ty ? TEXT(" ") + Ty->Name : FString());
+		const int32 Pax = Fl.Pax + Fl.PaxJ + Fl.PaxF;
+		const bool b777 = Id.Contains(TEXT("777")) || Id.Contains(TEXT("B77")), b350 = Id.Contains(TEXT("A35")), bXlr = Id.Contains(TEXT("XLR"));
+		const bool bHeavy = (b777 && (bFullMass || Fl.DurMin >= 360.0)) || (b350 && Fl.DurMin >= 420.0 && (bFullMass || Fl.DurMin >= 600.0))
+			|| (bXlr && Ty && Ty->Seats > 0 && Pax >= 0.9f * Ty->Seats && PickTempC() >= 25.f);
+		if (bHeavy) ADP_LOG(TEXT("Traffic: %s (%s, %.0f t, %.0f min) needs runway 1's length - it crosses runway 2"), *M.Reg, *M.TypeId, M.MassT, Fl.DurMin);
+		return bHeavy ? 0 : 1;
+	}
+	// landings: either runway - the cargo side's on 2; the others on the one with fewer on their arrival now (1 when even)
+	if (bCargo || bFreighter) return 1;
+	int32 N[2] = {0, 0};
+	for (const FMove& O : Moves) if (O.Phase == EPhase::Approach && O.Rwy >= 0 && O.Rwy < 2) ++N[O.Rwy];
+	return N[1] < N[0] ? 1 : 0;
+}
+
+bool ASimTraffic::ArrivalRoute(FMove& M, bool bToX1) const
+{
+	TArray<FVector2f> Pts; TArray<float> Alt; FString Name;
+	if (!ADPProcedures::Arrival(F, M.Rwy, bToX1, 500.f, Glide, Pts, Alt, Name) || Pts.Num() < 2) return false;
+	// (separated on its runway: never a second one joining at the same first fix while one is still within 8 km of it)
+	for (const FMove& O : Moves)
+		if (O.Phase == EPhase::Approach && O.Rwy == M.Rwy && FVector2f::Distance(O.Nose, Pts[0]) < 8000.f) return false;
+	M.Path = MoveTemp(Pts); M.PathAlt = MoveTemp(Alt); M.Proc = Name; M.Step = 1;
+	M.Nose = M.Path[0]; M.Main = M.Nose - (M.Path[1] - M.Path[0]).GetSafeNormal() * Wheelbase; M.Height = M.PathAlt[0];
+	const float Hd = HeadMs(bToX1); M.Speed = VappMs(PerfFor(M.TypeId), M.MassT, Hd) - Hd;   // (groundspeed)
+	return true;
 }
 
 // (11-28 owner: gentle smooth taxi turns) each corner of a taxi path becomes an arc of about 40 m radius - the curved
@@ -694,7 +813,8 @@ bool ASimTraffic::Advance(FMove& M, float Dt)
 		M.RoundedNum = M.Path.Num(); M.RoundedEnd = M.Path.Last();
 	}
 	const bool bToX1 = RunwayToX1();
-	const float Dir = bToX1 ? 1.f : -1.f, RY = F.RwyY, X0 = F.RwyX0, X1 = F.RwyX1, Hold = 107.5f;
+	const FAirfieldData::FRunway MyRwy = ADPProcedures::Runway(F, M.Rwy);   // (the parallel runways: the one this flight uses)
+	const float Dir = bToX1 ? 1.f : -1.f, RY = MyRwy.Y, X0 = MyRwy.X0, X1 = MyRwy.X1, Hold = 107.5f;
 	const float Head = HeadMs(bToX1);   // (m/s along the runway in use; - a tailwind)
 	const FAcPerf& Pf = PerfFor(M.TypeId);   // (its type's row of the performance table)
 	const float MaxTaxi = Pf.MaxTaxiKt * KtMs, TurnTaxi = Pf.TurnTaxiKt * KtMs, StandTaxi = Pf.StandTaxiKt * KtMs, PushSpeed = Pf.PushKt * KtMs;
@@ -716,21 +836,28 @@ bool ASimTraffic::Advance(FMove& M, float Dt)
 		return ADPRunwayRadio::Exchange(GetWorld(), M.Rad, Who, Ask, bGive, Give, HoldLine, HoldBack, Back);
 	};
 	// what keeps the runway from this one, as the tower says it (empty: free)
-	auto Taken = [&](bool bLanding) -> FString
+	// (per runway since the parallel one: only what uses runway Rw, or crosses it, keeps it; Rw's own centre line)
+	auto TakenOn = [&](int32 Rw, bool bLanding) -> FString
 	{
+		const FAirfieldData::FRunway OnR = ADPProcedures::Runway(F, Rw);
 		for (const FMove& O : Moves)
 		{
 			if (&O == &M) continue;
+			const bool bAcross = (O.Phase == EPhase::Taxi || O.Phase == EPhase::TaxiIn) && FMath::Abs(O.Nose.Y - OnR.Y) < HoldStop - 5.f
+				&& O.Nose.X > FMath::Min(OnR.X0, OnR.X1) - 60.f && O.Nose.X < FMath::Max(OnR.X0, OnR.X1) + 60.f;
+			if (O.Rwy != Rw) { if (bAcross) return TEXT("traffic crossing the runway"); continue; }
 			if (O.Phase == EPhase::Roll || (O.Phase == EPhase::Climb && O.Height < 100.f)) return TEXT("traffic departing");
-			if (O.Phase == EPhase::Rollout || (O.Phase == EPhase::TaxiIn && O.Step == 0 && FMath::Abs(O.Main.Y - RY) < 45.f)) return TEXT("runway occupied");
+			if (O.Phase == EPhase::Rollout || (O.Phase == EPhase::TaxiIn && O.Step == 0 && FMath::Abs(O.Main.Y - OnR.Y) < 45.f)) return TEXT("runway occupied");
 			if (!bLanding && O.Phase == EPhase::Approach && (O.Height < 200.f || O.bLandOk)) return TEXT("traffic on final");
 			if (bLanding && O.Phase == EPhase::Approach && O.bLandOk) return TEXT("traffic landing ahead");
 			if (bLanding && O.Phase == EPhase::Taxi && O.bTakeoffOk) return TEXT("traffic departing");
+			if (bAcross) return TEXT("traffic crossing the runway");
 		}
 		if (AHangarTow::OnRunway(GetWorld())) return TEXT("traffic crossing the runway");
 		return FString();
 	};
-	const FString RwS = RunwaySpoken(GetWorld());
+	auto Taken = [&](bool bLanding) { return TakenOn(M.Rwy, bLanding); };
+	const FString RwS = RunwaySpoken(GetWorld(), M.Rwy);
 	// lined up without a take-off clearance (a test's take-off starts there): asked for here, the roll after it
 	if (M.Phase == EPhase::Roll && M.Step >= M.Path.Num() - 1 && !M.bTakeoffOk)
 	{
@@ -742,7 +869,7 @@ bool ASimTraffic::Advance(FMove& M, float Dt)
 		else M.Clock = 0.f;   // (its moment lined up counts from the clearance)
 	}
 	// on final: cleared to land once the runway is free and it is within about 7 km (400 m up); never cleared by 60 m: warned
-	if (M.Phase == EPhase::Approach && !M.bLandOk)
+	if (M.Phase == EPhase::Approach && !M.bLandOk && M.Step >= M.Path.Num() - 1)   // (on the final approach: its last leg)
 	{
 		const FString Why = Taken(true);
 		if (Talk(2, FString::Printf(TEXT("%s, %s, established runway %s."), *ADPRunwayRadio::Tower(), *M.Cs, *RwS), Why.IsEmpty() && M.Height < 400.f,
@@ -755,7 +882,7 @@ bool ASimTraffic::Advance(FMove& M, float Dt)
 	bool bTaxiInHeld = false;
 	if (M.Phase == EPhase::TaxiIn && !M.bTaxiInOk && !M.Stand.IsEmpty() && M.Path.Num() > 1)
 	{
-		const bool bN = M.Path.Last().Y > RY; const FString Via = bN ? TEXT("Bravo, Kilo") : TEXT("Alpha, Tango");
+		const bool bN = M.Path.Last().Y > RY; const FString Via = !M.Via.IsEmpty() ? M.Via : bN ? FString(TEXT("Bravo, Kilo")) : FString(TEXT("Alpha, Tango"));
 		const FString StS = TEXT("stand ") + M.Stand.Replace(TEXT("STAND-"), TEXT(""));
 		if (M.Step == 0 && FMath::Abs(M.Main.Y - RY) < 45.f) bTaxiInHeld = true;   // (still on the strip: the call once it is off)
 		else if (Talk(3, FString::Printf(TEXT("%s, %s, runway %s vacated."), *ADPRunwayRadio::Tower(), *M.Cs, *RwS), true,
@@ -886,7 +1013,7 @@ bool ASimTraffic::Advance(FMove& M, float Dt)
 	else if (M.Phase == EPhase::Roll) Want = M.Clock < 4.f ? 0.f : VrMs(Pf, M.MassT) + 20.f * KtMs - Head;   // (a moment lined up, then the take-off power: never reached before lift-off)
 	else if (M.Phase == EPhase::Climb) Want = M.b10k ? M.Speed : M.Height < Pf.AccelHeightM ? V2Ms(Pf, M.MassT) + Pf.InitClimbAddKt * KtMs - Head : FMath::Min(Pf.ClimbKt, Pf.TopKt) * KtMs - Head;   // (V2+10, then 250 kt below FL100; the -AirplaneTest jump keeps its speed for its fixed turn)
 	else if (M.Phase == EPhase::Approach) Want = VappMs(Pf, M.MassT, Head) - (M.Height < FlareM ? TouchdownLossMs(Pf) : 0.f) - Head;   // (VAPP; idle in the flare to touch down about 7 kt slower)
-	else if (M.Phase == EPhase::Rollout) Want = FMath::Abs(M.Nose.X - 81.f) < 80.f ? TurnTaxi : Pf.VacateKt * KtMs;   // (about 10 kt for the turn off at the exit)
+	else if (M.Phase == EPhase::Rollout) Want = FMath::Abs(M.Nose.X - M.ExitX) < 80.f ? TurnTaxi : Pf.VacateKt * KtMs;   // (about 10 kt for the turn off at the exit)
 	else if (M.Step < M.Path.Num())
 	{
 		const float H0 = Heading(M.Main, M.Nose);
@@ -919,7 +1046,7 @@ bool ASimTraffic::Advance(FMove& M, float Dt)
 	if (M.Phase == EPhase::Rollout)
 	{
 		float Dec = M.NoseT < Pf.SpoilerDelayS ? Pf.FreeRollDec : M.AbDec;
-		const float VEx = Pf.VacateKt * KtMs, Rem = FMath::Abs(M.Nose.X - 81.f) - 80.f;
+		const float VEx = Pf.VacateKt * KtMs, Rem = FMath::Abs(M.Nose.X - M.ExitX) - 80.f;
 		if (M.NoseT >= Pf.SpoilerDelayS && M.Speed > VEx)
 		{
 			const float Need = (M.Speed * M.Speed - VEx * VEx) / (2.f * FMath::Max(Rem, 1.f));
@@ -1036,7 +1163,15 @@ bool ASimTraffic::Advance(FMove& M, float Dt)
 		{
 			// (the flare: below 30 ft the height follows a cubic of the 3 degree line's - same height and sink rate where it
 			//  starts, about 0.15 of the sink rate (some 0.5 m/s) at touchdown: no step in the height or its rate)
-			const float H = FMath::Max(0.f, FMath::Abs(M.Nose.X - M.Path.Last().X) * FMath::Tan(FMath::DegreesToRadians(Glide)));
+			float H = FMath::Max(0.f, FMath::Abs(M.Nose.X - M.Path.Last().X) * FMath::Tan(FMath::DegreesToRadians(Glide)));
+			if (M.PathAlt.Num() == M.Path.Num() && M.Step < M.Path.Num() - 1)
+			{
+				// (on its arrival, before the final: level at its fixes' heights, down between them)
+				const int32 Sp = FMath::Max(M.Step, 1);
+				const float Lg = FVector2f::Distance(M.Path[Sp - 1], M.Path[Sp]);
+				const float Fr = Lg > 1.f ? FMath::Clamp(1.f - FVector2f::Distance(M.Nose, M.Path[Sp]) / Lg, 0.f, 1.f) : 1.f;
+				H = FMath::Lerp(M.PathAlt[Sp - 1], M.PathAlt[Sp], Fr);
+			}
 			constexpr float A1 = 0.15f, C3 = (A1 - 1.f) / (FlareM * FlareM), B2 = 2.f * (1.f - A1) / FlareM;
 			if (H < FlareM && M.Height >= FlareM && M.NoseT < -0.5f) { M.NoseT = -0.25f; ADP_LOG(TEXT("Traffic: %s flare at 30 ft, %.0f kt, %.1f deg nose up"), *M.Reg, M.Speed / KtMs, M.Pitch); }
 			M.Height = H < FlareM ? FMath::Max(0.001f, H * (A1 + H * (B2 + H * C3))) : H;
@@ -1048,6 +1183,19 @@ bool ASimTraffic::Advance(FMove& M, float Dt)
 		const FVector2f D2 = (M.Nose - M.Main).GetSafeNormal(); const FVector Fwd(D2.X, -D2.Y, 0.f);
 		float StandX = M.Nose.X; for (const FAirfieldData::FStand& S : F.Stands) if (S.Id == M.Stand) StandX = S.X;
 		if (ATugs* T = ATugs::Get(GetWorld())) T->Push(M.FlightId, StandX, FTerminalPlan::ToWorld(M.Nose.X, AAirfield::GroundAt(M.Nose.X, M.Nose.Y), M.Nose.Y) + Fwd * 60.f, Fwd);
+	}
+	// (the parallel runways) short of a runway it crosses: the request, crossing only once cleared and read back, as at
+	// every real field; held short with the reason otherwise. Then on along the rest of its route
+	if (M.Step >= M.Path.Num() && M.After.Num() && (M.Phase == EPhase::Taxi || M.Phase == EPhase::TaxiIn))
+	{
+		const FString CrS = ADPProcedures::Spoken(ADPProcedures::EndName(F, M.CrossRwy, bToX1)), Twy = ADPRunwayRadio::TwyAt(M.Nose), Why = TakenOn(M.CrossRwy, false);
+		const bool bOk = (M.Phase != EPhase::TaxiIn || M.bTaxiInOk) && Talk(4, FString::Printf(TEXT("%s, %s, holding short runway %s at %s, request crossing."), *ADPRunwayRadio::Tower(), *M.Cs, *CrS, *Twy), Why.IsEmpty(),
+			FString::Printf(TEXT("%s, cross runway %s at %s."), *M.Cs, *CrS, *Twy), FString::Printf(TEXT("%s, hold short runway %s, %s."), *M.Cs, *CrS, *Why),
+			FString::Printf(TEXT("Holding short runway %s, %s."), *CrS, *M.Cs), FString::Printf(TEXT("Crossing runway %s at %s, %s."), *CrS, *Twy, *M.Cs));
+		if (!bOk) { M.Speed = 0.f; return false; }
+		ADP_LOG(TEXT("Traffic: %s cleared to cross runway %s at %s"), *M.Reg, *ADPProcedures::EndName(F, M.CrossRwy, bToX1), *Twy);
+		M.Path = MoveTemp(M.After); M.After.Reset(); M.CrossRwy = INDEX_NONE; M.Step = 0;
+		return false;
 	}
 	if (M.Step < M.Path.Num()) return false;
 	// the next phase: its waypoints
@@ -1078,24 +1226,40 @@ bool ASimTraffic::Advance(FMove& M, float Dt)
 		return false;
 	}
 	case EPhase::Roll:
-		M.Phase = EPhase::Climb; M.Path = {FVector2f(LineUp + Dir * 9000.f, RY)};
+		M.Phase = EPhase::Climb;
+		if (ADPProcedures::Departure(F, M.Rwy, bToX1, M.Path, M.Proc)) ADP_LOG(TEXT("Traffic: %s on the %s departure from runway %s"), *M.Reg, *M.Proc, *ADPProcedures::EndName(F, M.Rwy, bToX1));
+		else M.Path = {FVector2f(LineUp + Dir * 9000.f, RY)};
 		return false;
 	case EPhase::Climb:
 		return true;
 	case EPhase::Approach:
 		// touched down: the roll-out to the exit
-		M.Phase = EPhase::Rollout; M.Height = 0.f; M.Path = {FVector2f(81.f, RY)};
+		M.Phase = EPhase::Rollout; M.Height = 0.f; M.PathAlt.Reset();
+		M.ExitX = 81.f;
+		if (M.Rwy == 1)
+		{
+			// (the parallel runway's exits C1/D1, C2/D2, C3/D3: the first about 1,300 m or more past the touchdown, else the farthest)
+			float Best = -1e9f; bool bFound = false;
+			for (const TCHAR* Ex : {TEXT("C1"), TEXT("C2"), TEXT("C3")})
+				if (const FAirfieldData::FTwy* Tw = F.Find(Ex)) if (Tw->Pts.Num())
+				{
+					const float Ax = Tw->Pts[0].X, Along = (Ax - M.Nose.X) * Dir;
+					if (Along >= 1300.f && (!bFound || Along < (M.ExitX - M.Nose.X) * Dir)) { M.ExitX = Ax; bFound = true; }
+					if (!bFound && Along > Best) { Best = Along; M.ExitX = Ax; }
+				}
+		}
+		M.Path = {FVector2f(M.ExitX, RY)};
 		M.NoseT = 0.f; M.bNoseDown = false;
 		{
 			// the autobrake as the crew set it: LOW if it stops for the exit on this surface, else MED (FCOM); the surface
 			// lengthens the stop (the table's factors)
 			const ERwyCond Cond = RunwayCond(); const float Fc = CondFactor(Pf, Cond), VEx = Pf.VacateKt * KtMs;
-			const float Avail = FMath::Abs(M.Nose.X - 81.f) - 80.f - M.Speed * Pf.SpoilerDelayS;
+			const float Avail = FMath::Abs(M.Nose.X - M.ExitX) - 80.f - M.Speed * Pf.SpoilerDelayS;
 			const float LowD = (M.Speed * M.Speed - VEx * VEx) / (2.f * Pf.BrakeLowDry / Fc);
 			const bool bLow = LowD <= Avail;
 			M.AbDec = (bLow ? Pf.BrakeLowDry : Pf.BrakeMedDry) / Fc; M.bHardBrake = false;
 			ADP_LOG(TEXT("Traffic: %s autobrake %s on a %s runway (%.1f m/s2), %.0f kt IAS, %.0f kt headwind, %.0f t, %.0f m to the exit"), *M.Reg, bLow ? TEXT("LOW") : TEXT("MED"),
-				Cond == ERwyCond::Snow ? TEXT("snow-covered") : Cond == ERwyCond::Wet ? TEXT("wet") : TEXT("dry"), M.AbDec, (M.Speed + HeadMs(bToX1)) / KtMs, HeadMs(bToX1) / KtMs, M.MassT, FMath::Abs(M.Nose.X - 81.f));
+				Cond == ERwyCond::Snow ? TEXT("snow-covered") : Cond == ERwyCond::Wet ? TEXT("wet") : TEXT("dry"), M.AbDec, (M.Speed + HeadMs(bToX1)) / KtMs, HeadMs(bToX1) / KtMs, M.MassT, FMath::Abs(M.Nose.X - M.ExitX));
 		}
 		ADP_LOG(TEXT("Traffic: %s main gear touches down at %.0f kt, %.1f deg nose up - the struts compress, the wheels spin up"), *M.Reg, M.Speed / KtMs, M.Pitch);
 		TouchSmoke(M);
@@ -1118,25 +1282,63 @@ bool ASimTraffic::Advance(FMove& M, float Dt)
 		// those on the exit before it: waiting there, or only just on their way from it
 		int32 Before = 0;
 		for (const FMove& O : Moves)
-			if (&O != &M && O.Phase == EPhase::TaxiIn && ((O.Path.Num() ? O.Path.Last().Y : O.Nose.Y) > RY) == bNorth && (bWaited ? (O.Nose.Y - M.Nose.Y) * (bNorth ? 1.f : -1.f) > 0.f && FVector2f::Distance(O.Nose, M.Nose) < 150.f : O.Path.Num() <= 1)) ++Before;
+			if (&O != &M && O.Phase == EPhase::TaxiIn && O.Rwy == M.Rwy && ((O.Path.Num() ? O.Path.Last().Y : O.Nose.Y) > RY) == bNorth && (bWaited ? (O.Nose.Y - M.Nose.Y) * (bNorth ? 1.f : -1.f) > 0.f && FVector2f::Distance(O.Nose, M.Nose) < 150.f : O.Path.Num() <= 1)) ++Before;
+		// (the parallel runway between B and K: C south of it, D north)
+		const bool bTwo = F.Runways.Num() > 1;
+		const FAirfieldData::FRunway Rw1 = ADPProcedures::Runway(F, 0), Rw2 = ADPProcedures::Runway(F, 1);
+		const FAirfieldData::FTwy* TwC = F.Find(TEXT("C")); const FAirfieldData::FTwy* TwD = F.Find(TEXT("D"));
+		const float TwCY = TwC && TwC->Pts.Num() ? TwC->Pts[0].Y : Rw2.Y - 180.f, TwDY = TwD && TwD->Pts.Num() ? TwD->Pts[0].Y : Rw2.Y + 180.f;
 		if (!St || Before)
 		{
 			// no stand (to-do 277), or one without a stand before it: clear of the runway on the exit, short of A - never onto another's
 			if (!St) M.Stand.Reset();
 			if (bWaited) { M.Speed = 0.f; return false; }
-			M.Path = {FVector2f(81.f, bNorth ? F.BY - 45.f - 50.f * Before : F.AY + 45.f + 50.f * Before)};
+			const float WaitY = M.Rwy == 1 ? (bNorth ? FMath::Max(TwDY - 45.f - 50.f * Before, RY + HoldStop + 5.f) : FMath::Min(TwCY + 45.f + 50.f * Before, RY - HoldStop - 5.f))
+				: bNorth ? F.BY - 45.f - 50.f * Before : F.AY + 45.f + 50.f * Before;
+			M.Path = {FVector2f(M.ExitX, WaitY)};
 			ADP_LOG(TEXT("Traffic: %s waits on the exit - %s"), *M.FlightId, St ? TEXT("another waits before it") : TEXT("no free stand"));
+			return false;
+		}
+		auto AddCurve = [&](const TCHAR* Id) { const FAirfieldData::FTwy* Cv = F.Find(Id); if (Cv) for (const auto& Cp : Cv->Pts) M.Path.Add(FVector2f(Cp.X, Cp.Y)); return Cv != nullptr; };
+		const FAirfieldData::FTwy* Lk = F.Find(bToX1 ? TEXT("Q2") : TEXT("Q1"));   // (the link to K the departures don't use)
+		const float Lx = Lk && Lk->Pts.Num() ? Lk->Pts[0].X : bToX1 ? 620.f : 200.f;
+		const FVector2f StopBar = St->Frame().P(0.f, 0.f);
+		M.Via.Reset();
+		if (M.Rwy == 1 && bTwo)
+		{
+			if (bNorth)
+			{
+				// off the parallel runway north onto D, along D to the link to K, along K and nose in
+				if (!(FMath::Abs(M.ExitX - Rw2.X0 - 20.f) < 1.f && AddCurve(TEXT("CURVE-D-D1"))) && !(FMath::Abs(M.ExitX - Rw2.X1 + 20.f) < 1.f && AddCurve(TEXT("CURVE-D-D3")))) M.Path.Add(FVector2f(M.ExitX, TwDY));
+				M.Path.Append({FVector2f(Lx, TwDY), FVector2f(Lx, F.KY), FVector2f(St->X, F.KY), StopBar});
+				M.Via = TEXT("Delta, Kilo");
+				return false;
+			}
+			// off the parallel runway south onto C, along C to C2/B2, short of runway 1: crossing it on its clearance to A and T
+			if (!(FMath::Abs(M.ExitX - Rw2.X0 - 20.f) < 1.f && AddCurve(TEXT("CURVE-C-C1")))) M.Path.Add(FVector2f(M.ExitX, TwCY));
+			if (FMath::Abs(M.ExitX - 81.f) > 1.f) M.Path.Add(FVector2f(81.f, TwCY));
+			M.Path.Add(FVector2f(81.f, Rw1.Y + HoldStop));
+			M.After = {FVector2f(81.f, F.AY), FVector2f(362.f, F.AY), FVector2f(362.f, F.TY), FVector2f(St->X, F.TY), StopBar};
+			M.CrossRwy = 0;
+			M.Via = FString::Printf(TEXT("Charlie, Bravo two, hold short runway %s"), *ADPProcedures::Spoken(ADPProcedures::EndName(F, 0, bToX1)));
+			return false;
+		}
+		if (bNorth && bTwo)
+		{
+			// off runway 1 north: B2, BC2, C2 to short of the parallel runway; across it on its clearance, D2, D, the link to K
+			M.Path = {FVector2f(81.f, F.BY), FVector2f(81.f, Rw2.Y - HoldStop)};
+			M.After = {FVector2f(81.f, TwDY), FVector2f(Lx, TwDY), FVector2f(Lx, F.KY), FVector2f(St->X, F.KY), StopBar};
+			M.CrossRwy = 1;
+			M.Via = FString::Printf(TEXT("Charlie two, Delta, Kilo, hold short runway %s"), *ADPProcedures::Spoken(ADPProcedures::EndName(F, 1, bToX1)));
 			return false;
 		}
 		if (bNorth)
 		{
 			// along B to the link the departures don't use, up to K, along K and nose in to the stand
-			const FAirfieldData::FTwy* Lk = F.Find(bToX1 ? TEXT("Q2") : TEXT("Q1"));
-			const float Lx = Lk && Lk->Pts.Num() ? Lk->Pts[0].X : bToX1 ? 620.f : 200.f;
-			M.Path = {FVector2f(81.f, F.BY), FVector2f(Lx, F.BY), FVector2f(Lx, F.KY), FVector2f(St->X, F.KY), St->Frame().P(0.f, 0.f)};
+			M.Path = {FVector2f(81.f, F.BY), FVector2f(Lx, F.BY), FVector2f(Lx, F.KY), FVector2f(St->X, F.KY), StopBar};
 			return false;
 		}
-		M.Path = {FVector2f(81.f, F.AY), FVector2f(362.f, F.AY), FVector2f(362.f, F.TY), FVector2f(St->X, F.TY), St->Frame().P(0.f, 0.f)};   // (off T into the stand, whichever side of T it is on)
+		M.Path = {FVector2f(81.f, F.AY), FVector2f(362.f, F.AY), FVector2f(362.f, F.TY), FVector2f(St->X, F.TY), StopBar};   // (off T into the stand, whichever side of T it is on)
 		return false;
 	}
 	default: return true;

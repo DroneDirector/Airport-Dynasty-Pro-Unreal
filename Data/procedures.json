@@ -1,0 +1,19 @@
+{
+  "note": "Standard arrivals (STAR-like) and departures (SID-like) for both parallel runways, both ends. Read by Source/AirportDynastyPro/Private/ADPProcedures.cpp. Every fix is in the runway's own frame: 'along' = metres from the runway end the aircraft lands or takes off from, along the landing / take-off direction (negative = out on the approach); 'side' = metres to the LEFT of that direction (negative = right); 'alt' = metres above the field. Arrivals: the last fix is the intermediate fix on the extended centre line; the final approach fix (FAP, 'final_m' out, on the 3 degree glide path) and the touchdown are added by the code, so the glide slope is always intercepted from below. Parallel approaches: RWY 1 joins its glide path 1,000 ft (305 m) higher than RWY 2 (independent parallel approaches, ICAO Doc 9643), each from its own outer side with a 30 degree intercept. Departures: the two runways' tracks split by about 40 degrees (each about 20 degrees away from the other runway: more than the 15 degrees ICAO asks for independent parallel departures). Turns are flown as arcs of 'turn_r' metres (about a 3 deg/s rate-one turn at 150 kt). Chablais: every route keeps to the Rhone valley's axis (the runways lie along it); the side offsets are kept to about 2.5 km on the arrivals and about 5.5 km at 18 km out on the departures.",
+  "turn_r": 1500,
+  "glide_deg": 3.0,
+  "ends": [
+    { "rwy": 1, "end": "33R",
+      "arrivals":   [ { "name": "VALLEY 33R", "final_m": 24400, "fixes": [ { "id": "IAF", "along": -32000, "side": -2500, "alt": 1280 }, { "id": "IF", "along": -28400, "side": 0, "alt": 1280 } ] } ],
+      "departures": [ { "name": "RHONE 33R", "fixes": [ { "id": "D5", "along": 5000, "side": 0, "alt": 450 }, { "id": "D20", "along": 20000, "side": -5400, "alt": 1800 } ] } ] },
+    { "rwy": 1, "end": "15L",
+      "arrivals":   [ { "name": "LAKE 15L", "final_m": 24400, "fixes": [ { "id": "IAF", "along": -32000, "side": 2500, "alt": 1280 }, { "id": "IF", "along": -28400, "side": 0, "alt": 1280 } ] } ],
+      "departures": [ { "name": "RHONE 15L", "fixes": [ { "id": "D5", "along": 5000, "side": 0, "alt": 450 }, { "id": "D20", "along": 20000, "side": 5400, "alt": 1800 } ] } ] },
+    { "rwy": 2, "end": "33L",
+      "arrivals":   [ { "name": "VALLEY 33L", "final_m": 18520, "fixes": [ { "id": "IAF", "along": -26000, "side": 2500, "alt": 975 }, { "id": "IF", "along": -22400, "side": 0, "alt": 975 } ] } ],
+      "departures": [ { "name": "RHONE 33L", "fixes": [ { "id": "D3", "along": 3500, "side": 0, "alt": 300 }, { "id": "D18", "along": 18000, "side": 5300, "alt": 1600 } ] } ] },
+    { "rwy": 2, "end": "15R",
+      "arrivals":   [ { "name": "LAKE 15R", "final_m": 18520, "fixes": [ { "id": "IAF", "along": -26000, "side": -2500, "alt": 975 }, { "id": "IF", "along": -22400, "side": 0, "alt": 975 } ] } ],
+      "departures": [ { "name": "RHONE 15R", "fixes": [ { "id": "D3", "along": 3500, "side": 0, "alt": 300 }, { "id": "D18", "along": 18000, "side": -5300, "alt": 1600 } ] } ] }
+  ]
+}

@@ -44,7 +44,7 @@ public:
 	/** True while that aircraft moves in 3D (not on blocks). */
 	static bool Moving(const UWorld* W, const FString& Reg);
 	/** The runway is in use: something rolling, landing, on final under 400 m or lined up (a hangar tow holds short, to-do 311). */
-	static bool RunwayBusy(const UWorld* W);
+	static bool RunwayBusy(const UWorld* W, int32 Rwy = -1);   // (Rwy: that runway only - 0 RWY 1, 1 RWY 2 - or -1 any)
 	/** Views test: an A320 of no flight (tag MOVE/<Reg>): lined up on the runway in use and rolling now (bTakeoff), or on a
 	 *  3 degree final SecOut seconds before touchdown. False (logged) without traffic or with the runway busy. */
 	static bool TestMove(UWorld* W, bool bTakeoff, float SecOut, FString& Reg, const FVector* StandNear = nullptr);
@@ -65,8 +65,8 @@ public:
 	static FString TestPhase(const UWorld* W, const FString& Reg);
 	/** For the tower's words (RunwayRadio.h): what keeps the runway busy now ("traffic landing", "traffic departing",
 	 *  "traffic on the runway"; empty: none of ours) and the runway in use, spoken ("two six"). */
-	static FString RunwayTraffic(const UWorld* W);
-	static FString RunwaySpoken(const UWorld* W);
+	static FString RunwayTraffic(const UWorld* W, int32 Rwy = -1);
+	static FString RunwaySpoken(const UWorld* W, int32 Rwy = 0);   // (with its L/R: "three three left")
 	/** May this planned leg leave (ADPSchedule::Ready3D): everyone aboard, the jetway at rest, the bags in. */
 	bool Ready(const struct FADPPlanned& P, const FDateTime& Now, FString& Why) const;
 
@@ -115,6 +115,9 @@ private:
 		// the tower (to-do 378): one exchange at a time (RadFor 1 take-off, 2 landing, 3 taxi-in); what it has been cleared for
 		ADPRunwayRadio::FCall Rad; uint8 RadFor = 0; FString Cs, Voice;
 		bool bTakeoffOk = false, bLandOk = false, bTaxiInOk = false;
+		// (the parallel runways: the one it uses - 0 RWY 1, 1 RWY 2 - its exit's x on landing, the heights along an arrival's
+		//  route, and a runway crossing: the route on from the holding point, held there until the tower clears the crossing)
+		int32 Rwy = 0, CrossRwy = INDEX_NONE; float ExitX = 81.f; TArray<float> PathAlt; TArray<FVector2f> After; FString Proc, Via;   // (the parallel runways: its runway, the one it crosses, its exit, the arrival heights, the route after a crossing, its procedure, the taxi clearance route)
 		// the engines' heat haze (to-do 379): three rings of shimmer behind each engine (M_HeatHaze), the far two only with
 		// power; Thrust 0 off .. 1 take-off power, eased as the engines spool
 		TArray<TWeakObjectPtr<class UMaterialBillboardComponent>> HazeB; TArray<TWeakObjectPtr<class UMaterialInstanceDynamic>> HazeM;
@@ -163,5 +166,7 @@ private:
 	void TouchSmoke(const FMove& M);
 	void Smoke(float Dt);
 	void Haze(FMove& M, float Dt);     // the engines' heat haze: made once, then its strength by the thrust
-	bool RunwayToX1() const;   // the take-off and landing direction from the real wind (true: towards the runway's x1 end)
+	bool RunwayToX1() const;
+	int32 PickRunway(const FMove& M, const struct FADPFlight& Fl, bool bCargo) const;   // the runway a flight uses (real-world rules: weight, cargo side, traffic)
+	bool ArrivalRoute(FMove& M, bool bToX1) const;   // its standard arrival to the runway it was given (false: a straight-in 12 km final)   // the take-off and landing direction from the real wind (true: towards the runway's x1 end)
 };
