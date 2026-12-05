@@ -122,14 +122,22 @@ against the collar in side view (not checked in game). Nothing run in the game.
   C8 showers/WC/benches), right before the first game test: `bash Tools/walkmap_gapfix_chain.sh` steps 4+ (BAKE=1), i.e.
   Tools/bake_paxnav.sh chablais + -UIMapTrace + Tools/check_walkmap.py. Until then busGateNavReady stays false.
 
-## 397 step B / 398: owner details 12-05 (part of the list, not new)
-- Order at a belly landing: fire trucks arrive and FOAM the aircraft (engines, belly, any fuel) to protect people and
-  aircraft -> captain + fire chief agree -> evacuation: the doors open and the escape SLIDES inflate and come down ->
-  passengers slide down and RUN AWAY from the aircraft toward the terminal, but stop at an assembly point well short of
-  it (crew/firefighters wave them there, upwind, ~100 m+) -> APRON BUS(es) drive up to them, everyone gets in (crew
-  counts heads) -> the bus drives to a GROUND GATE, passengers walk in through the terminal and leave.
-- Real-world note told to him: with fire the evacuation does NOT wait for foam (slides at once, foam at the same time);
-  the foam-first order is the no-fire case, which is always ours (good outcome). Bags stay on board.
+## 397 step B / 398: REAL-WORLD ORDER (owner 12-05: "do it like it is in the real world, in the real steps")
+1. Before landing: gear won't come down -> crew declare MAYDAY, tower calls a FULL EMERGENCY -> fire trucks leave the
+   station and wait BESIDE the runway at the expected stop (never on it); ambulances + police to the meeting point;
+   other traffic held. Cabin crew brief passengers (brace position, exits); the aircraft may hold to burn fuel.
+2. Touchdown and slide; trucks follow alongside and reach it within seconds of the stop.
+3. At the stop: engines + fuel shut off, the captain looks for fire / smoke / fuel / damage and gives the EVACUATE command
+   at once (gear-up = evacuation by slides, as at Warsaw 2011: ~90 s). AT THE SAME TIME the trucks put FOAM on the
+   engines, the belly and any fuel and keep the slide areas clear - foam and slides together, not one after the other.
+4. Doors open, slides inflate and come down (the aircraft sits low, slides lie flat), overwing exits used; passengers
+   jump and slide, no bags; crew shout commands, last out check the cabin.
+5. Passengers are sent UPWIND, away from the aircraft, toward the terminal side, to an ASSEMBLY POINT ~100 m+ off (not to
+   the terminal); firefighters/crew/police guide and count them; medical triage there (all unhurt in our game).
+6. APRON BUSES come to the assembly point; everyone in, heads counted against the manifest.
+7. Buses drive to a GROUND GATE; passengers go into the terminal to a reception area, then leave (bags later).
+8. After: the aircraft stays until investigators release it, is lifted (airbags/cranes) onto a dolly and towed to the
+   hangar; runway inspected, foam/debris cleaned, then reopened.
 
 ## After the list (owner wishes held until the to-do list is done)
 - 12-05: after a belly landing, mechanics REPAINT the scraped sections (only where paint came off: the scrape state is
