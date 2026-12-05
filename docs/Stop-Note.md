@@ -121,3 +121,8 @@ against the collar in side view (not checked in game). Nothing run in the game.
   and import (BAKE=0). Bake, trace and check ONCE after every room/door change is in (C5 furniture, C7 ramp-room doors,
   C8 showers/WC/benches), right before the first game test: `bash Tools/walkmap_gapfix_chain.sh` steps 4+ (BAKE=1), i.e.
   Tools/bake_paxnav.sh chablais + -UIMapTrace + Tools/check_walkmap.py. Until then busGateNavReady stays false.
+
+## After the list (owner wishes held until the to-do list is done)
+- 12-05: after a belly landing, mechanics REPAINT the scraped sections (only where paint came off: the scrape state is
+  kept on the aircraft by 397's BellyLanding code). The player can do it too as "mechanic for a day", like the other jobs.
+  (The scrape itself is part of 397 and is being built now.)
