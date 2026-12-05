@@ -1299,3 +1299,15 @@ Not built yet: reversing into the bays, the crew getting out again, hired fire p
 - Arrivals: CrewOffDuty walks to UStaffPeople::FlightDoor (EDo::CrewHome); CrewHomeIn -> FlightHome (part 17, locker, staff entrance), Finish keeps the body.
 - Fallbacks with ADP_WARN + reason: no crew section/StaffPeople/roster, FlightIn refused, dropped out (bGone) -> gate spawn (AgentSpot) for those only; FlightHome refused -> CrewOffGate (old way).
 - FRun: bCrewSec, CrewSecIn/CrewDone/CrewFem bits, bCrewGoP/C. Compiled only, NOT run; at 60x the walk may lag the sim clock.
+
+## C4d - the duty day (to-do 406, owner 2026-12-05; compile queued, NOT run)
+- Roster (PaxCrew.cpp DutyRoster, every 30 s): 2-4 of the planned departures (FADPWorld::Planned, no second scheduler) per crew,
+  each out and back with the same aircraft, the next one of the same airline >= 60 min after they are back; EASA limit 13 h for 2
+  sectors, -30 min per further sector, min 9 h; report 60 min before the first. Saved in the career: FADPWorld::CrewDuties (FADPCrewDuty).
+- Morning: in at the staff entrance in civilian clothes (<face>_civ), full change at the locker, briefing, F2 lobby, gate.
+- After each landing: DutyForArr gives the arrival the same faces; CrewOffDuty walks the passenger areas to the F2 lobby door;
+  CrewHomeIn -> DutyNext: another flight -> FlightRest (CrewLegs 18, crew lounge, 15 standing places), out again by CrewLegs 19
+  70/60 min before; last flight -> FlightHome to the morning's locker, back into civilian clothes, staff entrance.
+- Fallbacks (ADP_WARN): crew not back 45 min before -> standby crew from the entrance; missing ones appear at the gate; lounge full -> home.
+- Left: no sitting in the lounge (no staff sitting API: they stand); no walk to remote stands (no-jetway legs flown unseen);
+  pilot/cabin civilian copies MH_040..075_civ: Tools/flightcrew_civ_chain.sh (queued). Compile: Tools/dutyday_build_pending.sh.
