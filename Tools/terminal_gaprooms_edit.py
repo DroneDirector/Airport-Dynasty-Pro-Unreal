@@ -37,3 +37,11 @@ for _g, (_x0, _x1) in GAPG.GAPS.items():
                 N.append({'name': 'box#lamp', 'scale': [1.2, 0.04, 0.6], 'mesh': 186})
                 N[byname[_fl]]['children'].append(len(N) - 2)
         log.append('new: %s-GAP-%s/LAMP-001..%03d' % (_fl, _g, _k))
+
+# step B2: N7's Floor 1 is the bus gate for the remote stands R0-R7 - 24 waiting seats (the gate rows' seats, as
+#   seat_row makes them: sittable through the seat system), six rows of four facing the apron doors, two blocks with
+#   the lane to the apron doors clear between them (plan x 326.6..331.6) and clear of the stair and the lift core
+_n7 = GAPG.GAPS['N7']
+for _r, _z in enumerate((77.8, 79.4, 81.0)):
+    for _b, _cx in enumerate((_n7[0] + 1.9, _n7[1] - 2.3)):
+        seat_row('F1-GAP-N7/SEATS-%03d' % (_r * 2 + _b + 1), _cx + 15.19, _z, 4, False)
