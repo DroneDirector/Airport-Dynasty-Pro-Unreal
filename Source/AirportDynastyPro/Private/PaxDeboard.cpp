@@ -11,6 +11,7 @@
 #include "ADPLog.h"
 #include "People.h"
 #include "PeopleLayers.h"
+#include "StaffPeople.h"
 #include "PaxAnimInstance.h"
 #include "PaxNav.h"
 #include "BabylonModel.h"
@@ -401,7 +402,43 @@ void APaxFlow::DeboardOut(int32 i)
 
 void APaxFlow::CrewOffDuty(int32 i)
 {
-	// an arrival's crew member through the gate's door: off duty, to an unseen spot in the gate's room, then gone
+	// an arrival's crew member through the gate's door (or a cancelled flight's): off duty on foot along the walk to the F2 staff
+	// lobby door, where StaffPeople takes them down through the crew section to their locker and out by the staff entrance (C4c)
+	FPx& P = Pax[i]; FRun& R = Runs[P.Run];
+	const UStaffPeople* Sp = UStaffPeople::Get(GetWorld());
+	AActor* A = P.A.Get();
+	if (!A || !Sp || !Sp->FlightRoute())
+	{
+		ADP_WARN(TEXT("PaxFlow: %s off duty - %s: the old way, out of gate %d's room"), *P.Id, !A ? TEXT("no body") : !Sp ? TEXT("no StaffPeople") : TEXT("the plan has no crew section"), R.Gate);
+		CrewOffGate(i); return;
+	}
+	const FVector To = UStaffPeople::FlightDoor();
+	P.Way.Reset(); P.Wi = 0; P.PauseT = 0.f; P.TunA = P.TunB = 0;
+	FWp W; W.P = To; P.Way.Add(W);   // (bNav false: Follow makes it a walking-map path)
+	P.Do = EDo::CrewHome; P.St = EPx::Walk;
+	P.Stage = FString::Printf(TEXT("flight crew (%s) - off duty, to the crew section"), PaxDeboardT::Role(P.Crew));
+	ADP_LOG(TEXT("PaxFlow: %s (%s) off duty at gate %d - walks %.0f m to the F2 staff lobby door"), *P.Id, PaxDeboardT::Role(P.Crew), R.Gate, FVector::Dist2D(A->GetActorLocation(), To) / 100.f);
+}
+
+void APaxFlow::CrewHomeIn(int32 i)
+{
+	FPx& P = Pax[i]; FRun& R = Runs[P.Run];
+	UStaffPeople* Sp = UStaffPeople::Get(GetWorld());
+	AActor* A = P.A.Get();
+	const TCHAR* CrewRole = P.Crew == 1 ? TEXT("captain") : P.Crew == 2 ? TEXT("fo") : TEXT("fa");
+	if (A && Sp && Sp->FlightHome(A, P.Id, P.Name, CrewRole, P.bFemale))
+	{
+		ADP_LOG(TEXT("PaxFlow: %s (%s) handed to the crew section at the F2 staff lobby door - same body, on to the locker and the staff entrance"), *P.Id, PaxDeboardT::Role(P.Crew));
+		Finish(i, TEXT("(flight crew) into the crew section"), true);
+		return;
+	}
+	ADP_WARN(TEXT("PaxFlow: %s - the crew section could not take them at the F2 staff lobby door (%s): the old way, out of gate %d's room"), *P.Id, !A ? TEXT("no body") : !Sp ? TEXT("no StaffPeople") : TEXT("no route or locker, see StaffPeople"), R.Gate);
+	CrewOffGate(i);
+}
+
+void APaxFlow::CrewOffGate(int32 i)
+{
+	// the old way: an arrival's crew member through the gate's door, off duty, to an unseen spot in the gate's room, then gone
 	FPx& P = Pax[i]; FRun& R = Runs[P.Run];
 	const int32 Gi = GateRoom(R.Gate);
 	FVector Spot;

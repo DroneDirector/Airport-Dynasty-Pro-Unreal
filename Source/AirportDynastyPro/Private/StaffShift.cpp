@@ -435,7 +435,7 @@ bool UStaffPeople::FlightIn(const FString& Key, const FString& Face, const FStri
 
 void UStaffPeople::FlightGo(const FString& Key) { for (FStaff& S : Flights) if (S.Flight == Key && !S.bGo) { S.bGo = true; ADP_LOG(TEXT("StaffPeople: flight crew %s may go to the gate"), *Key); } }
 
-AActor* UStaffPeople::FlightTake(const FString& Key, bool& bGone)
+AActor* UStaffPeople::FlightTake(const FString& Key, bool& bGone, int32* OutK)
 {
 	bGone = true;
 	for (FStaff& S : Flights)
@@ -445,6 +445,7 @@ AActor* UStaffPeople::FlightTake(const FString& Key, bool& bGone)
 		if (S.State != EState::Ready || !S.A.IsValid()) return nullptr;
 		AActor* A = S.A.Get();
 		ADP_LOG(TEXT("StaffPeople: flight crew %s (%s) is out on the Floor 2 walk - handed to the gate"), *S.Name, *S.Face);
+		if (OutK) *OutK = S.FlightK;
 		S.A = nullptr; S.Role.Reset();   // (the body lives on with PaxFlow)
 		return A;
 	}

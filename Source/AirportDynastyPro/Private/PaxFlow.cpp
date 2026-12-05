@@ -601,6 +601,7 @@ void APaxFlow::StepRun(int32 Ri, float Dt)
 	const double Now = Clock(R);
 	if (!R.bArr)
 	{
+		CrewSection(Ri);   // (the flight crew in through the crew section and out to the gate in good time, C4c - PaxCrew.cpp)
 		if (R.bOff || R.bGone) return;
 		// come landside, about a second apart at the least, each from a place no camera sees (to-do 294)
 		StepAppear(Ri, Now);
@@ -2605,6 +2606,12 @@ void APaxFlow::Arrive(int32 i)
 	case EDo::ApronOut: ApronArrived(i); break;
 	case EDo::ArrIn: if (P.Crew) { CrewOffDuty(i); break; } P.TunA = P.TunB = 0; WayArrivals(P); P.St = EPx::Walk; break;   // (an arrival's crew: off duty, PaxDeboard.cpp)
 	case EDo::CrewOff: Finish(i, TEXT("(flight crew) off duty, out of sight")); break;
+	case EDo::CrewToGate:   // (from the crew section: beside the jetway door until the aircraft is ready for them - PaxCrew.cpp StepCrew)
+		P.St = EPx::Wait; P.Do = EDo::None; P.Speed = 0.f;
+		P.Stage = FString::Printf(TEXT("flight crew - at gate %d, waiting for the aircraft"), R.Gate);
+		ADP_LOG(TEXT("PaxFlow: %s at gate %d from the crew section, %.0f min before departure - waits for the aircraft"), *P.Id, R.Gate, (R.DepT - Clock(R)) / 60.0);
+		break;
+	case EDo::CrewHome: CrewHomeIn(i); break;   // (at the F2 staff lobby door after the flight - PaxDeboard.cpp)
 	case EDo::AtClaim:
 		P.St = EPx::ClaimWait; P.T = 0.f; P.Stage = TEXT("waiting at the claim belt for their bag");
 		if (!P.bArrBag && OutToTaxi(P)) P.Stage = TEXT("hand luggage only - to the taxi bus at the kerb");

@@ -185,14 +185,16 @@ private:
 	// leave their coat at a CABIN locker, are briefed and wait in the Floor 2 staff lobby until PaxFlow lets them go out
 	// onto the Floor 2 walk (FlightGo) and takes their body there (FlightTake); after the flight the other way (FlightHome)
 	TArray<FStaff> Flights;
+public:   // (PaxFlow hands its flight crews in and takes them back, C4c)
 	bool FlightRoute() const { return bCrew && ChgX.Num() > 0; }
 	bool FlightIn(const FString& Key, const FString& Face, const FString& Role, bool bWoman, int32 K);
 	void FlightGo(const FString& Key);
 	/** Their body once out on the Floor 2 walk (then no longer here); null while on the way. bGone: not here at all. */
-	AActor* FlightTake(const FString& Key, bool& bGone);
+	AActor* FlightTake(const FString& Key, bool& bGone, int32* OutK = nullptr);
 	bool FlightHome(AActor* A, const FString& Key, const FString& Face, const FString& Role, bool bWoman);
 	/** Outside the F2 staff lobby's door on the walk, where PaxFlow hands them over both ways. */
 	static FVector FlightDoor();
+private:
 	void StepFlight(FStaff& S, float Dt);
 	/** The built civilian copy of a face (its name), empty and said once when none. */
 	FString CivviesOf(const FString& Face, const FString& Role) const;

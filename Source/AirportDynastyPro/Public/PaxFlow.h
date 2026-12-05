@@ -144,7 +144,7 @@ public:
 
 private:
 	enum class EPx : uint8 { Walk, DeskQ, Desk, LaneQ, Wait, Seated, Lean, Call, Jetway, Apron, DoorLine, ClaimWait, ToBag, Revolve, Gone, Coach };   // (Coach stays LAST: the 30 s count in APaxFlow::Tick is sized from it) (Coach: at the town hub / on its coach - ATownHub has them until FromCoach)   // (Revolve: at / in a revolving door - waiting, stepping in, riding round, stepping out)
-	enum class EDo : uint8 { None, JoinDesk, JoinLane, Screened, Upstairs, AtSeat, AtWall, AtGateSpot, Aboard, AtClaim, OutCarPark, ArrIn, ToTaxi, ApronOut, LateSpot, LateDesk, CrewOff };
+	enum class EDo : uint8 { None, JoinDesk, JoinLane, Screened, Upstairs, AtSeat, AtWall, AtGateSpot, Aboard, AtClaim, OutCarPark, ArrIn, ToTaxi, ApronOut, LateSpot, LateDesk, CrewOff, CrewToGate, CrewHome };   // (CrewToGate: from the crew section to their gate; CrewHome: off duty to the F2 staff lobby door)
 	struct FWp { FVector P = FVector::ZeroVector; float Pause = 0.f; FVector Face = FVector::ZeroVector; uint8 Mode = 0; bool bGround = false; bool bNav = false; bool bSnap = false; int8 Rev = -1, RevSide = 0; };   // Mode 0 walk, 1 slow, 2 ride, 3 a revolving door (Rev: ATerminalDoors' revolving door, RevSide: the side they come from, +-1 along its axis; P: the queue's head spot); bNav: the leg to it already walked out on the navmesh
 	struct FPx
 	{
@@ -208,6 +208,8 @@ private:
 		TArray<FString> CabSeats; TWeakObjectPtr<class ABabylonModel> CabPlane; double CabLookT = -1.0;   // (departures: each walker's seat, by spawn; the aircraft with a cabin at its jetway - PaxCabin.cpp)
 		int32 LateWant = -1, LateN = 0; bool bLatePaged = false; double LatePageT = 0.0;   // (PaxLate.cpp: how many late ones it has, chosen, paged)
 		int32 CrewWant = -1, CrewMade = 0, CrewAboard = 0; double CrewNextT = 0.0, CrewSince = -1.0, CrewWaitSaid = -100.0; bool bCrewHeldSaid = false; TArray<FString> CrewFace; TSharedPtr<struct FStreamableHandle> CrewLoad;
+		// (C4c: the flight crew through the crew section - StaffPeople walks them in; still in there (bits by CrewK), made (bits), women (bits); sent out: pilots / cabin)
+		bool bCrewSec = false, bCrewSecTried = false, bCrewGoP = false, bCrewGoC = false, bCrewSecLate = false; uint16 CrewSecIn = 0, CrewDone = 0, CrewFem = 0; double CrewSecT = -1.0;
 		bool bDeCab = false, bDeTried = false; int32 DeOff = 0, DeStuck = 0; double DeNextT = 0.0, DeSaidT = 0.0, DeSince = -1.0;   // (arrivals, PaxDeboard.cpp: seated in the cabin and off front rows first; Crew* above: their crew - made, off)   // (PaxCrew.cpp: the flight crew board first - how many, made, aboard; -1 not decided: passengers held)
 	};
 	struct FGate { int32 N = 0; FString Room; FBox2D Box; FVector2f Jw = FVector2f::ZeroVector; int32 Place = INDEX_NONE; bool bF2 = true;
@@ -370,6 +372,10 @@ private:
 	bool DeboardWay(int32 i);
 	void DeboardOut(int32 i);
 	void CrewOffDuty(int32 i);
+	void CrewOffGate(int32 i);                    // (the old way off duty: to an unseen spot in the gate room)
+	void CrewHomeIn(int32 i);                     // (at the F2 staff lobby door: handed to StaffPeople, else the old way)
+	void CrewSection(int32 Ri);                   // (departures: in through the crew section, out to the gate in good time - PaxCrew.cpp)
+	void CrewBody(int32 Ri, int32 k, class AActor* A, bool bWalked);
 	bool ArrCab(const FRun& R, const FGate& G, FVector& At, FVector& Mid, FVector& Ro);
 	void ArrWay(FPx& P, FRun& R, const FGate& G, const FVector& Mid, const FVector& Ro);
 	#pragma endregion

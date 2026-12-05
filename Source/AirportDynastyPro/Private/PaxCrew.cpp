@@ -17,6 +17,7 @@
 #include "ADPLog.h"
 #include "People.h"
 #include "PeopleLayers.h"
+#include "StaffPeople.h"
 #include "PaxNav.h"
 #include "PaxAnimInstance.h"
 #include "BabylonModel.h"
@@ -73,7 +74,9 @@ void APaxFlow::StepCrew(int32 Ri)
 			ADP_LOG(TEXT("PaxFlow: %s's passengers held at gate %d - the flight crew board first (%d of %d aboard)"), *R.Label, R.Gate, R.CrewAboard, R.CrewWant);
 			break;
 		}
-	if (R.CrewWant <= 0 || R.CrewMade >= R.CrewWant || RealT < R.CrewNextT || R.bOff || R.bGone || R.bNoShowGo) return;
+	// (walked in through the crew section: waiting at the gate until the aircraft is ready for them - BoardAt far off)
+	bool bHeld = false; for (const FPx& X : Pax) if (X.St != EPx::Gone && X.Run == Ri && X.Crew && !X.bArr && X.BoardAt > 1.0e11) { bHeld = true; break; }
+	if (R.CrewWant <= 0 || (R.CrewMade >= R.CrewWant && !bHeld) || RealT < R.CrewNextT || R.bOff || R.bGone || R.bNoShowGo) return;
 	// (owner 11-30: nobody boards while others get off the same aircraft - the crew come only when their aircraft is docked at
 	//  the jetway and every walker and crew member of the flight before is off it and out of the jetway)
 	{
@@ -97,6 +100,18 @@ void APaxFlow::StepCrew(int32 Ri)
 			R.CrewNextT = RealT + 2.0; R.CrewSince = RealT; return;
 		}
 	}
+	// (the ones who came through the crew section and wait at the gate: now on to the jetway door, in their order)
+	if (bHeld)
+		for (FPx& X : Pax) if (X.St != EPx::Gone && X.Run == Ri && X.Crew && !X.bArr && X.BoardAt > 1.0e11)
+		{
+			X.BoardAt = Clock(R) + 2.0 * X.CrewK;
+			ADP_LOG(TEXT("PaxFlow: flight crew of %s: %s %s boards now - the aircraft at gate %d is ready for the crew"), *R.Label, PaxCrewT::RoleWord(X.Crew), *X.Id, R.Gate);
+		}
+	if (R.CrewMade >= R.CrewWant) return;
+	// (the next one not walked in through the crew section and not made yet)
+	int32 k = INDEX_NONE;
+	for (int32 n = 0; n < R.CrewWant && n < 16; ++n) if (!((R.CrewSecIn | R.CrewDone) & (1 << n))) { k = n; break; }
+	if (k == INDEX_NONE) return;   // (the rest are still on their way through the crew section)
 	AADPPeople* People = AADPPeople::Get(GetWorld());
 	const int32 Gi = GateRoom(R.Gate);
 	if (!People || !Gates.IsValidIndex(Gi)) return;
@@ -111,11 +126,11 @@ void APaxFlow::StepCrew(int32 Ri)
 	if (R.CrewFace.Num() < R.CrewWant)
 	{
 		R.CrewFace.Reset(); TArray<FSoftObjectPath> Load;
-		for (int32 k = 0; k < R.CrewWant; ++k)
+		for (int32 m = 0; m < R.CrewWant; ++m)
 		{
 			FString F;
-			for (int32 t = 0; t < 10; ++t) { F = People->PickRole(k < 2 ? TEXT("pilot") : TEXT("cabin")); if (!R.CrewFace.Contains(F)) break; }
-			if (F.IsEmpty()) { GiveUp(k < 2 ? TEXT("no pilot in the people roster") : TEXT("no cabin crew in the people roster")); return; }
+			for (int32 t = 0; t < 10; ++t) { F = People->PickRole(m < 2 ? TEXT("pilot") : TEXT("cabin")); if (!R.CrewFace.Contains(F)) break; }
+			if (F.IsEmpty()) { GiveUp(m < 2 ? TEXT("no pilot in the people roster") : TEXT("no cabin crew in the people roster")); return; }
 			R.CrewFace.Add(F); Load.Append(ADPLayers::Paths(F));
 		}
 		if (Load.Num()) R.CrewLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(Load);
@@ -130,16 +145,26 @@ void APaxFlow::StepCrew(int32 Ri)
 		else R.CrewNextT = RealT + 2.0;
 		return;
 	}
-	const int32 k = R.CrewMade;
 	const FVector Dir = (Near - At).GetSafeNormal2D();
 	AActor* A = People->Spawn(R.CrewFace[k], At, Dir.Rotation().Yaw - 90.f);
 	if (!A) { R.CrewNextT = RealT + 5.0; if (RealT - R.CrewSince > 120.0) GiveUp(TEXT("their body could not be made")); else ADP_WARN(TEXT("PaxFlow: flight crew of %s - %s's body could not be made"), *R.Label, *R.CrewFace[k]); return; }
 	A->SetActorLocation(At);
+	if (R.bCrewSec) ADP_WARN(TEXT("PaxFlow: flight crew of %s - %s not through the crew section (its route failed for them, see StaffPeople above): appears at gate %d as before"), *R.Label, *R.CrewFace[k], R.Gate);
+	CrewBody(Ri, k, A, false);
+	R.CrewNextT = RealT + 2.5;
+	ADP_LOG(TEXT("PaxFlow: flight crew of %s: %s (%s) appears unseen %.0f m from gate %d's jetway door (%d of %d)"), *R.Label, PaxCrewT::RoleWord(k == 0 ? 1 : k == 1 ? 2 : 3), *R.CrewFace[k],
+		FVector::Dist2D(At, Near) / 100.f, R.Gate, R.CrewMade, R.CrewWant);
+}
+
+void APaxFlow::CrewBody(int32 Ri, int32 k, AActor* A, bool bWalked)
+{
+	FRun& R = Runs[Ri];
+	AADPPeople* People = AADPPeople::Get(GetWorld());
 	const int32 i = NewPx(); FPx& P = Pax[i];
 	P.Run = Ri; P.Crew = k == 0 ? 1 : k == 1 ? 2 : 3; P.CrewK = k;
 	P.Id = k == 0 ? FString::Printf(TEXT("%s-CPT"), *R.Label) : k == 1 ? FString::Printf(TEXT("%s-FO"), *R.Label) : FString::Printf(TEXT("%s-CC%d"), *R.Label, k - 1);
 	P.Name = R.CrewFace[k]; P.A = A;
-	if (AADPPeople::FWho* Wh = People->Find(A)) { P.Body = Wh->Body; P.bFemale = Wh->bFemale; }
+	if (AADPPeople::FWho* Wh = People ? People->Find(A) : nullptr) { P.Body = Wh->Body; P.bFemale = Wh->bFemale; }
 	UPaxAnimInstance::Install(P.Body.Get());
 	TArray<USkeletalMeshComponent*> Sk; A->GetComponents<USkeletalMeshComponent>(Sk);
 	for (USkeletalMeshComponent* S : Sk) { S->bEnableUpdateRateOptimizations = true; S->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered; }
@@ -147,9 +172,87 @@ void APaxFlow::StepCrew(int32 Ri)
 	P.Holder = NewObject<USceneComponent>(this); P.Holder->RegisterComponent(); Holders.Add(P.Holder);
 	P.Pace = 132.f; P.Jit = FVector2D::ZeroVector; P.Order = Frame; P.BoardAt = Clock(R);
 	P.St = EPx::Call; P.Do = EDo::None; P.Stage = FString::Printf(TEXT("flight crew (%s) - to the jetway door before the passengers"), PaxCrewT::RoleWord(P.Crew));
-	++R.CrewMade; R.CrewNextT = RealT + 2.5;
-	ADP_LOG(TEXT("PaxFlow: flight crew of %s: %s %s (%s) appears unseen %.0f m from gate %d's jetway door (%d of %d)"), *R.Label, PaxCrewT::RoleWord(P.Crew), *P.Id, *P.Name,
-		FVector::Dist2D(At, Near) / 100.f, R.Gate, R.CrewMade, R.CrewWant);
+	++R.CrewMade; R.CrewDone |= uint16(1 << k); R.CrewSecIn &= uint16(~(1 << k));
+	if (!bWalked) return;
+	// (C4c: out of the F2 staff lobby onto the walk - on foot to a place beside their gate's jetway door, waiting there for the aircraft)
+	P.BoardAt = 1.0e12;
+	const int32 Gi = GateRoom(R.Gate);
+	if (R.bOff || R.bGone) { ADP_LOG(TEXT("PaxFlow: %s (%s) - %s is off: straight back through the crew section"), *P.Id, PaxCrewT::RoleWord(P.Crew), *R.Label); CrewOffDuty(i); return; }
+	if (!Gates.IsValidIndex(Gi)) { P.St = EPx::Wait; P.Stage = TEXT("flight crew - no gate room, waiting at the staff lobby"); ADP_WARN(TEXT("PaxFlow: %s - gate %d has no room in the plan: %s waits at the F2 staff lobby door"), *R.Label, R.Gate, *P.Id); return; }
+	const FGate& G = Gates[Gi];
+	const float Fy = G.bF2 ? F2Y : 0.f;
+	FWp W; W.P = PW(G.Jw.X + (k - 2) * 0.9f, Fy, G.Jw.Y - 3.f - (k % 2) * 0.8f);   // (side by side a step off the door, not in the passengers' line)
+	P.Way.Reset(); P.Wi = 0; P.Way.Add(W); P.PauseT = 0.f;   // (bNav false: Follow makes it a walking-map path)
+	P.St = EPx::Walk; P.Do = EDo::CrewToGate;
+	P.Stage = FString::Printf(TEXT("flight crew (%s) - from the crew section to gate %d"), PaxCrewT::RoleWord(P.Crew), R.Gate);
+	ADP_LOG(TEXT("PaxFlow: %s (%s, %s) out of the F2 staff lobby onto the walk - to gate %d, %.0f m; %.0f min before departure"), *P.Id, PaxCrewT::RoleWord(P.Crew), *P.Name, R.Gate,
+		FVector::Dist2D(A->GetActorLocation(), W.P) / 100.f, (R.DepT - Clock(R)) / 60.0);
+}
+
+void APaxFlow::CrewSection(int32 Ri)
+{
+	FRun& R = Runs[Ri];
+	if (R.bArr) return;
+	const double Now = Clock(R);
+	UStaffPeople* Sp = UStaffPeople::Get(GetWorld());
+	// 1) in at the staff entrance: about 100 min before departure (reporting ~90 min, through the badge gate, locker, briefing),
+	//    at once when the flight comes later; never when some of them were made at the gate already
+	if (!R.bCrewSecTried)
+	{
+		if (R.bOff || R.bGone || (!R.bCalled && Now < R.DepT - 100.0 * 60.0)) return;
+		R.bCrewSecTried = true;
+		if (R.CrewWant < 0) CrewStart(Ri);
+		if (R.CrewWant <= 0) return;
+		if (R.CrewMade > 0) { ADP_LOG(TEXT("PaxFlow: flight crew of %s - %d already made at gate %d: the rest the same way"), *R.Label, R.CrewMade, R.Gate); return; }
+		if (!Sp || !Sp->FlightRoute()) { ADP_WARN(TEXT("PaxFlow: flight crew of %s - %s: they appear at gate %d as before"), *R.Label, !Sp ? TEXT("no StaffPeople") : TEXT("the plan has no crew section (entrance, apron door or changing rooms)"), R.Gate); return; }
+		AADPPeople* People = AADPPeople::Get(GetWorld());
+		if (!People) { ADP_WARN(TEXT("PaxFlow: flight crew of %s - no people system: they appear at gate %d as before"), *R.Label, R.Gate); return; }
+		R.CrewFace.Reset(); R.CrewFem = 0; TArray<FSoftObjectPath> Load;
+		for (int32 k = 0; k < R.CrewWant && k < 16; ++k)
+		{
+			FString F; bool bF = false;
+			for (int32 t = 0; t < 10; ++t) { F = People->PickRole(k < 2 ? TEXT("pilot") : TEXT("cabin"), &bF); if (!R.CrewFace.Contains(F)) break; }
+			if (F.IsEmpty()) { ADP_WARN(TEXT("PaxFlow: flight crew of %s - no %s in the people roster: no crew section walk"), *R.Label, k < 2 ? TEXT("pilot") : TEXT("cabin crew")); R.CrewFace.Reset(); return; }
+			R.CrewFace.Add(F); if (bF) R.CrewFem |= uint16(1 << k); Load.Append(ADPLayers::Paths(F));
+		}
+		if (Load.Num()) R.CrewLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(Load);   // (the gate fallback's bodies ready too)
+		for (int32 k = 0; k < R.CrewFace.Num(); ++k)
+		{
+			const FString Key = R.Key + (k < 2 ? TEXT("/crew-pilots") : TEXT("/crew-cabin"));
+			if (Sp->FlightIn(Key, R.CrewFace[k], k == 0 ? TEXT("captain") : k == 1 ? TEXT("fo") : TEXT("fa"), (R.CrewFem & (1 << k)) != 0, k)) R.CrewSecIn |= uint16(1 << k);
+			else ADP_WARN(TEXT("PaxFlow: flight crew of %s - %s (%s) not let into the crew section (reason above): appears at gate %d"), *R.Label, *R.CrewFace[k], k < 2 ? TEXT("pilot") : TEXT("cabin crew"), R.Gate);
+		}
+		R.bCrewSec = R.CrewSecIn != 0; R.CrewSecT = RealT;
+		ADP_LOG(TEXT("PaxFlow: flight crew of %s (%d) report at the staff entrance %.0f min before departure - %d through the crew section"), *R.Label, R.CrewWant, (R.DepT - Now) / 60.0, FMath::CountBits(R.CrewSecIn));
+	}
+	if (!R.bCrewSec || !R.CrewSecIn || !Sp) return;
+	// 2) out of the F2 staff lobby in good time: the pilots 75 min before (at the aircraft ~70), the cabin crew 65 (~60);
+	//    at once when the boarding is called earlier (the flight's own timing) or the flight is off (then straight home)
+	const bool bNow = R.bCalled || R.bOff || R.bGone;
+	if (!R.bCrewGoP && (bNow || Now >= R.DepT - 75.0 * 60.0)) { R.bCrewGoP = true; Sp->FlightGo(R.Key + TEXT("/crew-pilots")); ADP_LOG(TEXT("PaxFlow: %s - the pilots leave the crew section for gate %d, %.0f min before departure"), *R.Label, R.Gate, (R.DepT - Now) / 60.0); }
+	if (!R.bCrewGoC && (bNow || Now >= R.DepT - 65.0 * 60.0)) { R.bCrewGoC = true; Sp->FlightGo(R.Key + TEXT("/crew-cabin")); ADP_LOG(TEXT("PaxFlow: %s - the cabin crew leave the crew section for gate %d, %.0f min before departure"), *R.Label, R.Gate, (R.DepT - Now) / 60.0); }
+	// 3) their bodies at the lobby door on the walk: handed over (the same body walks on - nobody appears or vanishes)
+	for (int32 g = 0; g < 2; ++g)
+	{
+		if (!(g == 0 ? R.bCrewGoP : R.bCrewGoC)) continue;
+		const FString Key = R.Key + (g == 0 ? TEXT("/crew-pilots") : TEXT("/crew-cabin"));
+		bool bGone = false; int32 K = INDEX_NONE;
+		for (int32 n = 0; n < 8; ++n)
+		{
+			AActor* A = Sp->FlightTake(Key, bGone, &K);
+			if (!A) break;
+			if (K < 0 || K >= R.CrewFace.Num() || !(R.CrewSecIn & (1 << K))) { ADP_WARN(TEXT("PaxFlow: %s - crew section handed over member %d, not one walking in: sent home"), *R.Label, K); Sp->FlightHome(A, Key + TEXT("/home"), FString(), TEXT("fa"), false); continue; }
+			CrewBody(Ri, K, A, true);
+		}
+		if (bGone)   // (the crew section dropped them - their body could not be made or was lost: the gate the old way)
+			for (int32 k = 0; k < R.CrewFace.Num(); ++k)
+				if ((R.CrewSecIn & (1 << k)) && (k < 2) == (g == 0)) { R.CrewSecIn &= uint16(~(1 << k)); ADP_WARN(TEXT("PaxFlow: flight crew of %s - %s dropped out of the crew section: appears at gate %d instead"), *R.Label, *R.CrewFace[k], R.Gate); }
+	}
+	if (R.CrewSecIn && R.bCalled && !R.bCrewSecLate && RealT - R.CrewSecT > 900.0)
+	{
+		R.bCrewSecLate = true;
+		ADP_WARN(TEXT("PaxFlow: flight crew of %s - boarding called, %d still in the crew section after %.0f s (the passengers wait for them)"), *R.Label, FMath::CountBits(R.CrewSecIn), RealT - R.CrewSecT);
+	}
 }
 #pragma endregion
 

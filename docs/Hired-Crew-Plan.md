@@ -1292,3 +1292,10 @@ Not built yet: reversing into the bays, the crew getting out again, hired fire p
 - No coat asset is assigned: the techwear jacket is only part of the whole outfit. Logged once ("nocoat").
 - NOT yet: PaxFlow hookup (StepCrew -> FlightIn/FlightGo/FlightTake, CrewOffDuty -> FlightDoor/FlightHome); PaxCrew still spawns crew at AgentSpot.
 - Compiled only, NOT run.
+
+## C4c - PaxFlow hooked to the crew section (to-do 406, 2026-12-05)
+- Departures (PaxCrew.cpp CrewSection, from StepRun): FlightIn ~100 min before departure (at once if later); FlightGo pilots 75 min, cabin 65 min before, or at once at the boarding call / when the flight is off.
+- FlightTake (now with OutK) hands the same body over at the F2 lobby door: CrewBody makes the FPx, EDo::CrewToGate walks it beside the jetway door, waits (BoardAt far) until StepCrew's own checks (docked, last ones off, 5 min gap) let them board.
+- Arrivals: CrewOffDuty walks to UStaffPeople::FlightDoor (EDo::CrewHome); CrewHomeIn -> FlightHome (part 17, locker, staff entrance), Finish keeps the body.
+- Fallbacks with ADP_WARN + reason: no crew section/StaffPeople/roster, FlightIn refused, dropped out (bGone) -> gate spawn (AgentSpot) for those only; FlightHome refused -> CrewOffGate (old way).
+- FRun: bCrewSec, CrewSecIn/CrewDone/CrewFem bits, bCrewGoP/C. Compiled only, NOT run; at 60x the walk may lag the sim clock.
