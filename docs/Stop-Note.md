@@ -147,6 +147,10 @@ against the collar in side view (not checked in game). Nothing run in the game.
   keeps the maintenance-driven chance. Same tower call, responders, slides, buses and clean-up for both.
 
 ## After the list (owner wishes held until the to-do list is done)
+- 12-05: PARALLEL RUNWAY on the cargo side (study: docs/Plans/parallel-runway-A-1035m.jpg / -B-760m.jpg,
+  Tools/parallel_runway_plan.py). Current runway, passenger terminal + apron stay; cargo, its apron/taxiways + hangars
+  move past the new runway. The Rhone bends close at both ends: A = 1,035 m apart, 2,500 m long (landings on both);
+  B = 760 m apart, 3,250 m long (one lands, one takes off). Owner to choose A or B.
 - 12-05: after a belly landing, mechanics REPAINT the scraped sections (only where paint came off: the scrape state is
   kept on the aircraft by 397's BellyLanding code). The player can do it too as "mechanic for a day", like the other jobs.
   (The scrape itself is part of 397 and is being built now.)
