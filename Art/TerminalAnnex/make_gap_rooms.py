@@ -22,6 +22,10 @@ ZB, ZG, ZV = 68.1, 82.0, 78.0          # back wall face, the glass's foot, the F
 F1CEIL, F2Y, F2CEIL, ROOF = 5.40, 6.0, 11.4, 12.0
 LEAN = math.tan(math.radians(7.5))
 LIN = 0.10                              # lining thickness
+# the window frames: the upper gate windows' (shell.ts sideRun: 0.08 x 0.14 MI_T_mullion, bays split evenly ~1.8 m)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from winframe import FW, FD, FSTEP, GIN, bays      # the shared frame standard (winframe.py): width, depth, bay, glass into the frame
+FD0 = -0.06; FD1 = round(FD0 + FD, 4)               # the frames' depth from the glass's outer face in / out
 STAIR_R = 3.3
 
 
@@ -219,7 +223,7 @@ if bpy is not None and __name__ == '__main__':
         BAY = apron_bay(name); DA = [d for d in D if d[0] == 'A']
         sills = [(x0, x1)]
         if DA: oa, ob, oh = opening(DA[0]); sills = [(x0, oa), (ob, x1)]
-        for p, q in sills: S.box(p, q, 0.012, gy0, ZG - 0.06, ZG + 0.10, 'MI_T_steel', sides=('+y', '-z', '+z', '-x', '+x'))  # sill
+        for p, q in sills: S.box(p, q, 0.012, gy0, ZG + FD0, ZG + FD1 + LEAN * gy0, 'MI_T_mullion', sides=('+y', '-z', '+z', '-x', '+x'))  # sill
         if BAY:
             # N7's apron doors stand upright in the bottom row (the wall leans 7.5 degrees out): the bay's fixed glass beside
             # the frame, its steel head and the plate up to the leaning row above, the glass wedges at its two sides
@@ -231,35 +235,50 @@ if bpy is not None and __name__ == '__main__':
             for wx, way in ((ba + 0.012, '+x'), (bb - 0.012, '-x')):
                 pts = [(wx, gy0 + 0.003, ZG + 0.01), (wx, gy0 + 0.003, lean_z(gy0)), (wx, ty - 0.03, lean_z(ty - 0.03)), (wx, ty - 0.03, ZG + 0.01)]
                 qf(G, pts, 'MI_T_glassOuter', way); qf(G, pts[::-1], 'MI_T_glassOuter', '-x' if way == '+x' else '+x')
-        leaned(S, x0, x1, gy1, F2CEIL, -0.06, 0.10, 'MI_T_steel', sides=('-y', '-z', '+z'))              # head
-        for r_ in range(4):
-            for c_ in range(NX):
-                if BAY and r_ == 0 and BAY[0] <= c_ < BAY[1]: continue
-                leaned(G, ga + c_ * PW + 0.003, ga + (c_ + 1) * PW - 0.003, gy0 + r_ * RH + 0.003, gy0 + (r_ + 1) * RH - 0.003,
-                       0.0, 0.02, 'MI_T_glassOuter')
-        for c_ in range(1, NX):                                      # glass fins behind each vertical joint
-            fx = ga + c_ * PW
-            fy0 = gy0 + RH + 0.02 if BAY and BAY[0] < c_ < BAY[1] else gy0 + 0.02          # (none through the door)
-            leaned(G, fx - 0.01, fx + 0.01, fy0, gy1 - 0.02, -0.30, -0.002, 'MI_T_glass')
-        for r_ in range(5):                                          # point fixings (spiders' bolts) on every joint
-            for c_ in range(NX + 1):
-                if BAY and r_ == 0 and BAY[0] <= c_ <= BAY[1]: continue
-                fy = min(max(gy0 + r_ * RH, gy0 + 0.04), gy1 - 0.04); fx = min(max(ga + c_ * PW, ga + 0.04), gb - 0.04)
-                leaned(S, fx - 0.035, fx + 0.035, fy - 0.035, fy + 0.035, -0.05, 0.035, 'MI_T_chrome')
-        # the side windows: the lean's wedge at both ends (z ZG .. lean, from the lining's end), transoms on the rows, the
-        # corner post along the lean
-        for sx, (wa, wb), inward in ((x0, (x0 + 0.02, x0 + 0.04), '+x'), (x1, (x1 - 0.04, x1 - 0.02), '-x')):
-            pa, pb = (x0, x0 + 0.06) if sx == x0 else (x1 - 0.06, x1)
-            leaned(S, pa, pb, gy0, gy1, 0.0, 0.10, 'MI_T_steel', sides=('-z', '+z', '-x', '+x'))    # corner post
+        # (2026-12-05, owner: "the same kind of window frames as on the upper gate windows") the frames are the gate
+        # windows' own (the terminal's glass walls, Airline-Manager-Pro-Babylon/src/sections/terminal/shell.ts sideRun,
+        # in the game's layout as F2-GATE-n/STRUCTURE-mullion): MI_T_mullion, 0.08 wide, 0.14 deep round the glass, each
+        # run between openings split evenly into bays of about 1.8 m. Here they lean with the glass; a transom of the same
+        # profile on each of the 4 rows' joints holds the panes (the walls are double height). The glass sits 15 mm into
+        # every frame member (no gap, no face on a face).
+        leaned(S, x0, x1, gy1, F2CEIL, FD0, FD1, 'MI_T_mullion', sides=('-y', '-z', '+z'))              # head
+        ends = [x0 + FW / 2, x1 - FW / 2] + ([BAY[2], BAY[3]] if BAY else [])
+        cols = bays(ends)
+        rows = [gy0 + r_ * RH for r_ in range(5)]
+        in_bay = lambda x: BAY is not None and BAY[2] - 0.01 < x < BAY[3] + 0.01
+        for ty in rows[1:4]:                                          # transoms: between the corner posts
+            leaned(S, x0 + FW, x1 - FW, ty - FW / 2, ty + FW / 2, FD0, FD1, 'MI_T_mullion', sides=('-y', '+y', '-z', '+z'))
+        for i, cx in enumerate(cols):                                 # mullions, row by row between the rails
+            if i in (0, len(cols) - 1): continue                      # (the corner posts below)
             for r_ in range(4):
-                ya, yb = gy0 + r_ * RH + 0.03, gy0 + (r_ + 1) * RH - 0.03
+                if r_ == 0 and BAY and BAY[2] + 0.01 < cx < BAY[3] - 0.01: continue     # (none through the door)
+                ya = rows[r_] + (FW / 2 if r_ else 0.0); yb = rows[r_ + 1] - (FW / 2 if r_ < 3 else 0.0)
+                leaned(S, cx - FW / 2, cx + FW / 2, ya, yb, FD0, FD1, 'MI_T_mullion', sides=('-x', '+x', '-z', '+z'))
+        for r_ in range(4):                                           # the panes, set into the frames
+            ya = rows[r_] + (FW / 2 if r_ else 0.0) - GIN; yb = rows[r_ + 1] - (FW / 2 if r_ < 3 else 0.0) + GIN
+            for ca, cb in zip(cols, cols[1:]):
+                if r_ == 0 and in_bay((ca + cb) / 2): continue
+                leaned(G, ca + FW / 2 - GIN, cb - FW / 2 + GIN, ya, yb, 0.0, 0.02, 'MI_T_glassOuter', sides=('-z', '+z'))
+        # the side windows: the lean's wedge at both ends (z ZG .. lean, from the lining's end), the corner post along the
+        # lean and a transom on each row's joint, all the same profile
+        for sx, (wa, wb) in ((x0, (x0 + 0.03, x0 + 0.05)), (x1, (x1 - 0.05, x1 - 0.03))):
+            pa, pb = (x0, x0 + FW) if sx == x0 else (x1 - FW, x1)
+            leaned(S, pa, pb, gy0, gy1, FD0, FD1, 'MI_T_mullion', sides=('-z', '+z', '-x', '+x'))    # corner post
+            for r_ in range(4):
+                ya = rows[r_] + (FW / 2 if r_ else 0.0) - GIN; yb = rows[r_ + 1] - (FW / 2 if r_ < 3 else 0.0) + GIN
                 for wx, way in ((wa, '-x'), (wb, '+x')):
-                    pts = [(wx, ya, ZG), (wx, ya, lean_z(ya)), (wx, yb, lean_z(yb)), (wx, yb, ZG)]
+                    pts = [(wx, ya, ZG), (wx, ya, lean_z(ya) + FD0 + GIN), (wx, yb, lean_z(yb) + FD0 + GIN), (wx, yb, ZG)]
                     if way == '+x': pts = pts[::-1]
                     qf(G, pts, 'MI_T_glassOuter', way)
                 if r_:
-                    ty = gy0 + r_ * RH
-                    S.box(pa, pb, ty - 0.03, ty + 0.03, ZG, lean_z(ty - 0.03), 'MI_T_steel', sides=('-y', '+y', '-x', '+x'))
+                    ty = rows[r_]; ya_, yb_ = ty - FW / 2, ty + FW / 2
+                    za, zb = lean_z(ya_) + FD0, lean_z(yb_) + FD0          # its far end on the post's inner face
+                    for way, pts in (('-y', [(pa, ya_, ZG), (pb, ya_, ZG), (pb, ya_, za), (pa, ya_, za)]),
+                                     ('+y', [(pa, yb_, ZG), (pa, yb_, zb), (pb, yb_, zb), (pb, yb_, ZG)]),
+                                     ('-x', [(pa, ya_, ZG), (pa, ya_, za), (pa, yb_, zb), (pa, yb_, ZG)]),
+                                     ('+x', [(pb, ya_, ZG), (pb, yb_, ZG), (pb, yb_, zb), (pb, ya_, za)]),
+                                     ('-z', [(pa, ya_, ZG), (pa, yb_, ZG), (pb, yb_, ZG), (pb, ya_, ZG)])):
+                        qf(S, pts, 'MI_T_mullion', way)
         return S.finish(), G.finish()
 
     def stairhole_patch():
