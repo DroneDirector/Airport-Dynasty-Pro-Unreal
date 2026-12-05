@@ -142,6 +142,9 @@ against the collar in side view (not checked in game). Nothing run in the game.
 - BUILD STEP B GENERIC (no rebuild later): one emergency type (EEmergency + level Standby / Full / Accident) drives the
   same chain - tower call, trucks pre-positioned, stop, captain's decision (evacuate by slides / disembark normally at
   the stand or by stairs + buses), foam only where there is fire risk. Gear-up is the first type plugged in.
+  Owner 12-05: the chain takes ANY arriving aircraft - own fleet AND other airlines' NPC flights. NPC airlines have no
+  ADPMaint record, so they get a small fixed chance per flight (a big emergency very rare, tunable later); own fleet
+  keeps the maintenance-driven chance. Same tower call, responders, slides, buses and clean-up for both.
 
 ## After the list (owner wishes held until the to-do list is done)
 - 12-05: after a belly landing, mechanics REPAINT the scraped sections (only where paint came off: the scrape state is
@@ -169,6 +172,8 @@ against the collar in side view (not checked in game). Nothing run in the game.
   over time: the existing ADPMaint condition + overdue checks already set a failure chance - emergencies hang on that
   (a well kept fleet almost never has one). Each type: what the pilots do, the tower's level, which responders, whether
   slides or a normal disembark, the clean-up and the repair in the hangar.
+  Owner 12-05: every type can also happen to OTHER AIRLINES' NPC flights (small fixed chance, tweakable later);
+  their repair is the airline's own, not the player's hangar job unless that airline contracts it.
 - 397 slide calibrated on the OFFICIAL PKBWL LOT 16 report (12-05, F:/ADP-References/emergencies/lot16-report):
   touchdown 127 kt GS, pitch 5.3 deg; 20 s later 91 kt with engines still at thrust (0.09 g); shutdown, rest ~25 s later
   (0.19 g) - ~45 s and ~1.7 km in all. Table now 0.19 / 0.17 / 0.22 g (all-up / nose-up / one-main). A320 ~132 kt -> ~1.2 km.
