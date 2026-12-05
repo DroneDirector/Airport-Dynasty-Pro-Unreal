@@ -49,6 +49,7 @@ STALE=""; for n in $ROOMS; do [ "$(stat -c %Y Content/Terminal/Meshes/$n.uasset 
 FILES=""; for n in $ROOMS; do FILES="$FILES Content/Terminal/Meshes/$n.uasset"; done
 GIT add -- $FILES && GIT commit -q -m "Gap rooms N1-N5 imported: Floor 2 doors to the gate walkway, lifts along the east wall; balustrade glass top off the rail" -- $FILES \
   && say "rooms imported + committed $(git rev-parse --short HEAD); push: $(push)" || say "rooms commit failed"
+[ "${BAKE:-1}" = 0 ] && { rmdir "$GPU" 2>/dev/null; say "rooms in; bake DEFERRED to the one final bake (BAKE=0) - done"; exit 0; }
 # 4. bake + trace + check, as walkmap_chain.sh
 BK=$(bash Tools/bake_paxnav.sh chablais 2>&1); echo "$BK" | grep -a "bake:\|leg FAILED\|legs:\|FAILED" | cut -c1-200 | head -14 | sed 's/^/   bake: /' >> "$SUM"
 BAKEOK=0; grep -qa "PaxNav legs: ALL REACHED" Saved/Logs/PaxNavBake.log && BAKEOK=1

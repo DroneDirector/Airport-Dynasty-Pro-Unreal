@@ -24,6 +24,7 @@ echo "$B" | tail -12 | sed 's/^/   build: /' >> "$SUM"
 [ $BR = 0 ] || { say "COMPILE FAILED (exit $BR) - nothing committed, nothing baked, flag unchanged"; exit 1; }
 GIT add -- $CODE && GIT commit -q -m "Walking map (stop-note 7): gap-room spiral stairs, crew stair and lifts as walk stairs (plan walkStairs); FWalkMap staff flag (passengers never into the crew section, badge doors only as fallback), stair walk lines; PaxNav boxes for the gap rooms + gate 17, bus-gate spiral legs, crew lobby shut leg" -- $CODE \
   && say "C++ committed $(git rev-parse --short HEAD); push: $(push)" || say "C++ commit failed"
+[ "${BAKE:-1}" = 0 ] && { say "compiled + committed; bake DEFERRED to the one final bake (BAKE=0) - done"; exit 0; }
 # 3. bake + trace under the GPU lock, settings/careers put aside
 mkdir "$GPU" 2>/dev/null || { say "GPU LOCK TAKEN after compile - bake skipped, flag unchanged"; exit 1; }
 S="$R/Saved"; KEEP=$(mktemp -d /f/ADP-Logs/walkmap-keep-XXXXXX)

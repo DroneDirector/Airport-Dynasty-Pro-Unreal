@@ -117,3 +117,7 @@ against the collar in side view (not checked in game). Nothing run in the game.
 - C7 ramp rooms 5+: a door into the baggage hall for every ramp room (after the walk-map chain, which bakes the same map).
 - C8 staff break needs: benches, WCs, showers used when they want; shower = fully undressed with a censor blur
   on bottom, genitals and breasts (follows the bones), cubicle closed, towel, dress again. `<face>_nude` copies (MH build, ~7 min/face).
+- C9 ONE final walking-map bake (owner 12-05: the walking map comes later): walkmap_chain + gapfix now only compile, commit
+  and import (BAKE=0). Bake, trace and check ONCE after every room/door change is in (C5 furniture, C7 ramp-room doors,
+  C8 showers/WC/benches), right before the first game test: `bash Tools/walkmap_gapfix_chain.sh` steps 4+ (BAKE=1), i.e.
+  Tools/bake_paxnav.sh chablais + -UIMapTrace + Tools/check_walkmap.py. Until then busGateNavReady stays false.
