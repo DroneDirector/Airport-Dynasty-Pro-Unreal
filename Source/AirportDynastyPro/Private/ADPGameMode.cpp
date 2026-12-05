@@ -196,7 +196,7 @@ void AADPGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 						// the staff lift up to the offices (TerminalLift.h): its car in the shaft in the staff entrance hall
 						if (ATerminalLift* Lf = W->SpawnActor<ATerminalLift>(FVector::ZeroVector, FRotator::ZeroRotator, Sp)) Lf->Build(152.6f, 155.6f, 47.8f, 51.2f, 48.9f, 50.1f);
 						// the gap rooms' lifts (to-do 405 B1): two per room in the shafts of Art/TerminalAnnex/make_gap_stairs.py -
-						// N1-N5 side by side at the corridor wall's east corner, doors to the room (north); N7 along its east wall,
+						// all six along the room's east wall (N1-N5 since 2026-12-05: the back wall takes their F2 walkway door),
 						// doors to the stair (west). Same lift as the staff lift, turned and placed (ATerminalLift::Place).
 						{
 							const float GapX1[5] = {-153.23f, -72.68f, 7.87f, 88.42f, 168.97f};
@@ -205,7 +205,7 @@ void AADPGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 								if (ATerminalLift* G = W->SpawnActor<ATerminalLift>(FVector::ZeroVector, FRotator::ZeroRotator, Sp))
 								{ G->Place(X, Z, Yaw, 0.022f, 6.01f); G->Build(-D / 2.f + 0.305f, D / 2.f - 0.16f, -1.14f, 1.14f, -0.5f, 0.5f); }
 							};
-							for (float X1 : GapX1) { GapLift(X1 - 4.3f, 69.8f, 90.f, 2.8f); GapLift(X1 - 1.5f, 69.8f, 90.f, 2.8f); }
+							for (float X1 : GapX1) { GapLift(X1 - 1.5f, 69.7f, 0.f, 2.6f); GapLift(X1 - 1.5f, 72.5f, 0.f, 2.6f); }
 							GapLift(335.12f - 1.5f, 69.7f, 0.f, 2.6f); GapLift(335.12f - 1.5f, 72.5f, 0.f, 2.6f);
 							// to-do 406 C1: the crew section's two lifts (F1 crew core -> the F2 staff lobby, doors south onto the core;
 							// Art/CrewArea/crew_geom.py LIFT_CARS, their shaft is the crew_lifts piece)
