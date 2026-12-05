@@ -70,3 +70,27 @@ for (_id, _f, _x, _z, _along, _w, _h, _typ, _a, _b) in CREW.DOORS:
     _src, _w0, _h0 = ('D-F1-RAMP-1-1', 2.0, 2.25) if _typ == 'secure' else ('D-F1-GATE-5-1', 2.4, 2.7)
     if abs(_z - CREW.ZS) < 0.01: _z = CREW.ZS - 0.07                    # (in the middle of the outer wall: cedar + concrete)
     gap_door(_src, _w0, _h0, _id, 'F%d' % _f, _x, (CREW.F2 + 0.01) if _f == 2 else 0.0, _z, _w, _h, _along == 'z')
+
+# to-do 406 step C2: the furniture (Art/CrewArea/crew_furnish.py places it, make_crew_furniture.py models it): lockers
+# with their own doors + number plates, benches (seats), coat hooks, vanities, showers + WCs with their own doors, the
+# staff security (scanner, X-ray, tray table, desk + chair, badge gate with its own flaps), the crew stair's handrails.
+import sys as _sys
+_sys.path.insert(0, os.path.dirname(CREW.__file__))
+_sf = _ilu.spec_from_file_location('crew_furnish', os.path.join(os.path.dirname(CREW.__file__), 'crew_furnish.py'))
+FURN = _ilu.module_from_spec(_sf); _sf.loader.exec_module(FURN)
+
+
+def _furn(parent_i, path, it, top):
+    _yaw = math.radians(it.get('yaw', 0)) / 2
+    _x, _y, _z = it['p'] if top else it['l']
+    _n = {'name': path + '/' + it['name'], 'translation': [-_x, _y, _z] if top else [_x, _z, -_y], 'children': []}
+    if _yaw: _n['rotation'] = [0.0, math.sin(_yaw), 0.0, math.cos(_yaw)]
+    if it.get('asset'): _n['mesh'] = 90000 + len(N); _n['asset'] = it['asset']
+    N.append(_n); _i = len(N) - 1; N[parent_i]['children'].append(_i)
+    for _k in it.get('kids', []): _furn(_i, _n['name'], _k, False)
+    return 1 + sum(1 for _k in it.get('kids', []))
+
+
+for _room, _items in FURN.all_rooms():
+    _c = sum(_furn(byname['F1'], _room, _it, True) for _it in _items)
+    log.append('new: %s furniture, %d items' % (_room, len(_items)))
