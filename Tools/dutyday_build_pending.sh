@@ -21,6 +21,7 @@ for i in $(seq 1 2880); do
 done
 git update-index -q --refresh
 for f in $CODE; do git diff --quiet HEAD -- "$f" || { say "STOP: $f was changed by someone else meanwhile - edits left parked in $P, nothing compiled"; say "done"; exit 1; }; done
+while read f h; do [ "$(git rev-parse "HEAD:$f")" = "$h" ] || { say "STOP: $f was committed by someone else since the edits were made - edits left parked in $P (merge by hand), nothing compiled"; say "done"; exit 1; }; done < "$P/base.txt"
 for f in $CODE; do cp -p "$P/$f" "$f"; done
 say "edits put in; compiling"
 B=$(bash ~/.claude/skills/adp-code/scripts/build.sh 2>&1); BR=$?
