@@ -32,7 +32,7 @@ for i in $(seq 1 540); do   # (up to 18 h, every 2 min)
       [ "$(git rev-list --count HEAD..@{u} 2>/dev/null)" = "0" ] && { git push -q origin HEAD >> $SUM 2>&1 && say "PUSHED"; } || say "origin ahead or no upstream - not pushed"
     fi
     # 1) the terrain tiles over the airport, flattened to the fence's outline (CPU; the airport level kept)
-    timeout 10800 python -I Tools/MakeTerrain.py --out F:/ADP-Terrain/tiles-v2 --bbox 6.8747 46.3332 6.9359 46.3898 --minz 9 --resume --keep-site-height \
+    timeout 10800 python -I Tools/MakeTerrain.py --out F:/ADP-Terrain/tiles-v2 --bbox 6.8747 46.3332 6.9359 46.3898 --minz 9 --keep-site-height \
       > /f/ADP-Logs/groundfit-terrain.log 2>&1
     say "terrain tiles exit $? ($(tail -1 /f/ADP-Logs/groundfit-terrain.log | cut -c1-160))"
     # 2) the land data along the roads and the grass ring (CPU)

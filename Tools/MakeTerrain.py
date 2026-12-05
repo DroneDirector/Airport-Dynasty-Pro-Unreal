@@ -157,7 +157,12 @@ def heights(lon0, lat0, lon1, lat1, n, flatten=True):
         for s in SITES:
             if 'h' not in s: continue
             k = site_blend(s, LON, LAT)
-            if k is not None: out = s['h'] + (out - s['h']) * k
+            if k is None: continue
+            flat = s['h'] + (out - s['h']) * k
+            if s.get('pts'):   # (owner 12-05 "do not destroy the river"): outside the fence ground is only CUT, never filled,
+                # so the Rhone's channel (below the airport level) and anything lower stays exactly as it is
+                out = np.where((k > 0) & (out < s['h']), out, flat)
+            else: out = flat
     return out.astype(np.float32), land
 #endregion
 
@@ -172,7 +177,8 @@ def load_sites():
     for f in sorted((ROOT / 'Data' / 'Sites').glob('*/site.json')):   # (copied into Content/Data with the rest)
         j = json.loads(f.read_text(encoding='utf-8')); ap = j['airport']; fl = j.get('flatten', {})
         out.append({'id': f.parent.name, 'dir': str(f.parent), 'lat': ap['lat'], 'lon': ap['lon'], 'hdg': ap['hdg'], 'mx': mx, 'my': my,
-                    'box': (b['x0'], b['y0'], b['x1'], b['y1']), 'pts': b.get('pts'), 'margin': fl.get('marginM', 120.0), 'blend': fl.get('blendM', 450.0)})
+                    'box': (b['x0'], b['y0'], b['x1'], b['y1']), 'pts': b.get('pts'), 'margin': fl.get('outlineMarginM', 0.0) if b.get('pts') else fl.get('marginM', 120.0),
+                    'blend': fl.get('outlineBlendM', 35.0) if b.get('pts') else fl.get('blendM', 450.0)})
     return out
 
 def site_plan(s, LON, LAT):
