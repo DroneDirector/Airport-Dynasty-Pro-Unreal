@@ -49,6 +49,8 @@ namespace ADPInput
 	const FAction& PanelAction();
 	/** At a hinged door you face: open or close it (E / X). */
 	const FAction& DoorAction(bool bOpen);
+	/** E / X at a thing in the crew section (to-do 406 C5): "door", "locker", "drawer", "flap", "switch", "curtain", "recline", "coffee" (ABabylonModel::UseNear). */
+	const FAction& UseAction(const FString& What, bool bOpen);
 	/** The action called Name (nullptr when there's none). */
 	const FAction* Find(const FString& Name);
 	/** Logs (and puts in the problem log) any key or button used by two actions; true when there's none. */

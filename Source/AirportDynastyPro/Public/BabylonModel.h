@@ -124,10 +124,15 @@ private:
 	// time. Each moving part is a node of the model (a sliding leaf, a hinge, the revolving wings) with the mesh instances
 	// under it; moving it moves them (and their collision).
 	struct FInst { UInstancedStaticMeshComponent* K; int32 I; FTransform Rel; };
-	struct FPart { FTransform Base, Parent; TArray<FInst> Inst; float Slide = 0; float Swing = 0; bool bSpin = false; USceneComponent* Sticker = nullptr; FTransform StickerRel; float LastE = -1.f, LastSpin = -1e9f; FTransform LastParent; };   // (Last*: perf 11-29, a part left where it is is not re-sent)
+	struct FPart { FTransform Base, Parent; TArray<FInst> Inst; float Slide = 0; float Swing = 0; bool bSpin = false; FVector SlAx = FVector(1, 0, 0), SwAx = FVector::UpVector; float Sc0 = 1.f, Sc1 = 1.f; USceneComponent* Sticker = nullptr; FTransform StickerRel; float LastE = -1.f, LastSpin = -1e9f; FTransform LastParent; };   // (Last*: perf 11-29, a part left where it is is not re-sent)
+	// (to-do 406 C5: SlAx / SwAx - the local axis it slides along / turns about (a drawer out along +Y, a wall cupboard's flap
+	//  up about X); Sc0 -> Sc1 - its scale shut -> open (a TV's picture, a lamp's glow, a curtain drawn, the coffee's stream))
+	/** The furniture's kinds (to-do 406 C5): a door or drawer (the closer pulls it shut 4 s after you've gone), a switch (stays
+	 *  as set: TV, lamp, curtain, recliner) or a push button (goes back by itself after a few seconds: the coffee machine). */
+	enum class EFurn : uint8 { Door, Switch, Push };
 	// (owner's door rule, 2026-11-12 / to-do 20: only sliding doors open by themselves; every other door with the use key
 	// E / X, shown in the Buttons panel, and a door closer pulls it shut 4 s after you've gone)
-	struct FDoor { FString Id; FVector At; float Reach = 2.6f; float K = 0; TArray<FPart> Parts; bool bSpin = false; bool bSlide = false; bool bOpen = false; float Away = 0.f; bool bPax = false; bool bHand = false; bool bFurn = false; FVector HandleW = FVector::ZeroVector; int32 JwGate = 0; int32 JwIx = -2; FVector AtW = FVector::ZeroVector; };   // bPax: a sliding door passengers use (AtW: where, world)
+	struct FDoor { FString Id; FVector At; float Reach = 2.6f; float K = 0; TArray<FPart> Parts; bool bSpin = false; bool bSlide = false; bool bOpen = false; float Away = 0.f; bool bPax = false; bool bHand = false; bool bFurn = false; EFurn Kind = EFurn::Door; float Hold = 4.f; FVector HandleW = FVector::ZeroVector; int32 JwGate = 0; int32 JwIx = -2; FVector AtW = FVector::ZeroVector; };   // bPax: a sliding door passengers use (AtW: where, world)
 	/** A gate's jetway door: is its jetway (the one whose rotunda is right outside it; JwIx, found once) docked at an aircraft now? */
 	bool JetwayDocked(FDoor& D);
 	/** The no-smoking sticker on an entrance door's sliding leaf (owner, 2026-11-12): a small square on the glass at eye
@@ -159,6 +164,15 @@ public:
 	static bool FurnDoorHold(const FString& Id, float K);
 	/** That furniture door opened (a badge gate's flap after the badge tap) or let go to its closer; how far it is open, -1: none. */
 	static float FurnDoorOpen(const FString& Id, bool bOpen);
+	/** The thing you face within reach (E / X): what it is ("door", "drawer", "flap", "switch", "curtain", "recline", "coffee",
+	 *  "locker"), whether it is open / on, and the mesh instance to outline. False: none. (to-do 406 C5) */
+	static bool UseNear(const FVector& Eye, const FVector& Facing, FString& What, bool& bIsOpen, class UPrimitiveComponent** Mesh = nullptr, int32* Item = nullptr);
+	/** A crew-section locker's owner (FADPPerson.Locker), "" when nobody has it: the player opens only a free one or their own
+	 *  (the first free one they open becomes theirs for the session; ADP.MasterKey 1 opens all, the manager's key). */
+	static FString LockerOwner(const UObject* Ctx, const FString& LockerId);
+	static FString PlayerLocker;
+	/** UseDoor's short note for the screen ("Locked - ...'s locker"), empty when none. */
+	static FString UseNote;
 	/** For the -UIDoorRule test: a hinged door's place (world) and how many doors slide / swing. */
 	static bool TestHingedDoor(FVector& At, int32& NSlide, int32& NHinged);
 	/** The passengers' sliding doors (entrances, arrivals, security, into the airside lobby) opened now: the walkers' map
@@ -170,6 +184,10 @@ public:
 	static uint32 GateDoorsOn;
 private:
 	int32 FindDoor(const FVector& Feet, const FVector& Facing) const;
+	/** A furniture part you look at: its handle within 1.7 m of your eyes and within about 25 degrees of where you look. */
+	int32 FindFurn(const FVector& Eye, const FVector& Facing, float& BestD) const;
+	/** A furniture door's handle where it is now (world): carried along with its leaf / drawer. */
+	FVector HandleNow(const FDoor& D) const;
 	static TArray<TWeakObjectPtr<ABabylonModel>> AllModels;
 	// every node kept after placing (for the moving parts): its name, glTF mesh, place in root space, children, instance
 	TArray<FString> NName; TArray<int32> NMesh; TArray<FTransform> NRoot; TArray<TArray<int32>> NKids;
@@ -180,6 +198,8 @@ private:
 	int32 MakeGroup(const TArray<int32>& Picked, const FTransform& Pivot);
 	float Clock = 0;
 	void MovePart(FPart& P, float E, float Spin);
+	/** A part's place (in its parent's frame) at E (0 shut .. 1 open): slid, turned, scaled. */
+	static FTransform Pose(const FPart& P, float E);
 	/** The model's light fittings made to shine (Babylon draws them glowing; here they also light the rooms): the hall's
 	 *  downlights under the wave roof as spotlights, the rooms' ceiling lamps as soft lights, the jetways' LED strips as
 	 *  rows of lights; and every glowing material brighter so it blooms. */

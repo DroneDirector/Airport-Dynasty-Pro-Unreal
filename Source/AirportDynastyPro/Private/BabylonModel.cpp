@@ -1,6 +1,9 @@
 // Places the Babylon model: walks its node tree from the roots, works out each node's transform the way Unreal's glTF
 // importer converts them, and adds an instance of the node's imported mesh there.
 #include "BabylonModel.h"
+#include "InteractOutline.h"
+#include "Sim/ADPSim.h"
+#include "HAL/IConsoleManager.h"
 #include "A320Cabin.h"
 #include "CargoTerminalLife.h"
 #include "Site.h"
@@ -354,36 +357,72 @@ bool ABabylonModel::Place(const FString& Name)
 		// the crew section's furniture doors (to-do 406 C4a, Art/CrewArea/crew_furnish.py): every locker door, shower and WC
 		// door (.../DOOR, pivot on its hinge) and the badge gate's glass flaps (.../FLAP-W/-E) - doors on hinges like the
 		// others (E / X, the closer, never shut on anyone in the way), small reach; staff open and shut them by hand (FurnDoor*)
+		// (to-do 406 C5, owner 12-05 "the lockers and stuff have to be interactable and openable": the same doors grew the
+		//  rest of what opens or moves there, each its own node with its pivot (Art/CrewArea/make_crew_rooms.py):
+		//  .../DOOR-xx kitchen, fridge and microwave doors on hinges; .../DRAWER-xx out along +Y; .../LIFT-xx wall cupboards'
+		//  flaps up about X; .../DROP-xx the dishwasher's and the oven's doors down about X; .../GLOW a TV's picture or a lamp's
+		//  light (a switch: scaled up from nothing); .../CURTAIN-n drawn (scaled along X); .../BACK + FOOTREST a recliner;
+		//  .../BUTTON + STREAM the coffee machine (a push: it pours, then goes back). Player: UseDoor / UseNear; staff: FurnDoor*)
 		int32 Furn = 0;
+		const FTransform Rt0 = Root->GetComponentTransform();
 		for (int32 D = 0; D < Nodes.Num(); ++D)
 		{
 			const FString N = NameOf(D);
-			if (!NodeInTree[D] || !N.StartsWith(TEXT("F1-CREW-")) || !(N.EndsWith(TEXT("/DOOR")) || N.Contains(TEXT("/FLAP-")))) continue;
+			if (!NodeInTree[D] || !N.StartsWith(TEXT("F1-CREW-"))) continue;
+			FString Last; if (!N.Split(TEXT("/"), nullptr, &Last, ESearchCase::CaseSensitive, ESearchDir::FromEnd)) continue;
+			const bool bHingeD = Last == TEXT("DOOR") || Last.StartsWith(TEXT("DOOR-")), bFlap = Last.StartsWith(TEXT("FLAP-"));
+			const bool bDrawer = Last.StartsWith(TEXT("DRAWER-")), bLift = Last.StartsWith(TEXT("LIFT-")), bDrop = Last.StartsWith(TEXT("DROP-"));
+			const bool bGlow = Last == TEXT("GLOW"), bCurtain = Last.StartsWith(TEXT("CURTAIN-")) && N.Contains(TEXT("SLEEP-PODS"));
+			const bool bBack = Last == TEXT("BACK") && N.Contains(TEXT("RECLINER")), bButton = Last == TEXT("BUTTON");
+			if (!(bHingeD || bFlap || bDrawer || bLift || bDrop || bGlow || bCurtain || bBack || bButton)) continue;
 			FPart P = MakePart(D);
-			if (!P.Inst.Num()) { ADP_WARN(TEXT("Crew section: furniture door %s has no mesh under it - left fixed"), *N); continue; }
-			const bool bFlap = N.Contains(TEXT("/FLAP-")), bLocker = N.Contains(TEXT("/LOCKER-"));
+			if (!P.Inst.Num()) { ADP_WARN(TEXT("Crew section: furniture part %s has no mesh under it - left fixed"), *N); continue; }
+			const bool bLocker = N.Contains(TEXT("/LOCKER-"));
 			// the leaf's middle, shut (model space): from its meshes' bounds
 			FBox Leaf(ForceInit);
 			for (const FInst& I : P.Inst)
 				if (const UStaticMesh* Sm = I.K ? I.K->GetStaticMesh() : nullptr)
 					Leaf += Sm->GetBoundingBox().TransformBy(I.Rel * NodeWorld[D]);
 			const FVector Hinge = NodeWorld[D].GetLocation(), Mid = Leaf.IsValid ? Leaf.GetCenter() : Hinge;
-			// it opens away from what it closes (the locker's body, the cubicle, the gate's post: its parent's origin)
-			const FVector Body = NodeParent[D] != INDEX_NONE ? NodeWorld[NodeParent[D]].GetLocation() : Hinge;
-			const float Turn = bFlap ? 1.4f : (bLocker ? 1.75f : 1.5f);
-			auto MidAt = [&](float Sw) { FTransform L = P.Base; L.SetRotation(L.GetRotation() * FQuat(FVector::UpVector, Sw)); return (L * P.Parent).TransformPosition(NodeWorld[D].InverseTransformPosition(Mid)); };
-			P.Swing = FVector::DistSquared2D(MidAt(Turn), Body) >= FVector::DistSquared2D(MidAt(-Turn), Body) ? Turn : -Turn;
 			FDoor Door;
 			Door.Id = N; Door.At = Hinge; Door.Reach = bFlap ? 1.f : 0.6f; Door.bFurn = true;
-			// the handle: on the leaf's far edge from the hinge, at its middle's height
-			FVector H = Hinge + (Mid - Hinge).GetSafeNormal2D() * FMath::Max(10.f, 1.75f * float(FVector::Dist2D(Mid, Hinge)));
-			H.Z = bFlap ? Hinge.Z + 90.f : Mid.Z;
-			const FTransform Rt = Root->GetComponentTransform();
-			Door.AtW = Rt.TransformPosition(Door.At); Door.HandleW = Rt.TransformPosition(H);
+			FVector H = Mid;
+			if (bHingeD || bFlap)
+			{
+				// it opens away from what it closes (the locker's body, the cubicle, the gate's post, the cupboard: its parent's origin)
+				const FVector Body = NodeParent[D] != INDEX_NONE ? NodeWorld[NodeParent[D]].GetLocation() : Hinge;
+				const float Turn = bFlap ? 1.4f : (bLocker ? 1.75f : (Last.StartsWith(TEXT("DOOR-")) ? 1.6f : 1.5f));
+				auto MidAt = [&](float Sw) { FTransform L = P.Base; L.SetRotation(L.GetRotation() * FQuat(FVector::UpVector, Sw)); return (L * P.Parent).TransformPosition(NodeWorld[D].InverseTransformPosition(Mid)); };
+				P.Swing = FVector::DistSquared2D(MidAt(Turn), Body) >= FVector::DistSquared2D(MidAt(-Turn), Body) ? Turn : -Turn;
+				// the handle: on the leaf's far edge from the hinge, at its middle's height
+				H = Hinge + (Mid - Hinge).GetSafeNormal2D() * FMath::Max(10.f, 1.75f * float(FVector::Dist2D(Mid, Hinge)));
+				H.Z = bFlap ? Hinge.Z + 90.f : Mid.Z;
+			}
+			// (the parts' local frames: +Y is the front of the thing - out of the cupboard, towards the one at it - X across, Z up)
+			else if (bDrawer) { P.SlAx = FVector(0, 1, 0); P.Slide = 40.f; }   // (40 cm out of a 55 cm deep unit)
+			else if (bLift) { P.SwAx = FVector(1, 0, 0); P.Swing = 1.35f; H = Mid; }
+			else if (bDrop) { P.SwAx = FVector(1, 0, 0); P.Swing = -1.45f; H = Mid; H.Z = Leaf.Max.Z - 4.f; }
+			else if (bGlow) { P.Sc0 = 0.001f; Door.Kind = EFurn::Switch; }
+			else if (bCurtain) { P.Sc1 = 5.4f; P.SlAx = FVector(1, 0, 0); Door.Kind = EFurn::Switch; }
+			else if (bBack) { P.SwAx = FVector(1, 0, 0); P.Swing = 0.45f; Door.Kind = EFurn::Switch; }
+			else if (bButton) { P.SlAx = FVector(0, -1, 0); P.Slide = 0.6f; Door.Kind = EFurn::Push; Door.Hold = 6.f; }
 			Door.Parts.Add(MoveTemp(P));
+			// what moves with it: the recliner's footrest with its back, the coffee's stream with the button
+			if ((bBack || bButton) && NodeParent[D] != INDEX_NONE)
+				for (const int32 Sib : Kids(NodeParent[D]))
+				{
+					const FString Sn = NameOf(Sib);
+					if (bBack && Sn.EndsWith(TEXT("/FOOTREST"))) { FPart F = MakePart(Sib); F.SwAx = FVector(1, 0, 0); F.Swing = 1.3f; if (F.Inst.Num()) Door.Parts.Add(MoveTemp(F)); }
+					if (bButton && Sn.EndsWith(TEXT("/STREAM"))) { FPart F = MakePart(Sib); F.Sc0 = 0.001f; if (F.Inst.Num()) Door.Parts.Add(MoveTemp(F)); }
+				}
+			// (a switch's or a pour's light / stream starts out of sight: put there now, the tick only moves what changes)
+			for (FPart& Pt : Door.Parts) if (Pt.Sc0 != 1.f) MovePart(Pt, 0.f, 0.f);
+			Door.AtW = Rt0.TransformPosition(Door.At); Door.HandleW = Rt0.TransformPosition(H);
+			// the outline when you look at it (InteractOutline: the part's first mesh)
+			for (const FPart& Pt : Door.Parts) if (Pt.Sc0 == 1.f && Pt.Inst.Num()) { AInteractOutline::Add(Pt.Inst[0].K, Pt.Inst[0].I); break; }
 			Doors.Add(MoveTemp(Door)); ++Furn;
 		}
-		if (Furn) ADP_LOG(TEXT("Babylon model %s: %d crew-section furniture doors (lockers, showers, WCs, badge-gate flaps)"), *Name, Furn);
+		if (Furn) ADP_LOG(TEXT("Babylon model %s: %d crew-section furniture parts that open or move (lockers, showers, WCs, badge-gate flaps, kitchen, fridge, TV, lamps, curtains, recliners, coffee)"), *Name, Furn);
 		ADP_LOG(TEXT("Babylon model %s: %d doors that move"), *Name, Doors.Num());
 		if (Doors.Num()) AllModels.AddUnique(this);   // (its hinged doors open with E / X: UseDoor)
 		// the gate screens (nodes M-F<floor>-G<gate>): their face ("scr"), each its own mesh, for the live gate pictures
@@ -1466,6 +1505,15 @@ void ABabylonModel::LightFittings(const TArray<TSharedPtr<FJsonValue>>& Nodes, c
 
 #pragma region Doors
 
+FTransform ABabylonModel::Pose(const FPart& P, float E)
+{
+	FTransform L = P.Base;
+	if (P.Slide != 0) L.AddToTranslation(L.GetRotation().RotateVector(P.SlAx * (P.Slide * E)));
+	if (P.Swing != 0) L.SetRotation(L.GetRotation() * FQuat(P.SwAx, P.Swing * E));
+	if (P.Sc0 != P.Sc1) L.SetScale3D(L.GetScale3D() * (P.SlAx.X > 0.5f && P.Sc0 == 1.f ? FVector(FMath::Lerp(P.Sc0, P.Sc1, E), 1.f, 1.f) : FVector(FMath::Lerp(P.Sc0, P.Sc1, E))));
+	return L;
+}
+
 void ABabylonModel::MovePart(FPart& P, float E, float Spin)
 {
 	if (P.bSpin && PaxNav::Making()) return;   // (a revolving door stands still while the walkers' map is made)
@@ -1473,9 +1521,7 @@ void ABabylonModel::MovePart(FPart& P, float E, float Spin)
 	//  instance list to the graphics card. Unchanged = left alone)
 	if (E == P.LastE && Spin == P.LastSpin && P.Parent.Equals(P.LastParent, 1e-4f)) return;
 	P.LastE = E; P.LastSpin = Spin; P.LastParent = P.Parent;
-	FTransform L = P.Base;
-	if (P.Slide != 0) L.AddToTranslation(L.GetRotation().RotateVector(FVector(P.Slide * E, 0, 0)));
-	if (P.Swing != 0) L.SetRotation(L.GetRotation() * FQuat(FVector::UpVector, P.Swing * E));
+	FTransform L = Pose(P, E);
 	if (P.bSpin) L.SetRotation(L.GetRotation() * FQuat(FVector::UpVector, -Spin));
 	const FTransform Now = L * P.Parent;
 	TSet<UInstancedStaticMeshComponent*> Touched;
@@ -1594,11 +1640,14 @@ void ABabylonModel::Tick(float Dt)
 			if (!Pp.IsValid() || Pp->GetWorld() != GetWorld()) { Pp.Reset(); for (TActorIterator<AADPPeople> It(GetWorld()); It; ++It) { Pp = *It; break; } }
 			return Pp.IsValid() && Pp->AnyoneNear(D.AtW, D.Reach * 75.f);
 		};
-		if (!D.bSlide && D.bOpen) { D.Away = bNear ? 0.f : D.Away + Dt; if (D.Away > 4.f) D.bOpen = false; }
+		// (to-do 406 C5: a switch stays as it was set - the TV, a lamp, a curtain, a recliner; a push goes back by itself
+		//  once done - the coffee machine pours for a few seconds)
+		if (D.Kind == EFurn::Push && D.bOpen) { D.Away += Dt; if (D.Away > D.Hold) D.bOpen = false; }
+		else if (!D.bSlide && D.bOpen && D.Kind == EFurn::Door) { D.Away = bNear ? 0.f : D.Away + Dt; if (D.Away > D.Hold) D.bOpen = false; }
 		// (never shut on anyone in the doorway, passenger or staff: a sliding door stays open, a door on hinges that is
 		//  closing - its closer, or E / X - swings back open while someone is in its doorway)
 		if (D.bSlide && !bNear && D.K > 0.02f) bNear = AnyoneThere();
-		if (!D.bSlide && !D.bSpin && !D.bOpen && D.K > 0.02f && AnyoneThere()) { D.bOpen = true; D.Away = 0.f; }
+		if (!D.bSlide && !D.bSpin && D.Kind == EFurn::Door && !D.bOpen && D.K > 0.02f && AnyoneThere()) { D.bOpen = true; D.Away = 0.f; }
 		const float Want = (D.bSlide ? bNear : D.bOpen) ? 1.f : 0.f;
 		if (FMath::Abs(D.K - Want) < 0.001f) continue;
 		const float WasK = D.K;
@@ -1651,7 +1700,7 @@ int32 ABabylonModel::FindDoor(const FVector& Feet, const FVector& Facing) const
 	for (int32 i = 0; i < Doors.Num(); ++i)
 	{
 		const FDoor& D = Doors[i];
-		if (D.bSlide || D.bSpin) continue;
+		if (D.bSlide || D.bSpin || D.bFurn) continue;   // (furniture: FindFurn, by where you look)
 		const float Dist = FVector2D::Distance(FVector2D(Me), FVector2D(D.At));
 		if (Dist > 190.f || FMath::Abs(Me.Z - D.At.Z) > 250.f) continue;
 		// you face it (within about 65 degrees), so the right one of two doors side by side opens
@@ -1776,13 +1825,8 @@ bool ABabylonModel::FurnDoor(const FString& Id, FVector& HingeW, FVector& Handle
 			for (const FDoor& D : M->Doors)
 			{
 				if (!D.bFurn || D.Id != Id) continue;
-				HingeW = D.AtW; K = D.K; HandleW = D.HandleW;
-				// (the handle carried round with the leaf: turned about the hinge by the leaf's eased swing)
-				if (D.Parts.Num())
-				{
-					const float E = D.K * D.K * (3 - 2 * D.K);
-					HandleW = D.AtW + FQuat(M->Root->GetComponentTransform().GetRotation().RotateVector(FVector::UpVector), D.Parts[0].Swing * E).RotateVector(D.HandleW - D.AtW);
-				}
+				HingeW = D.AtW; K = D.K;
+				HandleW = M->HandleNow(D);   // (the handle carried along with the leaf / drawer / flap)
 				return true;
 			}
 	return false;
@@ -1816,11 +1860,104 @@ float ABabylonModel::FurnDoorOpen(const FString& Id, bool bOpen)
 	return -1.f;
 }
 
+static TAutoConsoleVariable<int32> CVarMasterKey(TEXT("ADP.MasterKey"), 0, TEXT("1: the manager's key - every crew locker opens for you (to-do 406 C5)"));
+FString ABabylonModel::PlayerLocker;
+FString ABabylonModel::UseNote;
+
+FVector ABabylonModel::HandleNow(const FDoor& D) const
+{
+	if (!D.Parts.Num() || D.Parts[0].Sc0 != D.Parts[0].Sc1) return D.HandleW;
+	const FPart& P = D.Parts[0];
+	const float E = D.K * D.K * (3 - 2 * D.K);
+	// (as StaffDoorPoint: the rest point carried from the part's shut place to where it is now)
+	const FTransform Rt = Root->GetComponentTransform();
+	const FTransform Shut = Pose(P, 0.f) * P.Parent, Now = Pose(P, E) * P.Parent;
+	return Rt.TransformPosition(Now.TransformPosition(Shut.InverseTransformPosition(Rt.InverseTransformPosition(D.HandleW))));
+}
+
+int32 ABabylonModel::FindFurn(const FVector& Eye, const FVector& Facing, float& BestD) const
+{
+	int32 Best = -1;
+	const FVector Look = Facing.GetSafeNormal(), Look2 = Facing.GetSafeNormal2D();
+	for (int32 i = 0; i < Doors.Num(); ++i)
+	{
+		const FDoor& D = Doors[i];
+		if (!D.bFurn || FVector::DistSquared(D.AtW, Eye) > FMath::Square(320.f)) continue;
+		const FVector H = HandleNow(D), To = H - Eye;
+		const float Dist = To.Size();
+		// within 1.8 m of your eyes, ahead of you, and the nearest to where you look (a drawer above a door: the one you look at)
+		if (Dist > 180.f || FMath::Abs(To.Z) > 190.f || (Dist > 40.f && FVector::DotProduct(To.GetSafeNormal2D(), Look2) < 0.6f)) continue;
+		const float Miss = (1.f - FVector::DotProduct(To.GetSafeNormal(), Look)) * 400.f + Dist * 0.25f;
+		if (Miss < BestD) { BestD = Miss; Best = i; }
+	}
+	return Best;
+}
+
+static FString FurnWhat(const FString& Id)
+{
+	FString Last; Id.Split(TEXT("/"), nullptr, &Last, ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+	if (Id.Contains(TEXT("/LOCKER-"))) return TEXT("locker");
+	if (Last.StartsWith(TEXT("DRAWER-"))) return TEXT("drawer");
+	if (Last.StartsWith(TEXT("LIFT-")) || Last.StartsWith(TEXT("DROP-"))) return TEXT("flap");
+	if (Last == TEXT("GLOW")) return TEXT("switch");
+	if (Last.StartsWith(TEXT("CURTAIN-"))) return TEXT("curtain");
+	if (Last == TEXT("BACK")) return TEXT("recline");
+	if (Last == TEXT("BUTTON")) return TEXT("coffee");
+	return TEXT("door");
+}
+
+FString ABabylonModel::LockerOwner(const UObject* Ctx, const FString& LockerId)
+{
+	if (const UADPSim* Sim = UADPSim::Get(Ctx))
+		for (const FADPPerson& P : Sim->World.People) if (P.Locker == LockerId) return P.Name.IsEmpty() ? P.Id : P.Name;
+	return FString();
+}
+
+bool ABabylonModel::UseNear(const FVector& Eye, const FVector& Facing, FString& What, bool& bIsOpen, UPrimitiveComponent** Mesh, int32* Item)
+{
+	float Best = 1e9f; const ABabylonModel* BM = nullptr; int32 Bi = -1;
+	for (const TWeakObjectPtr<ABabylonModel>& W : AllModels)
+		if (const ABabylonModel* M = W.Get()) { const int32 i = M->FindFurn(Eye, Facing, Best); if (i >= 0) { BM = M; Bi = i; } }
+	if (!BM) return false;
+	const FDoor& D = BM->Doors[Bi];
+	What = FurnWhat(D.Id); bIsOpen = D.bOpen;
+	if (Mesh && D.Parts.Num() && D.Parts[0].Inst.Num()) { *Mesh = D.Parts[0].Inst[0].K; if (Item) *Item = D.Parts[0].Inst[0].I; }
+	return true;
+}
+
 bool ABabylonModel::UseDoor(const APawn* Me)
 {
 	if (!Me) return false;
+	UseNote.Reset();
 	const FVector Feet = Me->GetActorLocation() - FVector(0, 0, Me->GetSimpleCollisionHalfHeight());
 	const FVector Facing = Me->GetControlRotation().Vector();
+	// the crew section's furniture first, by where you look (to-do 406 C5) - the same doors the staff open by hand (FurnDoor*)
+	{
+		float Best = 1e9f; ABabylonModel* BM = nullptr; int32 Bi = -1;
+		for (const TWeakObjectPtr<ABabylonModel>& W : AllModels)
+			if (ABabylonModel* M = W.Get()) { const int32 i = M->FindFurn(Me->GetPawnViewLocation(), Facing, Best); if (i >= 0) { BM = M; Bi = i; } }
+		if (BM)
+		{
+			FDoor& D = BM->Doors[Bi];
+			// a locker: yours, or a free one (the first free one you open is yours from then on); someone else's stays locked
+			// (the manager's key, ADP.MasterKey 1, opens them all)
+			if (D.Id.Contains(TEXT("/LOCKER-")) && !D.bOpen)
+			{
+				const FString Lk = D.Id.EndsWith(TEXT("/DOOR")) ? D.Id.LeftChop(5) : D.Id;
+				const FString Who = LockerOwner(Me, Lk);
+				if (!Who.IsEmpty() && Lk != PlayerLocker && CVarMasterKey.GetValueOnGameThread() == 0)
+				{
+					UseNote = FString::Printf(TEXT("Locked - %s's locker"), *Who);
+					ADP_LOG(TEXT("Locker %s: locked for you (it is %s's)"), *Lk, *Who);
+					return true;
+				}
+				if (Who.IsEmpty() && PlayerLocker.IsEmpty()) { PlayerLocker = Lk; UseNote = TEXT("This locker is yours now"); }
+			}
+			D.bOpen = !D.bOpen; D.Away = 0.f;
+			ADP_LOG(TEXT("Crew section: %s %s (E / X)"), *D.Id, D.bOpen ? TEXT("opened / on") : TEXT("closed / off"));
+			return true;
+		}
+	}
 	for (const TWeakObjectPtr<ABabylonModel>& W : AllModels)
 		if (ABabylonModel* M = W.Get())
 		{

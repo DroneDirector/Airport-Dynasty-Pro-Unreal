@@ -2236,7 +2236,7 @@ void AADPHUD::Interact()
 			if (J != INDEX_NONE) { OpenHmi(J); return; }
 		}
 	// a hinged door you face: open or close it (only sliding doors open by themselves - owner's door rule, to-do 20)
-	if (!PC->IsInputKeyDown(EKeys::LeftMouseButton) && ABabylonModel::UseDoor(GetOwningPawn())) return;
+	if (!PC->IsInputKeyDown(EKeys::LeftMouseButton) && ABabylonModel::UseDoor(GetOwningPawn())) { if (!ABabylonModel::UseNote.IsEmpty()) Hint(ABabylonModel::UseNote); return; }
 	// a roller door you face (the baggage block's, ramp services 13's): up or down
 	if (!PC->IsInputKeyDown(EKeys::LeftMouseButton) && ARollerDoor::UseDoor(GetOwningPawn())) return;
 	// a jetway's service door you face (it rides with the jetway: the jetways swing it)
@@ -2461,7 +2461,7 @@ void AADPHUD::RefreshControls()
 		// the wash hose: in your hand, or by its hook
 		if ((bHoseHeld || bNearHose) && !Drone.IsValid()) for (const ADPInput::FAction& A : ADPInput::HoseActions(bHoseHeld, bNearHose)) ButtonsList->AddSlot().AutoHeight()[Row(A, false)];
 		if ((bSeated || (bNearSeat && !bHoseHeld)) && !Drone.IsValid()) ButtonsList->AddSlot().AutoHeight()[Row(ADPInput::SeatAction(bSeated), false)];
-		if (bNearDoor && !Drone.IsValid()) ButtonsList->AddSlot().AutoHeight()[Row(ADPInput::DoorAction(bDoorOpen), false)];
+		if (bNearDoor && !Drone.IsValid()) ButtonsList->AddSlot().AutoHeight()[Row(DoorWhat.IsEmpty() ? ADPInput::DoorAction(bDoorOpen) : ADPInput::UseAction(DoorWhat, bDoorOpen), false)];
 	}
 	if (SettingsControls.IsValid())
 	{
@@ -2653,11 +2653,13 @@ void AADPHUD::Tick(float Dt)
 		const bool bSat = ASeats::IsSitting(), bBySeat = !bSat && Me && !Drone.IsValid() && ASeats::NearSeat(Me->GetActorLocation());
 		if (bSat != bSeated || bBySeat != bNearSeat) { bSeated = bSat; bNearSeat = bBySeat; RefreshControls(); }
 		bool bDOpen = false;
-		bool bByDoor = Me && !Drone.IsValid() && !bSat && !bHeld && ABabylonModel::DoorNear(Me->GetActorLocation() - FVector(0, 0, Me->GetSimpleCollisionHalfHeight()), Me->GetControlRotation().Vector(), bDOpen);
+		FString What;
+		bool bByDoor = Me && !Drone.IsValid() && !bSat && !bHeld && ABabylonModel::UseNear(Me->GetPawnViewLocation(), Me->GetControlRotation().Vector(), What, bDOpen);
+		if (!bByDoor) bByDoor = Me && !Drone.IsValid() && !bSat && !bHeld && ABabylonModel::DoorNear(Me->GetActorLocation() - FVector(0, 0, Me->GetSimpleCollisionHalfHeight()), Me->GetControlRotation().Vector(), bDOpen);
 		if (!bByDoor && Me && !Drone.IsValid() && !bSat && !bHeld)
 			if (AJetwayRigs* JRs = AJetwayRigs::Get(GetWorld())) bByDoor = JRs->ServiceDoorNear(Me->GetActorLocation() - FVector(0, 0, Me->GetSimpleCollisionHalfHeight()), Me->GetControlRotation().Vector(), bDOpen);
 		if (!bByDoor && Me && !Drone.IsValid() && !bSat && !bHeld) bByDoor = ARollerDoor::DoorNear(GetWorld(), Me->GetActorLocation() - FVector(0, 0, Me->GetSimpleCollisionHalfHeight()), Me->GetControlRotation().Vector(), bDOpen);
-		if (bByDoor != bNearDoor || (bByDoor && bDOpen != bDoorOpen)) { bNearDoor = bByDoor; bDoorOpen = bDOpen; RefreshControls(); }
+		if (bByDoor != bNearDoor || (bByDoor && (bDOpen != bDoorOpen || What != DoorWhat))) { bNearDoor = bByDoor; bDoorOpen = bDOpen; DoorWhat = What; RefreshControls(); }
 	}
 	// the stage's transition over: the creator's panel on the free side
 	if (bWhoAreYou && !bWhoAreYouCreator && ADPCharacterCreate::Done() && Browser.IsValid())

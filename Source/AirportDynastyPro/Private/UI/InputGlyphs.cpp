@@ -57,6 +57,23 @@ namespace ADPInput
 		return bOpen ? Close : Open;
 	}
 
+	const FAction& UseAction(const FString& What, bool bOpen)
+	{
+		// (the same key as the doors - E / X - with the words for what it does)
+		static TMap<FString, FAction> Made;
+		const FString Key = What + (bOpen ? TEXT("1") : TEXT("0"));
+		if (const FAction* A = Made.Find(Key)) return *A;
+		const TCHAR* L = bOpen ? TEXT("Close the door") : TEXT("Open the door");
+		if (What == TEXT("locker")) L = bOpen ? TEXT("Close the locker") : TEXT("Open the locker");
+		else if (What == TEXT("drawer")) L = bOpen ? TEXT("Close the drawer") : TEXT("Open the drawer");
+		else if (What == TEXT("flap")) L = bOpen ? TEXT("Close it") : TEXT("Open it");
+		else if (What == TEXT("switch")) L = bOpen ? TEXT("Switch off") : TEXT("Switch on");
+		else if (What == TEXT("curtain")) L = bOpen ? TEXT("Open the curtain") : TEXT("Draw the curtain");
+		else if (What == TEXT("recline")) L = bOpen ? TEXT("Sit it up") : TEXT("Recline it");
+		else if (What == TEXT("coffee")) L = bOpen ? TEXT("Pouring...") : TEXT("Make a coffee");
+		return Made.Add(Key, FAction{L, EKeys::E, TEXT("E"), EKeys::Gamepad_FaceButton_Left, TEXT("X"), TEXT("Square"), TEXT("X")});
+	}
+
 	const FAction& PanelAction()
 	{
 		static const FAction A = {TEXT("Use the door panel"), EKeys::E, TEXT("E"), EKeys::Gamepad_FaceButton_Left, TEXT("X"), TEXT("Square"), TEXT("X")};

@@ -293,6 +293,7 @@ public:
 	/** A seat within reach, or sitting on one (Seats.h). */
 	bool bNearSeat = false, bSeated = false;
 	bool bNearDoor = false, bDoorOpen = false;
+	FString DoorWhat;   // (to-do 406 C5: what the thing at hand is, for the Buttons panel's words; empty: a door)
 	// the new career's loading screen: what Unreal itself loads, with its real progress (UI/NewGameLoad.cpp, to-do 32h)
 	void StartUnrealLoad();
 	void TickUnrealLoad(float Dt);
