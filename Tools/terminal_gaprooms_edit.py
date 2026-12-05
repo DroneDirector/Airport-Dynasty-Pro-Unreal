@@ -18,6 +18,14 @@ def _gap_lamp_ok(name, x, z):
 for _g, (_x0, _x1) in GAPG.GAPS.items():
     add('F1', 'F1-GAP-%s/SOLID' % _g, 'gap_%s_solid' % _g.lower())
     add('F1', 'F1-GAP-%s/GLASS' % _g, 'gap_%s_glass' % _g.lower())
+    # step B1: the spiral stair (one piece, instanced, origin = the stairwell's centre) and the lift core
+    #   (Art/TerminalAnnex/make_gap_stairs.py; the cars + sliding doors are ATerminalLift's, spawned in ADPGameMode)
+    _c = [h for h in GAPG.holes(_g) if h[0] == 'circle'][0]
+    for _part in ('SOLID', 'GLASS'):
+        add('F1', 'F1-GAP-%s/STAIR-%s' % (_g, _part), 'gap_spiral_%s' % _part.lower())
+        N[-1]['translation'] = [-_c[1], 0.0, _c[2]]
+    add('F1', 'F1-GAP-%s/LIFTS' % _g, 'gap_lifts_side' if _g == 'N7' else 'gap_lifts_pair')
+    N[-1]['translation'] = [-_x1, 0.0, GAPG.ZB]
     _xs = [_x0 + (_x1 - _x0) * (k + 0.5) / 3 for k in range(3)]
     for _fl, _y, _zs in (('F1', 5.33, (70.5, 74.0, 77.55)), ('F2', 11.33, (70.5, 74.5, 78.3, 81.3))):
         _k = 0

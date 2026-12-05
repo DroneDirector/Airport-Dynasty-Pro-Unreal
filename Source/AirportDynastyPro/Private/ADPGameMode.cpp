@@ -195,6 +195,19 @@ void AADPGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 						if (ATerminalLift* La = W->SpawnActor<ATerminalLift>(FVector::ZeroVector, FRotator::ZeroRotator, Sp)) La->Build(-71.0f, -68.6f, 49.6f, 51.8f, 50.15f, 51.35f);
 						// the staff lift up to the offices (TerminalLift.h): its car in the shaft in the staff entrance hall
 						if (ATerminalLift* Lf = W->SpawnActor<ATerminalLift>(FVector::ZeroVector, FRotator::ZeroRotator, Sp)) Lf->Build(152.6f, 155.6f, 47.8f, 51.2f, 48.9f, 50.1f);
+						// the gap rooms' lifts (to-do 405 B1): two per room in the shafts of Art/TerminalAnnex/make_gap_stairs.py -
+						// N1-N5 side by side at the corridor wall's east corner, doors to the room (north); N7 along its east wall,
+						// doors to the stair (west). Same lift as the staff lift, turned and placed (ATerminalLift::Place).
+						{
+							const float GapX1[5] = {-153.23f, -72.68f, 7.87f, 88.42f, 168.97f};
+							auto GapLift = [&](float X, float Z, float Yaw, float D)
+							{
+								if (ATerminalLift* G = W->SpawnActor<ATerminalLift>(FVector::ZeroVector, FRotator::ZeroRotator, Sp))
+								{ G->Place(X, Z, Yaw, 0.022f, 6.01f); G->Build(-D / 2.f + 0.305f, D / 2.f - 0.16f, -1.14f, 1.14f, -0.5f, 0.5f); }
+							};
+							for (float X1 : GapX1) { GapLift(X1 - 4.3f, 69.8f, 90.f, 2.8f); GapLift(X1 - 1.5f, 69.8f, 90.f, 2.8f); }
+							GapLift(335.12f - 1.5f, 69.7f, 0.f, 2.6f); GapLift(335.12f - 1.5f, 72.5f, 0.f, 2.6f);
+						}
 						// the roller doors (owner 2026-11-21, Departure-Baggage-v2): the departure baggage block's 8 m door onto the
 						// baggage hall, and ramp services 13's two 4 m doors (the departures vehicle passage) - RollerDoor.h
 						if (!FParse::Param(FCommandLine::Get(), TEXT("NoRollerDoors")))
