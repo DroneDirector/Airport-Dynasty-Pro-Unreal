@@ -122,6 +122,15 @@ against the collar in side view (not checked in game). Nothing run in the game.
   C8 showers/WC/benches), right before the first game test: `bash Tools/walkmap_gapfix_chain.sh` steps 4+ (BAKE=1), i.e.
   Tools/bake_paxnav.sh chablais + -UIMapTrace + Tools/check_walkmap.py. Until then busGateNavReady stays false.
 
+## 397 step B / 398: owner details 12-05 (part of the list, not new)
+- Order at a belly landing: fire trucks arrive and FOAM the aircraft (engines, belly, any fuel) to protect people and
+  aircraft -> captain + fire chief agree -> evacuation: the doors open and the escape SLIDES inflate and come down ->
+  passengers slide down and RUN AWAY from the aircraft toward the terminal, but stop at an assembly point well short of
+  it (crew/firefighters wave them there, upwind, ~100 m+) -> APRON BUS(es) drive up to them, everyone gets in (crew
+  counts heads) -> the bus drives to a GROUND GATE, passengers walk in through the terminal and leave.
+- Real-world note told to him: with fire the evacuation does NOT wait for foam (slides at once, foam at the same time);
+  the foam-first order is the no-fire case, which is always ours (good outcome). Bags stay on board.
+
 ## After the list (owner wishes held until the to-do list is done)
 - 12-05: after a belly landing, mechanics REPAINT the scraped sections (only where paint came off: the scrape state is
   kept on the aircraft by 397's BellyLanding code). The player can do it too as "mechanic for a day", like the other jobs.
