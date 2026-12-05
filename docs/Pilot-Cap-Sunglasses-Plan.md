@@ -43,3 +43,14 @@ Time (AI time, from comparable jobs):
 
 ## Questions
 Answered by the owner 12-04 (above).
+
+## Status 12-05 (code side, PaxProps.cpp)
+- D/E/F written in `APaxProps` (not a new component): `PilotHeadwear` (People.cpp, beside `UADPPilotKit::Wear`) and
+  `PilotStep`. One reversible clock per part: fade in the hand 0.35 s, right hand up by `SetReach` 0.6 s, onto the head
+  0.15 s, hand down 0.4 s; off runs the same backward. Day roll seeded by first name + MH name + game date.
+- Seats: `Data/pilot-headwear.json` from `Tools/pilot_headwear_json.py` (16 sunglasses seats from fit.json; cap
+  seats only once `Art/PilotCap/fit.json` exists with `pass` entries).
+- Still missing (logged once in game, nothing worn): A (import to `/Game/People/PilotKit/SM_Sunglasses`, `SM_PilotCap`,
+  material scalar `Fade`), B (cap fit), C (hair under the cap). The glasses are one mesh for now (temples not spread).
+- Ground crew headset uses the same moves (`DonHeadset`): round the neck away from aircraft, onto the ears by hand in a
+  stand's safety area (7.5 m round a bound A320, 25 m with an engine or the APU running), back down on leaving.

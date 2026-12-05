@@ -1311,3 +1311,12 @@ Not built yet: reversing into the bays, the crew getting out again, hired fire p
 - Fallbacks (ADP_WARN): crew not back 45 min before -> standby crew from the entrance; missing ones appear at the gate; lounge full -> home.
 - Left: no sitting in the lounge (no staff sitting API: they stand); no walk to remote stands (no-jetway legs flown unseen);
   pilot/cabin civilian copies MH_040..075_civ: Tools/flightcrew_civ_chain.sh (queued). Compile: Tools/dutyday_build_pending.sh.
+
+## Headset on/off by hand + pilot sunglasses/cap (stop-note 6, to-do 403, 2026-12-05, compile pending, NOT run)
+- `APaxProps::DonHeadset` (PaxProps.cpp): apron crew wear the headset round the neck; stepping into a stand's safety
+  area (7.5 m round any bound A320, 25 m if an engine or the APU runs; 2 m hysteresis) the right hand goes to the cup
+  (`UPaxAnimInstance::SetReach`) and carries it neck -> ears; leaving, the same backward. Not while riding a vehicle.
+  `APaxProps::HeadsetOnEars(Worker)` for checks. Safety areas from `ADPA320::Models` (A320Parts.h) twice a second.
+- Pilots: `APaxProps::PilotHeadwear` / `PilotStep` - see docs/Pilot-Cap-Sunglasses-Plan.md "Status 12-05".
+- Game run must prove: hand meets the cup, neck place looks right (neck_01 + 5 cm front, band 110 deg back), no clash
+  with badge-gate / door reaches.

@@ -155,6 +155,12 @@ namespace ADPA320
 		return -1.f;
 	}
 
+	void Models(TArray<ABabylonModel*>& Out)
+	{
+		Out.Reset();
+		for (const auto& It : PartsData::States) if (ABabylonModel* M = It.Key.Get()) Out.Add(M);
+	}
+
 	void Hold(const FString& Reg, EPart P, bool bOn)
 	{
 		const FString Key = FString::Printf(TEXT("%s/%d"), *Reg, int32(P));

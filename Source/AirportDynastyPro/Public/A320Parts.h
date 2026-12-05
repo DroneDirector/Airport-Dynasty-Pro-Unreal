@@ -23,6 +23,8 @@ namespace ADPA320
 	AIRPORTDYNASTYPRO_API float Now(ABabylonModel* M, EPart P);
 	/** The same for the A320 tagged SIM/<Reg>; -1 when there is none. */
 	AIRPORTDYNASTYPRO_API float NowFor(const FString& Reg, EPart P);
+	/** Every A320 bound now (parked and moving; the apron crew's headset check, PaxProps). */
+	AIRPORTDYNASTYPRO_API void Models(TArray<ABabylonModel*>& Out);
 	/** Keeps a door open for a vehicle at it (the ambulift at R1) until released, whatever the turnaround says. */
 	AIRPORTDYNASTYPRO_API void Hold(const FString& Reg, EPart P, bool bOn);
 }

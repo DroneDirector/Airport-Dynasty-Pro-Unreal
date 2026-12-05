@@ -29,6 +29,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "PaxNav.h"
 #include "PilotKit.h"
+#include "PaxProps.h"
 #include "Site.h"
 #include "StaffPeople.h"
 #include "Sim/ADPCrew.h"
@@ -307,6 +308,7 @@ void AADPPeople::AddPerson(AActor* A)
 		}
 		ADPLayers::Add(A, W.Body, W.Name);
 		if (W.Role == TEXT("pilot") && W.Body && UADPPilotKit::Wear(A, W.Body, W.Name)) UADPPilotKit::ShowName(A, W.First);   // (epaulettes, wings, badge with their name, ID card: PilotKit.h)
+		if (W.Role == TEXT("pilot") && W.Body) APaxProps::PilotHeadwear(A, W.Body, W.Name, W.First + TEXT(" / ") + W.Name);   // (sunglasses and the day's cap, on and off by hand: to-do 403)
 		People.Add(W);
 		ADP_LOG(TEXT("People: %s (%s, %s, %d) - open %.2f, temper %.2f, chat %.2f"), *W.First, *W.Role, W.bFemale ? TEXT("woman") : TEXT("man"), W.Age, W.Open, W.Temper, W.Chat);
 	}

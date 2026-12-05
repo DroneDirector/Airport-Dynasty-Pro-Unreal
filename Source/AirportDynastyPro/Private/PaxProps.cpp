@@ -1,6 +1,16 @@
 // What the passengers carry: the owner's phone and tablet as hand props, one instanced list per device part for the
 // whole crowd (PaxProps.h).
 #include "PaxProps.h"
+#include "A320Parts.h"
+#include "A320Sound.h"
+#include "GlassRain.h"
+#include "SunClock.h"
+#include "Components/StaticMeshComponent.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 #include "ADPLog.h"
 #include "BabylonModel.h"
 #include "PaxAnimInstance.h"
@@ -284,6 +294,31 @@ void APaxProps::Tick(float Dt)
 	const FTransform None = PaxPropsNone;
 	if (!PeopleW.IsValid()) PeopleW = AADPPeople::Get(GetWorld());
 	AADPPeople* People = PeopleW.Get();
+	// (the stands' safety areas: every A320 bound now, its footprint and whether an engine or the APU runs - twice a second)
+	AreaClock -= Dt;
+	if (AreaClock <= 0.f)
+	{
+		ADP_PERF_SCOPE("PaxProps safety areas", 1.0);
+		AreaClock = 0.5f;
+		TArray<ABabylonModel*> Ms; ADPA320::Models(Ms);
+		Areas.Reset();
+		for (ABabylonModel* M : Ms)
+		{
+			if (!M || M->IsHidden()) continue;
+			FVector O, E; M->GetActorBounds(true, O, E);
+			FArea Ar;
+			// (an A320 is 37.6 x 35.8 m; bounds far past that are something else riding on the actor - its middle and a fixed size then)
+			if (E.X > 3000.0 || E.Y > 3000.0 || E.X < 500.0 || E.Y < 500.0)
+			{
+				static int32 Told = 0;
+				if (Told++ < 3) ADP_WARN(TEXT("PaxProps: %s's bounds are %.0f x %.0f m - the safety area uses a 40 m square round its middle"), *M->GetName(), E.X / 50.0, E.Y / 50.0);
+				E = FVector(2000.0, 2000.0, E.Z);
+			}
+			Ar.Box = FBox2D(FVector2D(O.X - E.X, O.Y - E.Y), FVector2D(O.X + E.X, O.Y + E.Y));
+			Ar.bHot = ADPA320Snd::FanN1(M, 0) > 3.f || ADPA320Snd::FanN1(M, 1) > 3.f || ADPA320::Now(M, ADPA320::Apu) > 0.5f;
+			Areas.Add(Ar);
+		}
+	}
 	for (int32 i = 0; i < Who.Num(); ++i)
 	{
 		FWho& W = Who[i];
@@ -302,9 +337,11 @@ void APaxProps::Tick(float Dt)
 		{
 			ADP_PERF_SCOPE("PaxProps headsets", 1.0);
 			const AActor* Ac = W.A.Get(); const USkeletalMeshComponent* B = W.Body.Get();
-			PutHeadset(W, W.HsSlot != INDEX_NONE && B && B->IsVisible() && !Ac->IsHidden());
+			if (W.HsSlot != INDEX_NONE && B && B->IsVisible() && !Ac->IsHidden()) DonHeadset(W, Dt);
+			else PutHeadset(W, false);
 			continue;
 		}
+		if (W.bPilot) { ADP_PERF_SCOPE("PaxProps pilot headwear", 1.0); PilotStep(W, Dt); }
 		// (the idle movements' own phone / tablet check - UPaxAnimInstance's, or the seated one in AADPPeople - shows the
 		//  owner's device in the hands too, never empty hands)
 		bool bAuto[2] = {false, false};
@@ -495,7 +532,7 @@ bool APaxProps::FitHead(FWho& W)
 	return true;
 }
 
-void APaxProps::PutHeadset(const FWho& W, bool bShow)
+void APaxProps::PutHeadset(const FWho& W, bool bShow, float Up01, FVector* OutCup, FVector* OutIn, FVector* OutUp)
 {
 	const FKit& K = Kits[KHeadset];
 	if (W.HsSlot == INDEX_NONE || !K.bOk) return;
@@ -506,8 +543,38 @@ void APaxProps::PutHeadset(const FWho& W, bool bShow)
 	const FVector Up = Hd.TransformVectorNoScale(W.HsUp).GetSafeNormal();
 	const FVector Fwd = FVector::VectorPlaneProject(Hd.TransformVectorNoScale(W.HsFwd), Up).GetSafeNormal();
 	if (Up.IsNearlyZero() || Fwd.IsNearlyZero()) { PutSlot(KHeadset, W.HsSlot, PaxPropsNone); return; }
-	const FQuat Q = FRotationMatrix::MakeFromXZ(Fwd, Up).ToQuat() * FRotationMatrix::MakeFromXZ(HsFrontK, HsUpK).ToQuat().Inverse();
-	const FTransform At(Q, Hd.TransformPosition(W.HsEar) + Up * W.HsRise - Q.RotateVector(HsO));
+	const FQuat KitQ = FRotationMatrix::MakeFromXZ(HsFrontK, HsUpK).ToQuat().Inverse();
+	FQuat Q = FRotationMatrix::MakeFromXZ(Fwd, Up).ToQuat() * KitQ;
+	FVector Mid = Hd.TransformPosition(W.HsEar) + Up * W.HsRise;   // (where the cups' midpoint goes)
+	if (Up01 < 1.f)
+	{
+		// round the neck (owner 12-04): the band behind the nape, the cups either side of the throat, the boom turned up -
+		// the head's frame turned 110 degrees back about the ear line, on the body's up (a nod does not swing it)
+		const FVector BUp = B->GetComponentTransform().TransformVectorNoScale(FVector::UpVector).GetSafeNormal();
+		const FVector FH = FVector::VectorPlaneProject(Fwd, BUp).GetSafeNormal();
+		const int32 Nb = B->GetBoneIndex(TEXT("neck_01"));
+		if (!FH.IsNearlyZero() && Nb != INDEX_NONE)
+		{
+			const float C = FMath::Cos(FMath::DegreesToRadians(110.f)), Sn = FMath::Sin(FMath::DegreesToRadians(110.f));
+			const FVector NUp = BUp * C - FH * Sn, NFwd = FH * C + BUp * Sn;
+			const FQuat QN = FRotationMatrix::MakeFromXZ(NFwd, NUp).ToQuat() * KitQ;
+			const FVector MidN = B->GetBoneLocation(TEXT("neck_01")) + FH * 5.f - BUp * 1.f;
+			const float E = FMath::SmoothStep(0.f, 1.f, FMath::Clamp(Up01, 0.f, 1.f));
+			Q = FQuat::Slerp(QN, Q, E).GetNormalized();
+			Mid = FMath::Lerp(MidN, Mid, E);
+		}
+		else
+		{
+			static bool bTold = false;
+			if (!bTold) { bTold = true; ADP_WARN(TEXT("PaxProps: %s has no neck_01 bone - the headset stays on the ears (no neck place)"), W.A.IsValid() ? *W.A->GetName() : TEXT("?")); }
+		}
+	}
+	const FTransform At(Q, Mid - Q.RotateVector(HsO));
+	// (the right ear's cup: bHsTrue puts the boom on the left, so the other cup; its outer face for the palm)
+	const float Side = bHsTrue ? -1.f : 1.f;
+	if (OutCup) *OutCup = At.TransformPosition(HsO + HsBoomK * Side * (PaxPropsInternal::HsCupSpan * 0.5f * HsScaleK + W.HsDx + 3.5f));
+	if (OutIn) *OutIn = At.TransformVectorNoScale(HsBoomK * -Side).GetSafeNormal();
+	if (OutUp) *OutUp = At.TransformVectorNoScale(HsUpK).GetSafeNormal();
 	for (const FPart& P : K.Parts)
 	{
 		FTransform Rel = P.Rel;
@@ -522,5 +589,241 @@ void APaxProps::PutHeadset(const FWho& W, bool bShow)
 		}
 		P.List->UpdateInstanceTransform(W.HsSlot, Rel * At, true, false, true);
 		Dirty.Add(P.List.Get());
+	}
+}
+
+// ------------------------------------------------------------------ on and off by hand (owner 12-04: to-do 403, stop-note 6)
+// One reversible clock per part: forward puts it on, backward takes it off, so a change of mind half-way runs the same
+// moves back. The hand is the passengers' and doors' two-bone reach (UPaxAnimInstance::SetReach), eased in and out.
+
+namespace PaxDon
+{
+	constexpr float HeadsetEnd = 1.35f;   // 0..0.35 the hand to the cup, ..0.95 neck -> ears, ..1.35 the hand back down
+	constexpr float PilotEnd = 1.5f;      // 0..0.35 fades in in the hand, ..0.95 the hand up, ..1.1 onto the head, ..1.5 the hand down
+	constexpr float EraM = 750.f;         // the stand's safety area round a parked aircraft (cm)
+	constexpr float HotM = 2500.f;        // round one with an engine or the APU running
+	float Ease01(float X) { return FMath::SmoothStep(0.f, 1.f, FMath::Clamp(X, 0.f, 1.f)); }
+	float HeadsetHand(float U) { return U < 0.35f ? Ease01(U / 0.35f) : U < 0.95f ? 1.f : 1.f - Ease01((U - 0.95f) / 0.4f); }
+	float PilotHand(float U) { return U < 0.35f ? 0.f : U < 0.95f ? Ease01((U - 0.35f) / 0.6f) : U < 1.1f ? 1.f : 1.f - Ease01((U - 1.1f) / 0.4f); }
+	float PilotSeat(float U) { return U < 0.95f ? 0.f : Ease01((U - 0.95f) / 0.15f); }
+	UPaxAnimInstance* HandsOf(USkeletalMeshComponent* B)
+	{
+		if (!B) return nullptr;
+		UPaxAnimInstance* A = Cast<UPaxAnimInstance>(B->GetAnimInstance());
+		if (!A && !B->IsRunningParallelEvaluation() && !B->IsPostEvaluatingAnimation()) A = UPaxAnimInstance::Install(B);
+		return A;
+	}
+	bool InArea(const TArray<FBox2D>& Boxes, const FVector& At, float Margin)
+	{
+		for (const FBox2D& Bx : Boxes) if (Bx.ExpandBy(FVector2D(Margin, Margin)).IsInside(FVector2D(At.X, At.Y))) return true;
+		return false;
+	}
+}
+
+bool APaxProps::HeadsetOnEars(const AActor* Worker)
+{
+	const APaxProps* M = Worker ? Find(Worker->GetWorld()) : nullptr;
+	const int32* Ix = M ? M->ByActor.Find(Worker) : nullptr;
+	return Ix && M->Who.IsValidIndex(*Ix) && M->Who[*Ix].bHeadset && M->Who[*Ix].HsU >= PaxDon::HeadsetEnd - KINDA_SMALL_NUMBER;
+}
+
+void APaxProps::DonHeadset(FWho& W, float Dt)
+{
+	AActor* A = W.A.Get(); USkeletalMeshComponent* B = W.Body.Get();
+	if (!A || !B) return;
+	// where they are, twice a second: in a stand's safety area (wider round running engines or the APU, 2 m to spare
+	// before it counts as left), outdoors, or inside the terminal
+	// (riding in or on a vehicle: the hands are on its controls - it changes once they are out, never while driving)
+	W.HsCheck -= Dt;
+	if (W.HsCheck <= 0.f && !A->GetAttachParentActor())
+	{
+		W.HsCheck = 0.4f + 0.1f * FMath::FRand();
+		const FVector P = A->GetActorLocation();
+		bool bIn = false, bHot = false;
+		for (const FArea& Ar : Areas)
+		{
+			const float Mg = (Ar.bHot ? PaxDon::HotM : PaxDon::EraM) + (W.bHsArea ? 200.f : 0.f);
+			if (Ar.Box.ExpandBy(FVector2D(Mg, Mg)).IsInside(FVector2D(P.X, P.Y))) { bIn = true; bHot |= Ar.bHot; }
+		}
+		// owner 12-05: on the ears all the time at work outdoors; round the neck only inside the terminal (a roof over the
+		// head, one ray up as the pilots' sunglasses use). The safety area always wins (under a wing or the jetway: on).
+		// Indoors must hold for 3 checks (~1.3 s) so a doorway or a canopy passed under doesn't flick it off and on.
+		const FVector Hd = B->GetBoneLocation(TEXT("head"));
+		const bool bRoof = !bIn && UGlassRain::Roofed(GetWorld(), Hd.IsZero() ? P + FVector(0, 0, 160.f) : Hd, A);
+		W.HsSame = bRoof ? uint8(FMath::Min<int32>(W.HsSame + 1, 9)) : 0;
+		const bool bWant = !(bRoof && W.HsSame >= 3);
+		if (bIn != W.bHsArea || bHot != W.bHsHot || bWant != W.bHsWant)
+			ADP_LOG(TEXT("PaxProps: %s %s%s - headset %s"), *A->GetName(), bIn ? TEXT("in a stand's safety area") : bWant ? TEXT("outdoors at work") : TEXT("inside the terminal"),
+				bHot ? TEXT(" (engine or APU running)") : TEXT(""), bWant ? TEXT("on the ears") : TEXT("down round the neck"));
+		W.bHsArea = bIn; W.bHsHot = bHot; W.bHsWant = bWant;
+	}
+	const float Was = W.HsU;
+	W.HsU = FMath::Clamp(W.HsU + (W.bHsWant ? Dt : -Dt), 0.f, PaxDon::HeadsetEnd);
+	if (Was != W.HsU && (W.HsU == 0.f || W.HsU == PaxDon::HeadsetEnd))
+		ADP_LOG(TEXT("PaxProps: %s's headset is %s"), *A->GetName(), W.HsU > 0.f ? TEXT("on the ears") : TEXT("round the neck"));
+	FVector Cup, In, Up;
+	PutHeadset(W, true, PaxDon::Ease01((W.HsU - 0.35f) / 0.6f), &Cup, &In, &Up);
+	// the right hand on the cup's outer face while it moves (palm in toward the head, the fingers along the band)
+	const float Hw = W.HsU > 0.f && W.HsU < PaxDon::HeadsetEnd ? PaxDon::HeadsetHand(W.HsU) : 0.f;
+	if (Hw > 0.f || W.bHsReach)
+	{
+		if (UPaxAnimInstance* An = PaxDon::HandsOf(B)) An->SetReach(1, Cup, In, Up, 0.35f, false, Hw);
+		else if (Hw > 0.f && !W.bHsReach) ADP_WARN(TEXT("PaxProps: %s has no hand IK (anim %s) - the headset moves without the hand"), *A->GetName(), B->GetAnimInstance() ? *B->GetAnimInstance()->GetClass()->GetName() : TEXT("none"));
+		W.bHsReach = Hw > 0.f;
+	}
+}
+
+// ------------------------------------------------------------------ the pilots' sunglasses and cap (to-do 403)
+
+namespace PaxDon
+{
+	struct FSeats { bool bRead = false; FVector Axes = FVector(1.0); TMap<FString, FTransform> Glasses, Cap; };
+	FSeats& Seats()
+	{
+		static FSeats S;
+		if (S.bRead) return S;
+		S.bRead = true;
+		FString Text;
+		FString Path = FPaths::ProjectContentDir() / TEXT("Data/pilot-headwear.json");
+		if (!FFileHelper::LoadFileToString(Text, *Path)) Path = FPaths::ProjectDir() / TEXT("Data/pilot-headwear.json");
+		if (Text.IsEmpty() && !FFileHelper::LoadFileToString(Text, *Path)) { ADP_WARN(TEXT("PaxProps: no %s (Tools/pilot_headwear_json.py) - pilots wear no sunglasses or cap"), *Path); return S; }
+		TSharedPtr<FJsonObject> Root;
+		if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root.IsValid()) { ADP_WARN(TEXT("PaxProps: %s unreadable"), *Path); return S; }
+		const TArray<TSharedPtr<FJsonValue>>* Ax = nullptr;
+		if (Root->TryGetArrayField(TEXT("mesh_axes"), Ax) && Ax->Num() == 3) S.Axes = FVector((*Ax)[0]->AsNumber(), (*Ax)[1]->AsNumber(), (*Ax)[2]->AsNumber());
+		auto PdRead = [&Root](const TCHAR* Kind, TMap<FString, FTransform>& Out)
+		{
+			const TSharedPtr<FJsonObject>* Ps = nullptr;
+			if (!Root->TryGetObjectField(Kind, Ps)) return;
+			for (const auto& KV : (*Ps)->Values)
+			{
+				const TSharedPtr<FJsonObject> O = KV.Value->AsObject();
+				const TArray<TSharedPtr<FJsonValue>>* L = nullptr;
+				if (!O.IsValid() || !O->TryGetArrayField(TEXT("location_cm"), L) || L->Num() < 3) { ADP_WARN(TEXT("PaxProps: pilot-headwear.json %s/%s has no location_cm"), Kind, *KV.Key); continue; }
+				double Tilt = 0.0; O->TryGetNumberField(TEXT("tilt_deg"), Tilt);
+				// (face component space: +y the face's front, +z up; the tilt turns the bottom back about x)
+				Out.Add(KV.Key, FTransform(FQuat(FVector::XAxisVector, FMath::DegreesToRadians(-float(Tilt))), FVector((*L)[0]->AsNumber(), (*L)[1]->AsNumber(), (*L)[2]->AsNumber())));
+			}
+		};
+		PdRead(TEXT("sunglasses"), S.Glasses); PdRead(TEXT("cap"), S.Cap);
+		ADP_LOG(TEXT("PaxProps: pilot headwear seats - sunglasses for %d pilots, cap for %d"), S.Glasses.Num(), S.Cap.Num());
+		return S;
+	}
+	UStaticMesh* PilotPart(const TCHAR* Path, const TCHAR* What)
+	{
+		UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, Path);
+		if (!M) ADP_WARN(TEXT("PaxProps: the pilots' %s is not imported (%s) - not worn (logged once)"), What, Path);
+		else M->AddToRoot();   // (kept for good, like the people's blend space)
+		return M;
+	}
+}
+
+void APaxProps::PilotHeadwear(AActor* Pilot, USkeletalMeshComponent* Body, const FString& Name, const FString& Whom)
+{
+	if (!Pilot || !Body) { ADP_WARN(TEXT("PaxProps: pilot headwear for %s skipped - %s"), Pilot ? *Pilot->GetName() : TEXT("nobody"), Body ? TEXT("?") : TEXT("no body")); return; }
+	APaxProps* M = Get(Pilot->GetWorld()); if (!M) { ADP_WARN(TEXT("PaxProps: no props actor - %s wears no sunglasses or cap"), *Name); return; }
+	int32 Ix;
+	if (const int32* Have = M->ByActor.Find(Pilot)) Ix = *Have;
+	else { Ix = M->FreeWho.Num() ? M->FreeWho.Pop() : M->Who.AddDefaulted(); M->Who[Ix] = FWho(); M->ByActor.Add(Pilot, Ix); }
+	FWho& W = M->Who[Ix];
+	W.A = Pilot; W.Body = Body; W.bPilot = true; W.PName = Name; W.PWho = Whom; W.PDay = -1;
+	W.PGrip = UPaxAnimInstance::GripInHand(Body, true);
+	TArray<USkeletalMeshComponent*> Sk; Pilot->GetComponents<USkeletalMeshComponent>(Sk);
+	for (USkeletalMeshComponent* S : Sk) if (S && S != Body && S->GetName().StartsWith(TEXT("Face"))) { W.Face = S; break; }
+	const USkeletalMeshComponent* Src = W.Face.IsValid() ? W.Face.Get() : Body;
+	const USkeletalMesh* Sm = Cast<USkeletalMesh>(Src->GetSkinnedAsset());
+	const int32 Hb = Sm ? Sm->GetRefSkeleton().FindBoneIndex(TEXT("head")) : INDEX_NONE;
+	if (Hb == INDEX_NONE) { ADP_WARN(TEXT("PaxProps: %s (%s) has no head bone - no sunglasses or cap"), *Name, *Pilot->GetName()); W.bPilot = false; return; }
+	const FTransform HeadRef = RefComp(Sm->GetRefSkeleton(), Hb);
+	const PaxDon::FSeats& S = PaxDon::Seats();
+	if (const FTransform* G = S.Glasses.Find(Name)) { W.GlSeat = *G * HeadRef.Inverse(); W.bGlSeat = true; }
+	else ADP_LOG(TEXT("PaxProps: %s has no sunglasses seat (not fitted) - none worn"), *Name);
+	if (const FTransform* C = S.Cap.Find(Name)) { W.CapSeat = *C * HeadRef.Inverse(); W.bCapSeat = true; }
+	else ADP_LOG(TEXT("PaxProps: %s has no cap fit yet (Art/PilotCap fit check) - no cap worn"), *Name);
+	// the parts themselves: own components on the head, hidden until a hand brings them (each fades on its own material)
+	static UStaticMesh* GlM = PaxDon::PilotPart(TEXT("/Game/People/PilotKit/SM_Sunglasses.SM_Sunglasses"), TEXT("sunglasses"));
+	static UStaticMesh* CapM = PaxDon::PilotPart(TEXT("/Game/People/PilotKit/SM_PilotCap.SM_PilotCap"), TEXT("cap"));
+	auto PdMake = [Pilot](UStaticMesh* Mesh, const TCHAR* Nm) -> UStaticMeshComponent*
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Pilot, Nm);
+		C->SetStaticMesh(Mesh); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(true);
+		C->SetUsingAbsoluteLocation(true); C->SetUsingAbsoluteRotation(true); C->SetUsingAbsoluteScale(true);
+		C->SetupAttachment(Pilot->GetRootComponent()); C->RegisterComponent(); Pilot->AddInstanceComponent(C);
+		C->SetVisibility(false);
+		return C;
+	};
+	if (GlM && W.bGlSeat && !W.GlC.IsValid()) W.GlC = PdMake(GlM, TEXT("PilotKit_Sunglasses"));
+	if (CapM && W.bCapSeat && !W.CapC.IsValid()) W.CapC = PdMake(CapM, TEXT("PilotKit_Cap"));
+	ADP_LOG(TEXT("PaxProps: %s (%s) - sunglasses %s, cap %s"), *Name, *Whom, W.GlC.IsValid() ? TEXT("ready") : TEXT("none"), W.CapC.IsValid() ? TEXT("ready") : TEXT("none"));
+}
+
+void APaxProps::PilotStep(FWho& W, float Dt)
+{
+	AActor* A = W.A.Get(); USkeletalMeshComponent* B = W.Body.Get();
+	if (!A || !B) return;
+	// the day's roll, per pilot per game day: the cap none / terminal / aircraft / both, sunglasses kept on indoors, in the cockpit
+	const int32 DayKey = ASunClock::Month * 32 + ASunClock::Day;
+	if (DayKey != W.PDay)
+	{
+		W.PDay = DayKey;
+		FRandomStream R(int32(GetTypeHash(W.PWho) ^ (uint32(DayKey) * 2654435761u)));
+		W.CapMode = uint8(R.RandRange(0, 3)); W.bShadesIn = R.FRand() < 0.25f; W.bShadesCockpit = R.FRand() < 0.4f;
+		static const TCHAR* CapName[4] = {TEXT("no cap"), TEXT("cap in the terminal and outside"), TEXT("cap in the aircraft"), TEXT("cap all day")};
+		ADP_LOG(TEXT("PaxProps: %s (%s) on %s: %s, sunglasses indoors %s, in the cockpit %s"), *W.PWho, *W.PName, *ASunClock::DateName(),
+			CapName[W.CapMode], W.bShadesIn ? TEXT("yes") : TEXT("no"), W.bShadesCockpit ? TEXT("yes") : TEXT("no"));
+	}
+	if (!W.GlC.IsValid() && !W.CapC.IsValid()) return;
+	// where they are, about every 0.75 s: outside (no roof over the head: one ray up), in an aircraft, or indoors / under the jetway roof
+	W.PCheck -= Dt;
+	if (W.PCheck <= 0.f && !W.bWant[0] && !W.bWant[1])
+	{
+		W.PCheck = 0.6f + 0.3f * FMath::FRand();
+		const FVector Hd = B->GetBoneLocation(TEXT("head"));
+		const bool bOut = !UGlassRain::Roofed(GetWorld(), Hd, A);
+		TArray<FBox2D> Boxes; for (const FArea& Ar : Areas) Boxes.Add(Ar.Box);
+		const bool bPlane = !bOut && PaxDon::InArea(Boxes, Hd, 0.f) && Hd.Z > A->GetActorLocation().Z + 150.f;
+		const bool bSun = ASunClock::SunElevation > 8.f && ASunClock::Theme <= 2;
+		bool bGl = W.bGlWant;
+		if (bOut) { if (!W.bWasOut) bGl = bSun && FMath::FRand() < 0.75f; else if (FMath::FRand() < 0.01f) bGl = bSun && !bGl; if (!bSun) bGl = false; }
+		else bGl = bPlane ? W.bShadesCockpit && bSun : W.bShadesIn;
+		const bool bCap = W.CapMode == 3 || (W.CapMode == 1 && !bPlane) || (W.CapMode == 2 && bPlane);
+		if (bGl != W.bGlWant && W.GlC.IsValid()) ADP_LOG(TEXT("PaxProps: %s sunglasses %s (%s%s)"), *W.PWho, bGl ? TEXT("on") : TEXT("off"), bOut ? TEXT("outside") : bPlane ? TEXT("in the aircraft") : TEXT("indoors / under a roof"), bOut && !bSun ? TEXT(", no sun") : TEXT(""));
+		if (bCap != W.bCapWant && W.CapC.IsValid()) ADP_LOG(TEXT("PaxProps: %s cap %s (%s)"), *W.PWho, bCap ? TEXT("on") : TEXT("off"), bPlane ? TEXT("in the aircraft") : TEXT("out of the aircraft"));
+		W.bGlWant = bGl; W.bCapWant = bCap; W.bWasOut = bOut;
+	}
+	// one hand, one part at a time: the cap waits while the glasses move and the other way round
+	const bool bGlMoving = W.GlU > 0.f && W.GlU < PaxDon::PilotEnd, bCapMoving = W.CapU > 0.f && W.CapU < PaxDon::PilotEnd;
+	if (W.GlC.IsValid() && !bCapMoving) W.GlU = FMath::Clamp(W.GlU + (W.bGlWant ? Dt : -Dt), 0.f, PaxDon::PilotEnd);
+	if (W.CapC.IsValid() && !(W.GlU > 0.f && W.GlU < PaxDon::PilotEnd) && !bGlMoving) W.CapU = FMath::Clamp(W.CapU + (W.bCapWant ? Dt : -Dt), 0.f, PaxDon::PilotEnd);
+	const USkeletalMeshComponent* HeadSrc = W.Face.IsValid() ? W.Face.Get() : B;
+	const FTransform HeadW = HeadSrc->GetSocketTransform(TEXT("head"));
+	const FTransform HandW = B->GetSocketTransform(TEXT("hand_r"));
+	const FVector GripW = HandW.TransformPosition(W.PGrip);
+	float Hw = 0.f; FVector At = FVector::ZeroVector, Palm = FVector::ZeroVector, Fing = FVector::ZeroVector;
+	auto PdPlace = [&](UStaticMeshComponent* C, const FTransform& SeatLocal, float U, bool bCapPart)
+	{
+		const float Fade = FMath::Clamp(U / 0.35f, 0.f, 1.f);
+		C->SetVisibility(Fade > 0.01f);
+		if (Fade <= 0.01f) return;
+		C->SetScalarParameterValueOnMaterials(TEXT("Fade"), Fade);
+		const FTransform Seat = SeatLocal * HeadW;
+		const FVector Fwd = Seat.GetUnitAxis(EAxis::Y), SUp = Seat.GetUnitAxis(EAxis::Z);
+		const FVector Right = FVector::CrossProduct(SUp, Fwd).GetSafeNormal();
+		// (where the hand holds it: the right temple's hinge, or the cap's peak on its right)
+		const FVector Hold = bCapPart ? Seat.GetLocation() + Fwd * 10.f + Right * 3.f : Seat.GetLocation() + Right * 7.f;
+		const float K = PaxDon::PilotSeat(U);
+		FTransform T = Seat;
+		T.SetLocation(FMath::Lerp(Seat.GetLocation() + (GripW - Hold), Seat.GetLocation(), K));
+		C->SetWorldTransform(T);
+		const float H = U < PaxDon::PilotEnd ? PaxDon::PilotHand(U) : 0.f;
+		if (H > Hw) { Hw = H; At = Hold; Palm = bCapPart ? -SUp : -Right; Fing = Fwd; }
+	};
+	if (UStaticMeshComponent* C = W.GlC.Get()) if (W.bGlSeat) PdPlace(C, W.GlSeat, W.GlU, false);
+	if (UStaticMeshComponent* C = W.CapC.Get()) if (W.bCapSeat) PdPlace(C, W.CapSeat, W.CapU, true);
+	if (Hw > 0.f || W.bPReach)
+	{
+		if (UPaxAnimInstance* An = PaxDon::HandsOf(B)) An->SetReach(1, At, Palm, Fing, 0.6f, false, Hw);
+		else if (Hw > 0.f && !W.bPReach) ADP_WARN(TEXT("PaxProps: %s has no hand IK - the sunglasses / cap move without the hand"), *W.PWho);
+		W.bPReach = Hw > 0.f;
 	}
 }

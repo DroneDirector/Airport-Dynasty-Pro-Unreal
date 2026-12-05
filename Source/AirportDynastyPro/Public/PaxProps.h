@@ -42,6 +42,17 @@ public:
 	/** An apron crew member (ground, fuel, catering, marshaller): wears the radio headset (Art/ApronHeadset), fitted to
 	 *  their head (cups over the ears, band on the crown), drawn from the body's head bone every frame. No phone props. */
 	static void Headset(AActor* Worker, USkeletalMeshComponent* Body);
+	/** Owner 12-05 (to-do 403): the headset is ON THE EARS all the time at work outdoors, and round the neck only once
+	 *  they are inside the terminal (a roof over the head, outside every stand's safety area); it goes up / down by hand
+	 *  (right hand on the cup, two-bone IK, the part carried neck <-> head). In a stand's safety area (7.5 m round a parked
+	 *  aircraft, 25 m with an engine or the APU running) it is always on, roof (wing, jetway) or not. */
+	static bool HeadsetOnEars(const AActor* Worker);
+	/** A pilot (Name = MH_0xx_pilot, Who = this person, for the day's roll): sunglasses on/off by the right hand with a
+	 *  fade (outside in daylight; off indoors / under the jetway roof unless the day's roll keeps them on), the cap
+	 *  rolled per pilot per game day (none / terminal / aircraft / both), on/off by hand with a fade. Parts from
+	 *  /Game/People/PilotKit (SM_Sunglasses, SM_PilotCap) seated by Data/pilot-headwear.json; a part missing
+	 *  is logged once and not worn. */
+	static void PilotHeadwear(AActor* Pilot, USkeletalMeshComponent* Body, const FString& Name, const FString& Who);
 	/** The jobs whose people wear it on the apron. */
 	static bool ApronRole(const FString& RoleId);
 	/** Tests: where a device is in use now, for the camera (false when none is out). */
@@ -67,6 +78,14 @@ private:
 		bool bHeadset = false, bHsFit = false; int32 HsSlot = INDEX_NONE;
 		FVector HsEar = FVector::ZeroVector, HsUp = FVector::UpVector, HsFwd = FVector::ForwardVector;
 		float HsHalfW = 7.5f, HsCrown = 13.f, HsDx = 0.f, HsSlide = 0.f, HsRise = 0.f, HsStretch = 1.f;
+		// the headset's way neck <-> ears (0 round the neck .. HsUEnd on the ears, see DonHeadset); the area check's clock
+		float HsU = 0.f, HsCheck = 0.f; bool bHsWant = false, bHsReach = false, bHsArea = false, bHsHot = false; uint8 HsSame = 0;
+		// a pilot's sunglasses and cap: 0 off (faded out) .. PtUEnd seated on the head (see PilotStep)
+		bool bPilot = false; FString PName, PWho; int32 PDay = -1; uint8 CapMode = 0; bool bShadesIn = false, bShadesCockpit = false;
+		float GlU = 0.f, CapU = 0.f, PCheck = 0.f; bool bGlWant = false, bCapWant = false, bPReach = false, bWasOut = false;
+		bool bGlSeat = false, bCapSeat = false; FTransform GlSeat, CapSeat;   // (head bone space)
+		FVector PGrip = FVector::ZeroVector;   // (hand_r space: the closed fingers' grip)
+		TWeakObjectPtr<class UStaticMeshComponent> GlC, CapC; TWeakObjectPtr<USkeletalMeshComponent> Face;
 	};
 	FKit Kits[3];
 	// the headset in its own frame (the placed model's, cm): the cups' midpoint, up, front (where the boom points), the side
@@ -88,5 +107,9 @@ private:
 	bool DeviceAt(const FWho& W, int32 Kind, float K, FTransform& Out) const;
 	bool MeasureHeadsetKit();
 	bool FitHead(FWho& W);
-	void PutHeadset(const FWho& W, bool bShow);
+	void PutHeadset(const FWho& W, bool bShow, float Up = 1.f, FVector* OutCup = nullptr, FVector* OutIn = nullptr, FVector* OutUp = nullptr);
+	void DonHeadset(FWho& W, float Dt);
+	void PilotStep(FWho& W, float Dt);
+	struct FArea { FBox2D Box; bool bHot = false; };
+	TArray<FArea> Areas; float AreaClock = 0.f;
 };
