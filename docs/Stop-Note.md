@@ -169,6 +169,8 @@ against the collar in side view (not checked in game). Nothing run in the game.
   over time: the existing ADPMaint condition + overdue checks already set a failure chance - emergencies hang on that
   (a well kept fleet almost never has one). Each type: what the pilots do, the tower's level, which responders, whether
   slides or a normal disembark, the clean-up and the repair in the hangar.
-- 397 slide calibrated on real data (12-05): ~0.22 g average all-up (LOT 16 B767 ~1,400 m; An-26 1,228 m; B-1 2,290 m,
-  secondary sources: migflug.com, avherald, fearoflanding). A320 at ~132 kt -> ~1,050 m. Per-type table in BellyLanding.cpp.
-  Still to do: read the official PKBWL LOT 16 report (PDF over 10 MB, couldn't be fetched) for touchdown speed + slide length.
+- 397 slide calibrated on the OFFICIAL PKBWL LOT 16 report (12-05, F:/ADP-References/emergencies/lot16-report):
+  touchdown 127 kt GS, pitch 5.3 deg; 20 s later 91 kt with engines still at thrust (0.09 g); shutdown, rest ~25 s later
+  (0.19 g) - ~45 s and ~1.7 km in all. Table now 0.19 / 0.17 / 0.22 g (all-up / nose-up / one-main). A320 ~132 kt -> ~1.2 km.
+  Evacuation facts for step B: first passengers on a slide 6 s after rest, all out ~55 s after rest; aft slides lie
+  flat with the gear up; foam laid on the runway before the landing; sparks from the engine on the ground caught fire.
